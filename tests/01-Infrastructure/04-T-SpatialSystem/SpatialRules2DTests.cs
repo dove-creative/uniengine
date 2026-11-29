@@ -54,7 +54,7 @@ namespace BlackThunder.UniEngine.Tests
             var events = new List<string>();
             fixture.Space.CollisionEnter += _ => events.Add("enter");
             fixture.Space.CollisionExit += _ => events.Add("exit");
-            fixture.Notify(new CollisionNotification2D(pair, false, true, 10));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Enter, 10));
             Assert.That(events, Is.Empty);
             fixture.Space.Update(0.1f);
             fixture.First.Enabled = false;
@@ -62,13 +62,13 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Enabled = true;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
-            fixture.Notify(new CollisionNotification2D(pair, false, true, 20));
-            fixture.Notify(new CollisionNotification2D(pair, false, false, 10));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Enter, 20));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Exit, 10));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter" }));
-            fixture.Notify(new CollisionNotification2D(pair, false, false, 20));
-            fixture.Notify(new CollisionNotification2D(pair, false, false, 20));
-            fixture.Notify(new CollisionNotification2D(pair, false, true, 30));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Exit, 20));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Exit, 20));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Enter, 30));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter", "exit", "enter" }));
         }
@@ -105,12 +105,14 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var order = new List<string>();
             fixture.Space.CollisionEnter += _ => { order.Add("world enter"); fixture.Send(false); };
-            fixture.First.CollisionEnter += _ => order.Add("first enter");
-            fixture.Second.CollisionEnter += _ => order.Add("second enter");
+            SpatialTestEvents2D.For(fixture.First).CollisionEnter += _ => order.Add("first enter");
+            SpatialTestEvents2D.For(fixture.Second).CollisionEnter += _ => order.Add("second enter");
             fixture.Space.CollisionExit += _ => order.Add("world exit");
-            fixture.First.CollisionExit += _ => order.Add("first exit");
-            fixture.Second.CollisionExit += _ => order.Add("second exit");
+            SpatialTestEvents2D.For(fixture.First).CollisionExit += _ => order.Add("first exit");
+            SpatialTestEvents2D.For(fixture.Second).CollisionExit += _ => order.Add("second exit");
             fixture.Send(true);
+            fixture.Space.Update(0.1f);
+            Assert.That(order.Count, Is.EqualTo(3));
             fixture.Space.Update(0.1f);
             Assert.That(order, Is.EqualTo(new[]
             {
@@ -123,31 +125,30 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture2D();
             var states = new List<SpatialFixture2D.ColliderState>();
-            var others = new List<Collider2D>();
-            var entered = new List<Collider2D>();
-            var exited = new List<Collider2D>();
-            fixture.First.CollisionEnter += pair => entered.Add(pair.Other(fixture.First));
-            fixture.First.CollisionExit += pair => exited.Add(pair.Other(fixture.First));
+            var others = new List<ColliderHandle2D>();
+            var entered = new List<ColliderHandle2D>();
+            var exited = new List<ColliderHandle2D>();
+            SpatialTestEvents2D.For(fixture.First).CollisionEnter += pair => entered.Add(pair.Other(fixture.First));
+            SpatialTestEvents2D.For(fixture.First).CollisionExit += pair => exited.Add(pair.Other(fixture.First));
             for (var index = 0; index < 5; index++)
             {
                 states.Add(new SpatialFixture2D.ColliderState());
-                others.Add(new Collider2D(fixture.Space, fixture.Bindings(states[index])));
-                fixture.Notify(new CollisionNotification2D(
-                    index % 2 == 0
+                others.Add(SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                    fixture.Bindings(states[index])), new object()));
+                fixture.Notify(new CollisionNotification2D(index % 2 == 0
                         ? new CollisionPair2D(fixture.First, others[index])
-                        : new CollisionPair2D(others[index], fixture.First),
-                    false, true, index + 1));
+                        : new CollisionPair2D(others[index], fixture.First), false, CollisionPhase.Enter, index + 1));
             }
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(others[3], others[4]), false, true, 10));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(others[3], others[4]), false,
+                CollisionPhase.Enter, 10));
             fixture.Space.Update(0.1f);
             Assert.That(entered, Is.EqualTo(others));
 
             // Disposal and external destruction end a relation without an exit; a native exit ends only its own pair.
             others[0].Dispose();
             states[1].Alive = false;
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(others[2], fixture.First), false, false, 3));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(others[2], fixture.First), false,
+                CollisionPhase.Exit, 3));
             fixture.Space.Update(0.1f);
             Assert.That(others[1].IsDisposed, Is.True);
             Assert.That(exited, Is.EqualTo(new[] { others[2] }));
@@ -158,21 +159,21 @@ namespace BlackThunder.UniEngine.Tests
 
             // The pair between the other colliders never involved the disabled one.
             var unrelated = 0;
-            others[3].CollisionExit += _ => unrelated++;
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(others[4], others[3]), false, false, 10));
+            SpatialTestEvents2D.For(others[3]).CollisionExit += _ => unrelated++;
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(others[4], others[3]), false,
+                CollisionPhase.Exit, 10));
             fixture.Space.Update(0.1f);
             Assert.That(unrelated, Is.EqualTo(1));
 
             fixture.First.Enabled = true;
             fixture.Space.Update(0.1f);
             var pair = new CollisionPair2D(fixture.First, others[3]);
-            fixture.Notify(new CollisionNotification2D(pair, false, true, 20));
-            fixture.Notify(new CollisionNotification2D(pair, false, false, 4));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Enter, 20));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Exit, 4));
             fixture.Space.Update(0.1f);
             Assert.That(entered.Count, Is.EqualTo(6));
             Assert.That(exited.Count, Is.EqualTo(3));
-            fixture.Notify(new CollisionNotification2D(pair, false, false, 20));
+            fixture.Notify(new CollisionNotification2D(pair, false, CollisionPhase.Exit, 20));
             fixture.Space.Update(0.1f);
             Assert.That(exited.Count, Is.EqualTo(4));
         }
@@ -189,7 +190,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Space.TriggerExit += _ => events.Add("exit");
             fixture.First.IsTrigger = true;
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification2D(pair, true, true, 1));
+            fixture.Notify(new CollisionNotification2D(pair, true, CollisionPhase.Enter, 1));
             fixture.Second.IsTrigger = true;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter" }));
@@ -198,7 +199,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.IsTrigger = false;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter" }));
-            fixture.Notify(new CollisionNotification2D(pair, true, false, 1));
+            fixture.Notify(new CollisionNotification2D(pair, true, CollisionPhase.Exit, 1));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
         }
@@ -209,11 +210,12 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var state = new SpatialFixture2D.ColliderState();
             state.Trigger.Value = true;
-            var sensor = new Collider2D(fixture.Space, fixture.Bindings(state));
+            var sensor = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(state)), new object());
             var enters = 0;
-            sensor.TriggerEnter += _ => enters++;
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(sensor, fixture.Second), true, true, 1));
+            SpatialTestEvents2D.For(sensor).TriggerEnter += _ => enters++;
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(sensor, fixture.Second), true,
+                CollisionPhase.Enter, 1));
             fixture.Space.Update(0.1f);
             fixture.Space.Update(0.1f);
             Assert.That(enters, Is.EqualTo(1));
@@ -223,15 +225,18 @@ namespace BlackThunder.UniEngine.Tests
         public void InterruptedUpdateKeepsAQueuedStartWhoseKindIsUnchanged()
         {
             using var fixture = new SpatialFixture2D();
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
-            var fourth = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             third.IsTrigger = true;
             fixture.Space.Update(0.1f);
             var enters = 0;
-            third.TriggerEnter += _ => enters++;
-            fixture.First.CollisionEnter += _ => throw new ApplicationException("listener");
+            SpatialTestEvents2D.For(third).TriggerEnter += _ => enters++;
+            SpatialTestEvents2D.For(fixture.First).CollisionEnter += _ => throw new ApplicationException("listener");
             fixture.Send(true);
-            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(third, fourth), true, true, 100));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(third, fourth), true,
+                CollisionPhase.Enter, 100));
             Assert.Throws<ApplicationException>(() => fixture.Space.Update(0.1f));
             Assert.That(enters, Is.Zero);
             fourth.IsTrigger = true;
@@ -250,7 +255,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Space.Update(0.1f);
             Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
             Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
-            fixture.Notify(new CollisionNotification2D(pair, trigger, true, 1));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Enter, 1));
             fixture.Space.Update(0.1f);
 
             Change(fixture, change, true);
@@ -260,9 +265,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
 
             // The restored settings accept only a new relation.
-            fixture.Notify(new CollisionNotification2D(pair, trigger, true, 2));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification2D(pair, trigger, false, 2));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Exit, 2));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter", "exit" }));
         }
@@ -278,7 +283,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Space.Update(0.1f);
             Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
             Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
-            fixture.Notify(new CollisionNotification2D(pair, trigger, true, 1));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Enter, 1));
 
             Change(fixture, change, true);
             InterruptUpdate(fixture);
@@ -286,9 +291,9 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.Empty);
 
-            fixture.Notify(new CollisionNotification2D(pair, trigger, true, 2));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification2D(pair, trigger, false, 2));
+            fixture.Notify(new CollisionNotification2D(pair, trigger, CollisionPhase.Exit, 2));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
         }
@@ -382,7 +387,7 @@ namespace BlackThunder.UniEngine.Tests
             var disposed = 0;
             fixture.FirstState.Prepare = () => throw failure;
             fixture.SecondState.Prepare = () => prepared++;
-            fixture.First.Disposed += () => disposed++;
+            SpatialTestEvents2D.For(fixture.First).Disposed += () => disposed++;
             fixture.Space.Update(0.1f);
             Assert.That(failures, Is.EqualTo(new[] { failure }));
             Assert.That(fixture.First.IsDisposed, Is.True);
@@ -399,8 +404,8 @@ namespace BlackThunder.UniEngine.Tests
             var calls = 0;
             var failures = new List<Exception>();
             if (handled) ExceptionHandler.SetHandler(failures.Add);
-            fixture.First.Disposed += () => throw new ApplicationException("disposed");
-            fixture.First.Disposed += () => calls++;
+            SpatialTestEvents2D.For(fixture.First).Disposed += () => throw new ApplicationException("disposed");
+            SpatialTestEvents2D.For(fixture.First).Disposed += () => calls++;
             fixture.Space.Disposed += () => calls++;
             if (handled) fixture.Dispose();
             else Assert.Throws<ApplicationException>(fixture.Dispose);
@@ -433,9 +438,10 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(fixture.Second.IsDisposed, Is.True);
             Assert.That(fixture.Space.IsValid && fixture.First.IsValid, Is.True);
 
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(fixture.First, third), false, true, 100));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(fixture.First, third), false,
+                CollisionPhase.Enter, 100));
             fixture.Space.Update(0.1f);
             Assert.That(calls, Is.EqualTo(2));
             Assert.That(reports, Is.EqualTo(1));
@@ -449,14 +455,16 @@ namespace BlackThunder.UniEngine.Tests
             var failures = new List<Exception>();
             ExceptionHandler.SetHandler(failures.Add);
             var failure = new ApplicationException("listener");
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
-            var fourth = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var spaceCalls = 0;
             var secondCalls = 0;
             var thirdCalls = 0;
             var disposed = new List<string>();
-            fixture.First.Disposed += () => disposed.Add("first");
-            fixture.Second.Disposed += () => disposed.Add("second");
+            SpatialTestEvents2D.For(fixture.First).Disposed += () => disposed.Add("first");
+            SpatialTestEvents2D.For(fixture.Second).Disposed += () => disposed.Add("second");
             fixture.First.IsTrigger = trigger;
             third.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
@@ -468,8 +476,8 @@ namespace BlackThunder.UniEngine.Tests
             var healthy = new CollisionPair2D(third, fourth);
             fixture.Send(true, trigger);
             if (!entering) fixture.Send(false, trigger);
-            fixture.Notify(new CollisionNotification2D(healthy, trigger, true, 100));
-            if (!entering) fixture.Notify(new CollisionNotification2D(healthy, trigger, false, 100));
+            fixture.Notify(new CollisionNotification2D(healthy, trigger, CollisionPhase.Enter, 100));
+            if (!entering) fixture.Notify(new CollisionNotification2D(healthy, trigger, CollisionPhase.Exit, 100));
             fixture.Space.Update(0.1f);
 
             Assert.That(failures, Is.EqualTo(new[] { failure }));
@@ -527,8 +535,10 @@ namespace BlackThunder.UniEngine.Tests
             var failure = new ApplicationException("listener");
             var handlerFailure = new InvalidOperationException("handler");
             if (handlerThrows) ExceptionHandler.SetHandler(_ => throw handlerFailure);
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
-            var fourth = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var failingCalls = 0;
             var secondCalls = 0;
             var thirdCalls = 0;
@@ -539,12 +549,12 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             if (fromSpace) fixture.Space.CollisionEnter += Fail;
-            else fixture.First.CollisionEnter += Fail;
-            fixture.Second.CollisionEnter += _ => secondCalls++;
-            third.CollisionEnter += _ => thirdCalls++;
+            else SpatialTestEvents2D.For(fixture.First).CollisionEnter += Fail;
+            SpatialTestEvents2D.For(fixture.Second).CollisionEnter += _ => secondCalls++;
+            SpatialTestEvents2D.For(third).CollisionEnter += _ => thirdCalls++;
             fixture.Send(true);
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(third, fourth), false, true, 100));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(third, fourth), false,
+                CollisionPhase.Enter, 100));
 
             var observed = Assert.Catch(() => fixture.Space.Update(0.1f));
             Assert.That(observed, Is.SameAs(handlerThrows ? handlerFailure : failure));
@@ -571,11 +581,12 @@ namespace BlackThunder.UniEngine.Tests
             ExceptionHandler.SetHandler(failures.Add);
             var failure = new ApplicationException("pose");
             var state = new SpatialFixture2D.ColliderState();
-            var failed = new Collider2D(fixture.Space, new ColliderBindings2D(
+            var failed = fixture.Create(new ColliderBindings2D(
                 new SpatialProperty<Transform2D>(() => throw failure, _ => { }),
-                state.Enabled.Property, state.Trigger.Property, state.Layer.Property,
-                () => state.Alive, () => state.Releases++));
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+                state.Enabled.Property, state.Trigger.Property,
+                () => state.Alive, (_, _) => { }, () => state.Releases++));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var calls = 0;
             var laterCalls = 0;
             void Read(CollisionPair2D pair)
@@ -587,12 +598,12 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             if (fromSpace) fixture.Space.CollisionEnter += Read;
-            else fixture.Second.CollisionEnter += Read;
-            fixture.Second.CollisionEnter += _ => laterCalls++;
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(inPair ? failed : fixture.First, fixture.Second), false, true, 1));
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(third, fixture.Second), false, true, 2));
+            else SpatialTestEvents2D.For(fixture.Second).CollisionEnter += Read;
+            SpatialTestEvents2D.For(fixture.Second).CollisionEnter += _ => laterCalls++;
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(inPair ? failed : fixture.First,
+                fixture.Second), false, CollisionPhase.Enter, 1));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(third, fixture.Second), false,
+                CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
 
             Assert.That(failures, Is.EqualTo(new[] { failure }));
@@ -612,7 +623,8 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var failures = new List<Exception>();
             ExceptionHandler.SetHandler(failures.Add);
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             third.Dispose();
             var calls = 0;
             void Read(CollisionPair2D pair)
@@ -622,7 +634,7 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             if (fromSpace) fixture.Space.CollisionEnter += Read;
-            else fixture.First.CollisionEnter += Read;
+            else SpatialTestEvents2D.For(fixture.First).CollisionEnter += Read;
             for (var step = 0; step < 2; step++)
             {
                 fixture.Send(true);
@@ -671,10 +683,10 @@ namespace BlackThunder.UniEngine.Tests
             else if (policy == "handler throws") ExceptionHandler.SetHandler(_ => throw handlerFailure);
             var enters = 0;
             fixture.Space.CollisionEnter += _ => enters++;
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(fixture.First, foreign.First), false, true, 1));
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(fixture.First, fixture.Second), false, true, 2));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(fixture.First, foreign.First), false,
+                CollisionPhase.Enter, 1));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(fixture.First, fixture.Second), false,
+                CollisionPhase.Enter, 2));
 
             if (policy == "handled")
             {
@@ -701,8 +713,10 @@ namespace BlackThunder.UniEngine.Tests
         public void AdapterStepFailureEndsOnlyThatUpdateAndKeepsTheWorld(string policy)
         {
             using var fixture = new SpatialFixture2D();
-            var third = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
-            var fourth = new Collider2D(fixture.Space, fixture.Bindings(new SpatialFixture2D.ColliderState()));
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var failures = new List<Exception>();
             var stepFailure = new ApplicationException("step");
             var handlerFailure = new InvalidOperationException("handler");
@@ -719,8 +733,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Enabled = false;
             fixture.OnUpdate = _ =>
             {
-                fixture.Notify(new CollisionNotification2D(
-                    new CollisionPair2D(third, fourth), false, true, 100));
+                fixture.Notify(new CollisionNotification2D(new CollisionPair2D(third, fourth), false,
+                    CollisionPhase.Enter, 100));
                 throw stepFailure;
             };
             if (policy == "handled")
@@ -767,12 +781,12 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         private static void Listen(
-            Collider2D collider, bool trigger, bool entering, Action<CollisionPair2D> listener)
+            ColliderHandle2D collider, bool trigger, bool entering, Action<CollisionPair2D> listener)
         {
-            if (trigger && entering) collider.TriggerEnter += listener;
-            else if (trigger) collider.TriggerExit += listener;
-            else if (entering) collider.CollisionEnter += listener;
-            else collider.CollisionExit += listener;
+            if (trigger && entering) SpatialTestEvents2D.For(collider).TriggerEnter += listener;
+            else if (trigger) SpatialTestEvents2D.For(collider).TriggerExit += listener;
+            else if (entering) SpatialTestEvents2D.For(collider).CollisionEnter += listener;
+            else SpatialTestEvents2D.For(collider).CollisionExit += listener;
         }
     }
 }

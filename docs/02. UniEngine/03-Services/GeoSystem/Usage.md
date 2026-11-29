@@ -120,7 +120,7 @@ using var origin = new Node(Vector2.Zero);
 using var destination = new Node(new Vector2(10f, 0f));
 using var road = new LinearSegment(origin, destination);
 road.TraversalOptions = TraversalOptions.Forward;
-origin.Property.Add("name", "Origin");
+origin.Properties.Add("name", "Origin");
 
 var search = new AStarPathfinder<Vector2>(Vector2.Distance);
 if (search.TryPathfind(origin, new[] { destination }, out var path))
@@ -142,9 +142,9 @@ reverse = cheapest.TryPathfind(destination, new[] { origin }, out reversePath);
 // The new search now succeeds. Existing path results keep their references and order.
 
 origin.Dispose();
-string name = origin.Property.Get<string>("name");
-origin.Property.Remove("name");
-// Dispose does not clear Property or dispose its values; the caller manages cleanup.
+string name = origin.Properties.Get<string>("name");
+origin.Properties.Remove("name");
+// Dispose does not clear Properties or dispose its values; the caller manages cleanup.
 ```
 
 구간 수가 적은 경로에는 BfsPathfinder, 열거 순서의 첫 경로에는 DfsPathfinder를 사용한다. 임의 비용 그래프에서는 거리 휴리스틱이 실제 비용을 과대평가하지 않는지 확인하고, 추정 근거가 없으면 0을 반환하거나 DijkstraPathfinder를 사용한다. 상세 계약은 [경로 탐색](Pathfinding.md)을 참고한다.
@@ -180,7 +180,7 @@ using var custom = new Route(new PathfinderAdapter<Vector2>(new DijkstraPathfind
 using var common = new BlackThunder.GeoSystem.RouteSystem.Route(); // Defaults to DijkstraPathfinder.
 ```
 
-원본 노드의 Segments에는 journey 자체를 추가하지 않는다. 수동 Append·Remove로 View 목록을 편집할 수도 있으며, 기존의 자동 형상 갱신과 Property·TraversalOptions 계약은 그대로 적용된다.
+원본 노드의 Segments에는 journey 자체를 추가하지 않는다. 수동 Append·Remove로 View 목록을 편집할 수도 있으며, 기존의 자동 형상 갱신과 Properties·TraversalOptions 계약은 그대로 적용된다.
 
 ## Tracer로 Route에서 연결 구간으로 이동
 

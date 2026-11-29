@@ -6,22 +6,29 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     public class CollisionSpace2DUnity : CollisionSpace2D
     {
-        private readonly UnitySpaceContext2D _context;
+        public new CollisionAgency2DUnity Agency => (CollisionAgency2DUnity)base.Agency;
 
+        public CollisionSpace2DUnity() : this(new CollisionAgency2DUnity()) { }
+        public CollisionSpace2DUnity(CollisionAgency2DUnity agency) : base(agency) { }
 
-        public CollisionSpace2DUnity() : this(new UnitySpaceContext2D()) { }
+        public ColliderHandle2D CreateUnityCollider<T>(object subject, Transform2D? pose = null,
+            ColliderCallbacks2D callbacks = null, uint layers = 1U,
+                uint masks = uint.MaxValue) where T : U.Collider2D =>
+            BindCollider(Agency.CreateUnityCollider<T>(ValidateSubject(subject, pose)), subject, callbacks, layers,
+                masks);
 
-        private CollisionSpace2DUnity(UnitySpaceContext2D context) : base(context.CreateBindings())
-        {
-            _context = context;
-            context.Attach(this);
-        }
-
-        public Collider2D CreateUnityCollider<T>(Transform2D? pose = null)
-            where T : U.Collider2D
+        public ColliderHandle2D BindCollider(U.Collider2D source, object subject,
+            SpatialOwnership ownership = SpatialOwnership.Owned,
+            ColliderCallbacks2D callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
         {
             ThrowIfInvalid();
-            return _context.CreateUnityCollider<T>(CreationPose(pose));
+            UnitySpatialValidation.Required(subject, nameof(subject));
+            return BindCollider(Agency.CreateColliderComponent(source, ownership), subject, callbacks, layers, masks);
+        }
+        private static Transform2D? ValidateSubject(object subject, Transform2D? pose)
+        {
+            UnitySpatialValidation.Required(subject, nameof(subject));
+            return pose;
         }
     }
 }

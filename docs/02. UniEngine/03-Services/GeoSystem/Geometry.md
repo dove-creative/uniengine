@@ -92,7 +92,7 @@ LinearSegment는 검색 범위 안의 선분에서 가장 가까운 점을 구�
 
 TryGetLocation도 같은 형상·수명·허용 오차 규칙을 따른다. 실패 시 Location과 errorSquared는 기본값이다. 잘못된 DistanceType이나 비유한·음수·Length 초과 검색 경계는 ArgumentOutOfRangeException이다. Planar의 비유한 입력 위치는 false를 반환한다. 반환값은 float 거리·비율로 표현하므로 왕복 위치 비교에도 부동소수점 허용 오차를 적용한다.
 
-TraversalOptions는 탐색만 제한하며 공간 조회와 연결 편집에 영향을 주지 않는다. Geometry 계약도 Navigation에서 IPropertySubject를 이어받고, 기반 클래스가 제공하는 객체별 Property를 사용한다. 저장소 수명과 직접 구현자의 추가 계약은 [Navigation](Navigation.md)을 따른다.
+TraversalOptions는 탐색만 제한하며 공간 조회와 연결 편집에 영향을 주지 않는다. Geometry 계약도 Navigation에서 IPropertySubject를 이어받고, 기반 클래스가 제공하는 객체별 Properties를 사용한다. 저장소 수명과 직접 구현자의 추가 계약은 [Navigation](Navigation.md)을 따른다.
 
 ## 위치 기반 탐색
 

@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public class BoxCollider2D : Collider2D
+    public class BoxCollider2D : ColliderHandle2D
     {
         // Front
         public Vector2 Size
@@ -34,23 +34,25 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public BoxCollider2D(
             CollisionSpace2D space,
-            ColliderBindings2D bindings,
+            IColliderComponent2D component,
             SpatialProperty<Vector2> size,
-            SpatialProperty<Vector2> offset)
-            : base(space, Validate(bindings, size, offset))
+            SpatialProperty<Vector2> offset,
+            object subject, ColliderCallbacks2D callbacks = null,
+            uint layers = 1U, uint masks = uint.MaxValue)
+            : base(space, ValidateComponent(component, size, offset), subject, callbacks, layers, masks)
         {
             _size = size;
             _offset = offset;
         }
 
-        private static ColliderBindings2D Validate(
-            ColliderBindings2D bindings,
+        private static IColliderComponent2D ValidateComponent(
+            IColliderComponent2D component,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset)
         {
             SpatialValidation.Required(size, nameof(size));
             SpatialValidation.Required(offset, nameof(offset));
-            return SpatialValidation.Required(bindings, nameof(bindings));
+            return SpatialValidation.Required(component, nameof(component));
         }
 
         protected override void OnDispose()

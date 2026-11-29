@@ -10,55 +10,18 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     internal partial class UnitySpaceContext2D
     {
-        // Internal
-        private readonly int[] _layerMasks = new int[32];
-
-
         // Content
-        private CollisionWorldBindings2D CreateWorldBindings() => new(
-            Update, (first, second) => (_layerMasks[first] & (1 << second)) != 0, SetLayerCollision,
-            (pose, size) => (BoxCollider2D)Create<U.BoxCollider2D>(pose,
+        private CollisionAgencyWorldBindings2D CreateWorldBindings() => new(
+            Update,
+            (pose, size) => Create<U.BoxCollider2D>(pose,
                 source => source.size = UnityBindingUtility.Native(size)),
-            (pose, radius) => (CircleCollider2D)Create<U.CircleCollider2D>(pose,
+            (pose, radius) => Create<U.CircleCollider2D>(pose,
                 source => source.radius = radius),
-            (pose, size, direction) => (CapsuleCollider2D)Create<U.CapsuleCollider2D>(pose, source =>
+            (pose, size, direction) => Create<U.CapsuleCollider2D>(pose, source =>
             {
                 source.size = UnityBindingUtility.Native(size);
                 source.direction = UnityBindingUtility.Native(direction);
             }));
-
-        private void SetLayerCollision(int first, int second, bool enabled)
-        {
-            if (enabled)
-            {
-                _layerMasks[first] |= 1 << second;
-                _layerMasks[second] |= 1 << first;
-            }
-            else
-            {
-                _layerMasks[first] &= ~(1 << second);
-                _layerMasks[second] &= ~(1 << first);
-            }
-        }
-
-        private void ApplyLayerPolicy(U.Collider2D source)
-        {
-            var mask = _layerMasks[source.gameObject.layer];
-            var changed = source.includeLayers.value != mask || source.excludeLayers.value != ~mask
-                || source.layerOverridePriority != 1 || source.forceSendLayers.value != -1
-                || source.forceReceiveLayers.value != -1 || source.contactCaptureLayers.value != -1
-                || source.callbackLayers.value != -1;
-            if (!changed) return;
-
-            source.includeLayers = mask;
-            source.excludeLayers = ~mask;
-            source.layerOverridePriority = 1;
-            source.forceSendLayers = -1;
-            source.forceReceiveLayers = -1;
-            source.contactCaptureLayers = -1;
-            source.callbackLayers = -1;
-            if (changed && source.attachedRigidbody) source.attachedRigidbody.WakeUp();
-        }
 
         private static void DisableNativeGravity(U.Rigidbody2D body)
         {
@@ -100,7 +63,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             body.sleepMode = U.RigidbodySleepMode2D.NeverSleep;
         }
 
-        public Collider2D CreateUnityCollider<T>(Transform2D pose) where T : U.Collider2D
+        public ColliderHandle2DUnity CreateUnityCollider<T>(Transform2D pose) where T : U.Collider2D
         {
             // It has no shape of its own, and this system offers no way to add the colliders it merges.
             if (typeof(T) == typeof(U.CompositeCollider2D))
@@ -109,9 +72,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             return Create<T>(pose, null);
         }
 
-        private Collider2D Create<T>(Transform2D pose, Action<T> configure) where T : U.Collider2D
+        private ColliderHandle2DUnity Create<T>(Transform2D pose, Action<T> configure) where T : U.Collider2D
         {
-            if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
+            if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
             var host = NewObject(typeof(T).Name);
 
             try
@@ -120,7 +83,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 var source = host.AddComponent<T>();
                 configure?.Invoke(source);
                 _colliderObjects[source.GetInstanceID()] = host;
-                return WrapOwned(source);
+                return CreateHandle(source, SpatialOwnership.Owned);
             }
             catch
             {
@@ -136,29 +99,40 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private U.GameObject NewObject(string name)
         {
             var host = new U.GameObject(name);
-            SceneManager.MoveGameObjectToScene(host, OwnerScene);
+            var target = OwnerScene;
+            if (!target.IsValid() || !target.isLoaded)
+            {
+                target = SceneManager.GetActiveScene();
+                if (!target.IsValid() || !U.PhysicsSceneExtensions2D.GetPhysicsScene2D(target).Equals(Scene))
+                {
+                    target = default;
+                    for (var index = 0; index < SceneManager.sceneCount; index++)
+                    {
+                        var candidate = SceneManager.GetSceneAt(index);
+                        if (candidate.isLoaded && U.PhysicsSceneExtensions2D.GetPhysicsScene2D(candidate).Equals(Scene))
+                        {
+                            target = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!target.IsValid())
+            {
+                UnityBindingUtility.DestroyOwned(host);
+                throw new InvalidOperationException("No loaded scene belongs to this physics scene.");
+            }
+            SceneManager.MoveGameObjectToScene(host, target);
             return host;
         }
 
         private void Update(float deltaTime)
         {
-            Prune();
-            if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
+            if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
 
             if (!UnityBindingUtility.Engine(() => Scene.Simulate(deltaTime)))
                 throw new SpatialEngineException("Unity did not advance the local 2D physics world.",
                     new InvalidOperationException("PhysicsScene2D.Simulate returned false."));
-            var pending = _notifications.ToArray();
-            _notifications.Clear();
-            var callbacks = new List<Action>();
-
-            foreach (var callback in pending)
-            {
-                var captured = callback;
-                callbacks.Add(() => { if (!_released && Space.IsValid) captured(); });
-            }
-
-            foreach (var callback in callbacks) callback();
         }
     }
 }

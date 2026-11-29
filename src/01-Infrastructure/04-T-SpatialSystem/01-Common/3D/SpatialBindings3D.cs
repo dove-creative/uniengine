@@ -1,5 +1,6 @@
 using System;
 using System.Numerics;
+using System.Collections.Generic;
 using BlackThunder.UniEngine.Objects;
 
 namespace BlackThunder.UniEngine.SpatialSystem
@@ -9,7 +10,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public SpatialProperty<Transform3D> Pose { get; }
         public SpatialProperty<bool> Enabled { get; }
         public SpatialProperty<bool> IsTrigger { get; }
-        public SpatialProperty<int> Layer { get; }
+        public Action<uint, uint> SetFilter { get; }
         public Func<bool> IsValid { get; }
         public Action Release { get; }
         public Func<bool> IsActive { get; }
@@ -20,8 +21,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialProperty<Transform3D> pose,
             SpatialProperty<bool> enabled,
             SpatialProperty<bool> isTrigger,
-            SpatialProperty<int> layer,
             Func<bool> isValid,
+            Action<uint, uint> setFilter,
             Action release = null,
             Func<bool> isActive = null,
             Action prepare = null)
@@ -29,7 +30,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Pose = SpatialValidation.Required(pose, nameof(pose));
             Enabled = SpatialValidation.Required(enabled, nameof(enabled));
             IsTrigger = SpatialValidation.Required(isTrigger, nameof(isTrigger));
-            Layer = SpatialValidation.Required(layer, nameof(layer));
+            SetFilter = SpatialValidation.Required(setFilter, nameof(setFilter));
             IsValid = SpatialValidation.Required(isValid, nameof(isValid));
             Release = release;
             IsActive = isActive;
@@ -39,13 +40,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
     public readonly struct SpatialRaycastHit3D
     {
-        public Collider3D Collider { get; }
+        public ColliderHandle3D Collider { get; }
         public Vector3 Point { get; }
         public Vector3 Normal { get; }
         public float Distance { get; }
 
 
-        public SpatialRaycastHit3D(Collider3D collider, Vector3 point, Vector3 normal, float distance)
+        public SpatialRaycastHit3D(ColliderHandle3D collider, Vector3 point, Vector3 normal, float distance)
         {
             Collider = collider ?? throw new ArgumentNullException(nameof(collider));
             SpatialValidation.Vector(point, nameof(point));
@@ -59,11 +60,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
     public readonly struct CollisionPair3D
     {
-        public Collider3D First { get; }
-        public Collider3D Second { get; }
+        public ColliderHandle3D First { get; }
+        public ColliderHandle3D Second { get; }
 
 
-        public CollisionPair3D(Collider3D first, Collider3D second)
+        public CollisionPair3D(ColliderHandle3D first, ColliderHandle3D second)
         {
             First = first ?? throw new ArgumentNullException(nameof(first));
             Second = second ?? throw new ArgumentNullException(nameof(second));
@@ -71,7 +72,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             if (ReferenceEquals(first, second)) throw new ArgumentException("A pair must contain two colliders.");
         }
 
-        public Collider3D Other(Collider3D collider)
+        public ColliderHandle3D Other(ColliderHandle3D collider)
         {
             if (ReferenceEquals(collider, First)) return Second;
             if (ReferenceEquals(collider, Second)) return First;
@@ -80,11 +81,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
     }
 
-    public readonly struct CollisionNotification3D
+    internal readonly struct CollisionNotification3D
     {
         public CollisionPair3D Pair { get; }
         public bool IsTrigger { get; }
-        public bool IsEntering { get; }
+        public CollisionPhase Phase { get; }
+        public bool IsEntering => Phase == CollisionPhase.Enter;
+        public IReadOnlyList<ContactPoint3D> ContactPoints { get; }
         public long RelationshipId { get; }
 
         // False once an applied setting has ended the relation, even if the setting has been restored since.
@@ -94,7 +97,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             {
                 var first = Pair.First;
                 var second = Pair.Second;
-                if (!first.Active || !second.Active) return false;
+                if (!first.Active || !second.Active || !first.Allows(second)) return false;
                 if (first.ActiveRevision != _firstActiveRevision) return false;
                 if (second.ActiveRevision != _secondActiveRevision) return false;
 
@@ -118,7 +121,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // A backend gives each new relationship its own ID, reuses that ID for the exit,
         // and never announces the start of a relationship that has already ended.
         public CollisionNotification3D(
-            CollisionPair3D pair, bool isTrigger, bool isEntering, long relationshipId)
+            CollisionPair3D pair, bool isTrigger, CollisionPhase phase, long relationshipId,
+            IReadOnlyList<ContactPoint3D> contactPoints = null)
         {
             if (pair.First == null || pair.Second == null)
                 throw new ArgumentException("A pair is required.", nameof(pair));
@@ -126,7 +130,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
             Pair = pair;
             IsTrigger = isTrigger;
-            IsEntering = isEntering;
+            Phase = phase;
+            ContactPoints = contactPoints ?? Array.Empty<ContactPoint3D>();
             RelationshipId = relationshipId;
             _firstActiveRevision = pair.First.ActiveRevision;
             _secondActiveRevision = pair.Second.ActiveRevision;

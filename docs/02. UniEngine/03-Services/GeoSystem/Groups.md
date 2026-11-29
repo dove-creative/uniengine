@@ -37,7 +37,7 @@ AddNode·AddSegment·AddHold·AddRoute·AddGroup과 대응 Remove 메서드는 �
 
 모든 그룹은 ILifecycleSubject와 LifecycleHub를 제공한다. 등록할 때 원소의 폐기 완료를 구독하고, 원소 또는 하위 그룹이 외부에서 폐기되면 해당 등록을 자동 제거한다. 여러 그룹에 공유된 원소의 폐기는 모든 등록에 반영된다. 구독 등록이 실패하면 등록을 남기지 않는다.
 
-Remove·Clear·그룹 Dispose는 구독과 등록만 정리한다. 원소·하위 그룹을 Dispose하지 않으며 원소의 Property와 그래프 연결도 그대로 둔다. 그룹 Dispose는 목록을 비운 뒤 폐기 완료를 알리므로 부모 그룹에서도 자동 제거된다. 중복 Dispose는 아무 변화가 없다. 폐기 후 조회는 빈 목록을 반환하고 Add·Remove·Clear는 ObjectDisposedException이다.
+Remove·Clear·그룹 Dispose는 구독과 등록만 정리한다. 원소·하위 그룹을 Dispose하지 않으며 원소의 Properties와 그래프 연결도 그대로 둔다. 그룹 Dispose는 목록을 비운 뒤 폐기 완료를 알리므로 부모 그룹에서도 자동 제거된다. 중복 Dispose는 아무 변화가 없다. 폐기 후 조회는 빈 목록을 반환하고 Add·Remove·Clear는 ObjectDisposedException이다.
 
 추가·제거 또는 원소의 형상 변경을 알리는 그룹 EventHub는 제공하지 않는다. 동시 편집과 열거 중 변경은 지원하지 않는다.
 

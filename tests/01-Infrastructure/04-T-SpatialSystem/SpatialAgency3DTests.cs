@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Numerics;
+using System.Threading.Tasks;
+using BlackThunder.UniEngine.Objects;
+using BlackThunder.UniEngine.SpatialSystem;
+using BlackThunder.UniTest;
+using NUnit.Framework;
+
+namespace BlackThunder.UniEngine.Tests
+{
+    [TestFixture, Category("SpatialSystem")]
+    public class SpatialAgency3DTests
+    {
+        private class NativeCollider
+        {
+            public bool Alive = true;
+            public bool Enabled = true;
+            public bool Trigger;
+                        public int Releases;
+            public Transform3D Pose = new Transform3D(Vector3.Zero, Quaternion.Identity);
+        }
+
+        private class BoxHandle : ColliderComponent3D
+        {
+            private Vector3 _size;
+            private Vector3 _center;
+
+            public BoxHandle(CollisionAgency3D agency, ColliderBindings3D bindings, Vector3 size)
+                : base(agency, bindings) => _size = size;
+
+            public override ColliderHandle3D CreateHandle(CollisionSpace3D space, object subject,
+                ColliderCallbacks3D callbacks, uint layers, uint masks) => new BoxCollider3D(
+                space, this, new(() => _size, value => _size = value), new(() => _center, value => _center = value),
+                    subject, callbacks, layers, masks);
+        }
+
+        private class Fixture : IDisposable
+        {
+            public readonly CollisionAgency3D Agency;
+            public readonly List<IColliderComponent3D> Handles = new();
+            public readonly List<NativeCollider> Sources = new();
+            public readonly List<AgencyRaycastHit3D> Hits = new();
+            public Action<AgencyCollisionNotification3D> Notify;
+            public Action OnAdvance;
+            public bool Alive = true;
+            public int Advances;
+            public int Releases;
+            public int Disconnects;
+
+            public Fixture(SpatialSimulationMode mode = SpatialSimulationMode.Manual)
+            {
+                Agency = new(new CollisionAgencyBindings3D(
+                    () => Alive, (_, _, _, _) => Hits,
+                    (_, _, _) => Handles, (_, _, _) => Handles, (_, _, _, _) => Handles,
+                    callback => { Notify = callback; return () => { Notify = null; Disconnects++; }; },
+                    new CollisionAgencyWorldBindings3D(
+                        _ => { Advances++; OnAdvance?.Invoke(); },
+                        (pose, size) => Create(size, pose), (_, _) => throw new NotSupportedException(),
+                        (_, _, _, _) => throw new NotSupportedException()),
+                    () => Releases++), mode);
+            }
+
+            public IColliderComponent3D Create(Vector3? size = null, Transform3D? pose = null)
+            {
+                var source = new NativeCollider();
+                if (pose.HasValue) source.Pose = pose.Value;
+                Sources.Add(source);
+                var handle = new BoxHandle(Agency, new ColliderBindings3D(
+                    new(() => source.Pose, value => source.Pose = value),
+                    new(() => source.Enabled, value => source.Enabled = value),
+                    new(() => source.Trigger, value => source.Trigger = value),
+                    () => source.Alive, (_, _) => { }, () => source.Releases++), size ?? Vector3.One);
+                Handles.Add(handle);
+                return handle;
+            }
+
+            public void Send(bool entering, long id = 1) => Notify?.Invoke(
+                new AgencyCollisionNotification3D(Handles[0], Handles[1], false,
+                    entering ? CollisionPhase.Enter : CollisionPhase.Exit, id));
+
+            public void Dispose() => Agency.Dispose();
+        }
+
+        [Test]
+        public void PreexistingHandlesBindOnceAndQueriesExposeOnlyDomainColliders()
+        {
+            using var fixture = new Fixture();
+            var first = fixture.Create();
+            var second = fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var collider = SpatialTestEvents3D.Bind(space, first, new object());
+            Assert.That(space.OverlapBox(new Transform3D(Vector3.Zero, Quaternion.Identity), Vector3.One),
+                    Is.EqualTo(new[] { collider }));
+            fixture.Hits.Add(new(first, Vector3.Zero, Vector3.UnitX, 2f));
+            fixture.Hits.Add(new(second, Vector3.Zero, Vector3.UnitX, 1f));
+            Assert.That(space.RaycastAll(Vector3.Zero, Vector3.UnitX)[0].Collider, Is.SameAs(collider));
+            var other = SpatialTestEvents3D.Bind(space, second, new object());
+            Assert.That(space.RaycastAll(Vector3.Zero, Vector3.UnitX)[0].Collider, Is.SameAs(other));
+            Assert.Throws<InvalidOperationException>(() => SpatialTestEvents3D.Bind(space, first, new object()));
+            Assert.Throws<InvalidOperationException>(() => new ColliderHandle3D(space, first, new object()));
+            Assert.That(collider.IsValid, Is.True);
+        }
+
+        [Test]
+        public void DuplicateSpaceCannotReplaceTheExistingSubscription()
+        {
+            using var fixture = new Fixture();
+            fixture.Create();
+            fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            Assert.Throws<InvalidOperationException>(() => new CollisionSpace3D(fixture.Agency));
+            var enters = 0;
+            space.CollisionEnter += _ => enters++;
+            fixture.Send(true);
+            space.Update(0.02f);
+            Assert.That(enters, Is.EqualTo(1));
+            Assert.That(fixture.Disconnects, Is.Zero);
+        }
+
+        [Test]
+        public void ForeignAndDisposedHandlesAreRejectedWithoutTakingOwnership()
+        {
+            using var fixture = new Fixture();
+            using var other = new Fixture();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var foreign = other.Create();
+            Assert.Throws<ArgumentException>(() => SpatialTestEvents3D.Bind(space, foreign, new object()));
+            Assert.That(foreign.IsValid, Is.True);
+            var dead = fixture.Create();
+            dead.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => SpatialTestEvents3D.Bind(space, dead, new object()));
+        }
+
+        [TestCase(SpatialSimulationMode.Manual, 1)]
+        [TestCase(SpatialSimulationMode.External, 0)]
+        public void UpdateDrainsEventsButOnlyManualModeAdvancesTheEngine(SpatialSimulationMode mode, int expected)
+        {
+            using var fixture = new Fixture(mode);
+            fixture.Create();
+            fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var first = SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            var second = SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            var enters = 0;
+            SpatialTestEvents3D.For(first).CollisionEnter += pair => { Assert.That(pair.Other(first),
+                Is.SameAs(second)); enters++; };
+            fixture.Send(true);
+            fixture.Send(true);
+            Assert.That(enters, Is.Zero);
+            space.Update(0.02f);
+            Assert.That(enters, Is.EqualTo(1));
+            Assert.That(fixture.Advances, Is.EqualTo(expected));
+            first.Enabled = false;
+            space.Update(0.02f);
+            Assert.That(fixture.Sources[0].Enabled, Is.False);
+        }
+
+        [Test]
+        public void EngineCallbacksDuringManualAdvanceAreDeliveredAfterItReturns()
+        {
+            using var fixture = new Fixture();
+            fixture.Create();
+            fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            var inside = false;
+            var enters = 0;
+            fixture.OnAdvance = () => { inside = true; fixture.Send(true); inside = false; };
+            space.CollisionEnter += _ => { Assert.That(inside, Is.False); enters++; };
+            space.Update(0.02f);
+            Assert.That(enters, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CreatedShapesUseTheSameHandleMappingAndSettings()
+        {
+            using var fixture = new Fixture();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var collider = space.CreateBoxCollider(new object(), Vector3.One * 3f);
+            Assert.That(collider.Component, Is.SameAs(fixture.Handles[0]));
+            Assert.That(collider.Size, Is.EqualTo(Vector3.One * 3f));
+            collider.Size = Vector3.One * 5f;
+            Assert.That(collider.Size, Is.EqualTo(Vector3.One * 5f));
+            Assert.That(space.OverlapBox(new Transform3D(Vector3.Zero, Quaternion.Identity), Vector3.One)[0],
+                    Is.SameAs(collider));
+        }
+
+        [Test]
+        public void UnboundEventsAreNotReplayedAfterBinding()
+        {
+            using var fixture = new Fixture();
+            fixture.Create();
+            fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            fixture.Send(true);
+            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            var enters = 0;
+            space.CollisionEnter += _ => enters++;
+            space.Update(0.02f);
+            Assert.That(enters, Is.Zero);
+            fixture.Send(true, 2);
+            space.Update(0.02f);
+            Assert.That(enters, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void DisposalAndExternalInvalidationReleaseEachConnectionOnce()
+        {
+            using var fixture = new Fixture();
+            var raw = fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var collider = SpatialTestEvents3D.Bind(space, raw, new object());
+            var events = 0;
+            SpatialTestEvents3D.For(collider).Disposed += () => events++;
+            raw.Dispose();
+            Assert.That(collider.IsDisposed, Is.True);
+            Assert.That(events, Is.EqualTo(1));
+            Assert.That(fixture.Sources[0].Releases, Is.EqualTo(1));
+            fixture.Alive = false;
+            Assert.That(space.IsValid, Is.False);
+            Assert.That(space.IsDisposed, Is.True);
+            Assert.That(fixture.Releases, Is.EqualTo(1));
+            Assert.That(fixture.Disconnects, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void InvalidAgencyNotificationIsHandledAfterTheEngineBoundary()
+        {
+            using var fixture = new Fixture();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            Assert.DoesNotThrow(() => fixture.Notify(default));
+            Assert.Throws<InvalidOperationException>(() => space.Update(0.02f));
+            Assert.That(space.IsValid && fixture.Agency.IsValid, Is.True);
+        }
+
+        [Test]
+        public void NativeEventsReceivedDuringUserCallbacksWaitForTheNextUpdate()
+        {
+            using var fixture = new Fixture(SpatialSimulationMode.External);
+            fixture.Create();
+            fixture.Create();
+            using var space = new CollisionSpace3D(fixture.Agency);
+            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            var exits = 0;
+            space.CollisionEnter += _ => fixture.Send(false);
+            space.CollisionExit += _ => exits++;
+            fixture.Send(true);
+            space.Update(0.02f);
+            Assert.That(exits, Is.Zero);
+            space.Update(0.02f);
+            Assert.That(exits, Is.EqualTo(1));
+        }
+
+        private static readonly string[] _actions = { "Create", "Bind", "Dispose", "Destroy", "Update", "Query" };
+
+        [Test]
+        public async Task FixedAgencyLifetimePath()
+        {
+            var path = new[] { "Create", "Query", "Bind", "Query", "Destroy", "Update", "Query",
+                "Create", "Bind", "Dispose", "Query", "Create", "Bind", "Update" };
+            var project = new InfrastructureContinuousProject(
+                history => history.Length < path.Length ? new[] { path[history.Length] } : Array.Empty<string>(),
+                VerifyHistory);
+            var result = await project.Execute(path.Length);
+            Assert.That(result.AllSucceed(out var cancelled), Is.True);
+            Assert.That(cancelled, Is.False);
+        }
+
+        [TestCase(0), TestCase(1), TestCase(2), Category("RandomContinuous")]
+        public Task RandomAgencyLifetimePath(int seed) => RandomContinuousTest.RunAsync(
+            new InfrastructureContinuousProject(_ => _actions, VerifyHistory), seed);
+
+        private static void VerifyHistory(string[] history)
+        {
+            using var fixture = new Fixture(SpatialSimulationMode.External);
+            using var space = new CollisionSpace3D(fixture.Agency);
+            var colliders = new List<ColliderHandle3D>();
+            foreach (var action in history)
+            {
+                switch (action)
+                {
+                    case "Create": fixture.Create(); break;
+                    case "Bind":
+                        foreach (var raw in fixture.Handles)
+                        {
+                            if (!raw.IsValid || raw.Handle != null) continue;
+                            colliders.Add(SpatialTestEvents3D.Bind(space, raw, new object()));
+                            break;
+                        }
+                        break;
+                    case "Dispose":
+                        foreach (var collider in colliders)
+                        {
+                            if (collider.IsDisposed) continue;
+                            collider.Dispose();
+                            break;
+                        }
+                        break;
+                    case "Destroy":
+                        foreach (var source in fixture.Sources)
+                        {
+                            if (!source.Alive) continue;
+                            source.Alive = false;
+                            break;
+                        }
+                        break;
+                    case "Update": space.Update(0.02f); break;
+                }
+                var expected = new List<ColliderHandle3D>();
+                foreach (var collider in colliders)
+                    if (collider.IsValid) expected.Add(collider);
+                Assert.That(space.OverlapBox(new Transform3D(Vector3.Zero, Quaternion.Identity), Vector3.One),
+                    Is.EquivalentTo(expected));
+                Assert.That(fixture.Advances, Is.Zero);
+                foreach (var source in fixture.Sources) Assert.That(source.Releases, Is.InRange(0, 1));
+            }
+            space.Dispose();
+            Assert.That(fixture.Releases, Is.EqualTo(1));
+            foreach (var source in fixture.Sources) Assert.That(source.Releases, Is.EqualTo(1));
+        }
+    }
+}

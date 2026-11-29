@@ -5,15 +5,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     internal static class UnityColliderFactory3D
     {
-        public static Collider3D Create(UnitySpaceContext3D context, UnityObjectReference reference) =>
-            reference.Value switch
+        public static ColliderHandle3D Create(CollisionSpace3D space, ColliderHandle3DUnity handle, object subject,
+            ColliderCallbacks3D callbacks, uint layers, uint masks) =>
+            handle.Reference.Value switch
             {
-                U.BoxCollider _ => new BoxCollider3DUnity(context, reference),
-                U.SphereCollider _ => new SphereCollider3DUnity(context, reference),
-                U.CapsuleCollider _ => new CapsuleCollider3DUnity(context, reference),
-                U.MeshCollider _ => new MeshCollider3DUnity(context, reference),
-                U.TerrainCollider _ => new TerrainCollider3DUnity(context, reference),
-                _ => new Collider3DUnity(context, reference),
+                U.BoxCollider _ => new BoxCollider3DUnity(space, handle, subject, callbacks, layers, masks),
+                U.SphereCollider _ => new SphereCollider3DUnity(space, handle, subject, callbacks, layers, masks),
+                U.CapsuleCollider _ => new CapsuleCollider3DUnity(space, handle, subject, callbacks, layers, masks),
+                U.MeshCollider _ => new MeshCollider3DUnity(space, handle, subject, callbacks, layers, masks),
+                U.TerrainCollider _ => new TerrainCollider3DUnity(space, handle, subject, callbacks, layers, masks),
+                _ => new Collider3DUnity(space, handle, subject, callbacks, layers, masks),
             };
     }
 }

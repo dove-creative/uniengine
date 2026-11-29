@@ -40,7 +40,7 @@ git submodule update --init guidelines/blackthunder-conventions
 | 객체 알림 | [LifecycleHub](samples/02-Core/03-E.1-LifecycleHub/) · [EventHub](samples/02-Core/03-E.2-EventHub/) | 폐기 알림, 갱신·조건 갱신·수면 |
 | 연결 수명 | [HandleToken](samples/02-Core/02-E.1-HandleToken/) | 1회 정리와 실패한 정리 동작의 보고 |
 | 순회 중 변경 | [AdaptiveCollections](samples/02-Core/02-E.2-AdaptiveCollections/) | 순회 중 컬렉션·콜백 목록 변경 |
-| 외부 페이로드 | [Property](samples/02-Core/02-O.1-Property/) | 도메인 객체에 외부 정보 연결 |
+| 외부 페이로드 | [PropertyBag](samples/02-Core/02-O.1-PropertyBag/) | 도메인 객체에 외부 정보 연결 |
 | 상태 머신 | [Usm](samples/03-Services/StateMachines/Usm/) | FSM·행동 트리·병렬 노드 실행 |
 | 호스트 초기화 | [Bootstrapper](samples/02-Core/04-Bootstrapper/) | 공통 환경·기본 틱·종료 스니펫 |
 | 수학과 값 형식 | [Math](samples/01-Infrastructure/01-MT.1-Math/) · [VectorFunctions](samples/01-Infrastructure/01-MT.2-VectorFunctions/) · [Objects](samples/01-Infrastructure/02-O.1-Objects/) | 근사 비교·회전·곡선·변환 스니펫 |

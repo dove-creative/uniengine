@@ -9,12 +9,12 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
     public readonly struct SpatialQueryFilter
     {
-        public int LayerMask { get; }
+        public uint LayerMask { get; }
         public bool IncludeTriggers { get; }
-        public static SpatialQueryFilter Default => new(-1, true);
+        public static SpatialQueryFilter Default => new(uint.MaxValue, true);
 
 
-        public SpatialQueryFilter(int layerMask, bool includeTriggers = true) =>
+        public SpatialQueryFilter(uint layerMask, bool includeTriggers = true) =>
             (LayerMask, IncludeTriggers) = (layerMask, includeTriggers);
     }
 

@@ -19,7 +19,7 @@ Configuration과 같은 레벨이며 설정 초기화나 Core 객체에 의존�
 
 [UniMath](UniMath.md)는 수치·벡터의 근사 비교, 스냅, 방향·회전 판정과 벡터의 유한성 검사·거리·보간·방향 각도 계산을 담당한다. 다음 레벨의 Transform2D·Transform3D는 위치와 회전의 근사 일치를, GeoSystem은 평면 구간과 Shaper의 공통 수학 계산을 UniMath로 수행한다. [사용 예시](Usage.md)에서 호출 흐름을 확인한다.
 
-단위·허용 오차·예외 처리의 공통 원칙은 [수학](../../../01.%20Concepts/05.%20수학.md)을 따른다.
+단위·허용 오차·예외 처리의 공통 원칙은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다.
 
 값과 컬렉션의 표시 문자열은 [DataFormattingExtensions](../03-M.1-Utilities/DataFormattingExtensions.md), JSON 직렬화·역직렬화는 [Json](../03-M.1-Utilities/Json/README.md)이 담당한다.
 

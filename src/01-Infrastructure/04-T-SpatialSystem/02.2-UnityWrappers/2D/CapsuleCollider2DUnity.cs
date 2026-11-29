@@ -13,18 +13,20 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             (U.CapsuleCollider2D)reference.Value;
 
 
-        internal CapsuleCollider2DUnity(UnitySpaceContext2D context, UnityObjectReference reference)
-            : base(context.Space, context.ColliderBindings(reference),
+        internal CapsuleCollider2DUnity(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks2D callbacks, uint layers, uint masks)
+            : base(space, handle,
                 UnityBindingUtility.Property<N.Vector2>(
-                    () => UnityBindingUtility.Common(Native(reference).size),
-                    value => Native(reference).size = UnityBindingUtility.Native(value)),
+                    () => UnityBindingUtility.Common(Native(handle.Reference).size),
+                    value => Native(handle.Reference).size = UnityBindingUtility.Native(value)),
                 UnityBindingUtility.Property<N.Vector2>(
-                    () => UnityBindingUtility.Common(Native(reference).offset),
-                    value => Native(reference).offset = UnityBindingUtility.Native(value)),
+                    () => UnityBindingUtility.Common(Native(handle.Reference).offset),
+                    value => Native(handle.Reference).offset = UnityBindingUtility.Native(value)),
                 UnityBindingUtility.Property<CapsuleDirection2D>(
-                    () => UnityBindingUtility.Common(Native(reference).direction),
-                    value => Native(reference).direction = UnityBindingUtility.Native(value))) =>
-                    _reference = reference;
+                    () => UnityBindingUtility.Common(Native(handle.Reference).direction),
+                    value => Native(handle.Reference).direction = UnityBindingUtility.Native(value)), subject,
+                        callbacks, layers, masks) =>
+                    _reference = handle.Reference;
     }
 }
 #endif

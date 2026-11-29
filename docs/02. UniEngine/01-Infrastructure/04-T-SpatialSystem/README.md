@@ -2,7 +2,7 @@
 
 Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity 연결이다. Physical System의 PhysicalSpace는 후속 구현으로 남긴다.
 
-시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다. Unity 실행 검증은 남아 있다.
+시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다. 최신 검증 범위와 결과는 테스트 결과 문서에 기록한다.
 
 ## 목차
 
@@ -20,28 +20,31 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | 목적 | 이미 검증된 외부 엔진을 UniEngine에 맞는 일관된 방법으로 사용하여, 소비자가 사용 중인 엔진을 몰라도 되게 한다. |
 | 구현 | 공통 핸들에 C# 대리자를 주입하고 엔진별 래퍼가 객체 생성·값 변환·알림 연결을 맡는다. |
 
-실제 공간 탐색과 충돌 판정은 외부 엔진이 수행한다. Spatial System은 독립적인 충돌 계산기나 전체 객체 쌍 검사를 구현하지 않는다. Unity 공간 인스턴스 하나는 전용 Scene과 로컬 물리 월드 하나를 소유한다.
+실제 공간 탐색과 충돌 판정은 외부 엔진이 수행한다. Spatial System은 독립적인 충돌 계산기나 별도의 형상 간 충돌 판정을 구현하지 않는다. Unity Agency는 PhysicsScene 단위이며 새 독립 월드 생성과 기존 물리 월드·Collider의 최초 주입을 지원한다.
 
 ## 구성과 책임
 
 | 구성 | 현재 책임 |
 | --- | --- |
-| CollisionSpace2D·CollisionSpace3D | 월드 소유, 형상 생성, Update, 레이어 충돌 정책, 질의·알림 |
-| ICollisionComponent·Collider 계열 | 공간 소속, 월드 자세, 로컬 형상, 활성·Trigger·레이어, 수명과 알림 |
-| Unity 연결 | native 객체와 핸들 대응, 전용 Scene, 자동 중계와 내부 고정 강체 |
+| CollisionSpace2D·CollisionSpace3D | 공통 Handle 관리, 형상 생성, Update, 관계 갱신, 질의·알림 |
+| CollisionAgency2D·CollisionAgency3D | 외부 물리 월드와 엔진 컴포넌트 관리, 진행 방식·원본 소유권 |
+| ColliderHandle2D·ColliderHandle3D | 고정 Subject, 설정·관계 스냅샷·생성 시 콜백·해제 |
+| IColliderComponent2D/3D | 원본 Collider 접근과 연결 수명 |
+| IColliderHandle2D/3D·CollisionView | Subject·Layers·Masks·Others·유효성의 읽기 계약 |
+| Unity 연결 | native 객체와 핸들 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
 | Rapier 연결 | 미구현 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity이다. 공통 계약에는 Unity 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
 
-공통 값에는 System.Numerics와 기존 Transform2D·Transform3D를 사용한다. 자세는 월드 좌표, 형상 매개변수는 로컬 기준이다. 공개 각도는 도, 시간은 초이다. 자세의 기준은 [Objects](../02-O.1-Objects/README.md), 단위와 실패 처리 기준은 [수학](../../../01.%20Concepts/05.%20수학.md)을 따른다. Core·Services에는 의존하지 않는다.
+공통 값에는 System.Numerics와 기존 Transform2D·Transform3D를 사용한다. 자세는 월드 좌표, 형상 매개변수는 로컬 기준이다. 공개 각도는 도, 시간은 초이다. 자세의 기준은 [Objects](../02-O.1-Objects/README.md), 단위와 실패 처리 기준은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다. Core·Services에는 의존하지 않는다.
 
 ## 대표 흐름
 
 1. 애플리케이션 조립부가 CollisionSpace3DUnity 같은 엔진별 공간을 생성한다.
 2. 소비자에게 공통 CollisionSpace3D를 전달한다.
-3. 소비자가 CreateBoxCollider 등의 공통 API로 형상을 만들고 자세·Trigger·레이어를 설정한다.
-4. 호출자가 Update(deltaTime)으로 해당 월드를 한 번 진행한다. native 계산 후 접촉·Trigger 알림을 전달한다.
+3. 소비자가 CreateBoxCollider 등의 공통 API로 형상을 만들고 Subject·불변 콜백 묶음·Layers/Masks를 전달하고 자세·Trigger를 설정한다.
+4. 호출자가 Update(deltaTime)으로 설정·알림을 갱신하며 Manual에서만 물리 시간을 진행한다. native 계산 후 접촉·Trigger 알림을 전달한다.
 5. 질의로 같은 월드의 Collider 핸들과 공통 값을 얻는다. 질의가 시간을 진행하지는 않는다.
 6. 개별 Collider 또는 월드를 Dispose한다. 월드 해제는 소속 핸들 정리 후 Disposed를 통지한다.
 
@@ -66,7 +69,7 @@ Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코
    └─ UnityBindingUtility.cs
 ~~~
 
-기존 게임 씬의 객체를 자동 복제·이동·탐색하지 않는다. 공통 레이어 정책과 명시적인 Update는 월드마다 독립적이다. Unity의 엔진 고유 전역 설정은 [Engine Binding](04.%20Engine%20Binding.md)의 제한을 따른다.
+기존 게임 씬의 객체를 자동 복제·이동·탐색하지 않는다. 공통 비트 필터 정책과 명시적인 Update는 월드마다 독립적이다. Unity의 엔진 고유 전역 설정은 [Engine Binding](04.%20Engine%20Binding.md)의 제한을 따른다.
 
 PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연결 API는 현재 소스에 두지 않는다. [Physical System](03.2.%20Physical%20System.md)에 후속 범위만 기록한다.
 

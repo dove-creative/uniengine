@@ -14,13 +14,13 @@ namespace BlackThunder.GeoSystem.Navigation
         IEnumerable<IReadOnlyNavSegment> IReadOnlyNavNode.Segments => Segments;
 
         // Property
-        public Property Property => _property ??= new();
+        public PropertyBag Properties => _properties ??= new();
         public bool IsDisposed => _disposeRequested || EventHubInstance.IsDisposed;
         public IEventHub<int> EventHub => EventHubInstance;
         protected EventHub<int> EventHubInstance { get; }
 
         // Internal
-        private Property _property;
+        private PropertyBag _properties;
         private readonly List<INavSegment> _segments = new();
         private bool _disposeRequested;
 

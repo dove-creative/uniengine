@@ -54,14 +54,14 @@ Dispose는 자신의 연결을 해제하고 EventHub 수명을 끝낸다. 상대
 
 외부 구현에서 상호 연결 기능을 확장하려면 NavNode·NavSegment를 상속하고 제공된 연결 훅을 사용한다. INavNode만 별도로 구현한 객체는 어셈블리 내부 연결 계약을 구현할 수 없어 기본 NavSegment의 연결 대상이 될 수 없다. Planar 객체는 대응하는 Planar 노드·구간만 연결한다.
 
-읽기 전용 그래프를 직접 구현하면 기본 연결 구현에 의존하지 않고 탐색할 수 있다. 기존 직접 구현자는 IReadOnlyNavNode·IReadOnlyNavSegment의 IPropertySubject.Property와 구간의 TraversalOptions 조회를 추가해야 한다. INavSegment 구현자는 옵션 설정도 제공하며, 기본 구현과 같은 유효 비트·폐기 검사·변경 알림 계약을 지킨다.
+읽기 전용 그래프를 직접 구현하면 기본 연결 구현에 의존하지 않고 탐색할 수 있다. 기존 직접 구현자는 IReadOnlyNavNode·IReadOnlyNavSegment의 IPropertySubject.Properties와 구간의 TraversalOptions 조회를 추가해야 한다. INavSegment 구현자는 옵션 설정도 제공하며, 기본 구현과 같은 유효 비트·폐기 검사·변경 알림 계약을 지킨다.
 
 ## 외부 속성
 
-IReadOnlyNavNode와 IReadOnlyNavSegment는 Core의 IPropertySubject를 상속한다. Geometry의 읽기 전용·가변 계약에서도 같은 Property 인스턴스에 접근한다. 읽기 전용 연결 계약이 Property의 편집까지 금지하지는 않는다.
+IReadOnlyNavNode와 IReadOnlyNavSegment는 Core의 IPropertySubject를 상속한다. Geometry의 읽기 전용·가변 계약에서도 같은 PropertyBag 인스턴스에 접근한다. 읽기 전용 연결 계약이 Properties의 편집까지 금지하지는 않는다.
 
-NavNode·NavSegment·Route는 최초 접근에 저장소를 만들고 객체별로 유지한다. Pin·Hold·Clip은 기반 클래스의 저장소를 사용하며 원본의 저장소와 공유하지 않는다. Property 변경은 GeoSystem 알림을 자동 발행하지 않는다.
+NavNode·NavSegment·Route는 최초 접근에 저장소를 만들고 객체별로 유지한다. Pin·Hold·Clip은 기반 클래스의 저장소를 사용하며 원본의 저장소와 공유하지 않는다. Properties 변경은 GeoSystem 알림을 자동 발행하지 않는다.
 
-Property와 저장된 값의 정리는 사용자 책임이다. 객체 Dispose는 저장소를 비우거나 페이로드를 Dispose하지 않는다. 객체 폐기 후에도 Property에 접근하여 값을 꺼내고 정리할 수 있으며, 폐기 후 첫 접근도 가능하다. 탐색기는 Property를 임시 상태 저장소로 사용하지 않는다.
+Properties와 저장된 값의 정리는 사용자 책임이다. 객체 Dispose는 저장소를 비우거나 페이로드를 Dispose하지 않는다. 객체 폐기 후에도 Properties에 접근하여 값을 꺼내고 정리할 수 있으며, 폐기 후 첫 접근도 가능하다. 탐색기는 Properties를 임시 상태 저장소로 사용하지 않는다.
 
 [상위 구성](README.md)

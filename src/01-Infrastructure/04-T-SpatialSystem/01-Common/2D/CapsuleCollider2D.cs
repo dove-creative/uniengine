@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public class CapsuleCollider2D : Collider2D
+    public class CapsuleCollider2D : ColliderHandle2D
     {
         // Front
         public Vector2 Size
@@ -45,19 +45,21 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public CapsuleCollider2D(
             CollisionSpace2D space,
-            ColliderBindings2D bindings,
+            IColliderComponent2D component,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset,
-            SpatialProperty<CapsuleDirection2D> direction)
-            : base(space, Validate(bindings, size, offset, direction))
+            SpatialProperty<CapsuleDirection2D> direction,
+            object subject, ColliderCallbacks2D callbacks = null,
+            uint layers = 1U, uint masks = uint.MaxValue)
+            : base(space, ValidateComponent(component, size, offset, direction), subject, callbacks, layers, masks)
         {
             _size = size;
             _offset = offset;
             _direction = direction;
         }
 
-        private static ColliderBindings2D Validate(
-            ColliderBindings2D bindings,
+        private static IColliderComponent2D ValidateComponent(
+            IColliderComponent2D component,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset,
             SpatialProperty<CapsuleDirection2D> direction)
@@ -65,7 +67,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialValidation.Required(size, nameof(size));
             SpatialValidation.Required(offset, nameof(offset));
             SpatialValidation.Required(direction, nameof(direction));
-            return SpatialValidation.Required(bindings, nameof(bindings));
+            return SpatialValidation.Required(component, nameof(component));
         }
 
         protected override void OnDispose()

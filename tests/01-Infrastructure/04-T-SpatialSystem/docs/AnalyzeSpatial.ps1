@@ -117,6 +117,7 @@ foreach ($mode in @('Common') + $UnityVersions) {
     $allTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
     $commonTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
     $adapterTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
+    $testTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
     $files = $sources
     if ($withTests) { $files += $tests }
     foreach ($file in $files) {
@@ -124,10 +125,15 @@ foreach ($mode in @('Common') + $UnityVersions) {
             [System.IO.File]::ReadAllText($file.FullName), $parseOptions, $file.FullName,
             [System.Text.Encoding]::UTF8, [System.Threading.CancellationToken]::None)
         $allTrees.Add($tree)
-        $adapter = $file.FullName -match '02\.2-UnityWrappers' -or $file.FullName -in $tests.FullName
-        if ($adapter) { $adapterTrees.Add($tree) } else { $commonTrees.Add($tree) }
+        if ($file.FullName -in $tests.FullName) { $testTrees.Add($tree) }
+        elseif ($file.FullName -match '02\.2-UnityWrappers') { $adapterTrees.Add($tree) }
+        else { $commonTrees.Add($tree) }
     }
 
+    if ($withTests) {
+        $friend = '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("SpatialTests")]'
+        $commonTrees.Add([Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText($friend, $parseOptions))
+    }
     $common = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create(
         'SpatialCommon', $commonTrees, $references, $options)
     $boundaryReferences = [System.Collections.Generic.List[Microsoft.CodeAnalysis.MetadataReference]]::new($references)
@@ -137,6 +143,12 @@ foreach ($mode in @('Common') + $UnityVersions) {
     $whole = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create(
         'SpatialStaticAnalysis', $allTrees, $references, $options)
 
+    if ($withTests) {
+        $boundaryReferences.Add($boundary.ToMetadataReference())
+        $testCompilation = [Microsoft.CodeAnalysis.CSharp.CSharpCompilation]::Create(
+            'SpatialTests', $testTrees, $boundaryReferences, $options)
+        Get-Diagnostics "$mode tests boundary" $testCompilation
+    }
     Get-Diagnostics "$mode assembly boundary" $boundary
     Get-Diagnostics $mode $whole
 }

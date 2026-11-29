@@ -108,7 +108,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public static U.ContactFilter2D Filter(SpatialQueryFilter filter)
         {
             var result = new U.ContactFilter2D();
-            result.SetLayerMask(filter.LayerMask);
+            result.SetLayerMask(-1);
             result.useTriggers = filter.IncludeTriggers;
             return result;
         }

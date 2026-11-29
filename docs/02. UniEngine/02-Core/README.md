@@ -35,14 +35,14 @@ Level 4의 Bootstrapper는 Configuration·예외 정책·Log·Main을 준비하�
 
 ### 1-3. 구현 범위
 
-공통 도구·계약·ValueEnumerator, Property, Handle·Token, AdaptiveCollections, EventStream과 LifecycleHub·EventHub, Bootstrapper에는 구현이 있다. EventStream.Main은 기본 틱 스트림을 제공하며 시간 계산과 실행 루프는 호스트가 담당한다. Bootstrapper는 초기화가 완료되기 전의 실행 순서와 실패 정리를 조율한다. 수학 계산과 Transform의 근사 비교·직렬화는 Infrastructure에서 제공한다.
+공통 도구·계약·ValueEnumerator, PropertyBag, Handle·Token, AdaptiveCollections, EventStream과 LifecycleHub·EventHub, Bootstrapper에는 구현이 있다. EventStream.Main은 기본 틱 스트림을 제공하며 시간 계산과 실행 루프는 호스트가 담당한다. Bootstrapper는 초기화가 완료되기 전의 실행 순서와 실패 정리를 조율한다. 수학 계산과 Transform의 근사 비교·직렬화는 Infrastructure에서 제공한다.
 
 ### 1-4. 상세 문서
 
 | 층       | Objects                                                                                                                 | Event System                                                                                                                                           | Bootstrapper                              |
 | ------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- |
 | Level 1 | [Utilities](01-O.1-Utilities/README.md), [Interfaces](01-O.2-Interfaces/README.md), [Objects](01-O.3-Objects/README.md) | —                                                                                                                                                      | —                                         |
-| Level 2 | [Property](02-O.1-Property/README.md)                                                                                   | [Handle·Token](02-E.1-HandleToken/README.md), [AdaptiveCollections](02-E.2-AdaptiveCollections/README.md), [EventStream](02-E.3-EventStream/README.md) | —                                         |
+| Level 2 | [PropertyBag](02-O.1-PropertyBag/README.md)                                                                                   | [Handle·Token](02-E.1-HandleToken/README.md), [AdaptiveCollections](02-E.2-AdaptiveCollections/README.md), [EventStream](02-E.3-EventStream/README.md) | —                                         |
 | Level 3 | —                                                                                                                       | [LifecycleHub](03-E.1-LifecycleHub/README.md), [EventHub](03-E.2-EventHub/README.md)                                                                   | —                                         |
 | Level 4 | —                                                                                                                       | —                                                                                                                                                      | [Bootstrapper](04-Bootstrapper/README.md) |
 
@@ -60,7 +60,7 @@ Event System은 객체 사이의 연결을 유지하고 변경·실패·폐기 �
 | [LifecycleHub](03-E.1-LifecycleHub/README.md) | 객체별 연결과 폐기 완료 알림을 관리한다. |
 | [EventHub](03-E.2-EventHub/README.md) | 생애주기 계약을 확장하여 객체별 연결, Sleep·Awake, 갱신과 폐기 전후 알림을 관리한다. |
 
-Property는 외부 페이로드를 저장하는 별개 책임이다. 이벤트 객체에 종속되지 않으며 필요한 도메인 객체가 저장소를 제공한다.
+PropertyBag은 외부 페이로드를 저장하는 별개 책임이다. 이벤트 객체에 종속되지 않으며 필요한 도메인 객체가 저장소를 제공한다.
 
 ### 2-2. 대표 협력 흐름
 

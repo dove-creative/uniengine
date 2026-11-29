@@ -14,7 +14,7 @@ using U = UnityEngine;
 namespace BlackThunder.UniEngine.Tests
 {
     [TestFixture, Category("SpatialSystemUnity")]
-    public class SpatialUnity3DTests
+    public partial class SpatialUnity3DTests
     {
         private CollisionSpace3DUnity _space;
         private readonly List<SpatialSpace> _worlds = new();
@@ -32,7 +32,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             var world = new CollisionSpace3DUnity();
             _worlds.Add(world);
-            var probe = (BoxCollider3DUnity)world.CreateBoxCollider(N.Vector3.One, Pose(10000f));
+            var probe = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => world.CreateBoxCollider(new object(), N.Vector3.One, Pose(10000f), callbacks: callbacks));
             _scenes.Add(probe.Source.gameObject.scene);
             probe.Dispose();
             return world;
@@ -53,7 +54,8 @@ namespace BlackThunder.UniEngine.Tests
 
         private static Scene SceneOf(CollisionSpace3DUnity world)
         {
-            var probe = (BoxCollider3DUnity)world.CreateBoxCollider(N.Vector3.One, Pose(10000f));
+            var probe = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => world.CreateBoxCollider(new object(), N.Vector3.One, Pose(10000f), callbacks: callbacks));
             var scene = probe.Source.gameObject.scene;
             probe.Dispose();
             return scene;
@@ -62,20 +64,29 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void FactoriesSelectEverySupportedWrapperAndPreserveIdentity()
         {
-            var box = _space.CreateBoxCollider(N.Vector3.One * 2f);
-            var ball = _space.CreateSphereCollider(2f, Pose(10f));
-            var capsule = _space.CreateCapsuleCollider(0.5f, 2f, pose: Pose(20f));
+            var box = SpatialTestEvents3D.Create(callbacks => _space.CreateBoxCollider(new object(),
+                N.Vector3.One * 2f, callbacks: callbacks));
+            var ball = SpatialTestEvents3D.Create(callbacks => _space.CreateSphereCollider(new object(), 2f,
+                Pose(10f), callbacks: callbacks));
+            var capsule = SpatialTestEvents3D.Create(callbacks => _space.CreateCapsuleCollider(new object(), 0.5f,
+                2f, pose: Pose(20f), callbacks: callbacks));
             Assert.That(box, Is.TypeOf<BoxCollider3DUnity>());
             Assert.That(ball, Is.TypeOf<SphereCollider3DUnity>());
             Assert.That(capsule, Is.TypeOf<CapsuleCollider3DUnity>());
-            Assert.That(_space.CreateUnityCollider<U.MeshCollider>(Pose(30f)), Is.TypeOf<MeshCollider3DUnity>());
-            Assert.That(_space.CreateUnityCollider<U.TerrainCollider>(Pose(40f)), Is.TypeOf<TerrainCollider3DUnity>());
-            Assert.That(_space.CreateUnityCollider<U.WheelCollider>(Pose(50f)), Is.TypeOf<Collider3DUnity>());
+            Assert.That(SpatialTestEvents3D.Create(callbacks
+                => _space.CreateUnityCollider<U.MeshCollider>(new object(), Pose(30f), callbacks: callbacks)),
+                Is.TypeOf<MeshCollider3DUnity>());
+            Assert.That(SpatialTestEvents3D.Create(callbacks
+                => _space.CreateUnityCollider<U.TerrainCollider>(new object(), Pose(40f), callbacks: callbacks)),
+                Is.TypeOf<TerrainCollider3DUnity>());
+            Assert.That(SpatialTestEvents3D.Create(callbacks
+                => _space.CreateUnityCollider<U.WheelCollider>(new object(), Pose(50f), callbacks: callbacks)),
+                Is.TypeOf<Collider3DUnity>());
             var source = ((BoxCollider3DUnity)box).Source;
-            box.Layer = 8;
+            box.Layers = 1U << 8;
             box.Enabled = false;
             _space.Update(0.02f);
-            Assert.That(source.gameObject.layer, Is.EqualTo(8));
+            Assert.That(source.gameObject.layer, Is.Zero);
             Assert.That(source.enabled, Is.False);
             Assert.That(source.size, Is.EqualTo(U.Vector3.one * 2f));
             Assert.That(source.gameObject.scene, Is.EqualTo(SceneOf(_space)));
@@ -87,13 +98,15 @@ namespace BlackThunder.UniEngine.Tests
         {
             for (var index = 0; index < 40; index++)
             {
-                var collider = _space.CreateBoxCollider(N.Vector3.One, Pose(index * 2f));
-                collider.Layer = 8;
+                var collider = SpatialTestEvents3D.Create(callbacks => _space.CreateBoxCollider(new object(),
+                    N.Vector3.One, Pose(index * 2f), callbacks: callbacks));
+                collider.Layers = 1U << 8;
                 collider.IsTrigger = index % 2 == 0;
             }
             var other = CollisionWorld();
-            var foreign = (BoxCollider3DUnity)other.CreateBoxCollider(N.Vector3.One);
-            foreign.Layer = 8;
+            var foreign = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => other.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
+            foreign.Layers = 1U << 8;
             _space.Update(0.02f);
             other.Update(0.02f);
             Assert.That(SceneOf(_space), Is.Not.EqualTo(SceneOf(other)));
@@ -120,8 +133,10 @@ namespace BlackThunder.UniEngine.Tests
 
             foreach (var world in new[] { _space, other })
             {
-                world.CreateBoxCollider(N.Vector3.One).IsTrigger = true;
-                world.CreateBoxCollider(N.Vector3.One, Pose(0.5f));
+                SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector3.One,
+                    callbacks: callbacks)).IsTrigger = true;
+                SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector3.One,
+                    Pose(0.5f), callbacks: callbacks));
             }
 
             yield return new U.WaitForFixedUpdate();
@@ -142,27 +157,27 @@ namespace BlackThunder.UniEngine.Tests
             var globalIgnored = U.Physics.GetIgnoreLayerCollision(8, 9);
             var enabled = CollisionWorld();
             var disabled = CollisionWorld();
-            enabled.SetLayerCollision(8, 9, true);
-            disabled.SetLayerCollision(8, 9, false);
+            ColliderHandle3D blocked = null;
             var enabledEnters = 0;
             var disabledEnters = 0;
             enabled.TriggerEnter += _ => enabledEnters++;
             disabled.TriggerEnter += _ => disabledEnters++;
             foreach (var world in new[] { enabled, disabled })
             {
-                var sensor = world.CreateBoxCollider(N.Vector3.One);
+                var sensor = SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(),
+                    N.Vector3.One, callbacks: callbacks));
                 sensor.IsTrigger = true;
-                sensor.Layer = 8;
-                world.CreateBoxCollider(N.Vector3.One, Pose(0.5f)).Layer = 9;
+                sensor.Layers = 1U << 8;
+                if (ReferenceEquals(world, disabled)) { sensor.Masks = 0U; blocked = sensor; }
+                SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector3.One,
+                    Pose(0.5f), callbacks: callbacks)).Layers = 1U << 9;
                 world.Update(0.02f);
             }
             Assert.That(enabledEnters, Is.EqualTo(1));
             Assert.That(disabledEnters, Is.Zero);
-            Assert.That(disabled.GetLayerCollision(9, 8), Is.False);
-            Assert.That(enabled.GetLayerCollision(9, 8), Is.True);
             Assert.That(U.Physics.gravity, Is.EqualTo(globalGravity));
             Assert.That(U.Physics.GetIgnoreLayerCollision(8, 9), Is.EqualTo(globalIgnored));
-            disabled.SetLayerCollision(9, 8, true);
+            blocked.Masks = uint.MaxValue;
             disabled.Update(0.02f);
             Assert.That(disabledEnters, Is.EqualTo(1));
         }
@@ -173,11 +188,15 @@ namespace BlackThunder.UniEngine.Tests
         public void CollisionOnlyWorldAutomaticallyReportsNativeTransitions(bool trigger, int shape)
         {
             var world = CollisionWorld();
-            Collider3D first = shape == 0 ? world.CreateBoxCollider(N.Vector3.One)
-                : shape == 1 ? world.CreateSphereCollider(0.5f)
-                : world.CreateCapsuleCollider(0.5f, 2f);
+            ColliderHandle3D first = shape == 0 ? SpatialTestEvents3D.Create(callbacks
+                => world.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks))
+                : shape == 1 ? SpatialTestEvents3D.Create(callbacks => world.CreateSphereCollider(new object(),
+                    0.5f, callbacks: callbacks))
+                : SpatialTestEvents3D.Create(callbacks => world.CreateCapsuleCollider(new object(), 0.5f, 2f,
+                    callbacks: callbacks));
             first.IsTrigger = trigger;
-            var second = world.CreateBoxCollider(N.Vector3.One, Pose(0.5f));
+            var second = SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(),
+                N.Vector3.One, Pose(0.5f), callbacks: callbacks));
             var enters = 0;
             var exits = 0;
             var firstEvents = 0;
@@ -187,22 +206,23 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(pair.Other(first), Is.SameAs(second));
                 Assert.Throws<InvalidOperationException>(() => world.Update(0.02f));
                 // Mutation is safe because delivery occurs after the native step.
-                world.CreateBoxCollider(N.Vector3.One, Pose(100f)).Dispose();
+                SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector3.One,
+                    Pose(100f), callbacks: callbacks)).Dispose();
                 enters++;
             }
             if (trigger)
             {
                 world.TriggerEnter += Enter;
                 world.TriggerExit += _ => exits++;
-                first.TriggerEnter += _ => firstEvents++;
-                second.TriggerEnter += _ => secondEvents++;
+                SpatialTestEvents3D.For(first).TriggerEnter += _ => firstEvents++;
+                SpatialTestEvents3D.For(second).TriggerEnter += _ => secondEvents++;
             }
             else
             {
                 world.CollisionEnter += Enter;
                 world.CollisionExit += _ => exits++;
-                first.CollisionEnter += _ => firstEvents++;
-                second.CollisionEnter += _ => secondEvents++;
+                SpatialTestEvents3D.For(first).CollisionEnter += _ => firstEvents++;
+                SpatialTestEvents3D.For(second).CollisionEnter += _ => secondEvents++;
             }
             world.Update(0.02f);
             world.Update(0.02f);
@@ -221,9 +241,11 @@ namespace BlackThunder.UniEngine.Tests
         public void ReenabledSensorCanReportANewNativeEntry()
         {
             var world = CollisionWorld();
-            var sensor = world.CreateBoxCollider(N.Vector3.One);
+            var sensor = SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(),
+                N.Vector3.One, callbacks: callbacks));
             sensor.IsTrigger = true;
-            world.CreateBoxCollider(N.Vector3.One, Pose(0.5f));
+            SpatialTestEvents3D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector3.One, Pose(0.5f),
+                callbacks: callbacks));
             var enters = 0;
             world.TriggerEnter += _ => enters++;
             world.Update(0.02f);
@@ -237,9 +259,11 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void DeferredDisableAndExternalInactiveStateEndRelationshipsOnce()
         {
-            var sensor = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var sensor = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             sensor.IsTrigger = true;
-            _space.CreateBoxCollider(N.Vector3.One, Pose(0.5f));
+            SpatialTestEvents3D.Create(callbacks => _space.CreateBoxCollider(new object(), N.Vector3.One,
+                Pose(0.5f), callbacks: callbacks));
             var enters = 0;
             var exits = 0;
             _space.TriggerEnter += _ => enters++;
@@ -264,27 +288,29 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void QueryResultsReuseExistingHandlesAndRejectUnregisteredObjects()
+        public void QueryResultsReuseExistingHandlesAndIgnoreUnregisteredObjects()
         {
-            var collider = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var collider = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             _space.Update(0.02f);
             Assert.That(_space.OverlapSphere(N.Vector3.Zero, 2f)[0], Is.SameAs(collider));
             Assert.That(_space.OverlapSphere(N.Vector3.Zero, 2f)[0], Is.SameAs(collider));
-            var injected = new U.GameObject("misuse probe");
+            var injected = new U.GameObject("unconnected probe");
             SceneManager.MoveGameObjectToScene(injected, collider.Source.gameObject.scene);
             injected.AddComponent<U.BoxCollider>();
             _space.Update(0.02f);
-            Assert.Throws<InvalidOperationException>(() => _space.OverlapSphere(N.Vector3.Zero, 2f));
+            Assert.That(_space.OverlapSphere(N.Vector3.Zero, 2f), Is.EqualTo(new[] { collider }));
         }
 
         [Test]
         public void MovingOwnedObjectInvalidatesTheOriginalHandle()
         {
             var other = CollisionWorld();
-            var collider = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var collider = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             var source = collider.Source;
             var disposed = 0;
-            collider.Disposed += () => disposed++;
+            SpatialTestEvents3D.For(collider).Disposed += () => disposed++;
             SceneManager.MoveGameObjectToScene(source.gameObject, SceneOf(other));
             Assert.That(collider.IsValid, Is.False);
             Assert.That(disposed, Is.EqualTo(1));
@@ -294,7 +320,8 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void AmbiguousTriggerLayoutsAreRejectedAndExcluded()
         {
-            var sensor = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var sensor = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             var source = sensor.Source;
             source.gameObject.AddComponent<U.BoxCollider>();
             sensor.IsTrigger = true;
@@ -306,10 +333,11 @@ namespace BlackThunder.UniEngine.Tests
         [UnityTest]
         public IEnumerator DisposeIsImmediateAndNativeDestructionIsDeferred()
         {
-            var first = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var first = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             var firstSource = first.Source;
             var disposed = 0;
-            first.Disposed += () => disposed++;
+            SpatialTestEvents3D.For(first).Disposed += () => disposed++;
             first.Dispose();
             Assert.That(first.IsDisposed, Is.True);
             Assert.That(firstSource != null, Is.True);
@@ -317,10 +345,11 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(disposed, Is.EqualTo(1));
             yield return null;
             Assert.That(firstSource == null, Is.True);
-            var second = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var second = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             U.Object.Destroy(second.Source);
             yield return null;
-            Assert.That(second.IsDisposed, Is.False, "There is no per-frame validity observer.");
+            Assert.That(second.IsDisposed, Is.False, "Collider-only destruction is observed on access or Update.");
             _space.Update(0.02f);
             Assert.That(second.IsDisposed, Is.True);
             Assert.Throws<ObjectDisposedException>(() => _ = second.Pose);
@@ -329,11 +358,12 @@ namespace BlackThunder.UniEngine.Tests
         [UnityTest]
         public IEnumerator WorldDisposesChildrenBeforeItsEventAndUnloadsOwnedScene()
         {
-            var collider = _space.CreateBoxCollider(N.Vector3.One);
+            var collider = SpatialTestEvents3D.Create(callbacks => _space.CreateBoxCollider(new object(),
+                N.Vector3.One, callbacks: callbacks));
             var scene = SceneOf(_space);
             var childEvents = 0;
             var worldEvents = 0;
-            collider.Disposed += () => childEvents++;
+            SpatialTestEvents3D.For(collider).Disposed += () => childEvents++;
             _space.Disposed += () =>
             {
                 Assert.That(childEvents, Is.EqualTo(1));
@@ -352,9 +382,10 @@ namespace BlackThunder.UniEngine.Tests
         [UnityTest]
         public IEnumerator OwnedRelayIsRemovedWithItsCollider()
         {
-            var collider = (BoxCollider3DUnity)_space.CreateBoxCollider(N.Vector3.One);
+            var collider = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
+                => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             var host = collider.Source.gameObject;
-            Assert.That(host.GetComponents<UnityCollisionRelay3D>().Length, Is.EqualTo(1));
+            Assert.That(host.GetComponents<ColliderHandle3DUnity>().Length, Is.EqualTo(1));
             collider.Dispose();
             yield return null;
             Assert.That(host == null, Is.True);
@@ -363,7 +394,8 @@ namespace BlackThunder.UniEngine.Tests
         [UnityTest]
         public IEnumerator ExternalSceneUnloadInvalidatesTheWorld()
         {
-            var collider = _space.CreateBoxCollider(N.Vector3.One);
+            var collider = SpatialTestEvents3D.Create(callbacks => _space.CreateBoxCollider(new object(),
+                N.Vector3.One, callbacks: callbacks));
             var disposed = 0;
             _space.Disposed += () => disposed++;
             var unload = SceneManager.UnloadSceneAsync(SceneOf(_space));

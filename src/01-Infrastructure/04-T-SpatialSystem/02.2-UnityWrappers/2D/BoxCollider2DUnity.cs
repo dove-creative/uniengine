@@ -12,15 +12,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.BoxCollider2D Native(UnityObjectReference reference) => (U.BoxCollider2D)reference.Value;
 
 
-        internal BoxCollider2DUnity(UnitySpaceContext2D context, UnityObjectReference reference)
-            : base(context.Space, context.ColliderBindings(reference),
+        internal BoxCollider2DUnity(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks2D callbacks, uint layers, uint masks)
+            : base(space, handle,
                 UnityBindingUtility.Property<N.Vector2>(
-                    () => UnityBindingUtility.Common(Native(reference).size),
-                    value => Native(reference).size = UnityBindingUtility.Native(value)),
+                    () => UnityBindingUtility.Common(Native(handle.Reference).size),
+                    value => Native(handle.Reference).size = UnityBindingUtility.Native(value)),
                 UnityBindingUtility.Property<N.Vector2>(
-                    () => UnityBindingUtility.Common(Native(reference).offset),
-                    value => Native(reference).offset = UnityBindingUtility.Native(value))) =>
-                    _reference = reference;
+                    () => UnityBindingUtility.Common(Native(handle.Reference).offset),
+                    value => Native(handle.Reference).offset = UnityBindingUtility.Native(value)), subject,
+                        callbacks, layers, masks) =>
+                    _reference = handle.Reference;
     }
 }
 #endif

@@ -43,7 +43,7 @@ When 값 동등성 경로의 공유·수명과 발행 중 변경 프로젝트를
 
 Property의 직접 계약·경계값·소비 시나리오 43개, 모든 후보를 거치는 고정 경로 1개와 랜덤 연속 경로 3개를 실행했고 총 47개가 모두 통과했다. seed 0·1·2는 각각 깊이 100에 도달했으며 실제 연속 실행시간 합계는 3,853.643 ms이다. Property 범위만 실행했으며 다른 모듈 전체 테스트를 다시 실행한 결과는 아니다.
 
-최초 샌드박스 실행은 testhost 연결 시간 초과로 테스트 시작 전에 중단됐고, 같은 빌드 결과를 샌드박스 밖에서 실행해 통과 결과를 얻었다. seed별 시간·실행 명령·한계는 [Property 검증 결과](../02-Core/02-O.1-Property/docs/03.%20Results.md)에 기록했다.
+최초 샌드박스 실행은 testhost 연결 시간 초과로 테스트 시작 전에 중단됐고, 같은 빌드 결과를 샌드박스 밖에서 실행해 통과 결과를 얻었다. seed별 시간·실행 명령·한계는 [Property 검증 결과](../02-Core/02-O.1-PropertyBag/docs/03.%20Results.md)에 기록했다.
 
 ### 2026-11-15 사전·집합·LifecycleHub 검증
 
@@ -77,7 +77,7 @@ SceneProject와 PolyProject의 고정 경로·연속 상태 검증에 TryGetLoca
 - [Handle·Token](../02-Core/02-E.1-HandleToken/docs/03.%20Results.md)
 - [AdaptiveCollections](../02-Core/02-E.2-AdaptiveCollections/docs/03.%20Results.md)
 - [LifecycleHub](../02-Core/03-E.1-LifecycleHub/docs/03.%20Results.md)
-- [Property](../02-Core/02-O.1-Property/docs/03.%20Results.md)
+- [Property](../02-Core/02-O.1-PropertyBag/docs/03.%20Results.md)
 - [EventStream](../02-Core/02-E.3-EventStream/docs/03.%20Results.md)
 
 - [GeoSystem 공통·그룹](../03-Services/GeoSystem/Common/docs/03.%20Results.md)

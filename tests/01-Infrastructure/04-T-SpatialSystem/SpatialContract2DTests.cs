@@ -18,14 +18,14 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Pose = pose;
             fixture.First.Enabled = false;
             fixture.First.IsTrigger = true;
-            fixture.First.Layer = 9;
+            fixture.First.Layers = 9;
             Assert.That(fixture.FirstState.Enabled.Value, Is.True);
             Assert.That(fixture.FirstState.Trigger.Value, Is.False);
             fixture.Space.Update(0.01f);
             Assert.That(fixture.FirstState.Pose.Value, Is.EqualTo(pose));
             Assert.That(fixture.FirstState.Enabled.Value, Is.False);
             Assert.That(fixture.FirstState.Trigger.Value, Is.True);
-            Assert.That(fixture.FirstState.Layer.Value, Is.EqualTo(9));
+            Assert.That(fixture.FirstState.Layers.Value, Is.EqualTo(9));
             fixture.FirstState.Enabled.Value = true;
             Assert.That(fixture.First.Enabled, Is.True);
         }
@@ -36,7 +36,9 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             for (var index = 40; index >= 1; index--)
                 fixture.Hits.Add(new SpatialRaycastHit2D(fixture.First, Vector2.UnitX * index, -Vector2.UnitX, index));
-            var filter = new SpatialQueryFilter(1 << 9, false);
+            fixture.First.Layers = fixture.Second.Layers = 1U << 9;
+            fixture.Space.Update(0.01f);
+            var filter = new SpatialQueryFilter(1U << 9, false);
             var hits = fixture.Space.RaycastAll(Vector2.Zero, Vector2.UnitX * 8f, 100f, filter);
             Assert.That(hits.Count, Is.EqualTo(40));
             Assert.That(hits[0].Distance, Is.EqualTo(1f));
@@ -81,15 +83,15 @@ namespace BlackThunder.UniEngine.Tests
             {
                 fixture.Space.TriggerEnter += SpaceEnter;
                 fixture.Space.TriggerExit += pair => events.Add("space exit");
-                fixture.First.TriggerEnter += pair => events.Add("first");
-                fixture.Second.TriggerEnter += pair => events.Add("second");
+                SpatialTestEvents2D.For(fixture.First).TriggerEnter += pair => events.Add("first");
+                SpatialTestEvents2D.For(fixture.Second).TriggerEnter += pair => events.Add("second");
             }
             else
             {
                 fixture.Space.CollisionEnter += SpaceEnter;
                 fixture.Space.CollisionExit += pair => events.Add("space exit");
-                fixture.First.CollisionEnter += pair => events.Add("first");
-                fixture.Second.CollisionEnter += pair => events.Add("second");
+                SpatialTestEvents2D.For(fixture.First).CollisionEnter += pair => events.Add("first");
+                SpatialTestEvents2D.For(fixture.Second).CollisionEnter += pair => events.Add("second");
             }
             fixture.Send(false, trigger);
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
@@ -117,8 +119,8 @@ namespace BlackThunder.UniEngine.Tests
             var calls = 0;
             fixture.Space.CollisionEnter += pair => fixture.First.Dispose();
             fixture.Space.CollisionEnter += pair => calls++;
-            fixture.First.CollisionEnter += pair => calls++;
-            fixture.Second.CollisionEnter += pair => calls++;
+            SpatialTestEvents2D.For(fixture.First).CollisionEnter += pair => calls++;
+            SpatialTestEvents2D.For(fixture.Second).CollisionEnter += pair => calls++;
             fixture.Send(true);
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
             Assert.That(calls, Is.Zero);
@@ -157,12 +159,12 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture2D();
             using var other = new SpatialFixture2D();
-            Assert.Throws<ArgumentOutOfRangeException>(() => fixture.First.Layer = 32);
+            Assert.Throws<ArgumentNullException>(() => fixture.Space.CreateBoxCollider(null, Vector2.One));
             Assert.Throws<ArgumentOutOfRangeException>(() => fixture.Space.RaycastAll(Vector2.Zero, Vector2.Zero));
             fixture.Overlaps.Add(other.First);
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapCircle(Vector2.Zero, 1f));
-            fixture.Notify(new CollisionNotification2D(
-                new CollisionPair2D(fixture.First, other.First), false, true, 1));
+            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(fixture.First, other.First), false,
+                true ? CollisionPhase.Enter : CollisionPhase.Exit, 1));
             Assert.Throws<InvalidOperationException>(() => fixture.Space.Update(0.01f));
             Assert.That(other.First.IsValid, Is.True);
         }

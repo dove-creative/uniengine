@@ -42,7 +42,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public float Length { get; private set; }
 
         // Property
-        public Property Property => _property ??= new();
+        public PropertyBag Properties => _properties ??= new();
         public IEventHub<int> EventHub => _eventHub;
         public bool IsDisposed => _disposeRequested || _eventHub.IsDisposed;
 
@@ -74,7 +74,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private readonly object _anchorListener = new();
         private INode _from;
         private INode _to;
-        private Property _property;
+        private PropertyBag _properties;
         private TraversalOptions _traversalOptions = TraversalOptions.Both;
         private bool _disposeRequested;
 

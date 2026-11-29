@@ -3,14 +3,15 @@ using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
-    public class MeshCollider3DUnity : Collider3D
+    public class MeshCollider3DUnity : ColliderHandle3D
     {
         public U.MeshCollider Source { get { ThrowIfInvalid(); return (U.MeshCollider)_reference.Value; } }
         private readonly UnityObjectReference _reference;
 
 
-        internal MeshCollider3DUnity(UnitySpaceContext3D context, UnityObjectReference reference)
-            : base(context.Space, context.ColliderBindings(reference)) => _reference = reference;
+        internal MeshCollider3DUnity(CollisionSpace3D space, ColliderHandle3DUnity handle, object subject,
+            ColliderCallbacks3D callbacks, uint layers, uint masks)
+            : base(space, handle, subject, callbacks, layers, masks) => _reference = handle.Reference;
     }
 }
 #endif

@@ -32,7 +32,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         // Control
-        public event Action Disposed
+        protected internal event Action Disposed
         {
             add { ThrowIfInvalid(); _disposed += value; }
             remove => _disposed -= value;
@@ -46,10 +46,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
 
         // Content
-        protected SpatialHandle(Func<bool> isValid, Action release = null)
+        protected SpatialHandle(Func<bool> isValid, Action release = null, Action disposed = null)
         {
             _isValid = isValid ?? throw new ArgumentNullException(nameof(isValid));
             _release = release;
+            _disposed = disposed;
         }
 
         protected void ThrowIfInvalid()
@@ -85,12 +86,12 @@ namespace BlackThunder.UniEngine.SpatialSystem
             catch (Exception exception) { Fail(exception); return false; }
         }
 
-        internal void Fail(Exception exception, SpatialHandle partner = null)
+        internal void Fail(Exception exception, params SpatialHandle[] partners)
         {
             if (_failing || SpatialDispatch.IsPropagating(exception))
                 ExceptionDispatchInfo.Capture(exception).Throw();
             _failing = true;
-            if (partner != null) partner._failing = true;
+            foreach (var partner in partners) partner._failing = true;
             var errors = new List<Exception>();
             var callbacks = new List<Action>();
             ExceptionDispatchInfo failure = null;
@@ -100,9 +101,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
             finally
             {
                 Detach(errors, callbacks);
-                partner?.Detach(errors, callbacks);
+                foreach (var partner in partners) partner.Detach(errors, callbacks);
                 _failing = false;
-                if (partner != null) partner._failing = false;
+                foreach (var partner in partners) partner._failing = false;
             }
 
             if (failure != null) failure.Throw();
@@ -149,6 +150,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
     public abstract class SpatialSpace : SpatialHandle
     {
+        public new event Action Disposed { add => base.Disposed += value; remove => base.Disposed -= value; }
         private readonly HashSet<SpatialHandle> _handles = new();
 
 
@@ -181,14 +183,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
             _handles.Clear();
             foreach (var handle in handles) handle.Detach(errors, callbacks);
         }
-    }
-
-    public interface ICollisionComponent : IDisposable
-    {
-        event Action Disposed;
-        SpatialSpace Space { get; }
-        bool IsValid { get; }
-        bool IsDisposed { get; }
     }
 
     internal static class SpatialDispatch

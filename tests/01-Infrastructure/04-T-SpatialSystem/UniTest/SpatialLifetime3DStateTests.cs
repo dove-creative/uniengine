@@ -76,14 +76,14 @@ namespace BlackThunder.UniEngine.Tests
                 fixture.Space.CollisionExit += pair => spaceEvents++;
                 fixture.Space.TriggerEnter += pair => spaceEvents++;
                 fixture.Space.TriggerExit += pair => spaceEvents++;
-                fixture.First.CollisionEnter += pair => firstEvents++;
-                fixture.First.CollisionExit += pair => firstEvents++;
-                fixture.First.TriggerEnter += pair => firstEvents++;
-                fixture.First.TriggerExit += pair => firstEvents++;
-                fixture.Second.CollisionEnter += pair => secondEvents++;
-                fixture.Second.CollisionExit += pair => secondEvents++;
-                fixture.Second.TriggerEnter += pair => secondEvents++;
-                fixture.Second.TriggerExit += pair => secondEvents++;
+                SpatialTestEvents3D.For(fixture.First).CollisionEnter += pair => firstEvents++;
+                SpatialTestEvents3D.For(fixture.First).CollisionExit += pair => firstEvents++;
+                SpatialTestEvents3D.For(fixture.First).TriggerEnter += pair => firstEvents++;
+                SpatialTestEvents3D.For(fixture.First).TriggerExit += pair => firstEvents++;
+                SpatialTestEvents3D.For(fixture.Second).CollisionEnter += pair => secondEvents++;
+                SpatialTestEvents3D.For(fixture.Second).CollisionExit += pair => secondEvents++;
+                SpatialTestEvents3D.For(fixture.Second).TriggerEnter += pair => secondEvents++;
+                SpatialTestEvents3D.For(fixture.Second).TriggerExit += pair => secondEvents++;
             }
 
             void Step(Action native = null, bool? nativeKind = null, bool entering = false)
@@ -145,33 +145,34 @@ namespace BlackThunder.UniEngine.Tests
                         case "Configure":
                             if (worldAlive)
                             {
-                                fixture.Space.SetLayerCollision(2, 7, false);
-                                Assert.That(fixture.Space.GetLayerCollision(7, 2), Is.False);
+                                var configured = fixture.Space.CreateBoxCollider(new object(),
+                                    System.Numerics.Vector3.One);
+                                configured.Masks = 0;
+                                Assert.That(configured.Masks, Is.Zero);
+                                configured.Dispose();
                             }
-                            else
-                                Assert.Throws<ObjectDisposedException>(() => fixture.Space.SetLayerCollision(
-                                    2,
-                                    7,
-                                    false));
+                            else Assert.Throws<ObjectDisposedException>(() =>
+                                fixture.Space.CreateBoxCollider(new object(), System.Numerics.Vector3.One));
                             break;
                         case "Create":
                             if (worldAlive)
                             {
-                                var created = fixture.Space.CreateBoxCollider(System.Numerics.Vector3.One);
+                                var created = fixture.Space.CreateBoxCollider(new object(),
+                                    System.Numerics.Vector3.One);
                                 Assert.That(created.Space, Is.SameAs(fixture.Space));
                                 created.Dispose();
                             }
                             else
                                 Assert.Throws<ObjectDisposedException>(
-                                    () => fixture.Space.CreateBoxCollider(System.Numerics.Vector3.One));
+                                    () => fixture.Space.CreateBoxCollider(new object(), System.Numerics.Vector3.One));
                             break;
                         case "Write":
                             if (worldAlive && colliderAlive)
                             {
-                                fixture.First.Layer = 7;
-                                Assert.That(fixture.FirstState.Layer.Value, Is.EqualTo(7));
+                                fixture.First.Layers = 7;
+                                Assert.That(fixture.First.Layers, Is.EqualTo(7));
                             }
-                            else Assert.Throws<ObjectDisposedException>(() => fixture.First.Layer = 7);
+                            else Assert.Throws<ObjectDisposedException>(() => fixture.First.Layers = 7);
                             break;
                         case "DisposeCollider":
                             fixture.First.Dispose();

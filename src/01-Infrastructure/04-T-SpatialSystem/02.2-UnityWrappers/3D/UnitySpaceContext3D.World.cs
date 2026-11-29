@@ -10,51 +10,19 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     internal partial class UnitySpaceContext3D
     {
-        // Internal
-        private readonly int[] _layerMasks = new int[32];
-
-
         // Content
-        private CollisionWorldBindings3D CreateWorldBindings() => new(
-            Update, (first, second) => (_layerMasks[first] & (1 << second)) != 0, SetLayerCollision,
-            (pose, size) => (BoxCollider3D)Create<U.BoxCollider>(pose,
+        private CollisionAgencyWorldBindings3D CreateWorldBindings() => new(
+            Update,
+            (pose, size) => Create<U.BoxCollider>(pose,
                 source => source.size = UnityBindingUtility.Native(size)),
-            (pose, radius) => (SphereCollider3D)Create<U.SphereCollider>(pose,
+            (pose, radius) => Create<U.SphereCollider>(pose,
                 source => source.radius = radius),
-            (pose, radius, height, direction) => (CapsuleCollider3D)Create<U.CapsuleCollider>(pose, source =>
+            (pose, radius, height, direction) => Create<U.CapsuleCollider>(pose, source =>
             {
                 source.radius = radius;
                 source.height = height;
                 source.direction = (int)direction;
             }));
-
-        private void SetLayerCollision(int first, int second, bool enabled)
-        {
-            if (enabled)
-            {
-                _layerMasks[first] |= 1 << second;
-                _layerMasks[second] |= 1 << first;
-            }
-            else
-            {
-                _layerMasks[first] &= ~(1 << second);
-                _layerMasks[second] &= ~(1 << first);
-            }
-        }
-
-        private void ApplyLayerPolicy(U.Collider source)
-        {
-            var mask = _layerMasks[source.gameObject.layer];
-            var changed = source.includeLayers.value != mask || source.excludeLayers.value != ~mask
-                || source.layerOverridePriority != 1;
-            if (!changed) return;
-
-            source.includeLayers = mask;
-            source.excludeLayers = ~mask;
-            source.layerOverridePriority = 1;
-
-            if (changed && source.attachedRigidbody) source.attachedRigidbody.WakeUp();
-        }
 
         private static void DisableNativeGravity(U.Rigidbody body)
         {
@@ -97,14 +65,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             body.sleepThreshold = 0f;
         }
 
-        public Collider3D CreateUnityCollider<T>(Transform3D pose) where T : U.Collider
+        public ColliderHandle3DUnity CreateUnityCollider<T>(Transform3D pose) where T : U.Collider
         {
             return Create<T>(pose, null);
         }
 
-        private Collider3D Create<T>(Transform3D pose, Action<T> configure) where T : U.Collider
+        private ColliderHandle3DUnity Create<T>(Transform3D pose, Action<T> configure) where T : U.Collider
         {
-            if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
+            if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
             var host = NewObject(typeof(T).Name);
 
             try
@@ -113,7 +81,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 var source = host.AddComponent<T>();
                 configure?.Invoke(source);
                 _colliderObjects[source.GetInstanceID()] = host;
-                return WrapOwned(source);
+                return CreateHandle(source, SpatialOwnership.Owned);
             }
             catch
             {
@@ -129,27 +97,38 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private U.GameObject NewObject(string name)
         {
             var host = new U.GameObject(name);
-            SceneManager.MoveGameObjectToScene(host, OwnerScene);
+            var target = OwnerScene;
+            if (!target.IsValid() || !target.isLoaded)
+            {
+                target = SceneManager.GetActiveScene();
+                if (!target.IsValid() || !U.PhysicsSceneExtensions.GetPhysicsScene(target).Equals(Scene))
+                {
+                    target = default;
+                    for (var index = 0; index < SceneManager.sceneCount; index++)
+                    {
+                        var candidate = SceneManager.GetSceneAt(index);
+                        if (candidate.isLoaded && U.PhysicsSceneExtensions.GetPhysicsScene(candidate).Equals(Scene))
+                        {
+                            target = candidate;
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!target.IsValid())
+            {
+                UnityBindingUtility.DestroyOwned(host);
+                throw new InvalidOperationException("No loaded scene belongs to this physics scene.");
+            }
+            SceneManager.MoveGameObjectToScene(host, target);
             return host;
         }
 
         private void Update(float deltaTime)
         {
-            Prune();
-            if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
+            if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
 
             UnityBindingUtility.Engine(() => Scene.Simulate(deltaTime));
-            var pending = _notifications.ToArray();
-            _notifications.Clear();
-            var callbacks = new List<Action>();
-
-            foreach (var callback in pending)
-            {
-                var captured = callback;
-                callbacks.Add(() => { if (!_released && Space.IsValid) captured(); });
-            }
-
-            foreach (var callback in callbacks) callback();
         }
     }
 }

@@ -5,15 +5,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     internal static class UnityColliderFactory2D
     {
-        public static Collider2D Create(UnitySpaceContext2D context, UnityObjectReference reference) =>
-            reference.Value switch
+        public static ColliderHandle2D Create(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks2D callbacks, uint layers, uint masks) =>
+            handle.Reference.Value switch
             {
-                U.BoxCollider2D _ => new BoxCollider2DUnity(context, reference),
-                U.CircleCollider2D _ => new CircleCollider2DUnity(context, reference),
-                U.CapsuleCollider2D _ => new CapsuleCollider2DUnity(context, reference),
-                U.PolygonCollider2D _ => new PolygonCollider2DUnity(context, reference),
-                U.EdgeCollider2D _ => new EdgeCollider2DUnity(context, reference),
-                _ => new Collider2DUnity(context, reference),
+                U.BoxCollider2D _ => new BoxCollider2DUnity(space, handle, subject, callbacks, layers, masks),
+                U.CircleCollider2D _ => new CircleCollider2DUnity(space, handle, subject, callbacks, layers, masks),
+                U.CapsuleCollider2D _ => new CapsuleCollider2DUnity(space, handle, subject, callbacks, layers, masks),
+                U.PolygonCollider2D _ => new PolygonCollider2DUnity(space, handle, subject, callbacks, layers, masks),
+                U.EdgeCollider2D _ => new EdgeCollider2DUnity(space, handle, subject, callbacks, layers, masks),
+                _ => new Collider2DUnity(space, handle, subject, callbacks, layers, masks),
             };
     }
 }

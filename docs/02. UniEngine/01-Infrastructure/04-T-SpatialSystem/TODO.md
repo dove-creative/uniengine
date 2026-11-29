@@ -11,8 +11,8 @@
 | 항목 | 내용 |
 | --- | --- |
 | 무엇인가 | Unity 2D에서 여러 Collider를 하나의 형상으로 합치는 Collider이다. [자체 형상이 없으며](https://docs.unity3d.com/2022.3/Documentation/Manual/class-CompositeCollider2D.html) Box와 Polygon을 합쳐 형상을 만든다. |
-| 현재 동작 | `CreateUnityCollider<CompositeCollider2D>()`를 NotSupportedException으로 거부한다. |
-| 지원하지 않는 이유 | 합칠 Collider를 넣는 API가 없고, 개발자가 자식 Collider를 직접 붙이는 것은 [Rules](02.%20Rules.md)에서 오사용이다. 만들어도 비어 있으므로 사용할 수 없다. |
+| 현재 동작 | `CreateUnityCollider<CompositeCollider2D>(subject)`를 NotSupportedException으로 거부한다. |
+| 지원하지 않는 이유 | 합친 형상의 도메인 대응·활성 상태·소유권 계약이 아직 정의되지 않았다. 기존 원본 최초 주입에서도 지원하지 않는다. |
 | 대신 사용할 것 | 끊어진 여러 부분을 가진 형상은 PolygonCollider2D의 [여러 경로](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/PolygonCollider2D-pathCount.html)로 만든다. 경로를 지정하는 방법은 [Usage](Usage.md)의 Unity 고유 형상 절을 따른다. |
 | 만들 조건 | 기본 형상과 Polygon으로 표현하기 어려운, 합친 형상이 필요해질 때이다. |
 

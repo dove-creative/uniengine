@@ -16,14 +16,12 @@ namespace BlackThunder.UniEngine.Tests
             var offset = new SpatialFixture2D.Cell<Vector2>(Vector2.Zero);
             var radius = new SpatialFixture2D.Cell<float>(1f);
             var direction = new SpatialFixture2D.Cell<CapsuleDirection2D>(CapsuleDirection2D.Vertical);
-            using var box = new BoxCollider2D(fixture.Space, fixture.Bindings(new()), size.Property, offset.Property);
-            using var circle = new CircleCollider2D(
-                fixture.Space,
-                fixture.Bindings(new()),
-                radius.Property,
-                offset.Property);
-            using var capsule = new CapsuleCollider2D(fixture.Space, fixture.Bindings(new()),
-                size.Property, offset.Property, direction.Property);
+            using var box = new BoxCollider2D(fixture.Space, new ColliderComponent2D(fixture.Agency,
+                fixture.Bindings(new())), size.Property, offset.Property, new object());
+            using var circle = new CircleCollider2D(fixture.Space, new ColliderComponent2D(fixture.Agency,
+                fixture.Bindings(new())), radius.Property, offset.Property, new object());
+            using var capsule = new CapsuleCollider2D(fixture.Space, new ColliderComponent2D(fixture.Agency,
+                fixture.Bindings(new())), size.Property, offset.Property, direction.Property, new object());
             box.Size = new Vector2(2f, 3f);
             circle.Radius = 4f;
             capsule.Offset = new Vector2(5f, 6f);
@@ -50,14 +48,13 @@ namespace BlackThunder.UniEngine.Tests
             var radius = new SpatialFixture3D.Cell<float>(1f);
             var height = new SpatialFixture3D.Cell<float>(2f);
             var direction = new SpatialFixture3D.Cell<CapsuleDirection3D>(CapsuleDirection3D.Y);
-            using var box = new BoxCollider3D(fixture.Space, fixture.Bindings(new()), size.Property, center.Property);
-            using var sphere = new SphereCollider3D(
-                fixture.Space,
-                fixture.Bindings(new()),
-                radius.Property,
-                center.Property);
-            using var capsule = new CapsuleCollider3D(fixture.Space, fixture.Bindings(new()),
-                radius.Property, height.Property, center.Property, direction.Property);
+            using var box = new BoxCollider3D(fixture.Space, new ColliderComponent3D(fixture.Agency,
+                fixture.Bindings(new())), size.Property, center.Property, new object());
+            using var sphere = new SphereCollider3D(fixture.Space, new ColliderComponent3D(fixture.Agency,
+                fixture.Bindings(new())), radius.Property, center.Property, new object());
+            using var capsule = new CapsuleCollider3D(fixture.Space, new ColliderComponent3D(fixture.Agency,
+                fixture.Bindings(new())), radius.Property, height.Property, center.Property, direction.Property,
+                new object());
             box.Size = new Vector3(2f, 3f, 4f);
             sphere.Radius = 4f;
             capsule.Center = new Vector3(5f, 6f, 7f);

@@ -41,19 +41,19 @@ namespace BlackThunder.UniEngine.Tests
                 rawNode, rawSegment, from, to, source, nodePin, first, last, clip, hold,
                 (IReadOnlyNavNode)hold.Anchor, route,
             };
-            var bags = new HashSet<Property>();
+            var bags = new HashSet<PropertyBag>();
             var payloads = new List<Payload>();
             var updates = 0;
             foreach (var subject in subjects)
             {
                 ((IEventSubject<int>)subject).EventHub.Connect(new object()).OnUpdated(_ => updates++);
-                var bag = subject.Property;
+                var bag = subject.Properties;
                 Assert.That(bags.Add(bag), Is.True);
-                Assert.That(subject.Property, Is.SameAs(bag));
-                if (subject is IReadOnlyNavNode node) Assert.That(node.Property, Is.SameAs(bag));
-                if (subject is IReadOnlyNavSegment segment) Assert.That(segment.Property, Is.SameAs(bag));
-                if (subject is IReadOnlyNode<Vector2> positioned) Assert.That(positioned.Property, Is.SameAs(bag));
-                if (subject is IReadOnlySegment<Vector2> geometric) Assert.That(geometric.Property, Is.SameAs(bag));
+                Assert.That(subject.Properties, Is.SameAs(bag));
+                if (subject is IReadOnlyNavNode node) Assert.That(node.Properties, Is.SameAs(bag));
+                if (subject is IReadOnlyNavSegment segment) Assert.That(segment.Properties, Is.SameAs(bag));
+                if (subject is IReadOnlyNode<Vector2> positioned) Assert.That(positioned.Properties, Is.SameAs(bag));
+                if (subject is IReadOnlySegment<Vector2> geometric) Assert.That(geometric.Properties, Is.SameAs(bag));
                 var payload = new Payload();
                 payloads.Add(payload);
                 bag.Add("payload", payload);
@@ -62,7 +62,7 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var subject in subjects) ((IDisposable)subject).Dispose();
             for (int i = 0; i < subjects.Length; i++)
             {
-                var bag = subjects[i].Property;
+                var bag = subjects[i].Properties;
                 Assert.That(bags.Contains(bag), Is.True);
                 Assert.That(bag.Get("payload"), Is.SameAs(payloads[i]));
                 Assert.That(payloads[i].DisposeCount, Is.Zero);
@@ -75,7 +75,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(typeof(NavNode))]
         [TestCase(typeof(NavSegment))]
         [TestCase(typeof(Route))]
-        public void PropertyStorageIsLazyEvenWhenFirstAccessFollowsDisposal(Type type)
+        public void PropertyBagStorageIsLazyEvenWhenFirstAccessFollowsDisposal(Type type)
         {
             IPropertySubject subject = type == typeof(NavSegment)
                 ? new NavSegment() : (IPropertySubject)Activator.CreateInstance(type);
@@ -83,13 +83,13 @@ namespace BlackThunder.UniEngine.Tests
             // Inspect storage only for the allocation contract, including untouched disposal.
             var storageType = type == typeof(Route) ? typeof(BlackThunder.GeoSystem.RouteSystem.Route) : type;
             var storage = storageType.GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
-                .Single(field => field.FieldType == typeof(Property));
+                .Single(field => field.FieldType == typeof(PropertyBag));
             Assert.That(storage.GetValue(subject), Is.Null);
             lifetime.Dispose();
             Assert.That(storage.GetValue(subject), Is.Null);
-            var bag = subject.Property;
+            var bag = subject.Properties;
             Assert.That(bag, Is.Not.Null);
-            Assert.That(subject.Property, Is.SameAs(bag));
+            Assert.That(subject.Properties, Is.SameAs(bag));
             Assert.That(storage.GetValue(subject), Is.SameAs(bag));
         }
 

@@ -167,12 +167,12 @@ namespace BlackThunder.UniEngine.Tests
             var payload = new object();
             foreach (var node in graph.Nodes)
             {
-                node.Property.Add("payload", payload);
+                node.Properties.Add("payload", payload);
                 node.EventHub.Connect(new object()).OnUpdated(_ => updates++);
             }
             foreach (var edge in graph.Edges)
             {
-                edge.Property.Add("payload", payload);
+                edge.Properties.Add("payload", payload);
                 edge.EventHub.Connect(new object()).OnUpdated(_ => updates++);
             }
             var success = CreateSearch(algorithm).TryPathfind(graph.Nodes[0], new[] { graph.Nodes[2] }, out var path);
@@ -181,12 +181,12 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(updates, Is.Zero);
             foreach (var node in graph.Nodes)
             {
-                Assert.That(node.Property.Count, Is.EqualTo(1));
-                Assert.That(node.Property.Get("payload"), Is.SameAs(payload));
+                Assert.That(node.Properties.Count, Is.EqualTo(1));
+                Assert.That(node.Properties.Get("payload"), Is.SameAs(payload));
             }
             foreach (var edge in graph.Edges)
             {
-                Assert.That(edge.Property.Count, Is.EqualTo(1));
+                Assert.That(edge.Properties.Count, Is.EqualTo(1));
                 Assert.That(edge.Nodes.Count(), Is.EqualTo(2));
                 Assert.That(edge.TraversalOptions, Is.EqualTo(TraversalOptions.Both));
             }
@@ -387,7 +387,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             public bool IsDisposed { get; private set; }
             public IEventHub<int> EventHub => throw new InvalidOperationException("Search must not use events.");
-            public Property Property => throw new InvalidOperationException("Search must not use metadata.");
+            public PropertyBag Properties => throw new InvalidOperationException("Search must not use metadata.");
             public string FormatLogMessage(string message) => message;
             public void Dispose() => IsDisposed = true;
         }

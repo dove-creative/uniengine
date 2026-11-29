@@ -38,7 +38,7 @@ namespace BlackThunder.UniEngine.Tests
                     new Planar.LinearSegment(Nodes[0], Nodes[1]),
                     new Planar.LinearSegment(Nodes[1], Nodes[2]),
                 };
-                Route.Property.Add("marker", 7);
+                Route.Properties.Add("marker", 7);
             }
 
             public void Dispose()
@@ -203,7 +203,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(route.Views.Count, Is.EqualTo(state.Views.Count));
                 Assert.That(route.IsIsolated, Is.EqualTo(state.From < 0 && state.To < 0 && state.Views.Count == 0));
                 Assert.That(route.Length, Is.EqualTo(state.Views.Count * state.Scale));
-                Assert.That(route.Property.Get<int>("marker"), Is.EqualTo(7));
+                Assert.That(route.Properties.Get<int>("marker"), Is.EqualTo(7));
                 Assert.That(route.TraversalOptions, Is.EqualTo(TraversalOptions.Both));
                 var nodes = new HashSet<int>();
                 if (state.From >= 0) nodes.Add(state.From);

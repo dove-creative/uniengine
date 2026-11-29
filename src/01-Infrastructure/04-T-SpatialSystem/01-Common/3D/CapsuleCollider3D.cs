@@ -2,7 +2,7 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public class CapsuleCollider3D : Collider3D
+    public class CapsuleCollider3D : ColliderHandle3D
     {
         // Front
         public float Radius
@@ -56,12 +56,15 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public CapsuleCollider3D(
             CollisionSpace3D space,
-            ColliderBindings3D bindings,
+            IColliderComponent3D component,
             SpatialProperty<float> radius,
             SpatialProperty<float> height,
             SpatialProperty<Vector3> center,
-            SpatialProperty<CapsuleDirection3D> direction)
-            : base(space, Validate(bindings, radius, height, center, direction))
+            SpatialProperty<CapsuleDirection3D> direction,
+            object subject, ColliderCallbacks3D callbacks = null,
+            uint layers = 1U, uint masks = uint.MaxValue)
+            : base(space, ValidateComponent(component, radius, height, center, direction), subject, callbacks,
+                layers, masks)
         {
             _radius = radius;
             _height = height;
@@ -69,8 +72,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             _direction = direction;
         }
 
-        private static ColliderBindings3D Validate(
-            ColliderBindings3D bindings,
+        private static IColliderComponent3D ValidateComponent(
+            IColliderComponent3D component,
             SpatialProperty<float> radius,
             SpatialProperty<float> height,
             SpatialProperty<Vector3> center,
@@ -80,7 +83,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialValidation.Required(height, nameof(height));
             SpatialValidation.Required(center, nameof(center));
             SpatialValidation.Required(direction, nameof(direction));
-            return SpatialValidation.Required(bindings, nameof(bindings));
+            return SpatialValidation.Required(component, nameof(component));
         }
 
         protected override void OnDispose()

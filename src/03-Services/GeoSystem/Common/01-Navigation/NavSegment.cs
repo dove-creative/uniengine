@@ -24,7 +24,7 @@ namespace BlackThunder.GeoSystem.Navigation
         public float Length { get; protected set; }
 
         // Property
-        public Property Property => _property ??= new();
+        public PropertyBag Properties => _properties ??= new();
         public bool IsDisposed => _disposeRequested || EventHubInstance.IsDisposed;
         public IEventHub<int> EventHub => EventHubInstance;
         protected EventHub<int> EventHubInstance { get; }
@@ -45,7 +45,7 @@ namespace BlackThunder.GeoSystem.Navigation
         }
 
         // Internal
-        private Property _property;
+        private PropertyBag _properties;
         private TraversalOptions _traversalOptions = TraversalOptions.Both;
         private INavNode _from;
         private INavNode _to;

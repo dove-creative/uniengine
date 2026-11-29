@@ -40,7 +40,7 @@ Clip을 정방향으로 조회하면 자신의 From Pin에서 To Pin을 향하�
 
 공통 SegmentView는 Geometry.ISegment 타입의 Source와 IsForward를 보유하는 불변 값이다. 기존 Planar.SegmentView도 유지하며 Source를 Planar.ISegment로 제한한다. 두 네임스페이스를 함께 가져오면 별칭이나 전체 이름으로 구분한다. IsForward는 Source의 방향을 따를지를 나타낸다. EventHub나 별도 수명이 없으며 경로 편집 기능도 없다.
 
-비제네릭 RouteSystem.Route는 Geometry의 Segment 계약과 View 관리·끝점 편집·구독·수명·Property·TraversalOptions를 제공한다. `Route<P, R>`는 이를 상속하여 P·R 타입 검사와 위치·회전 조회를 추가한다. Planar.Route는 제네릭 구현을 상속하며 평면 타입 검사와 기본 A* 탐색기를 제공한다. Views는 IReadOnlyList<ISegmentView>이며 입력 View의 Source·IsForward를 스냅샷으로 저장한다.
+비제네릭 RouteSystem.Route는 Geometry의 Segment 계약과 View 관리·끝점 편집·구독·수명·Properties·TraversalOptions를 제공한다. `Route<P, R>`는 이를 상속하여 P·R 타입 검사와 위치·회전 조회를 추가한다. Planar.Route는 제네릭 구현을 상속하며 평면 타입 검사와 기본 A* 탐색기를 제공한다. Views는 IReadOnlyList<ISegmentView>이며 입력 View의 Source·IsForward를 스냅샷으로 저장한다.
 
 Append는 앞이나 뒤에 View를 추가하고 입력의 Source·IsForward를 불변 스냅샷으로 저장한다. Remove는 지정한 Source가 경로의 맨 앞 또는 맨 뒤에 있을 때 한 View를 제거한다. 양쪽 모두 같은 Source이면 앞쪽을 먼저 제거한다. 경로 길이는 각 View의 길이를 합산하고, 같은 Source가 반복되어도 하나의 구독을 유지하여 한 번의 원본 갱신으로 다시 계산한다.
 
@@ -114,7 +114,7 @@ Rolling에서 Wheel은 접점에서 나갈 수 있는 구간을 연결 순서대
 
 Route는 사용 중인 Source 구간을 구독하고, Views 없이 끝점만 보관하는 동안에는 해당 노드의 폐기를 구독한다. 끝점을 비우거나 View 경로로 교체하면 이전 단독 끝점 구독을 해제한다. 의존 순환 검사는 공통 Geometry에서 수행하며 View 없는 Route의 저장된 끝점도 포함한다.
 
-Pin·Hold·Clip은 기반 클래스의 객체별 Property를 사용하고 Route도 독립 저장소를 지연 생성한다. 원본과 공유하지 않으며 Property 편집은 자동 알림을 발행하지 않는다. 원본 폐기로 연쇄 Dispose되더라도 각 Property의 내용과 페이로드는 유지된다. 폐기 후 저장소 접근과 정리는 사용자 책임이다.
+Pin·Hold·Clip은 기반 클래스의 객체별 Properties를 사용하고 Route도 독립 저장소를 지연 생성한다. 원본과 공유하지 않으며 Properties 편집은 자동 알림을 발행하지 않는다. 원본 폐기로 연쇄 Dispose되더라도 각 Properties의 내용과 페이로드는 유지된다. 폐기 후 저장소 접근과 정리는 사용자 책임이다.
 
 ## 위치에서 구간 내 거리 조회
 

@@ -86,7 +86,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | handle-token | [HandleToken](02-Core/02-E.1-HandleToken/README.md) | Handle·Token의 1회 정리와 실패한 정리 동작의 보고 |
 | adaptive-collections | [AdaptiveCollections](02-Core/02-E.2-AdaptiveCollections/README.md) | 순회 중 추가·제거와 콜백 목록 |
 | event-stream | [EventStream](02-Core/02-E.3-EventStream/README.md) | 필터·순서 그룹·비트 조건·분기·병합·병렬 구독 |
-| property | [Property](02-Core/02-O.1-Property/README.md) | 도메인 객체의 외부 페이로드 저장 |
+| property-bag | [PropertyBag](02-Core/02-O.1-PropertyBag/README.md) | 도메인 객체의 외부 페이로드 저장 |
 | lifecycle-hub | [LifecycleHub](02-Core/03-E.1-LifecycleHub/README.md) | 폐기 완료 알림과 연결 해제 |
 | event-hub | [EventHub](02-Core/03-E.2-EventHub/README.md) | 갱신·조건 갱신·수면·폐기 알림 |
 | usm | [StateMachines.Usm](03-Services/StateMachines/Usm/README.md) | FSM·BT·Direct 전이, 자식 우선 종료, LoopType·Reframe·Parallel |

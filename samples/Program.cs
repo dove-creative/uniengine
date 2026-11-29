@@ -11,7 +11,7 @@ namespace BlackThunder.UniEngine.Samples
             new("handle-token", "Runs cleanup once when a handle or token is disposed.", HandleTokenSample.Run),
             new("adaptive-collections", "Changes collections during enumeration.", AdaptiveCollectionsSample.Run),
             new("event-stream", "Filters, orders, and branches event streams.", EventStreamSample.Run),
-            new("property", "Stores external payloads on a domain object.", PropertySample.Run),
+            new("property-bag", "Stores external payloads on a domain object.", PropertyBagSample.Run),
             new("lifecycle-hub", "Notifies connected listeners when an object is disposed.", LifecycleHubSample.Run),
             new("event-hub", "Connects listeners to updates, sleep, and disposal.", EventHubSample.Run),
             new("usm", "Combines state transitions, behavior trees, replays, and parallel children.", UsmSample.Run),

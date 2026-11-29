@@ -12,21 +12,22 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.CapsuleCollider Native(UnityObjectReference reference) => (U.CapsuleCollider)reference.Value;
 
 
-        internal CapsuleCollider3DUnity(UnitySpaceContext3D context, UnityObjectReference reference)
-            : base(context.Space, context.ColliderBindings(reference),
+        internal CapsuleCollider3DUnity(CollisionSpace3D space, ColliderHandle3DUnity handle, object subject,
+            ColliderCallbacks3D callbacks, uint layers, uint masks)
+            : base(space, handle,
                 UnityBindingUtility.Property<float>(
-                    () => Native(reference).radius,
-                    value => Native(reference).radius = value),
+                    () => Native(handle.Reference).radius,
+                    value => Native(handle.Reference).radius = value),
                 UnityBindingUtility.Property<float>(
-                    () => Native(reference).height,
-                    value => Native(reference).height = value),
+                    () => Native(handle.Reference).height,
+                    value => Native(handle.Reference).height = value),
                 UnityBindingUtility.Property<N.Vector3>(
-                    () => UnityBindingUtility.Common(Native(reference).center),
-                    value => Native(reference).center = UnityBindingUtility.Native(value)),
+                    () => UnityBindingUtility.Common(Native(handle.Reference).center),
+                    value => Native(handle.Reference).center = UnityBindingUtility.Native(value)),
                 UnityBindingUtility.Property<CapsuleDirection3D>(
-                    () => (CapsuleDirection3D)Native(reference).direction,
-                    value => Native(reference).direction = (int)value)) =>
-                    _reference = reference;
+                    () => (CapsuleDirection3D)Native(handle.Reference).direction,
+                    value => Native(handle.Reference).direction = (int)value), subject, callbacks, layers, masks) =>
+                    _reference = handle.Reference;
     }
 }
 #endif

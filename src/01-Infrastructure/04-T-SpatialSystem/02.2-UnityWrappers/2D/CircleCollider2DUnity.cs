@@ -12,15 +12,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.CircleCollider2D Native(UnityObjectReference reference) => (U.CircleCollider2D)reference.Value;
 
 
-        internal CircleCollider2DUnity(UnitySpaceContext2D context, UnityObjectReference reference)
-            : base(context.Space, context.ColliderBindings(reference),
+        internal CircleCollider2DUnity(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks2D callbacks, uint layers, uint masks)
+            : base(space, handle,
                 UnityBindingUtility.Property<float>(
-                    () => Native(reference).radius,
-                    value => Native(reference).radius = value),
+                    () => Native(handle.Reference).radius,
+                    value => Native(handle.Reference).radius = value),
                 UnityBindingUtility.Property<N.Vector2>(
-                    () => UnityBindingUtility.Common(Native(reference).offset),
-                    value => Native(reference).offset = UnityBindingUtility.Native(value))) =>
-                    _reference = reference;
+                    () => UnityBindingUtility.Common(Native(handle.Reference).offset),
+                    value => Native(handle.Reference).offset = UnityBindingUtility.Native(value)), subject,
+                        callbacks, layers, masks) =>
+                    _reference = handle.Reference;
     }
 }
 #endif

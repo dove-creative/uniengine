@@ -169,11 +169,11 @@ namespace BlackThunder.UniEngine.Tests
             node.Dispose();
             Assert.That(route.IsDisposed, Is.False);
             var payload = new Payload();
-            var bag = route.Property;
+            var bag = route.Properties;
             bag.Add("payload", payload);
             route.Dispose();
             route.Clear();
-            Assert.That(route.Property, Is.SameAs(bag));
+            Assert.That(route.Properties, Is.SameAs(bag));
             Assert.That(bag.Get("payload"), Is.SameAs(payload));
             Assert.That(payload.IsDisposed, Is.False);
             bag.Clear();
