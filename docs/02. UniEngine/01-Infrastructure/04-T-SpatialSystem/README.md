@@ -26,18 +26,21 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 
 | 구성 | 현재 책임 |
 | --- | --- |
-| CollisionSpace2D·CollisionSpace3D | 공통 Handle 관리, 형상 생성, Update, 관계 갱신, 질의·알림 |
-| CollisionAgency2D·CollisionAgency3D | 외부 물리 월드와 엔진 컴포넌트 관리, 진행 방식·원본 소유권 |
-| ColliderHandle2D·ColliderHandle3D | 고정 Subject, 설정·관계 스냅샷·생성 시 콜백·해제 |
-| IColliderComponent2D/3D | 원본 Collider 접근과 연결 수명 |
-| IColliderHandle2D/3D·CollisionView | Subject·Layers·Masks·Others·유효성의 읽기 계약 |
+| `CollisionSpace<P>` | 공통 Handle 관리, Update, 관계 갱신, Ray 질의·알림 |
+| CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap |
+| `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 엔진 컴포넌트 관리, 진행 방식·원본 소유권 |
+| `ColliderHandle<P>` | 고정 Subject, 설정·관계 스냅샷·생성 시 콜백·해제 |
+| ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근 |
+| `ISnapHandle<P>`·`SnapHandle<P>` | Collider 상속과 월드 기준점의 스냅 위치 계산 |
+| `IColliderComponent<P>` | 원본 Collider 접근과 연결 수명 |
+| `IColliderHandle<P>`·`CollisionView<P>` | Subject·Layers·Masks·Collisions·유효성의 비소유 읽기 계약 |
 | Unity 연결 | native 객체와 핸들 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
 | Rapier 연결 | 미구현 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity이다. 공통 계약에는 Unity 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
 
-공통 값에는 System.Numerics와 기존 Transform2D·Transform3D를 사용한다. 자세는 월드 좌표, 형상 매개변수는 로컬 기준이다. 공개 각도는 도, 시간은 초이다. 자세의 기준은 [Objects](../02-O.1-Objects/README.md), 단위와 실패 처리 기준은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다. Core·Services에는 의존하지 않는다.
+P는 기본 구현에서 System.Numerics.Vector2 또는 Vector3이다. 공통 관계·질의 계약은 위치 타입만 받으며 회전 타입 인자를 두지 않는다. 차원별 생성·Pose에는 기존 Transform2D·Transform3D를 사용한다. 자세는 월드 좌표, 형상 매개변수는 로컬 기준이다. 공개 각도는 도, 시간은 초이다. 자세의 기준은 [Objects](../02-O.1-Objects/README.md), 단위와 실패 처리 기준은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다. Core·Services에는 의존하지 않는다.
 
 ## 대표 흐름
 

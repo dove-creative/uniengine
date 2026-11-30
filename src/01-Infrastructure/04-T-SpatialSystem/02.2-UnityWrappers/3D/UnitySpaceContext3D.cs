@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using BlackThunder.UniEngine.Objects;
@@ -24,7 +25,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private readonly Dictionary<int, SpatialOwnership> _ownership = new();
         private long _nextRelationship;
         private readonly List<(UnityObjectReference Other, bool Trigger)> _ended = new();
-        private Action<AgencyCollisionNotification3D> _publish;
+        private Action<AgencyCollisionNotification<Vector3>> _publish;
         private readonly Dictionary<int, ColliderHandle3DUnity> _colliders = new();
         private readonly Dictionary<int, UnityObjectReference> _colliderSources = new();
         private readonly Dictionary<int, U.Object> _retired = new();
@@ -201,7 +202,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
 
         public void Report(U.Collider first, U.Collider second, bool trigger, CollisionPhase phase,
-            IReadOnlyList<ContactPoint3D> points = null)
+            IReadOnlyList<ContactPoint<Vector3>> points = null)
         {
             if (_released || !first || !second || first == second) return;
             if (!Belongs(first) || !Belongs(second) || Retired(first) || Retired(second)) return;
@@ -217,7 +218,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 firstSource.StartRelation(secondSource, trigger, relationship);
             }
             if (phase == CollisionPhase.Exit) firstSource.EndRelation(secondSource, trigger);
-            _publish?.Invoke(new AgencyCollisionNotification3D(
+            _publish?.Invoke(new AgencyCollisionNotification<Vector3>(
                 firstHandle, secondHandle, trigger, phase, relationship, points));
         }
 
@@ -335,19 +336,19 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 () => UnityBindingUtility.Engine(() => PrepareCollider(reference)));
         }
 
-        private IReadOnlyList<AgencyRaycastHit3D> RaycastAll(
+        private IReadOnlyList<AgencyRaycastHit<Vector3>> RaycastAll(
             N.Vector3 origin, N.Vector3 direction, float distance, SpatialQueryFilter filter)
         {
             var native = UnityBindingUtility.QueryAll<U.RaycastHit>(buffer =>
                 Scene.Raycast(UnityBindingUtility.Native(origin), UnityBindingUtility.Native(direction),
                     buffer, distance, -1, UnityBindingUtility.TriggerFilter(filter)));
-            var result = new List<AgencyRaycastHit3D>(native.Length);
+            var result = new List<AgencyRaycastHit<Vector3>>(native.Length);
 
             foreach (var hit in native)
             {
                 var handle = FindRegistered(hit.collider);
                 if (handle != null)
-                    result.Add(new AgencyRaycastHit3D(handle,
+                    result.Add(new AgencyRaycastHit<Vector3>(handle,
                         UnityBindingUtility.Common(hit.point), UnityBindingUtility.Common(hit.normal), hit.distance));
             }
 
@@ -421,7 +422,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                     var entering = pair.IsCollisionEnter;
                     var exiting = pair.IsCollisionExit;
 #endif
-                    var points = new List<ContactPoint3D>();
+                    var points = new List<ContactPoint<Vector3>>();
 #if UNITY_6000_0_OR_NEWER
                     var pointCount = pair.contactCount;
                     var staying = pair.isCollisionStay;
@@ -435,10 +436,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                         {
                             var point = pair.GetContactPoint(pointIndex);
 #if UNITY_6000_0_OR_NEWER
-                            points.Add(new ContactPoint3D(UnityBindingUtility.Common(point.position),
+                            points.Add(new ContactPoint<Vector3>(UnityBindingUtility.Common(point.position),
                                 UnityBindingUtility.Common(point.normal), point.separation));
 #else
-                            points.Add(new ContactPoint3D(UnityBindingUtility.Common(point.Position),
+                            points.Add(new ContactPoint<Vector3>(UnityBindingUtility.Common(point.Position),
                                 UnityBindingUtility.Common(point.Normal), point.Separation));
 #endif
                         }

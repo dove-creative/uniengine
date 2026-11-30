@@ -12,18 +12,20 @@ namespace BlackThunder.UniEngine.Tests
     public class SpatialSubject3DTests
     {
         internal static ColliderHandle3D Create(SpatialFixture3D fixture, object subject,
-            ColliderCallbacks3D callbacks = null, uint layers = 1U, uint masks = uint.MaxValue,
+            ColliderCallbacks<Vector3> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue,
             bool trigger = false)
         {
             var state = new SpatialFixture3D.ColliderState();
             state.Trigger.Value = trigger;
-            return fixture.Space.BindCollider(new ColliderComponent3D(fixture.Agency, fixture.Bindings(state)),
+            return (ColliderHandle3D)fixture.Space.BindCollider(new ColliderComponent3D(fixture.Agency,
+                fixture.Bindings(state)),
                 subject, callbacks, layers, masks);
         }
 
         internal static void Send(SpatialFixture3D fixture, ColliderHandle3D self, ColliderHandle3D other,
-            CollisionPhase phase, long id, bool trigger = false, IReadOnlyList<ContactPoint3D> points = null) =>
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(self, other), trigger, phase, id, points));
+            CollisionPhase phase, long id, bool trigger = false, IReadOnlyList<ContactPoint<Vector3>> points = null) =>
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(self, other), trigger, phase,
+                id, points));
 
         [TearDown]
         public void TearDown() => ExceptionHandler.SetHandler(null);
@@ -32,15 +34,15 @@ namespace BlackThunder.UniEngine.Tests
         public void SubjectsAggregateContactsAndKeepIndependentIdentity()
         {
             using var fixture = new SpatialFixture3D();
-            var events = new List<(string Phase, CollisionInfo3D Info)>();
+            var events = new List<(string Phase, CollisionInfo<Vector3> Info)>();
             ColliderHandle3D self = null;
-            void Record(string phase, CollisionInfo3D info)
+            void Record(string phase, CollisionInfo<Vector3> info)
             {
                 events.Add((phase, info));
-                Assert.That(self.Others.Any(item => ReferenceEquals(item.Subject, info.Subject)),
+                Assert.That(self.Collisions.Any(item => ReferenceEquals(item.Subject, info.Subject)),
                     Is.EqualTo(phase != "exit"));
             }
-            self = Create(fixture, new object(), new ColliderCallbacks3D(
+            self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(
                 collisionEnter: info => Record("enter", info), collisionStay: info => Record("stay", info),
                 collisionExit: info => Record("exit", info)));
             var subject = new EqualSubject();
@@ -52,8 +54,8 @@ namespace BlackThunder.UniEngine.Tests
             Send(fixture, self, c, CollisionPhase.Enter, 3);
             fixture.Space.Update(0.02f);
             Assert.That(events.Select(item => item.Phase), Is.EqualTo(new[] { "enter", "enter" }));
-            Assert.That(self.Others.Count, Is.EqualTo(2));
-            Assert.That(self.Others[0].Contacts.Count, Is.EqualTo(2));
+            Assert.That(self.Collisions.Count, Is.EqualTo(2));
+            Assert.That(self.Collisions[0].Contacts.Count, Is.EqualTo(2));
             events.Clear();
             Send(fixture, self, a, CollisionPhase.Exit, 1);
             fixture.Space.Update(0.02f);
@@ -71,7 +73,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var events = new List<string>();
-            var self = Create(fixture, new object(), new ColliderCallbacks3D(
+            var self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(
                 collisionEnter: info => { events.Add("enter"); Assert.That(info.Contacts.All(c => !c.IsTrigger)); },
                 collisionStay: info => events.Add("stay"), collisionExit: info => events.Add("exit"),
                 triggerEnter: info => { events.Add("trigger"); Assert.That(info.ContactPoints, Is.Empty); },
@@ -79,31 +81,31 @@ namespace BlackThunder.UniEngine.Tests
             var subject = new object();
             var contact = Create(fixture, subject);
             var sensor = Create(fixture, subject, trigger: true);
-            var points = new List<ContactPoint3D> { new(Vector3.One, Vector3.UnitX * 2, -0.25f) };
+            var points = new List<ContactPoint<Vector3>> { new(Vector3.One, Vector3.UnitX * 2, -0.25f) };
             Send(fixture, self, contact, CollisionPhase.Enter, 1, points: points);
             points.Clear();
             Send(fixture, self, sensor, CollisionPhase.Enter, 2, true);
             fixture.Space.Update(0.02f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "trigger" }));
-            Assert.That(self.Others.Single().Contacts.Count, Is.EqualTo(2));
-            var snapshot = self.Others;
+            Assert.That(self.Collisions.Single().Contacts.Count, Is.EqualTo(2));
+            var snapshot = self.Collisions;
             Assert.That(snapshot[0].ContactPoints.Single().Normal, Is.EqualTo(Vector3.UnitX));
-            Assert.That(contact.Others.Single().ContactPoints.Single().Normal, Is.EqualTo(-Vector3.UnitX));
+            Assert.That(contact.Collisions.Single().ContactPoints.Single().Normal, Is.EqualTo(-Vector3.UnitX));
             events.Clear();
             Send(fixture, self, contact, CollisionPhase.Stay, 1,
-                points: new[] { new ContactPoint3D(Vector3.Zero, Vector3.UnitY, 0f) });
+                points: new[] { new ContactPoint<Vector3>(Vector3.Zero, Vector3.UnitY, 0f) });
             fixture.Space.Update(0.02f);
             Assert.That(events, Is.EqualTo(new[] { "stay", "trigger stay" }));
-            Assert.That(self.Others[0].ContactPoints.Single().Position, Is.EqualTo(Vector3.Zero));
+            Assert.That(self.Collisions[0].ContactPoints.Single().Position, Is.EqualTo(Vector3.Zero));
             Assert.That(snapshot[0].ContactPoints.Single().Position, Is.EqualTo(Vector3.One));
             fixture.Space.Update(0.02f);
-            Assert.That(self.Others[0].ContactPoints.Single().Normal, Is.EqualTo(Vector3.UnitY));
+            Assert.That(self.Collisions[0].ContactPoints.Single().Normal, Is.EqualTo(Vector3.UnitY));
             events.Clear();
             Send(fixture, self, contact, CollisionPhase.Exit, 1);
             Send(fixture, self, contact, CollisionPhase.Enter, 3);
             fixture.Space.Update(0.02f);
             Assert.That(events, Is.EqualTo(new[] { "exit", "enter", "trigger stay" }));
-            Assert.That(self.Others[0].Contacts.Count, Is.EqualTo(2), "Empty points do not end contact.");
+            Assert.That(self.Collisions[0].Contacts.Count, Is.EqualTo(2), "Empty points do not end contact.");
         }
 
         [Test]
@@ -112,26 +114,26 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture3D();
             var enters = 0;
             var exits = 0;
-            var self = Create(fixture, new object(), new ColliderCallbacks3D(
+            var self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(
                 collisionEnter: _ => enters++, collisionExit: _ => exits++), 1U | 8U, 2U | 4U);
             var subject = new object();
             var a = Create(fixture, subject, layers: 2U, masks: 1U);
             var b = Create(fixture, subject, layers: 4U, masks: 8U);
             Send(fixture, self, a, CollisionPhase.Enter, 1,
-                points: new[] { new ContactPoint3D(Vector3.Zero, Vector3.UnitX, 0) });
+                points: new[] { new ContactPoint<Vector3>(Vector3.Zero, Vector3.UnitX, 0) });
             Send(fixture, self, b, CollisionPhase.Enter, 2);
             fixture.Space.Update(0.02f);
             var view = self.Filtered(1U, uint.MaxValue);
-            var snapshot = view.Others;
+            var snapshot = view.Collisions;
             Assert.That(snapshot.Single().Contacts.Single().Handle, Is.SameAs(a));
             Assert.That(snapshot.Single().ContactPoints.Count, Is.EqualTo(1));
             fixture.Overlaps.AddRange(new[] { a, b });
             Assert.That(fixture.Space.OverlapSphere(Vector3.Zero, 1f, new SpatialQueryFilter(4U)),
                 Is.EqualTo(new[] { b }));
             a.Masks = 0;
-            Assert.That(view.Others.Single().Contacts.Count, Is.EqualTo(1));
+            Assert.That(view.Collisions.Single().Contacts.Count, Is.EqualTo(1));
             fixture.Space.Update(0.02f);
-            Assert.That(view.Others, Is.Empty);
+            Assert.That(view.Collisions, Is.Empty);
             Assert.That(snapshot.Single().Contacts.Single().Handle, Is.SameAs(a));
             Assert.That(exits, Is.Zero);
             b.Masks = 0;
@@ -145,7 +147,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(enters, Is.EqualTo(2));
             self.Dispose();
             Assert.That(view.IsValid, Is.False);
-            Assert.Throws<ObjectDisposedException>(() => _ = view.Others);
+            Assert.Throws<ObjectDisposedException>(() => _ = view.Collisions);
         }
 
         [Test]
@@ -155,7 +157,7 @@ namespace BlackThunder.UniEngine.Tests
             var subject = new object();
             var calls = 0;
             var disposed = 0;
-            var callbacks = new ColliderCallbacks3D(collisionEnter: _ => calls++, disposed: () => disposed++);
+            var callbacks = new ColliderCallbacks<Vector3>(collisionEnter: _ => calls++, disposed: () => disposed++);
             var a = Create(fixture, subject, callbacks);
             var b = Create(fixture, subject, callbacks);
             Send(fixture, a, fixture.First, CollisionPhase.Enter, 1);
@@ -165,7 +167,7 @@ namespace BlackThunder.UniEngine.Tests
             a.Component.Dispose();
             a.Dispose();
             Assert.That(disposed, Is.EqualTo(1));
-            Assert.That(fixture.First.Others.Single().Contacts.Single().Handle, Is.SameAs(b));
+            Assert.That(fixture.First.Collisions.Single().Contacts.Single().Handle, Is.SameAs(b));
             Assert.That(typeof(ColliderHandle3D).GetEvents(), Is.Empty);
         }
 
@@ -175,7 +177,7 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture3D();
             var errors = new List<Exception>();
             ExceptionHandler.SetHandler(errors.Add);
-            var self = Create(fixture, new object(), new ColliderCallbacks3D(
+            var self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(
                 collisionStay: _ => throw new ApplicationException("group")));
             var subject = new object();
             var a = Create(fixture, subject);
@@ -189,7 +191,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(errors.Count, Is.EqualTo(1));
             Assert.That(self.IsDisposed && a.IsDisposed && b.IsDisposed, Is.True);
             Assert.That(trigger.IsValid && fixture.First.IsValid, Is.True);
-            Assert.That(trigger.Others, Is.Empty);
+            Assert.That(trigger.Collisions, Is.Empty);
         }
 
         [Test]
@@ -199,7 +201,7 @@ namespace BlackThunder.UniEngine.Tests
             ColliderHandle3D self = null;
             var released = 0;
             var calls = 0;
-            self = Create(fixture, new object(), new ColliderCallbacks3D(
+            self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(
                 collisionEnter: _ => { calls++; self.Dispose(); }, disposed: () => released++));
             Send(fixture, self, fixture.First, CollisionPhase.Enter, 1);
             Send(fixture, self, fixture.Second, CollisionPhase.Enter, 2);
@@ -207,7 +209,7 @@ namespace BlackThunder.UniEngine.Tests
             self.Dispose();
             Assert.That(calls, Is.EqualTo(1));
             Assert.That(released, Is.EqualTo(1));
-            Assert.That(fixture.First.Others, Is.Empty);
+            Assert.That(fixture.First.Collisions, Is.Empty);
         }
 
         [Test]
@@ -215,7 +217,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var enters = 0;
-            var self = Create(fixture, new object(), new ColliderCallbacks3D(collisionEnter: _ => enters++));
+            var self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(collisionEnter: _ => enters++));
             Send(fixture, self, fixture.First, CollisionPhase.Enter, 1);
             self.Masks = 0U;
             fixture.OnUpdate = _ => throw new ApplicationException("interrupted");

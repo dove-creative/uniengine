@@ -25,6 +25,7 @@ function Get-Sources([string]$path) {
 }
 
 $sources = @(Get-Sources "$module/04-T-SpatialSystem")
+$sources += @(Get-Sources "$module/04-T.2-SelectionSystem")
 $sources += @(Get-Sources "$module/01-T.1-Math")
 $sources += @(Get-Item -LiteralPath (Join-Path $root "$module/02-O.1-Objects/Transform2D.cs"))
 $sources += @(Get-Item -LiteralPath (Join-Path $root "$module/02-O.1-Objects/Transform3D.cs"))
@@ -34,6 +35,7 @@ $tests = @()
 $testReferences = @()
 if ($IncludeTests) {
     $tests += @(Get-Sources 'tests/01-Infrastructure/04-T-SpatialSystem')
+    $tests += @(Get-Sources 'tests/01-Infrastructure/04-T.2-SelectionSystem')
     $tests += @(Get-Item -LiteralPath (Join-Path $root 'tests/Support/RandomContinuousTest.cs'))
     $tests += @(Get-Item -LiteralPath (Join-Path $root 'tests/Support/InfrastructureContinuousProject.cs'))
 
@@ -77,6 +79,13 @@ foreach ($mode in @('Common') + $UnityVersions) {
     }
 
     $withTests = $IncludeTests -and (-not $unity -or ($UnityNUnit -and $UnityTestRunner))
+    $modeTests = $tests
+    if ($unity) {
+        # Match RunUnity.ps1: .NET fixtures and UniTest models are not Unity test sources.
+        $modeTests = @($tests | Where-Object {
+            $_.FullName -match '[/\\]Unity[/\\]' -or $_.Name -match '^SpatialTestEvents[23]D\.cs$'
+        })
+    }
     if ($IncludeTests -and -not $withTests) {
         Write-Output "$mode : tests left out, give -UnityNUnit and -UnityTestRunner to include them."
     }
@@ -119,14 +128,15 @@ foreach ($mode in @('Common') + $UnityVersions) {
     $adapterTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
     $testTrees = [System.Collections.Generic.List[Microsoft.CodeAnalysis.SyntaxTree]]::new()
     $files = $sources
-    if ($withTests) { $files += $tests }
+    if ($withTests) { $files += $modeTests }
     foreach ($file in $files) {
         $tree = [Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree]::ParseText(
             [System.IO.File]::ReadAllText($file.FullName), $parseOptions, $file.FullName,
             [System.Text.Encoding]::UTF8, [System.Threading.CancellationToken]::None)
         $allTrees.Add($tree)
-        if ($file.FullName -in $tests.FullName) { $testTrees.Add($tree) }
-        elseif ($file.FullName -match '02\.2-UnityWrappers') { $adapterTrees.Add($tree) }
+        if ($file.FullName -in $modeTests.FullName) { $testTrees.Add($tree) }
+        elseif ($file.FullName -match '02\.2-UnityWrappers|04-T\.2-SelectionSystem[/\\]02-Unity')
+        { $adapterTrees.Add($tree) }
         else { $commonTrees.Add($tree) }
     }
 

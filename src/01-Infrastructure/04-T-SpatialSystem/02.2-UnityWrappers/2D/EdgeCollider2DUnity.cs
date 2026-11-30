@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
@@ -9,8 +10,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private readonly UnityObjectReference _reference;
 
 
-        internal EdgeCollider2DUnity(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
-            ColliderCallbacks2D callbacks, uint layers, uint masks)
+        internal EdgeCollider2DUnity(CollisionSpace<Vector2> space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks<Vector2> callbacks, uint layers, uint masks)
             : base(space, handle, subject, callbacks, layers, masks) => _reference = handle.Reference;
     }
 }

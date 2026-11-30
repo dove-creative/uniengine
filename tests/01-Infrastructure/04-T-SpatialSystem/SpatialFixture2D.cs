@@ -38,9 +38,9 @@ namespace BlackThunder.UniEngine.Tests
         public ColliderHandle2D Second;
         public ColliderState FirstState = new();
         public ColliderState SecondState = new();
-        public List<SpatialRaycastHit2D> Hits = new();
+        public List<SpatialRaycastHit<Vector2>> Hits = new();
         public List<ColliderHandle2D> Overlaps = new();
-        public Action<CollisionNotification2D> Notify;
+        public Action<CollisionNotification<Vector2>> Notify;
         public Vector2 LastDirection;
         public SpatialQueryFilter LastFilter;
         public int QueryCount;
@@ -61,7 +61,7 @@ namespace BlackThunder.UniEngine.Tests
                     QueryCount++;
                     LastDirection = direction;
                     LastFilter = filter;
-                    return Hits.ConvertAll(hit => new AgencyRaycastHit2D(
+                    return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector2>(
                         hit.Collider.Component, hit.Point, hit.Normal, hit.Distance));
                 },
                 (pose, size, filter) => Capture(filter),
@@ -70,7 +70,8 @@ namespace BlackThunder.UniEngine.Tests
                 notify =>
                 {
                     Notify = value => notify(value.Pair.First == null || value.Pair.Second == null ? default :
-                        new AgencyCollisionNotification2D(value.Pair.First.Component, value.Pair.Second.Component,
+                        new AgencyCollisionNotification<Vector2>(value.Pair.First.Component,
+                            value.Pair.Second.Component,
                             value.IsTrigger, value.Phase, value.RelationshipId, value.ContactPoints));
                     return () => Disconnects++;
                 },
@@ -125,17 +126,18 @@ namespace BlackThunder.UniEngine.Tests
 
         private sealed class ShapeComponent : ColliderComponent2D
         {
-            private readonly Func<CollisionSpace2D, IColliderComponent2D, object, ColliderCallbacks2D, uint, uint,
+            private readonly Func<CollisionSpace<Vector2>, IColliderComponent2D, object, ColliderCallbacks<Vector2>,
+                uint, uint,
                 ColliderHandle2D> _create;
             public ShapeComponent(CollisionAgency2D agency, ColliderBindings2D bindings,
-                Func<CollisionSpace2D, IColliderComponent2D, object, ColliderCallbacks2D, uint, uint,
+                Func<CollisionSpace<Vector2>, IColliderComponent2D, object, ColliderCallbacks<Vector2>, uint, uint,
                     ColliderHandle2D> create) : base(agency, bindings) => _create = create;
-            public override ColliderHandle2D CreateHandle(CollisionSpace2D space, object subject,
-                ColliderCallbacks2D callbacks, uint layers, uint masks) =>
+            public override ColliderHandle2D CreateHandle(CollisionSpace<Vector2> space, object subject,
+                ColliderCallbacks<Vector2> callbacks, uint layers, uint masks) =>
                 _create(space, this, subject, callbacks, layers, masks);
         }
 
-        private IReadOnlyList<IColliderComponent2D> Capture(SpatialQueryFilter filter)
+        private IReadOnlyList<IColliderComponent<Vector2>> Capture(SpatialQueryFilter filter)
         {
             QueryCount++;
             LastFilter = filter;
@@ -151,10 +153,10 @@ namespace BlackThunder.UniEngine.Tests
             }
             if (!_lastRelationships.TryGetValue(trigger, out var id)) id = ++_nextRelationship;
             if (!entering) _nativeRelationships.Remove(trigger);
-            Notify(new CollisionNotification2D(
-                reverse ? new CollisionPair2D(
+            Notify(new CollisionNotification<Vector2>(
+                reverse ? new CollisionPair<Vector2>(
                     Second,
-                    First) : new CollisionPair2D(First, Second), trigger,
+                    First) : new CollisionPair<Vector2>(First, Second), trigger,
                         entering ? CollisionPhase.Enter : CollisionPhase.Exit, id));
         }
 

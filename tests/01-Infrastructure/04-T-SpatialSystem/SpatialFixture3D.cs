@@ -38,9 +38,9 @@ namespace BlackThunder.UniEngine.Tests
         public ColliderHandle3D Second;
         public ColliderState FirstState = new();
         public ColliderState SecondState = new();
-        public List<SpatialRaycastHit3D> Hits = new();
+        public List<SpatialRaycastHit<Vector3>> Hits = new();
         public List<ColliderHandle3D> Overlaps = new();
-        public Action<CollisionNotification3D> Notify;
+        public Action<CollisionNotification<Vector3>> Notify;
         public Vector3 LastDirection;
         public SpatialQueryFilter LastFilter;
         public int QueryCount;
@@ -61,7 +61,7 @@ namespace BlackThunder.UniEngine.Tests
                     QueryCount++;
                     LastDirection = direction;
                     LastFilter = filter;
-                    return Hits.ConvertAll(hit => new AgencyRaycastHit3D(
+                    return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector3>(
                         hit.Collider.Component, hit.Point, hit.Normal, hit.Distance));
                 },
                 (pose, size, filter) => Capture(filter),
@@ -70,7 +70,8 @@ namespace BlackThunder.UniEngine.Tests
                 notify =>
                 {
                     Notify = value => notify(value.Pair.First == null || value.Pair.Second == null ? default :
-                        new AgencyCollisionNotification3D(value.Pair.First.Component, value.Pair.Second.Component,
+                        new AgencyCollisionNotification<Vector3>(value.Pair.First.Component,
+                            value.Pair.Second.Component,
                             value.IsTrigger, value.Phase, value.RelationshipId, value.ContactPoints));
                     return () => Disconnects++;
                 },
@@ -125,17 +126,18 @@ namespace BlackThunder.UniEngine.Tests
 
         private sealed class ShapeComponent : ColliderComponent3D
         {
-            private readonly Func<CollisionSpace3D, IColliderComponent3D, object, ColliderCallbacks3D, uint, uint,
+            private readonly Func<CollisionSpace<Vector3>, IColliderComponent3D, object, ColliderCallbacks<Vector3>,
+                uint, uint,
                 ColliderHandle3D> _create;
             public ShapeComponent(CollisionAgency3D agency, ColliderBindings3D bindings,
-                Func<CollisionSpace3D, IColliderComponent3D, object, ColliderCallbacks3D, uint, uint,
+                Func<CollisionSpace<Vector3>, IColliderComponent3D, object, ColliderCallbacks<Vector3>, uint, uint,
                     ColliderHandle3D> create) : base(agency, bindings) => _create = create;
-            public override ColliderHandle3D CreateHandle(CollisionSpace3D space, object subject,
-                ColliderCallbacks3D callbacks, uint layers, uint masks) =>
+            public override ColliderHandle3D CreateHandle(CollisionSpace<Vector3> space, object subject,
+                ColliderCallbacks<Vector3> callbacks, uint layers, uint masks) =>
                 _create(space, this, subject, callbacks, layers, masks);
         }
 
-        private IReadOnlyList<IColliderComponent3D> Capture(SpatialQueryFilter filter)
+        private IReadOnlyList<IColliderComponent<Vector3>> Capture(SpatialQueryFilter filter)
         {
             QueryCount++;
             LastFilter = filter;
@@ -151,10 +153,10 @@ namespace BlackThunder.UniEngine.Tests
             }
             if (!_lastRelationships.TryGetValue(trigger, out var id)) id = ++_nextRelationship;
             if (!entering) _nativeRelationships.Remove(trigger);
-            Notify(new CollisionNotification3D(
-                reverse ? new CollisionPair3D(
+            Notify(new CollisionNotification<Vector3>(
+                reverse ? new CollisionPair<Vector3>(
                     Second,
-                    First) : new CollisionPair3D(First, Second), trigger,
+                    First) : new CollisionPair<Vector3>(First, Second), trigger,
                         entering ? CollisionPhase.Enter : CollisionPhase.Exit, id));
         }
 

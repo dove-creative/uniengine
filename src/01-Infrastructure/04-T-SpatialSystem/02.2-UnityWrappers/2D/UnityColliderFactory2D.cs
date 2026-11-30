@@ -1,12 +1,14 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     internal static class UnityColliderFactory2D
     {
-        public static ColliderHandle2D Create(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
-            ColliderCallbacks2D callbacks, uint layers, uint masks) =>
+        public static ColliderHandle2D Create(CollisionSpace<Vector2> space, ColliderHandle2DUnity handle,
+            object subject,
+            ColliderCallbacks<Vector2> callbacks, uint layers, uint masks) =>
             handle.Reference.Value switch
             {
                 U.BoxCollider2D _ => new BoxCollider2DUnity(space, handle, subject, callbacks, layers, masks),

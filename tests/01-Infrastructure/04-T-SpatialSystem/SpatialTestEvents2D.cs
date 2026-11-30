@@ -1,3 +1,4 @@
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
@@ -9,23 +10,24 @@ namespace BlackThunder.UniEngine.Tests
     // Mutable listeners belong to the test sink, never to the production handle.
     internal sealed class SpatialTestEvents2D
     {
-        private static readonly ConditionalWeakTable<ColliderHandle2D, SpatialTestEvents2D> Sinks = new();
-        public Action<CollisionPair2D> CollisionEnter;
-        public Action<CollisionPair2D> CollisionExit;
-        public Action<CollisionPair2D> TriggerEnter;
-        public Action<CollisionPair2D> TriggerExit;
+        private static readonly ConditionalWeakTable<ColliderHandle<Vector2>, SpatialTestEvents2D> Sinks = new();
+        public Action<CollisionPair<Vector2>> CollisionEnter;
+        public Action<CollisionPair<Vector2>> CollisionExit;
+        public Action<CollisionPair<Vector2>> TriggerEnter;
+        public Action<CollisionPair<Vector2>> TriggerExit;
         public Action Disposed;
-        private ColliderHandle2D _owner;
+        private ColliderHandle<Vector2> _owner;
 
-        public static SpatialTestEvents2D For(ColliderHandle2D owner) => Sinks.GetValue(owner, _ => new());
+        public static SpatialTestEvents2D For(ColliderHandle<Vector2> owner) => Sinks.GetValue(owner, _ => new());
 
-        public static ColliderHandle2D Bind(CollisionSpace2D space, IColliderComponent2D component, object subject)
-            => Create(callbacks => space.BindCollider(component, subject, callbacks));
+        public static ColliderHandle2D Bind(CollisionSpace<Vector2> space, IColliderComponent2D component,
+            object subject)
+            => Create(callbacks => (ColliderHandle2D)space.BindCollider(component, subject, callbacks));
 
-        public static T Create<T>(Func<ColliderCallbacks2D, T> create) where T : ColliderHandle2D
+        public static T Create<T>(Func<ColliderCallbacks<Vector2>, T> create) where T : ColliderHandle<Vector2>
         {
             var sink = new SpatialTestEvents2D();
-            var callbacks = new ColliderCallbacks2D(
+            var callbacks = new ColliderCallbacks<Vector2>(
                 collisionEnter: info => sink.Publish(sink.CollisionEnter, info),
                 collisionExit: info => sink.Publish(sink.CollisionExit, info),
                 triggerEnter: info => sink.Publish(sink.TriggerEnter, info),
@@ -37,11 +39,11 @@ namespace BlackThunder.UniEngine.Tests
             return handle;
         }
 
-        private void Publish(Action<CollisionPair2D> action, CollisionInfo2D info)
+        private void Publish(Action<CollisionPair<Vector2>> action, CollisionInfo<Vector2> info)
         {
             if (info.Contacts.Count == 0) return;
-            var other = (ColliderHandle2D)info.Contacts[0].Handle;
-            SpatialDispatch.Invoke(action, new CollisionPair2D(_owner, other),
+            var other = (ColliderHandle<Vector2>)info.Contacts[0].Handle;
+            SpatialDispatch.Invoke(action, new CollisionPair<Vector2>(_owner, other),
                 () => _owner.IsValid && other.IsValid, (_, exception) => throw exception);
         }
 

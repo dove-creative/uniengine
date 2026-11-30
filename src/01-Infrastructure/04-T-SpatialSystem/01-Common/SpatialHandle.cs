@@ -133,6 +133,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
             // Finish structural cleanup before a reporting failure can stop notification delivery.
             CollectChildren(errors, callbacks);
+            DetachConnections(errors, callbacks);
             SpatialDispatch.Run(OnDispose, errors);
             SpatialDispatch.Run(release, errors);
 
@@ -145,6 +146,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         protected virtual bool OwnerValid => true;
 
         internal virtual void CollectChildren(List<Exception> errors, List<Action> callbacks) { }
+        internal virtual void DetachConnections(List<Exception> errors, List<Action> callbacks) { }
         protected virtual void OnDispose() { }
     }
 

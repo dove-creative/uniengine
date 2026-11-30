@@ -1,3 +1,4 @@
+using System.Numerics;
 using System;
 using System.Linq;
 using System.Threading.Tasks;
@@ -24,7 +25,7 @@ namespace BlackThunder.UniEngine.Tests
             var expectedEnter = 0;
             var expectedExit = 0;
             var expectedStay = 0;
-            var self = SpatialSubject2DTests.Create(fixture, new object(), new ColliderCallbacks2D(
+            var self = SpatialSubject2DTests.Create(fixture, new object(), new ColliderCallbacks<Vector2>(
                 collisionEnter: _ => enters++, collisionStay: _ => stays++, collisionExit: _ => exits++));
             var subject = new object();
             var others = Enumerable.Range(0, 3).Select(_ => SpatialSubject2DTests.Create(fixture, subject)).ToArray();
@@ -72,8 +73,8 @@ namespace BlackThunder.UniEngine.Tests
                 }
                 fixture.Space.Update(0.02f);
                 Assert.That((enters, exits, stays), Is.EqualTo((expectedEnter, expectedExit, expectedStay)));
-                Assert.That(self.Others.Count, Is.EqualTo(after == 0 ? 0 : 1));
-                if (after != 0) Assert.That(self.Others[0].Contacts.Count, Is.EqualTo(after));
+                Assert.That(self.Collisions.Count, Is.EqualTo(after == 0 ? 0 : 1));
+                if (after != 0) Assert.That(self.Collisions[0].Contacts.Count, Is.EqualTo(after));
             }
         }
     }

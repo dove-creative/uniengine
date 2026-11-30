@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER && UNITY_INCLUDE_TESTS
+using System.Numerics;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -202,7 +203,7 @@ namespace BlackThunder.UniEngine.Tests
             var exits = 0;
             var firstEvents = 0;
             var secondEvents = 0;
-            void Enter(CollisionPair2D pair)
+            void Enter(CollisionPair<Vector2> pair)
             {
                 Assert.That(pair.Other(first), Is.SameAs(second));
                 Assert.Throws<InvalidOperationException>(() => world.Update(0.02f));

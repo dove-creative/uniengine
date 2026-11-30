@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using N = System.Numerics;
 using U = UnityEngine;
 
@@ -12,8 +13,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.CapsuleCollider Native(UnityObjectReference reference) => (U.CapsuleCollider)reference.Value;
 
 
-        internal CapsuleCollider3DUnity(CollisionSpace3D space, ColliderHandle3DUnity handle, object subject,
-            ColliderCallbacks3D callbacks, uint layers, uint masks)
+        internal CapsuleCollider3DUnity(CollisionSpace<Vector3> space, ColliderHandle3DUnity handle, object subject,
+            ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
             : base(space, handle,
                 UnityBindingUtility.Property<float>(
                     () => Native(handle.Reference).radius,

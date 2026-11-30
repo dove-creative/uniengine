@@ -35,7 +35,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture2D();
             for (var index = 40; index >= 1; index--)
-                fixture.Hits.Add(new SpatialRaycastHit2D(fixture.First, Vector2.UnitX * index, -Vector2.UnitX, index));
+                fixture.Hits.Add(new SpatialRaycastHit<Vector2>(fixture.First, Vector2.UnitX * index, -Vector2.UnitX,
+                    index));
             fixture.First.Layers = fixture.Second.Layers = 1U << 9;
             fixture.Space.Update(0.01f);
             var filter = new SpatialQueryFilter(1U << 9, false);
@@ -72,7 +73,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture2D();
             var events = new List<string>();
-            void SpaceEnter(CollisionPair2D pair)
+            void SpaceEnter(CollisionPair<Vector2> pair)
             {
                 Assert.That(pair.Other(fixture.First), Is.SameAs(fixture.Second));
                 events.Add("space enter");
@@ -163,7 +164,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => fixture.Space.RaycastAll(Vector2.Zero, Vector2.Zero));
             fixture.Overlaps.Add(other.First);
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapCircle(Vector2.Zero, 1f));
-            fixture.Notify(new CollisionNotification2D(new CollisionPair2D(fixture.First, other.First), false,
+            fixture.Notify(new CollisionNotification<Vector2>(new CollisionPair<Vector2>(fixture.First, other.First),
+                false,
                 true ? CollisionPhase.Enter : CollisionPhase.Exit, 1));
             Assert.Throws<InvalidOperationException>(() => fixture.Space.Update(0.01f));
             Assert.That(other.First.IsValid, Is.True);

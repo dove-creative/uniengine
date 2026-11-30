@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using System;
 using U = UnityEngine;
 
@@ -10,7 +11,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public U.Collider Source { get { RequireValid(); return (U.Collider)Reference.Value; } }
         public ICollisionAgency3D Agency { get; private set; }
         public ColliderBindings3D Bindings { get; private set; }
-        public ColliderHandle3D Handle { get; private set; }
+        public ColliderHandle<Vector3> Handle { get; private set; }
+        ICollisionAgency<Vector3> IColliderComponent<Vector3>.Agency => Agency;
+        ColliderBindings IColliderComponent<Vector3>.Bindings => Bindings;
         public bool IsValid => _lifetime != null && _lifetime.IsValid;
         public bool IsDisposed => _lifetime == null || _lifetime.IsDisposed;
         public event Action Disposed
@@ -41,7 +44,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             Agency.Register(this);
         }
 
-        public void Connect(ColliderHandle3D handle)
+        public void Connect(ColliderHandle<Vector3> handle)
         {
             RequireValid();
             if (handle == null || !ReferenceEquals(handle.Component, this))
@@ -52,8 +55,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             _context.MarkFilterDirty(Reference);
         }
 
-        public ColliderHandle3D CreateHandle(CollisionSpace3D space, object subject,
-            ColliderCallbacks3D callbacks, uint layers, uint masks)
+        public ColliderHandle<Vector3> CreateHandle(CollisionSpace<Vector3> space, object subject,
+            ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
         {
             RequireValid();
             return UnityColliderFactory3D.Create(space, this, subject, callbacks, layers, masks);

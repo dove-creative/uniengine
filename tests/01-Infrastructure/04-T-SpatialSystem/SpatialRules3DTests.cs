@@ -1,3 +1,4 @@
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using BlackThunder.UniEngine.Infrastructure;
@@ -50,11 +51,11 @@ namespace BlackThunder.UniEngine.Tests
         public void PreviousExitCannotEndNewRelationshipAndReactivationDoesNotInventEnter()
         {
             using var fixture = new SpatialFixture3D();
-            var pair = new CollisionPair3D(fixture.First, fixture.Second);
+            var pair = new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
             fixture.Space.CollisionEnter += _ => events.Add("enter");
             fixture.Space.CollisionExit += _ => events.Add("exit");
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Enter, 10));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Enter, 10));
             Assert.That(events, Is.Empty);
             fixture.Space.Update(0.1f);
             fixture.First.Enabled = false;
@@ -62,13 +63,13 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Enabled = true;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Enter, 20));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Exit, 10));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Enter, 20));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Exit, 10));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter" }));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Exit, 20));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Exit, 20));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Enter, 30));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Exit, 20));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Exit, 20));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Enter, 30));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter", "exit", "enter" }));
         }
@@ -125,9 +126,9 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var states = new List<SpatialFixture3D.ColliderState>();
-            var others = new List<ColliderHandle3D>();
-            var entered = new List<ColliderHandle3D>();
-            var exited = new List<ColliderHandle3D>();
+            var others = new List<ColliderHandle<Vector3>>();
+            var entered = new List<ColliderHandle<Vector3>>();
+            var exited = new List<ColliderHandle<Vector3>>();
             SpatialTestEvents3D.For(fixture.First).CollisionEnter += pair => entered.Add(pair.Other(fixture.First));
             SpatialTestEvents3D.For(fixture.First).CollisionExit += pair => exited.Add(pair.Other(fixture.First));
             for (var index = 0; index < 5; index++)
@@ -135,11 +136,12 @@ namespace BlackThunder.UniEngine.Tests
                 states.Add(new SpatialFixture3D.ColliderState());
                 others.Add(SpatialTestEvents3D.Bind(fixture.Space, new ColliderComponent3D(fixture.Space.Agency,
                     fixture.Bindings(states[index])), new object()));
-                fixture.Notify(new CollisionNotification3D(index % 2 == 0
-                        ? new CollisionPair3D(fixture.First, others[index])
-                        : new CollisionPair3D(others[index], fixture.First), false, CollisionPhase.Enter, index + 1));
+                fixture.Notify(new CollisionNotification<Vector3>(index % 2 == 0
+                        ? new CollisionPair<Vector3>(fixture.First, others[index])
+                        : new CollisionPair<Vector3>(others[index], fixture.First), false, CollisionPhase.Enter,
+                            index + 1));
             }
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(others[3], others[4]), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(others[3], others[4]), false,
                 CollisionPhase.Enter, 10));
             fixture.Space.Update(0.1f);
             Assert.That(entered, Is.EqualTo(others));
@@ -147,7 +149,8 @@ namespace BlackThunder.UniEngine.Tests
             // Disposal and external destruction end a relation without an exit; a native exit ends only its own pair.
             others[0].Dispose();
             states[1].Alive = false;
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(others[2], fixture.First), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(others[2], fixture.First),
+                false,
                 CollisionPhase.Exit, 3));
             fixture.Space.Update(0.1f);
             Assert.That(others[1].IsDisposed, Is.True);
@@ -160,20 +163,20 @@ namespace BlackThunder.UniEngine.Tests
             // The pair between the other colliders never involved the disabled one.
             var unrelated = 0;
             SpatialTestEvents3D.For(others[3]).CollisionExit += _ => unrelated++;
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(others[4], others[3]), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(others[4], others[3]), false,
                 CollisionPhase.Exit, 10));
             fixture.Space.Update(0.1f);
             Assert.That(unrelated, Is.EqualTo(1));
 
             fixture.First.Enabled = true;
             fixture.Space.Update(0.1f);
-            var pair = new CollisionPair3D(fixture.First, others[3]);
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Enter, 20));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Exit, 4));
+            var pair = new CollisionPair<Vector3>(fixture.First, others[3]);
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Enter, 20));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Exit, 4));
             fixture.Space.Update(0.1f);
             Assert.That(entered.Count, Is.EqualTo(6));
             Assert.That(exited.Count, Is.EqualTo(3));
-            fixture.Notify(new CollisionNotification3D(pair, false, CollisionPhase.Exit, 20));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Exit, 20));
             fixture.Space.Update(0.1f);
             Assert.That(exited.Count, Is.EqualTo(4));
         }
@@ -183,14 +186,14 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var pair = reverse
-                ? new CollisionPair3D(fixture.Second, fixture.First)
-                : new CollisionPair3D(fixture.First, fixture.Second);
+                ? new CollisionPair<Vector3>(fixture.Second, fixture.First)
+                : new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
             fixture.Space.TriggerEnter += _ => events.Add("enter");
             fixture.Space.TriggerExit += _ => events.Add("exit");
             fixture.First.IsTrigger = true;
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification3D(pair, true, CollisionPhase.Enter, 1));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, true, CollisionPhase.Enter, 1));
             fixture.Second.IsTrigger = true;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter" }));
@@ -199,7 +202,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.IsTrigger = false;
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter" }));
-            fixture.Notify(new CollisionNotification3D(pair, true, CollisionPhase.Exit, 1));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, true, CollisionPhase.Exit, 1));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
         }
@@ -214,7 +217,7 @@ namespace BlackThunder.UniEngine.Tests
                 fixture.Bindings(state)), new object());
             var enters = 0;
             SpatialTestEvents3D.For(sensor).TriggerEnter += _ => enters++;
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(sensor, fixture.Second), true,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(sensor, fixture.Second), true,
                 CollisionPhase.Enter, 1));
             fixture.Space.Update(0.1f);
             fixture.Space.Update(0.1f);
@@ -235,7 +238,7 @@ namespace BlackThunder.UniEngine.Tests
             SpatialTestEvents3D.For(third).TriggerEnter += _ => enters++;
             SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ => throw new ApplicationException("listener");
             fixture.Send(true);
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(third, fourth), true,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(third, fourth), true,
                 CollisionPhase.Enter, 100));
             Assert.Throws<ApplicationException>(() => fixture.Space.Update(0.1f));
             Assert.That(enters, Is.Zero);
@@ -249,13 +252,13 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var trigger = change == "trigger";
-            var pair = new CollisionPair3D(fixture.First, fixture.Second);
+            var pair = new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
             fixture.First.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
             Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
             Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Enter, 1));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 1));
             fixture.Space.Update(0.1f);
 
             Change(fixture, change, true);
@@ -265,9 +268,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
 
             // The restored settings accept only a new relation.
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Enter, 2));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Exit, 2));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Exit, 2));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit", "enter", "exit" }));
         }
@@ -277,13 +280,13 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var trigger = change == "trigger";
-            var pair = new CollisionPair3D(fixture.First, fixture.Second);
+            var pair = new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
             fixture.First.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
             Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
             Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Enter, 1));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 1));
 
             Change(fixture, change, true);
             InterruptUpdate(fixture);
@@ -291,9 +294,9 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.Empty);
 
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Enter, 2));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
-            fixture.Notify(new CollisionNotification3D(pair, trigger, CollisionPhase.Exit, 2));
+            fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Exit, 2));
             fixture.Space.Update(0.1f);
             Assert.That(events, Is.EqualTo(new[] { "enter", "exit" }));
         }
@@ -440,7 +443,7 @@ namespace BlackThunder.UniEngine.Tests
 
             var third = SpatialTestEvents3D.Bind(fixture.Space, new ColliderComponent3D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture3D.ColliderState())), new object());
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(fixture.First, third), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(fixture.First, third), false,
                 CollisionPhase.Enter, 100));
             fixture.Space.Update(0.1f);
             Assert.That(calls, Is.EqualTo(2));
@@ -473,11 +476,12 @@ namespace BlackThunder.UniEngine.Tests
             Listen(fixture.Second, trigger, entering, _ => secondCalls++);
             Listen(third, trigger, entering, _ => thirdCalls++);
 
-            var healthy = new CollisionPair3D(third, fourth);
+            var healthy = new CollisionPair<Vector3>(third, fourth);
             fixture.Send(true, trigger);
             if (!entering) fixture.Send(false, trigger);
-            fixture.Notify(new CollisionNotification3D(healthy, trigger, CollisionPhase.Enter, 100));
-            if (!entering) fixture.Notify(new CollisionNotification3D(healthy, trigger, CollisionPhase.Exit, 100));
+            fixture.Notify(new CollisionNotification<Vector3>(healthy, trigger, CollisionPhase.Enter, 100));
+            if (!entering) fixture.Notify(new CollisionNotification<Vector3>(healthy, trigger, CollisionPhase.Exit,
+                100));
             fixture.Space.Update(0.1f);
 
             Assert.That(failures, Is.EqualTo(new[] { failure }));
@@ -542,7 +546,7 @@ namespace BlackThunder.UniEngine.Tests
             var failingCalls = 0;
             var secondCalls = 0;
             var thirdCalls = 0;
-            void Fail(CollisionPair3D pair)
+            void Fail(CollisionPair<Vector3> pair)
             {
                 failingCalls++;
                 throw failure;
@@ -553,7 +557,7 @@ namespace BlackThunder.UniEngine.Tests
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += _ => secondCalls++;
             SpatialTestEvents3D.For(third).CollisionEnter += _ => thirdCalls++;
             fixture.Send(true);
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(third, fourth), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(third, fourth), false,
                 CollisionPhase.Enter, 100));
 
             var observed = Assert.Catch(() => fixture.Space.Update(0.1f));
@@ -589,7 +593,7 @@ namespace BlackThunder.UniEngine.Tests
                 fixture.Bindings(new SpatialFixture3D.ColliderState())), new object());
             var calls = 0;
             var laterCalls = 0;
-            void Read(CollisionPair3D pair)
+            void Read(CollisionPair<Vector3> pair)
             {
                 calls++;
                 if (!failed.IsValid) return;
@@ -600,9 +604,10 @@ namespace BlackThunder.UniEngine.Tests
             if (fromSpace) fixture.Space.CollisionEnter += Read;
             else SpatialTestEvents3D.For(fixture.Second).CollisionEnter += Read;
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += _ => laterCalls++;
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(inPair ? failed : fixture.First,
+            fixture.Notify(
+                new CollisionNotification<Vector3>(new CollisionPair<Vector3>(inPair ? failed : fixture.First,
                 fixture.Second), false, CollisionPhase.Enter, 1));
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(third, fixture.Second), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(third, fixture.Second), false,
                 CollisionPhase.Enter, 2));
             fixture.Space.Update(0.1f);
 
@@ -627,7 +632,7 @@ namespace BlackThunder.UniEngine.Tests
                 fixture.Bindings(new SpatialFixture3D.ColliderState())), new object());
             third.Dispose();
             var calls = 0;
-            void Read(CollisionPair3D pair)
+            void Read(CollisionPair<Vector3> pair)
             {
                 calls++;
                 _ = third.Pose;
@@ -683,9 +688,11 @@ namespace BlackThunder.UniEngine.Tests
             else if (policy == "handler throws") ExceptionHandler.SetHandler(_ => throw handlerFailure);
             var enters = 0;
             fixture.Space.CollisionEnter += _ => enters++;
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(fixture.First, foreign.First), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(fixture.First, foreign.First),
+                false,
                 CollisionPhase.Enter, 1));
-            fixture.Notify(new CollisionNotification3D(new CollisionPair3D(fixture.First, fixture.Second), false,
+            fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(fixture.First, fixture.Second),
+                false,
                 CollisionPhase.Enter, 2));
 
             if (policy == "handled")
@@ -733,7 +740,7 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Enabled = false;
             fixture.OnUpdate = _ =>
             {
-                fixture.Notify(new CollisionNotification3D(new CollisionPair3D(third, fourth), false,
+                fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(third, fourth), false,
                     CollisionPhase.Enter, 100));
                 throw stepFailure;
             };
@@ -772,7 +779,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         private static void Listen(
-            CollisionSpace3D space, bool trigger, bool entering, Action<CollisionPair3D> listener)
+            CollisionSpace<Vector3> space, bool trigger, bool entering, Action<CollisionPair<Vector3>> listener)
         {
             if (trigger && entering) space.TriggerEnter += listener;
             else if (trigger) space.TriggerExit += listener;
@@ -781,7 +788,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         private static void Listen(
-            ColliderHandle3D collider, bool trigger, bool entering, Action<CollisionPair3D> listener)
+            ColliderHandle3D collider, bool trigger, bool entering, Action<CollisionPair<Vector3>> listener)
         {
             if (trigger && entering) SpatialTestEvents3D.For(collider).TriggerEnter += listener;
             else if (trigger) SpatialTestEvents3D.For(collider).TriggerExit += listener;

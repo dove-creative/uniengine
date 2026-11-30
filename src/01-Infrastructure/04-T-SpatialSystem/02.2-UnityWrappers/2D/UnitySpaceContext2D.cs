@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using System;
 using System.Collections.Generic;
 using BlackThunder.UniEngine.Objects;
@@ -24,7 +25,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private readonly Dictionary<int, SpatialOwnership> _ownership = new();
         private long _nextRelationship;
         private readonly List<(UnityObjectReference Other, bool Trigger)> _ended = new();
-        private Action<AgencyCollisionNotification2D> _publish;
+        private Action<AgencyCollisionNotification<Vector2>> _publish;
         private readonly Dictionary<int, ColliderHandle2DUnity> _colliders = new();
         private readonly Dictionary<int, UnityObjectReference> _colliderSources = new();
         private readonly Dictionary<int, U.Object> _retired = new();
@@ -203,14 +204,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             var first = collision.collider;
             var second = collision.otherCollider;
             if (!first || !second || source != second || second.GetInstanceID() > first.GetInstanceID()) return;
-            var points = new List<ContactPoint2D>();
+            var points = new List<ContactPoint<Vector2>>();
             if (phase != CollisionPhase.Exit)
             {
                 for (var index = 0; index < collision.contactCount; index++)
                 {
                     var point = collision.GetContact(index);
                     // Unity reports the normal toward the receiver (otherCollider).
-                    points.Add(new ContactPoint2D(UnityBindingUtility.Common(point.point),
+                    points.Add(new ContactPoint<Vector2>(UnityBindingUtility.Common(point.point),
                         UnityBindingUtility.Common(point.normal), point.separation));
                 }
             }
@@ -218,7 +219,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         }
 
         public void Report(U.Collider2D first, U.Collider2D second, bool trigger, CollisionPhase phase,
-            IReadOnlyList<ContactPoint2D> points = null)
+            IReadOnlyList<ContactPoint<Vector2>> points = null)
         {
             if (_released || !first || !second || first == second) return;
             if (!Belongs(first) || !Belongs(second) || Retired(first) || Retired(second)) return;
@@ -234,7 +235,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 firstSource.StartRelation(secondSource, trigger, relationship);
             }
             if (phase == CollisionPhase.Exit) firstSource.EndRelation(secondSource, trigger);
-            _publish?.Invoke(new AgencyCollisionNotification2D(
+            _publish?.Invoke(new AgencyCollisionNotification<Vector2>(
                 firstHandle, secondHandle, trigger, phase, relationship, points));
         }
 
@@ -354,19 +355,19 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 () => UnityBindingUtility.Engine(() => PrepareCollider(reference)));
         }
 
-        private IReadOnlyList<AgencyRaycastHit2D> RaycastAll(
+        private IReadOnlyList<AgencyRaycastHit<Vector2>> RaycastAll(
             N.Vector2 origin, N.Vector2 direction, float distance, SpatialQueryFilter filter)
         {
             var native = UnityBindingUtility.QueryAll<U.RaycastHit2D>(buffer =>
                 Scene.Raycast(UnityBindingUtility.Native(origin), UnityBindingUtility.Native(direction),
                     distance, UnityBindingUtility.Filter(filter), buffer));
-            var result = new List<AgencyRaycastHit2D>(native.Length);
+            var result = new List<AgencyRaycastHit<Vector2>>(native.Length);
 
             foreach (var hit in native)
             {
                 var handle = FindRegistered(hit.collider);
                 if (handle != null)
-                    result.Add(new AgencyRaycastHit2D(handle,
+                    result.Add(new AgencyRaycastHit<Vector2>(handle,
                         UnityBindingUtility.Common(hit.point), UnityBindingUtility.Common(hit.normal), hit.distance));
             }
 

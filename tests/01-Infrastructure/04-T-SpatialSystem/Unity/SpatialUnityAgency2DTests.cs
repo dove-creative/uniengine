@@ -239,7 +239,7 @@ namespace BlackThunder.UniEngine.Tests
             var collider = SpatialTestEvents2D.Create(callbacks => space.BindCollider(source, new object(),
                 SpatialOwnership.Borrowed, callbacks: callbacks));
             space.Update(0.1f);
-            Assert.That(collider.Pose.Position.X, Is.GreaterThan(0.05f));
+            Assert.That(((ColliderHandle2D)collider).Pose.Position.X, Is.GreaterThan(0.05f));
         }
 
         [Test]

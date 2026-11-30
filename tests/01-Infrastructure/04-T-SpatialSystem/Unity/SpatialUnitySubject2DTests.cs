@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER && UNITY_INCLUDE_TESTS
+using System.Numerics;
 using System;
 using System.Linq;
 using BlackThunder.UniEngine.SpatialSystem;
@@ -18,7 +19,7 @@ namespace BlackThunder.UniEngine.Tests
             var stays = 0;
             var exits = 0;
             var self = _space.CreateBoxCollider(new object(), N.Vector2.One,
-                callbacks: new ColliderCallbacks2D(collisionEnter: _ => enters++,
+                callbacks: new ColliderCallbacks<Vector2>(collisionEnter: _ => enters++,
                     collisionStay: _ => stays++, collisionExit: _ => exits++));
             var subject = new object();
             var a = _space.CreateBoxCollider(subject, N.Vector2.One, Pose(0.75f));
@@ -26,7 +27,7 @@ namespace BlackThunder.UniEngine.Tests
             _space.Update(0.02f);
             Assert.That(enters, Is.EqualTo(1));
             Assert.That(stays, Is.Zero);
-            var snapshot = self.Others.Single();
+            var snapshot = self.Collisions.Single();
             Assert.That(snapshot.Contacts.Count, Is.EqualTo(2));
             var points = snapshot.Contacts.Single(c => ReferenceEquals(c.Handle, a)).ContactPoints;
             Assert.That(points.Count, Is.GreaterThan(0));
@@ -37,20 +38,21 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(point.Separation, Is.LessThanOrEqualTo(0.02f));
                 Assert.That(point.Position.X, Is.InRange(-0.5f, 1.25f));
             }
-            foreach (var point in a.Others.Single().ContactPoints) Assert.That(point.Normal.X, Is.GreaterThan(0.9f));
+            foreach (var point in a.Collisions.Single().ContactPoints)
+                Assert.That(point.Normal.X, Is.GreaterThan(0.9f));
             a.Pose = Pose(0.65f);
             _space.Update(0.02f);
-            var latest = self.Others.Single().Contacts.Single(c => ReferenceEquals(c.Handle, a)).ContactPoints;
+            var latest = self.Collisions.Single().Contacts.Single(c => ReferenceEquals(c.Handle, a)).ContactPoints;
             Assert.That(latest[0].Separation, Is.Not.EqualTo(points[0].Separation));
             Assert.That(stays, Is.EqualTo(1));
             b.Pose = Pose(10f);
             _space.Update(0.02f);
             Assert.That(exits, Is.Zero);
-            Assert.That(self.Others.Single().Contacts.Count, Is.EqualTo(1));
+            Assert.That(self.Collisions.Single().Contacts.Count, Is.EqualTo(1));
             a.Pose = Pose(12f);
             _space.Update(0.02f);
             Assert.That(exits, Is.EqualTo(1));
-            Assert.That(self.Others, Is.Empty);
+            Assert.That(self.Collisions, Is.Empty);
             Assert.That(snapshot.Contacts.Count, Is.EqualTo(2));
             Assert.That(snapshot.ContactPoints.Count, Is.GreaterThan(0));
         }
@@ -61,7 +63,7 @@ namespace BlackThunder.UniEngine.Tests
             var collision = 0;
             var trigger = 0;
             var self = _space.CreateBoxCollider(new object(), N.Vector2.One, layers: 1U | 8U,
-                callbacks: new ColliderCallbacks2D(collisionEnter: info => collision++,
+                callbacks: new ColliderCallbacks<Vector2>(collisionEnter: info => collision++,
                     triggerEnter: info => { trigger++; Assert.That(info.ContactPoints, Is.Empty); }));
             var subject = new object();
             _space.CreateBoxCollider(subject, N.Vector2.One, Pose(0.75f), layers: 2U, masks: 1U);
@@ -69,10 +71,10 @@ namespace BlackThunder.UniEngine.Tests
             sensor.IsTrigger = true;
             _space.Update(0.02f);
             Assert.That((collision, trigger), Is.EqualTo((1, 1)));
-            Assert.That(self.Others.Single().Contacts.Count, Is.EqualTo(2));
+            Assert.That(self.Collisions.Single().Contacts.Count, Is.EqualTo(2));
             var view = self.Filtered(1U, uint.MaxValue);
-            Assert.That(view.Others.Single().Contacts.Single().IsTrigger, Is.False);
-            Assert.That(view.Others.Single().ContactPoints.Count, Is.GreaterThan(0));
+            Assert.That(view.Collisions.Single().Contacts.Single().IsTrigger, Is.False);
+            Assert.That(view.Collisions.Single().ContactPoints.Count, Is.GreaterThan(0));
         }
 
         [Test]
@@ -81,7 +83,7 @@ namespace BlackThunder.UniEngine.Tests
             var enters = 0;
             var exits = 0;
             var self = _space.CreateBoxCollider(new object(), N.Vector2.One, layers: 1U | 8U, masks: 2U | 4U,
-                callbacks: new ColliderCallbacks2D(triggerEnter: _ => enters++, triggerExit: _ => exits++));
+                callbacks: new ColliderCallbacks<Vector2>(triggerEnter: _ => enters++, triggerExit: _ => exits++));
             self.IsTrigger = true;
             var other = _space.CreateBoxCollider(new object(), N.Vector2.One, Pose(0.5f), layers: 4U, masks: 8U);
             var firstSource = ((BoxCollider2DUnity)self).Source;
@@ -101,7 +103,7 @@ namespace BlackThunder.UniEngine.Tests
             self.Masks |= 4U;
             _space.Update(0.02f);
             Assert.That(enters, Is.EqualTo(2));
-            Assert.That(self.Others.Single().ContactPoints, Is.Empty);
+            Assert.That(self.Collisions.Single().ContactPoints, Is.Empty);
         }
     }
 
@@ -170,17 +172,17 @@ namespace BlackThunder.UniEngine.Tests
             using var space = new CollisionSpace2DUnity(Agency(scene, SpatialOwnership.Borrowed));
             var stays = 0;
             var self = space.BindCollider(a, new object(), SpatialOwnership.Borrowed,
-                new ColliderCallbacks2D(collisionStay: _ => stays++));
+                new ColliderCallbacks<Vector2>(collisionStay: _ => stays++));
             space.BindCollider(b, new object(), SpatialOwnership.Borrowed);
             space.Update(0.02f);
             U.Physics2D.SyncTransforms();
             U.PhysicsSceneExtensions2D.GetPhysicsScene2D(scene).Simulate(0.02f);
-            Assert.That(self.Others, Is.Empty, "Native callbacks only enqueue copied data.");
+            Assert.That(self.Collisions, Is.Empty, "Native callbacks only enqueue copied data.");
             space.Update(0.02f);
-            var points = self.Others.Single().ContactPoints.ToArray();
+            var points = self.Collisions.Single().ContactPoints.ToArray();
             Assert.That(points, Is.Not.Empty);
             space.Update(0.02f);
-            Assert.That(self.Others.Single().ContactPoints, Is.EqualTo(points));
+            Assert.That(self.Collisions.Single().ContactPoints, Is.EqualTo(points));
             Assert.That(stays, Is.EqualTo(1));
         }
     }

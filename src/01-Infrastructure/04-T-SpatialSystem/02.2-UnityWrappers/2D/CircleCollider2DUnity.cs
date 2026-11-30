@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using N = System.Numerics;
 using U = UnityEngine;
 
@@ -12,8 +13,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.CircleCollider2D Native(UnityObjectReference reference) => (U.CircleCollider2D)reference.Value;
 
 
-        internal CircleCollider2DUnity(CollisionSpace2D space, ColliderHandle2DUnity handle, object subject,
-            ColliderCallbacks2D callbacks, uint layers, uint masks)
+        internal CircleCollider2DUnity(CollisionSpace<Vector2> space, ColliderHandle2DUnity handle, object subject,
+            ColliderCallbacks<Vector2> callbacks, uint layers, uint masks)
             : base(space, handle,
                 UnityBindingUtility.Property<float>(
                     () => Native(handle.Reference).radius,

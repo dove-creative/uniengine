@@ -1,4 +1,5 @@
 #if UNITY_2022_3_OR_NEWER
+using System.Numerics;
 using BlackThunder.UniEngine.Objects;
 using U = UnityEngine;
 
@@ -11,14 +12,15 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public CollisionSpace3DUnity() : this(new CollisionAgency3DUnity()) { }
         public CollisionSpace3DUnity(CollisionAgency3DUnity agency) : base(agency) { }
 
-        public ColliderHandle3D CreateUnityCollider<T>(object subject, Transform3D? pose = null,
-            ColliderCallbacks3D callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) where T : U.Collider =>
+        public ColliderHandle<Vector3> CreateUnityCollider<T>(object subject, Transform3D? pose = null,
+            ColliderCallbacks<Vector3> callbacks = null, uint layers = 1U,
+                uint masks = uint.MaxValue) where T : U.Collider =>
             BindCollider(Agency.CreateUnityCollider<T>(ValidateSubject(subject, pose)), subject, callbacks, layers,
                 masks);
 
-        public ColliderHandle3D BindCollider(U.Collider source, object subject,
+        public ColliderHandle<Vector3> BindCollider(U.Collider source, object subject,
             SpatialOwnership ownership = SpatialOwnership.Owned,
-            ColliderCallbacks3D callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<Vector3> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
         {
             ThrowIfInvalid();
             UnitySpatialValidation.Required(subject, nameof(subject));

@@ -29,8 +29,8 @@ namespace BlackThunder.UniEngine.Tests
             public BoxHandle(CollisionAgency3D agency, ColliderBindings3D bindings, Vector3 size)
                 : base(agency, bindings) => _size = size;
 
-            public override ColliderHandle3D CreateHandle(CollisionSpace3D space, object subject,
-                ColliderCallbacks3D callbacks, uint layers, uint masks) => new BoxCollider3D(
+            public override ColliderHandle3D CreateHandle(CollisionSpace<Vector3> space, object subject,
+                ColliderCallbacks<Vector3> callbacks, uint layers, uint masks) => new BoxCollider3D(
                 space, this, new(() => _size, value => _size = value), new(() => _center, value => _center = value),
                     subject, callbacks, layers, masks);
         }
@@ -40,8 +40,8 @@ namespace BlackThunder.UniEngine.Tests
             public readonly CollisionAgency3D Agency;
             public readonly List<IColliderComponent3D> Handles = new();
             public readonly List<NativeCollider> Sources = new();
-            public readonly List<AgencyRaycastHit3D> Hits = new();
-            public Action<AgencyCollisionNotification3D> Notify;
+            public readonly List<AgencyRaycastHit<Vector3>> Hits = new();
+            public Action<AgencyCollisionNotification<Vector3>> Notify;
             public Action OnAdvance;
             public bool Alive = true;
             public int Advances;
@@ -76,7 +76,7 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             public void Send(bool entering, long id = 1) => Notify?.Invoke(
-                new AgencyCollisionNotification3D(Handles[0], Handles[1], false,
+                new AgencyCollisionNotification<Vector3>(Handles[0], Handles[1], false,
                     entering ? CollisionPhase.Enter : CollisionPhase.Exit, id));
 
             public void Dispose() => Agency.Dispose();

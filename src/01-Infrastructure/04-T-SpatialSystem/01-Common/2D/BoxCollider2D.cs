@@ -33,11 +33,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Content
         public BoxCollider2D(
-            CollisionSpace2D space,
+            CollisionSpace<Vector2> space,
             IColliderComponent2D component,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset,
-            object subject, ColliderCallbacks2D callbacks = null,
+            object subject, ColliderCallbacks<Vector2> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
             : base(space, ValidateComponent(component, size, offset), subject, callbacks, layers, masks)
         {

@@ -202,6 +202,8 @@ dotnet test tests/UniEngine.Tests.csproj -c Release
 
 ## 범위
 
+- Selection System의 Collider 직접 선택 집합·수명·알림·Ray hit·Snap·재선택과 Unity 2D·3D 화면 검색을 검증한다. 공통 범주는 SelectionSystem, Unity 범주는 SelectionSystemUnity이며 [계획](01-Infrastructure/04-T.2-SelectionSystem/docs/02.%20Plans.md)·[결과](01-Infrastructure/04-T.2-SelectionSystem/docs/03.%20Results.md)를 따른다.
+
 - Spatial System의 CollisionSpace·ColliderHandle·Subject 집계·접촉점·필터·콜백·수명과 Unity 연결을 검증한다. PhysicalSpace는 미구현이며 현재 검증 대상에서 제외한다. `TestCategory=SpatialSystem`과 Unity의 `SpatialSystemUnity`를 구분하며, 실행한 .NET·Unity 버전과 실제 결과는 모듈의 검증 기록에 둔다. [계획](01-Infrastructure/04-T-SpatialSystem/docs/02.%20Plans.md)·[결과](01-Infrastructure/04-T-SpatialSystem/docs/03.%20Results.md)를 따른다.
 - GeoSystem의 Navigation 양방향 연결·Location과 Planar 직선·Pin·Clip·Route의 계산·알림·수명 전파를 검증한다. `--filter 'TestCategory=GeoSystem'`으로 실행하며 [공통 계획](03-Services/GeoSystem/Common/docs/02.%20Plans.md)·[결과](03-Services/GeoSystem/Common/docs/03.%20Results.md)와 [Planar 계획](03-Services/GeoSystem/Planar/docs/02.%20Plans.md)·[결과](03-Services/GeoSystem/Planar/docs/03.%20Results.md)를 따른다.
 - StateMachines.Usm의 직접 생성·소유권·수명·종료·예외, FSM·Direct 전이·Payload·순환 제한, BT 선택·순서·선점·LoopType, Reframe·Parallel과 혼합 계층 검증. `--filter 'TestCategory=Usm'`으로 실행하며 [계획](03-Services/StateMachines/Usm/docs/02.%20Plans.md)과 [결과](03-Services/StateMachines/Usm/docs/03.%20Results.md)는 해당 모듈에서 관리한다.

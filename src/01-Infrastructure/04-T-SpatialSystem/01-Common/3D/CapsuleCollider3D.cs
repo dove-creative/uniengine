@@ -55,13 +55,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Content
         public CapsuleCollider3D(
-            CollisionSpace3D space,
+            CollisionSpace<Vector3> space,
             IColliderComponent3D component,
             SpatialProperty<float> radius,
             SpatialProperty<float> height,
             SpatialProperty<Vector3> center,
             SpatialProperty<CapsuleDirection3D> direction,
-            object subject, ColliderCallbacks3D callbacks = null,
+            object subject, ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
             : base(space, ValidateComponent(component, radius, height, center, direction), subject, callbacks,
                 layers, masks)

@@ -27,6 +27,8 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 
 데이터의 의미와 객체 수명은 소비자가 정한다. Infrastructure는 위치·표현·진단을 제공하며 도메인 객체의 활동을 소유하지 않는다.
 
+Selection System은 Spatial의 ColliderHandle을 직접 선택 집합으로 관리한다. 같은 Subject의 다른 Collider는 별개 대상이며 Spatial에서 Selection으로의 역방향 타입 참조는 없다. 충돌·Snap의 위치 제네릭 계약은 Spatial이 소유한다.
+
 ## 대표 흐름
 
 1. 애플리케이션이 Configuration으로 저장 위치를 준비하고 Log의 출력기를 설정한다.
@@ -47,5 +49,6 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | [Exception Handler](03-M.2-ExceptionHandler/README.md) | 공통 예외 보고 |
 | [Log System](03-M.3-LogSystem/README.md) | 메시지 출력과 파일 기록 |
 | [Spatial System](04-T-SpatialSystem/README.md) | 외부 엔진을 감싼 공간 시스템. CollisionSpace의 생성·Update·질의·알림·수명과 Unity 연결. PhysicalSpace는 미구현 |
+| [Selection System](04-T.2-SelectionSystem/README.md) | Collider 직접 선택·독립 선택 집합, Ray 재선택과 화면 사각형 일괄 선택 |
 
 [전체 계층](../README.md)

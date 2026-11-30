@@ -95,7 +95,7 @@ namespace BlackThunder.UniEngine.Tests
             var state = new SpatialFixture3D.ColliderState();
             var foreign = new ColliderComponent3D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency3D(new CollisionAgencyBindings3D(
-                () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit3D>(),
+                () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector3>>(),
                 (_, _, _) => Array.Empty<IColliderComponent3D>(),
                 (_, _, _) => Array.Empty<IColliderComponent3D>(),
                 (_, _, _, _) => Array.Empty<IColliderComponent3D>(),
@@ -113,9 +113,9 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture3D();
             var order = new List<string>();
             var ball = fixture.Space.CreateSphereCollider(new object(), 1f,
-                callbacks: new ColliderCallbacks3D(disposed: () => order.Add("ball")));
+                callbacks: new ColliderCallbacks<Vector3>(disposed: () => order.Add("ball")));
             var box = fixture.Space.CreateBoxCollider(new object(), Vector3.One,
-                callbacks: new ColliderCallbacks3D(disposed: () => order.Add("collider")));
+                callbacks: new ColliderCallbacks<Vector3>(disposed: () => order.Add("collider")));
             fixture.Space.Disposed += () =>
             {
                 Assert.That(ball.IsDisposed && box.IsDisposed, Is.True);

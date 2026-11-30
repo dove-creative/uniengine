@@ -33,11 +33,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Content
         public SphereCollider3D(
-            CollisionSpace3D space,
+            CollisionSpace<Vector3> space,
             IColliderComponent3D component,
             SpatialProperty<float> radius,
             SpatialProperty<Vector3> center,
-            object subject, ColliderCallbacks3D callbacks = null,
+            object subject, ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
             : base(space, ValidateComponent(component, radius, center), subject, callbacks, layers, masks)
         {

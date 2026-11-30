@@ -14,9 +14,9 @@ public sealed class ContactSensor : IDisposable
     public BoxCollider3D Shape { get; }
 
     public ContactSensor(CollisionSpace3D space, object subject,
-        Action<CollisionInfo3D> entered, Action<CollisionInfo3D> exited, Action disposed = null)
+        Action<CollisionInfo<Vector3>> entered, Action<CollisionInfo<Vector3>> exited, Action disposed = null)
     {
-        var callbacks = new ColliderCallbacks3D(
+        var callbacks = new ColliderCallbacks<Vector3>(
             triggerEnter: entered, triggerExit: exited, disposed: disposed);
         Shape = space.CreateBoxCollider(subject, Vector3.One,
             callbacks: callbacks, layers: 1U, masks: 2U | 4U);
@@ -74,12 +74,12 @@ public class SpatialComposition : U.MonoBehaviour
 
 ```csharp
 var view = handle.Filtered(layers: 1U, masks: 2U);
-foreach (var other in view.Others)
+foreach (var other in view.Collisions)
 {
     object subject = other.Subject;
     foreach (var contact in other.Contacts)
     {
-        IColliderHandle3D opponent = contact.Handle;
+        IColliderHandle<Vector3> opponent = contact.Handle;
         foreach (var point in contact.ContactPoints)
         {
             var position = point.Position;
@@ -113,7 +113,7 @@ var agency = new CollisionAgency3DUnity(UnityEngine.Physics.defaultPhysicsScene)
 var component = agency.CreateColliderComponent(existingCollider, SpatialOwnership.Borrowed);
 var space = new CollisionSpace3D(agency);
 var handle = space.BindCollider(component, domainObject,
-    new ColliderCallbacks3D(collisionEnter: info => OnContact(info.Subject)));
+    new ColliderCallbacks<Vector3>(collisionEnter: info => OnContact(info.Subject)));
 ```
 
 existingCollider는 기존 Unity Collider, domainObject는 도메인 객체, OnContact는 소비자 메서드이다. Unity 편의 공간에서는 `space.BindCollider(existingCollider, domainObject, SpatialOwnership.Borrowed, callbacks)`로 연결할 수 있다. 기존 원본의 기본 소유권은 Owned이므로 원본을 유지하려면 Borrowed를 지정한다. 같은 원본을 중복 연결할 수 없다.
@@ -142,6 +142,26 @@ binding.Update(0.02f);
 ```
 
 binding은 CollisionSpace2DUnity이다. 형상 편집과 물리 관측 시점은 Unity의 동기화 규칙을 따른다. Subject 집계가 복수 Collider Trigger 배치의 식별 제한을 해제하지는 않는다.
+
+## 위치 제네릭과 Snap
+
+형상 생성·Pose가 필요 없는 소비자는 `CollisionSpace<Vector3>`를 받을 수 있다. 2D는 Vector2를 사용한다. 기존 Collider와 별도로 스냅용 Collider를 만들려면 Agency에서 미연결 컴포넌트를 준비한다.
+
+```csharp
+using var space = new CollisionSpace3DUnity();
+var component = space.Agency.CreateUnityCollider<UnityEngine.BoxCollider>();
+using var snap = new SnapHandle<System.Numerics.Vector3>(space, component, domainObject,
+    p => new System.Numerics.Vector3(p.X, 1f, p.Z));
+
+CollisionSpace<System.Numerics.Vector3> queries = space;
+if (queries.Raycast(origin, direction, out var hit) &&
+    hit.Collider is ISnapHandle<System.Numerics.Vector3> target)
+{
+    var desiredPosition = target.GetDesiredPoint(hit.Point);
+}
+```
+
+origin·direction은 월드 좌표의 Vector3, domainObject는 소비자의 도메인 객체이다. 계산 결과 적용은 소비자가 맡는다. Snap은 자기 컴포넌트와 충돌 상태를 가진다. Ray 질의는 `Collisions`를 변경하지 않는다. 읽기 인터페이스와 View는 IDisposable을 요구하지 않는다.
 
 ## 수명
 

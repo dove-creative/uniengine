@@ -100,7 +100,7 @@ namespace BlackThunder.UniEngine.Tests
             var state = new SpatialFixture2D.ColliderState();
             var foreign = new ColliderComponent2D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency2D(new CollisionAgencyBindings2D(
-                () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit2D>(),
+                () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
                 (_, _, _) => Array.Empty<IColliderComponent2D>(),
                 (_, _, _) => Array.Empty<IColliderComponent2D>(),
                 (_, _, _, _) => Array.Empty<IColliderComponent2D>(),
@@ -118,9 +118,9 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var order = new List<string>();
             var ball = fixture.Space.CreateCircleCollider(new object(), 1f,
-                callbacks: new ColliderCallbacks2D(disposed: () => order.Add("ball")));
+                callbacks: new ColliderCallbacks<Vector2>(disposed: () => order.Add("ball")));
             var box = fixture.Space.CreateBoxCollider(new object(), Vector2.One,
-                callbacks: new ColliderCallbacks2D(disposed: () => order.Add("collider")));
+                callbacks: new ColliderCallbacks<Vector2>(disposed: () => order.Add("collider")));
             fixture.Space.Disposed += () =>
             {
                 Assert.That(ball.IsDisposed && box.IsDisposed, Is.True);
