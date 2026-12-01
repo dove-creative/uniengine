@@ -22,7 +22,7 @@ dotnet build src/UniEngine.csproj -c Release
 
 명령은 저장소 최상위에서 실행한다. NuGet 복원은 빌드할 때 자동으로 수행되며, 일반 의존성은 nuget.org에서 받는다. Blackbox System·UniTest는 저장소의 packages 폴더에 포함된 배포본을 사용하므로 별도 개발 저장소가 필요하지 않다.
 
-현재는 저장소를 받아 빌드하는 흐름을 안내한다. 본체 출력은 src/bin/Release/netstandard2.1/UniEngine.dll이다. 다른 프로젝트와 연동할 때는 DLL과 필요한 의존성을 함께 전달한다. 패키지 구성과 출처는 [패키지 안내](packages/README.md)를 참고한다.
+본체 출력은 `.artifacts/UniEngine/bin/Release/netstandard2.1/UniEngine.dll`이다. DLL을 사용하는 프로젝트에는 필요한 의존성을 함께 전달한다. Unity와 공동 개발할 때는 [로컬 소스 패키지](docs/Unity%20Development.md)를 연결하여 같은 소스를 직접 수정하고 컴파일한다. 패키지 구성과 출처는 [패키지 안내](packages/README.md)를 참고한다.
 
 개발에 참여할 때는 공통 작업 지침 서브모듈을 초기화한다. 본체·예제·테스트를 빌드하는 데는 필요하지 않다.
 

@@ -4,4 +4,10 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UniEngine'">
+    <!-- Keep generated code and binaries outside the Unity source package. -->
+    <BaseOutputPath>$(MSBuildThisFileDirectory).artifacts/UniEngine/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).artifacts/UniEngine/obj/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
 </Project>
