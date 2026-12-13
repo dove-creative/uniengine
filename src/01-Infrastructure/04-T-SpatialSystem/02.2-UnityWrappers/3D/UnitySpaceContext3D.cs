@@ -26,10 +26,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private long _nextRelationship;
         private readonly List<(UnityObjectReference Other, bool Trigger)> _ended = new();
         private Action<AgencyCollisionNotification<Vector3>> _publish;
-        private readonly Dictionary<int, ColliderHandle3DUnity> _colliders = new();
+        private readonly Dictionary<int, ColliderObject3DUnity> _colliderObjects = new();
         private readonly Dictionary<int, UnityObjectReference> _colliderSources = new();
         private readonly Dictionary<int, U.Object> _retired = new();
-        private readonly Dictionary<int, U.GameObject> _colliderObjects = new();
+        private readonly Dictionary<int, U.GameObject> _createdHosts = new();
         private readonly HashSet<U.Rigidbody> _internalBodies = new(UnityReferenceComparer<U.Rigidbody>.Instance);
 
 
@@ -49,7 +49,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public UnitySpaceContext3D(
             U.PhysicsScene scene,
             SpatialOwnership? ownership,
-            SpatialSimulationMode simulationMode)
+            SpatialSimulationMode simulationMode,
+            Scene owner = default)
         {
             if (!U.Application.isPlaying)
                 throw new NotSupportedException("Unity agencies require Play Mode.");
@@ -64,7 +65,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 throw new NotSupportedException("The default physics scene must be advanced externally.");
             Scene = scene;
             SimulationMode = simulationMode;
-            if (!isDefault)
+            // The manager already knows its scene during Awake, before loading has completed.
+            if (!isDefault && owner.IsValid()) OwnerScene = owner;
+            else if (!isDefault)
             {
                 for (var index = 0; index < SceneManager.sceneCount; index++)
                 {
@@ -88,6 +91,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
         public void Attach(CollisionAgency3DUnity agency)
         {
+            // Unity may skip OnDestroy for a manager that was never activated.
+            if (Worlds.TryGetValue(Scene, out var previous) && !previous.Agency) previous.Agency.Dispose();
             if (Worlds.TryGetValue(Scene, out var existing) && !existing._released)
                 throw new InvalidOperationException("This physics scene already has an agency.");
             Agency = agency;
@@ -110,10 +115,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public void Prune()
         {
             if (_released || !Agency.IsValid) return;
-            var handles = new List<ColliderHandle3DUnity>();
-            handles.AddRange(_colliders.Values);
+            var colliderObjects = new List<ColliderObject3DUnity>();
+            colliderObjects.AddRange(_colliderObjects.Values);
             var cleanup = new List<Action>();
-            foreach (var handle in handles) cleanup.Add(() => { _ = handle.IsValid; });
+            foreach (var colliderObject in colliderObjects) cleanup.Add(() => { _ = colliderObject.IsValid; });
             foreach (var action in cleanup) action();
             foreach (var pair in new List<KeyValuePair<int, U.Object>>(_retired))
             {
@@ -127,7 +132,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             out var previous)
             && ReferenceEquals(previous, source);
 
-        public ColliderHandle3DUnity CreateHandle(U.Collider source, SpatialOwnership ownership)
+        public ColliderObject3DUnity CreateColliderObject(U.Collider source, SpatialOwnership ownership)
         {
             RequireSource(source);
             UnitySpatialValidation.EnumValue(ownership, nameof(ownership));
@@ -135,33 +140,33 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             if (Retired(source)) throw new ObjectDisposedException("Collider");
             ValidateTrigger(source);
             var id = source.GetInstanceID();
-            if (_colliders.TryGetValue(id, out var existing))
+            if (_colliderObjects.TryGetValue(id, out var existing))
             {
                 if (existing.IsValid)
-                    throw new InvalidOperationException("The native collider already has a handle.");
+                    throw new InvalidOperationException("The native collider is already registered.");
                 existing.Dispose();
             }
-            var created = _colliderObjects.ContainsKey(id);
+            var created = _createdHosts.ContainsKey(id);
             if (created)
             {
                 EnsureDriver(source);
             }
             var reference = new UnityObjectReference(source);
-            var handle = source.gameObject.AddComponent<ColliderHandle3DUnity>();
-            handle.hideFlags = U.HideFlags.HideInInspector;
-            handle.Initialize(this, reference);
-            _colliders.Add(id, handle);
+            var colliderObject = source.gameObject.AddComponent<ColliderObject3DUnity>();
+            colliderObject.hideFlags = U.HideFlags.HideInInspector;
+            colliderObject.Initialize(this, reference);
+            _colliderObjects.Add(id, colliderObject);
             _colliderSources.Add(id, reference);
             _ownership.Add(id, ownership);
             try
             {
-                reference.Connect(() => UnityBindingUtility.DestroyOwned(handle));
+                reference.Connect(() => UnityBindingUtility.DestroyOwned(colliderObject));
                 var providesContacts = source.providesContacts;
                 reference.Connect(() => { if (source) source.providesContacts = providesContacts; });
                 source.providesContacts = true;
-                return handle;
+                return colliderObject;
             }
-            catch { handle.Dispose(); throw; }
+            catch { colliderObject.Dispose(); throw; }
         }
 
         private void RequireSource(U.Component source)
@@ -206,8 +211,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         {
             if (_released || !first || !second || first == second) return;
             if (!Belongs(first) || !Belongs(second) || Retired(first) || Retired(second)) return;
-            if (!_colliders.TryGetValue(first.GetInstanceID(), out var firstHandle)
-                || !_colliders.TryGetValue(second.GetInstanceID(), out var secondHandle)) return;
+            if (!_colliderObjects.TryGetValue(first.GetInstanceID(), out var firstObject)
+                || !_colliderObjects.TryGetValue(second.GetInstanceID(), out var secondObject)) return;
             var firstSource = _colliderSources[first.GetInstanceID()];
             var secondSource = _colliderSources[second.GetInstanceID()];
             if (!ReferenceEquals(firstSource.Value, first) || !ReferenceEquals(secondSource.Value, second)) return;
@@ -219,7 +224,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             }
             if (phase == CollisionPhase.Exit) firstSource.EndRelation(secondSource, trigger);
             _publish?.Invoke(new AgencyCollisionNotification<Vector3>(
-                firstHandle, secondHandle, trigger, phase, relationship, points));
+                firstObject, secondObject, trigger, phase, relationship, points));
         }
 
         private void PrepareCollider(UnityObjectReference reference)
@@ -238,13 +243,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             foreach (var (other, trigger) in _ended) reference.EndRelation(other, trigger);
         }
 
-        private ColliderHandle3DUnity FindRegistered(U.Collider source)
+        private ColliderObject3DUnity FindRegistered(U.Collider source)
         {
             if (!source || Retired(source)) return null;
             var id = source.GetInstanceID();
             if (!_colliderSources.TryGetValue(id, out var reference) || !ReferenceEquals(reference.Value, source))
                 return null;
-            return _colliders.TryGetValue(id, out var handle) && handle.IsValid ? handle : null;
+            return _colliderObjects.TryGetValue(id, out var colliderObject) && colliderObject.IsValid
+                ? colliderObject : null;
         }
 
         private void ReleaseCollider(UnityObjectReference reference)
@@ -255,7 +261,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             if (_colliderSources.TryGetValue(reference.Id, out var current) && ReferenceEquals(current, reference))
             {
                 _colliderSources.Remove(reference.Id);
-                _colliders.Remove(reference.Id);
+                _colliderObjects.Remove(reference.Id);
             }
             var cleanup = new List<Action> { reference.Release };
             _ownership.TryGetValue(reference.Id, out var ownership);
@@ -265,8 +271,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 UnityBindingUtility.RunAll(cleanup);
                 return;
             }
-            _colliderObjects.TryGetValue(reference.Id, out var host);
-            _colliderObjects.Remove(reference.Id);
+            _createdHosts.TryGetValue(reference.Id, out var host);
+            _createdHosts.Remove(reference.Id);
             if (source)
             {
                 _retired[reference.Id] = source;
@@ -296,9 +302,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             U.Physics.ContactEvent -= Contacts;
             var cleanup = new List<Action>();
             foreach (var reference in _colliderSources.Values) cleanup.Add(reference.Release);
-            _colliders.Clear();
-            _colliderSources.Clear();
             _colliderObjects.Clear();
+            _colliderSources.Clear();
+            _createdHosts.Clear();
             _ownership.Clear();
             _internalBodies.Clear();
             _retired.Clear();
@@ -346,29 +352,29 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
             foreach (var hit in native)
             {
-                var handle = FindRegistered(hit.collider);
-                if (handle != null)
-                    result.Add(new AgencyRaycastHit<Vector3>(handle,
+                var colliderObject = FindRegistered(hit.collider);
+                if (colliderObject != null)
+                    result.Add(new AgencyRaycastHit<Vector3>(colliderObject,
                         UnityBindingUtility.Common(hit.point), UnityBindingUtility.Common(hit.normal), hit.distance));
             }
 
             return result;
         }
 
-        private IReadOnlyList<IColliderComponent3D> Convert(U.Collider[] sources)
+        private IReadOnlyList<IColliderObject3D> Convert(U.Collider[] sources)
         {
-            var result = new List<IColliderComponent3D>(sources.Length);
+            var result = new List<IColliderObject3D>(sources.Length);
 
             foreach (var source in sources)
             {
-                var handle = FindRegistered(source);
-                if (handle != null) result.Add(handle);
+                var colliderObject = FindRegistered(source);
+                if (colliderObject != null) result.Add(colliderObject);
             }
 
             return result;
         }
 
-        private IReadOnlyList<IColliderComponent3D> OverlapBox(
+        private IReadOnlyList<IColliderObject3D> OverlapBox(
             Transform3D pose,
             N.Vector3 size,
             SpatialQueryFilter filter) =>
@@ -377,7 +383,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                     buffer, UnityBindingUtility.Native(pose.Rotation),
                     -1, UnityBindingUtility.TriggerFilter(filter))));
 
-        private IReadOnlyList<IColliderComponent3D> OverlapSphere(
+        private IReadOnlyList<IColliderObject3D> OverlapSphere(
             N.Vector3 center,
             float radius,
             SpatialQueryFilter filter) =>
@@ -385,7 +391,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 Scene.OverlapSphere(UnityBindingUtility.Native(center), radius, buffer,
                     -1, UnityBindingUtility.TriggerFilter(filter))));
 
-        private IReadOnlyList<IColliderComponent3D> OverlapCapsule(
+        private IReadOnlyList<IColliderObject3D> OverlapCapsule(
             N.Vector3 firstCenter, N.Vector3 secondCenter, float radius, SpatialQueryFilter filter) =>
             Convert(UnityBindingUtility.QueryAll<U.Collider>(buffer =>
                 Scene.OverlapCapsule(UnityBindingUtility.Native(firstCenter), UnityBindingUtility.Native(secondCenter),

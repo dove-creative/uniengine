@@ -65,12 +65,12 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             body.sleepThreshold = 0f;
         }
 
-        public ColliderHandle3DUnity CreateUnityCollider<T>(Transform3D pose) where T : U.Collider
+        public ColliderObject3DUnity CreateUnityCollider<T>(Transform3D pose) where T : U.Collider
         {
             return Create<T>(pose, null);
         }
 
-        private ColliderHandle3DUnity Create<T>(Transform3D pose, Action<T> configure) where T : U.Collider
+        private ColliderObject3DUnity Create<T>(Transform3D pose, Action<T> configure) where T : U.Collider
         {
             if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
             var host = NewObject(typeof(T).Name);
@@ -80,13 +80,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 UnityBindingUtility.SetPose3D(host.transform, pose);
                 var source = host.AddComponent<T>();
                 configure?.Invoke(source);
-                _colliderObjects[source.GetInstanceID()] = host;
-                return CreateHandle(source, SpatialOwnership.Owned);
+                _createdHosts[source.GetInstanceID()] = host;
+                return CreateColliderObject(source, SpatialOwnership.Owned);
             }
             catch
             {
                 foreach (var component in host.GetComponents<U.Collider>())
-                    _colliderObjects.Remove(component.GetInstanceID());
+                    _createdHosts.Remove(component.GetInstanceID());
 
                 host.SetActive(false);
                 UnityBindingUtility.DestroyOwned(host);

@@ -6,14 +6,14 @@ using U = UnityEngine;
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     [U.AddComponentMenu("")]
-    public sealed class ColliderHandle3DUnity : U.MonoBehaviour, IColliderComponent3D
+    public sealed class ColliderObject3DUnity : U.MonoBehaviour, IColliderObject3D
     {
         public U.Collider Source { get { RequireValid(); return (U.Collider)Reference.Value; } }
         public ICollisionAgency3D Agency { get; private set; }
         public ColliderBindings3D Bindings { get; private set; }
         public ColliderHandle<Vector3> Handle { get; private set; }
-        ICollisionAgency<Vector3> IColliderComponent<Vector3>.Agency => Agency;
-        ColliderBindings IColliderComponent<Vector3>.Bindings => Bindings;
+        ICollisionAgency<Vector3> IColliderObject<Vector3>.Agency => Agency;
+        ColliderBindings IColliderObject<Vector3>.Bindings => Bindings;
         public bool IsValid => _lifetime != null && _lifetime.IsValid;
         public bool IsDisposed => _lifetime == null || _lifetime.IsDisposed;
         public event Action Disposed
@@ -47,9 +47,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public void Connect(ColliderHandle<Vector3> handle)
         {
             RequireValid();
-            if (handle == null || !ReferenceEquals(handle.Component, this))
-                throw new ArgumentException("The handle must refer to this component.", nameof(handle));
-            if (_connected) throw new InvalidOperationException("The component is already connected.");
+            if (handle == null || !ReferenceEquals(handle.ColliderObject, this))
+                throw new ArgumentException("The handle must refer to this collider object.", nameof(handle));
+            if (_connected) throw new InvalidOperationException("The collider object is already connected.");
             Handle = handle;
             _connected = true;
             _context.MarkFilterDirty(Reference);
@@ -64,7 +64,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
         private void RequireValid()
         {
-            if (!IsValid) throw new ObjectDisposedException(nameof(ColliderHandle3DUnity));
+            if (!IsValid) throw new ObjectDisposedException(nameof(ColliderObject3DUnity));
         }
         public void Dispose() => _lifetime?.Dispose();
         private void OnDestroy() => Dispose();

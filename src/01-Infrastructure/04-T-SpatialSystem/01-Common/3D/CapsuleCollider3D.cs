@@ -56,14 +56,14 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public CapsuleCollider3D(
             CollisionSpace<Vector3> space,
-            IColliderComponent3D component,
+            IColliderObject3D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<float> height,
             SpatialProperty<Vector3> center,
             SpatialProperty<CapsuleDirection3D> direction,
             object subject, ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
-            : base(space, ValidateComponent(component, radius, height, center, direction), subject, callbacks,
+            : base(space, ValidateColliderObject(colliderObject, radius, height, center, direction), subject, callbacks,
                 layers, masks)
         {
             _radius = radius;
@@ -72,8 +72,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             _direction = direction;
         }
 
-        private static IColliderComponent3D ValidateComponent(
-            IColliderComponent3D component,
+        private static IColliderObject3D ValidateColliderObject(
+            IColliderObject3D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<float> height,
             SpatialProperty<Vector3> center,
@@ -83,7 +83,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialValidation.Required(height, nameof(height));
             SpatialValidation.Required(center, nameof(center));
             SpatialValidation.Required(direction, nameof(direction));
-            return SpatialValidation.Required(component, nameof(component));
+            return SpatialValidation.Required(colliderObject, nameof(colliderObject));
         }
 
         protected override void OnDispose()

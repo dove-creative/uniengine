@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public interface IColliderComponent<P> : IDisposable
+    public interface IColliderObject<P> : IDisposable
     {
         ICollisionAgency<P> Agency { get; }
         ColliderBindings Bindings { get; }
@@ -16,7 +16,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             ColliderCallbacks<P> callbacks, uint layers, uint masks);
     }
 
-    public class ColliderComponent<P> : SpatialHandle, IColliderComponent<P>
+    public class ColliderObject<P> : SpatialHandle, IColliderObject<P>
     {
         public ICollisionAgency<P> Agency { get; }
         public ColliderBindings Bindings { get; }
@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private bool _connected;
 
 
-        public ColliderComponent(ICollisionAgency<P> agency, ColliderBindings bindings)
+        public ColliderObject(ICollisionAgency<P> agency, ColliderBindings bindings)
             : base(Validate(agency, bindings), bindings.Release)
         {
             Agency = agency;
@@ -45,9 +45,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public void Connect(ColliderHandle<P> handle)
         {
             ThrowIfInvalid();
-            if (handle == null || !ReferenceEquals(handle.Component, this))
-                throw new ArgumentException("The handle must refer to this component.", nameof(handle));
-            if (_connected) throw new InvalidOperationException("The component already has a domain handle.");
+            if (handle == null || !ReferenceEquals(handle.ColliderObject, this))
+                throw new ArgumentException("The handle must refer to this collider object.", nameof(handle));
+            if (_connected) throw new InvalidOperationException("The collider object already has a domain handle.");
             Handle = handle;
             _connected = true;
         }

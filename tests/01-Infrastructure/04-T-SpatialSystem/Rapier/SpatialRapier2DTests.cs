@@ -49,6 +49,47 @@ namespace BlackThunder.UniEngine.Tests
 
         private CollisionInfo<Vector2> Logged(string name) => _log.Single(entry => entry.Name == name).Info;
 
+        [Test]
+        public void PhysicalBoundsContactEachFaceWithoutAppearingInQueries()
+        {
+            var bounds = new SpatialBounds<Vector2>(new Vector2(3, 4), new Vector2(7, 10));
+            var enters = 0;
+            _space.CollisionEnter += _ => enters++;
+            _space.SetBounds(bounds, SpatialBoundsMode.Physical);
+            _space.Update(0.02f);
+            Assert.That(enters, Is.Zero);
+            Assert.That(_space.OverlapCircle(bounds.Center, 20f), Is.Empty);
+            Assert.That(_space.RaycastAll(bounds.Center, Vector2.UnitX), Is.Empty);
+
+            var probe = _space.CreateCircleCollider("probe", 0.5f, layers: 8U, masks: 16U);
+            foreach (var axis in new[] { Vector2.UnitX, Vector2.UnitY })
+            {
+                foreach (var sign in new[] { -1f, 1f })
+                {
+                    var direction = axis * sign;
+                    var point = bounds.Center + direction * (bounds.Size * 0.5f - Vector2.One * 0.25f);
+                    probe.Pose = new Transform2D(point, 0f);
+                    _space.Update(0.02f);
+                    var contact = probe.Collisions.Single();
+                    Assert.That(contact.Subject, Is.SameAs(_space));
+                    Assert.That(contact.Contacts.Count, Is.EqualTo(1));
+                    Assert.That(Vector2.Dot(contact.ContactPoints[0].Normal, direction), Is.LessThan(-0.99f));
+                    Assert.That(_space.OverlapCircle(point, 1f), Is.EqualTo(new[] { probe }));
+                }
+            }
+
+            Assert.That(enters, Is.EqualTo(4));
+            _space.SetBounds(bounds);
+            Assert.That(probe.Collisions, Is.Empty);
+            _space.Update(0.02f);
+            Assert.That(_space.Agency.ColliderObjects.Count, Is.EqualTo(1));
+            _space.SetBounds(bounds, SpatialBoundsMode.Physical);
+            _space.Update(0.02f);
+            Assert.That(probe.Collisions.Count, Is.EqualTo(1));
+            _space.ClearBounds();
+            Assert.That(probe.Collisions, Is.Empty);
+        }
+
         private float Distance(Vector2 origin, Vector2 direction) =>
             _space.Raycast(origin, direction, out var hit) ? hit.Distance : float.NaN;
 
@@ -59,7 +100,7 @@ namespace BlackThunder.UniEngine.Tests
             _space.CreateCircleCollider(new object(), 1.5f, Pose(10f));
             _space.CreateCapsuleCollider(new object(), new Vector2(1f, 4f), CapsuleDirection2D.Vertical, Pose(20f));
             _space.CreateCapsuleCollider(new object(), new Vector2(4f, 1f), CapsuleDirection2D.Horizontal, Pose(30f));
-            Assert.That(box.Component, Is.TypeOf<ColliderHandle2DRapier>());
+            Assert.That(box.ColliderObject, Is.TypeOf<ColliderObject2DRapier>());
             _space.Update(0.02f);
 
             Assert.That(_space.Raycast(new Vector2(0f, 10f), -Vector2.UnitY, out var hit), Is.True);
@@ -104,7 +145,7 @@ namespace BlackThunder.UniEngine.Tests
             second.Pose = Pose(3f);
             _space.Update(0.02f);
             Assert.That(Drain(), Is.EquivalentTo(new[] { "A.CollisionExit", "B.CollisionExit" }));
-            Assert.That(((ColliderHandle2DRapier)first.Component).Source.Relations, Is.Empty);
+            Assert.That(((ColliderObject2DRapier)first.ColliderObject).Source.Relations, Is.Empty);
         }
 
         [Test]
@@ -137,7 +178,7 @@ namespace BlackThunder.UniEngine.Tests
             var box = _space.CreateBoxCollider(new object(), Vector2.One, Pose(0f));
             Assert.Throws<SpatialEngineException>(() => box.Size = new Vector2(1f, 0f));
             Assert.That(box.Size, Is.EqualTo(Vector2.One));
-            Assert.That(_space.Agency.Components, Has.Count.EqualTo(1));
+            Assert.That(_space.Agency.ColliderObjects, Has.Count.EqualTo(1));
         }
     }
 }

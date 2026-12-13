@@ -13,22 +13,23 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.CapsuleCollider Native(UnityObjectReference reference) => (U.CapsuleCollider)reference.Value;
 
 
-        internal CapsuleCollider3DUnity(CollisionSpace<Vector3> space, ColliderHandle3DUnity handle, object subject,
-            ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
-            : base(space, handle,
+        internal CapsuleCollider3DUnity(CollisionSpace<Vector3> space, ColliderObject3DUnity colliderObject,
+            object subject, ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
+            : base(space, colliderObject,
                 UnityBindingUtility.Property<float>(
-                    () => Native(handle.Reference).radius,
-                    value => Native(handle.Reference).radius = value),
+                    () => Native(colliderObject.Reference).radius,
+                    value => Native(colliderObject.Reference).radius = value),
                 UnityBindingUtility.Property<float>(
-                    () => Native(handle.Reference).height,
-                    value => Native(handle.Reference).height = value),
+                    () => Native(colliderObject.Reference).height,
+                    value => Native(colliderObject.Reference).height = value),
                 UnityBindingUtility.Property<N.Vector3>(
-                    () => UnityBindingUtility.Common(Native(handle.Reference).center),
-                    value => Native(handle.Reference).center = UnityBindingUtility.Native(value)),
+                    () => UnityBindingUtility.Common(Native(colliderObject.Reference).center),
+                    value => Native(colliderObject.Reference).center = UnityBindingUtility.Native(value)),
                 UnityBindingUtility.Property<CapsuleDirection3D>(
-                    () => (CapsuleDirection3D)Native(handle.Reference).direction,
-                    value => Native(handle.Reference).direction = (int)value), subject, callbacks, layers, masks) =>
-                    _reference = handle.Reference;
+                    () => (CapsuleDirection3D)Native(colliderObject.Reference).direction,
+                    value => Native(colliderObject.Reference).direction = (int)value),
+                        subject, callbacks, layers, masks) =>
+                    _reference = colliderObject.Reference;
     }
 }
 #endif

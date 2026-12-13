@@ -134,7 +134,7 @@ namespace BlackThunder.UniEngine.Tests
             for (var index = 0; index < 5; index++)
             {
                 states.Add(new SpatialFixture2D.ColliderState());
-                others.Add(SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+                others.Add(SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                     fixture.Bindings(states[index])), new object()));
                 fixture.Notify(new CollisionNotification<Vector2>(index % 2 == 0
                         ? new CollisionPair<Vector2>(fixture.First, others[index])
@@ -213,7 +213,7 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var state = new SpatialFixture2D.ColliderState();
             state.Trigger.Value = true;
-            var sensor = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var sensor = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(state)), new object());
             var enters = 0;
             SpatialTestEvents2D.For(sensor).TriggerEnter += _ => enters++;
@@ -228,9 +228,9 @@ namespace BlackThunder.UniEngine.Tests
         public void InterruptedUpdateKeepsAQueuedStartWhoseKindIsUnchanged()
         {
             using var fixture = new SpatialFixture2D();
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
-            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             third.IsTrigger = true;
             fixture.Space.Update(0.1f);
@@ -441,7 +441,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(fixture.Second.IsDisposed, Is.True);
             Assert.That(fixture.Space.IsValid && fixture.First.IsValid, Is.True);
 
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             fixture.Notify(new CollisionNotification<Vector2>(new CollisionPair<Vector2>(fixture.First, third), false,
                 CollisionPhase.Enter, 100));
@@ -458,9 +458,9 @@ namespace BlackThunder.UniEngine.Tests
             var failures = new List<Exception>();
             ExceptionHandler.SetHandler(failures.Add);
             var failure = new ApplicationException("listener");
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
-            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var spaceCalls = 0;
             var secondCalls = 0;
@@ -539,9 +539,9 @@ namespace BlackThunder.UniEngine.Tests
             var failure = new ApplicationException("listener");
             var handlerFailure = new InvalidOperationException("handler");
             if (handlerThrows) ExceptionHandler.SetHandler(_ => throw handlerFailure);
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
-            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var failingCalls = 0;
             var secondCalls = 0;
@@ -589,7 +589,7 @@ namespace BlackThunder.UniEngine.Tests
                 new SpatialProperty<Transform2D>(() => throw failure, _ => { }),
                 state.Enabled.Property, state.Trigger.Property,
                 () => state.Alive, (_, _) => { }, () => state.Releases++));
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var calls = 0;
             var laterCalls = 0;
@@ -628,7 +628,7 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture2D();
             var failures = new List<Exception>();
             ExceptionHandler.SetHandler(failures.Add);
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             third.Dispose();
             var calls = 0;
@@ -720,9 +720,9 @@ namespace BlackThunder.UniEngine.Tests
         public void AdapterStepFailureEndsOnlyThatUpdateAndKeepsTheWorld(string policy)
         {
             using var fixture = new SpatialFixture2D();
-            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var third = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
-            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderComponent2D(fixture.Space.Agency,
+            var fourth = SpatialTestEvents2D.Bind(fixture.Space, new ColliderObject2D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture2D.ColliderState())), new object());
             var failures = new List<Exception>();
             var stepFailure = new ApplicationException("step");

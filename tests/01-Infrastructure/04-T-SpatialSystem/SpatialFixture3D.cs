@@ -62,7 +62,7 @@ namespace BlackThunder.UniEngine.Tests
                     LastDirection = direction;
                     LastFilter = filter;
                     return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector3>(
-                        hit.Collider.Component, hit.Point, hit.Normal, hit.Distance));
+                        hit.Collider.ColliderObject, hit.Point, hit.Normal, hit.Distance));
                 },
                 (pose, size, filter) => Capture(filter),
                 (center, radius, filter) => Capture(filter),
@@ -70,8 +70,8 @@ namespace BlackThunder.UniEngine.Tests
                 notify =>
                 {
                     Notify = value => notify(value.Pair.First == null || value.Pair.Second == null ? default :
-                        new AgencyCollisionNotification<Vector3>(value.Pair.First.Component,
-                            value.Pair.Second.Component,
+                        new AgencyCollisionNotification<Vector3>(value.Pair.First.ColliderObject,
+                            value.Pair.Second.ColliderObject,
                             value.IsTrigger, value.Phase, value.RelationshipId, value.ContactPoints));
                     return () => Disconnects++;
                 },
@@ -106,42 +106,42 @@ namespace BlackThunder.UniEngine.Tests
                 () => state.Releases++);
         }
 
-        private IColliderComponent3D CreateBox(Transform3D pose, Vector3 size) => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new BoxCollider3D(space, component, new Cell<Vector3>(size).Property,
+        private IColliderObject3D CreateBox(Transform3D pose, Vector3 size) => new ShapeColliderObject(
+            Agency, CreatedBindings(pose), (space, colliderObject, subject, callbacks, layers, masks) =>
+                new BoxCollider3D(space, colliderObject, new Cell<Vector3>(size).Property,
                     new Cell<Vector3>(Vector3.Zero).Property, subject, callbacks, layers, masks));
-        private IColliderComponent3D CreateSphere(Transform3D pose, float radius) => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new SphereCollider3D(space, component, new Cell<float>(radius).Property,
+        private IColliderObject3D CreateSphere(Transform3D pose, float radius) => new ShapeColliderObject(
+            Agency, CreatedBindings(pose), (space, colliderObject, subject, callbacks, layers, masks) =>
+                new SphereCollider3D(space, colliderObject, new Cell<float>(radius).Property,
                     new Cell<Vector3>(Vector3.Zero).Property, subject, callbacks, layers, masks));
-        private IColliderComponent3D CreateCapsule(Transform3D pose, float radius, float height,
-            CapsuleDirection3D direction) => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new CapsuleCollider3D(space, component, new Cell<float>(radius).Property,
+        private IColliderObject3D CreateCapsule(Transform3D pose, float radius, float height,
+            CapsuleDirection3D direction) => new ShapeColliderObject(
+            Agency, CreatedBindings(pose), (space, colliderObject, subject, callbacks, layers, masks) =>
+                new CapsuleCollider3D(space, colliderObject, new Cell<float>(radius).Property,
                     new Cell<float>(height).Property, new Cell<Vector3>(Vector3.Zero).Property,
                     new Cell<CapsuleDirection3D>(direction).Property, subject, callbacks, layers, masks));
 
         public ColliderHandle3D Create(ColliderBindings3D bindings) =>
-            SpatialTestEvents3D.Bind(Space, new ColliderComponent3D(Agency, bindings), new object());
+            SpatialTestEvents3D.Bind(Space, new ColliderObject3D(Agency, bindings), new object());
 
-        private sealed class ShapeComponent : ColliderComponent3D
+        private sealed class ShapeColliderObject : ColliderObject3D
         {
-            private readonly Func<CollisionSpace<Vector3>, IColliderComponent3D, object, ColliderCallbacks<Vector3>,
+            private readonly Func<CollisionSpace<Vector3>, IColliderObject3D, object, ColliderCallbacks<Vector3>,
                 uint, uint,
                 ColliderHandle3D> _create;
-            public ShapeComponent(CollisionAgency3D agency, ColliderBindings3D bindings,
-                Func<CollisionSpace<Vector3>, IColliderComponent3D, object, ColliderCallbacks<Vector3>, uint, uint,
+            public ShapeColliderObject(CollisionAgency3D agency, ColliderBindings3D bindings,
+                Func<CollisionSpace<Vector3>, IColliderObject3D, object, ColliderCallbacks<Vector3>, uint, uint,
                     ColliderHandle3D> create) : base(agency, bindings) => _create = create;
             public override ColliderHandle3D CreateHandle(CollisionSpace<Vector3> space, object subject,
                 ColliderCallbacks<Vector3> callbacks, uint layers, uint masks) =>
                 _create(space, this, subject, callbacks, layers, masks);
         }
 
-        private IReadOnlyList<IColliderComponent<Vector3>> Capture(SpatialQueryFilter filter)
+        private IReadOnlyList<IColliderObject<Vector3>> Capture(SpatialQueryFilter filter)
         {
             QueryCount++;
             LastFilter = filter;
-            return Overlaps.ConvertAll(handle => handle.Component);
+            return Overlaps.ConvertAll(handle => handle.ColliderObject);
         }
 
         public void Send(bool entering, bool trigger = false, bool reverse = false)

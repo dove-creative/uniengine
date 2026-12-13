@@ -25,5 +25,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Update = SpatialValidation.Required(update, nameof(update));
             Release = release;
         }
+
+        internal virtual IColliderObject<P> CreateBoundaryBox(P center, P size) =>
+            throw new NotSupportedException("Physical bounds require box creation bindings.");
     }
 }

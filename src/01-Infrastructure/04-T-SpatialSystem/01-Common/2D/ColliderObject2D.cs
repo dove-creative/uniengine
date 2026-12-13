@@ -5,19 +5,19 @@ using BlackThunder.UniEngine.Objects;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public interface IColliderComponent2D : IColliderComponent<Vector2>
+    public interface IColliderObject2D : IColliderObject<Vector2>
     {
         new ICollisionAgency2D Agency { get; }
         new ColliderBindings2D Bindings { get; }
     }
 
-    public class ColliderComponent2D : ColliderComponent<Vector2>, IColliderComponent2D
+    public class ColliderObject2D : ColliderObject<Vector2>, IColliderObject2D
     {
         public new ICollisionAgency2D Agency => (ICollisionAgency2D)base.Agency;
         public new ColliderBindings2D Bindings => (ColliderBindings2D)base.Bindings;
 
 
-        public ColliderComponent2D(ICollisionAgency2D agency, ColliderBindings2D bindings)
+        public ColliderObject2D(ICollisionAgency2D agency, ColliderBindings2D bindings)
             : base(agency, bindings) { }
 
         public override ColliderHandle<Vector2> CreateHandle(

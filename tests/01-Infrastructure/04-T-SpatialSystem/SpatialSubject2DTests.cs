@@ -17,7 +17,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var state = new SpatialFixture2D.ColliderState();
             state.Trigger.Value = trigger;
-            return (ColliderHandle2D)fixture.Space.BindCollider(new ColliderComponent2D(fixture.Agency,
+            return (ColliderHandle2D)fixture.Space.BindCollider(new ColliderObject2D(fixture.Agency,
                 fixture.Bindings(state)),
                 subject, callbacks, layers, masks);
         }
@@ -164,7 +164,7 @@ namespace BlackThunder.UniEngine.Tests
             Send(fixture, b, fixture.First, CollisionPhase.Enter, 2);
             fixture.Space.Update(0.02f);
             Assert.That(calls, Is.EqualTo(2));
-            a.Component.Dispose();
+            a.ColliderObject.Dispose();
             a.Dispose();
             Assert.That(disposed, Is.EqualTo(1));
             Assert.That(fixture.First.Collisions.Single().Contacts.Single().Handle, Is.SameAs(b));

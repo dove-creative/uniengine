@@ -386,7 +386,7 @@ namespace BlackThunder.UniEngine.Tests
             var collider = (BoxCollider3DUnity)SpatialTestEvents3D.Create(callbacks
                 => _space.CreateBoxCollider(new object(), N.Vector3.One, callbacks: callbacks));
             var host = collider.Source.gameObject;
-            Assert.That(host.GetComponents<ColliderHandle3DUnity>().Length, Is.EqualTo(1));
+            Assert.That(host.GetComponents<ColliderObject3DUnity>().Length, Is.EqualTo(1));
             collider.Dispose();
             yield return null;
             Assert.That(host == null, Is.True);

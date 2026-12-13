@@ -2,6 +2,7 @@
 using System;
 using System.Collections.Generic;
 using BlackThunder.UniEngine.Objects;
+using UnityEngine.SceneManagement;
 using N = System.Numerics;
 using U = UnityEngine;
 
@@ -70,6 +71,27 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
     internal static class UnityBindingUtility
     {
+        public static T CreateAgency<T>(Scene owner, Action<T> initialize) where T : U.MonoBehaviour
+        {
+            var host = new U.GameObject(typeof(T).Name);
+            try
+            {
+                // Inject the selected world before Awake can bind the host's scene.
+                host.SetActive(false);
+                if (owner.IsValid()) SceneManager.MoveGameObjectToScene(host, owner);
+                else U.Object.DontDestroyOnLoad(host);
+                var agency = host.AddComponent<T>();
+                initialize(agency);
+                host.SetActive(true);
+                return agency;
+            }
+            catch
+            {
+                DestroyOwned(host);
+                throw;
+            }
+        }
+
         public static T Engine<T>(Func<T> action)
         {
             try { return action(); }

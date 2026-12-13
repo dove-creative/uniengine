@@ -45,21 +45,22 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public CapsuleCollider2D(
             CollisionSpace<Vector2> space,
-            IColliderComponent2D component,
+            IColliderObject2D colliderObject,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset,
             SpatialProperty<CapsuleDirection2D> direction,
             object subject, ColliderCallbacks<Vector2> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
-            : base(space, ValidateComponent(component, size, offset, direction), subject, callbacks, layers, masks)
+            : base(space, ValidateColliderObject(colliderObject, size, offset, direction), subject, callbacks,
+                layers, masks)
         {
             _size = size;
             _offset = offset;
             _direction = direction;
         }
 
-        private static IColliderComponent2D ValidateComponent(
-            IColliderComponent2D component,
+        private static IColliderObject2D ValidateColliderObject(
+            IColliderObject2D colliderObject,
             SpatialProperty<Vector2> size,
             SpatialProperty<Vector2> offset,
             SpatialProperty<CapsuleDirection2D> direction)
@@ -67,7 +68,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialValidation.Required(size, nameof(size));
             SpatialValidation.Required(offset, nameof(offset));
             SpatialValidation.Required(direction, nameof(direction));
-            return SpatialValidation.Required(component, nameof(component));
+            return SpatialValidation.Required(colliderObject, nameof(colliderObject));
         }
 
         protected override void OnDispose()

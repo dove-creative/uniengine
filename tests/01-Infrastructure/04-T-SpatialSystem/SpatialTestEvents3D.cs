@@ -20,9 +20,9 @@ namespace BlackThunder.UniEngine.Tests
 
         public static SpatialTestEvents3D For(ColliderHandle<Vector3> owner) => Sinks.GetValue(owner, _ => new());
 
-        public static ColliderHandle3D Bind(CollisionSpace<Vector3> space, IColliderComponent3D component,
+        public static ColliderHandle3D Bind(CollisionSpace<Vector3> space, IColliderObject3D colliderObject,
             object subject)
-            => Create(callbacks => (ColliderHandle3D)space.BindCollider(component, subject, callbacks));
+            => Create(callbacks => (ColliderHandle3D)space.BindCollider(colliderObject, subject, callbacks));
 
         public static T Create<T>(Func<ColliderCallbacks<Vector3>, T> create) where T : ColliderHandle<Vector3>
         {

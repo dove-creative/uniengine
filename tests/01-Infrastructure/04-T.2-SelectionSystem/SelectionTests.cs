@@ -20,9 +20,16 @@ namespace BlackThunder.UniEngine.Tests
             protected override IEnumerable<ColliderHandle> FindCandidates() => Candidates;
         }
 
+        private class TestRectangle : RectangularSelector
+        {
+            public List<ColliderHandle> Candidates { get; } = new();
+            protected override IEnumerable<ColliderHandle> FindCandidates() => Candidates;
+        }
+
         private class EqualHandle : ColliderHandle3D
         {
-            public EqualHandle(SpatialFixture3D world) : base(world.Space, CreateComponent(world), new object()) { }
+            public EqualHandle(SpatialFixture3D world)
+                : base(world.Space, CreateColliderObject(world), new object()) { }
             public override bool Equals(object value) => value is EqualHandle;
             public override int GetHashCode() => 1;
         }
@@ -34,12 +41,12 @@ namespace BlackThunder.UniEngine.Tests
         [TearDown]
         public void TearDown() => _world.Dispose();
 
-        private static ColliderComponent3D CreateComponent(SpatialFixture3D world) =>
+        private static ColliderObject3D CreateColliderObject(SpatialFixture3D world) =>
             new(world.Agency, world.Bindings(new SpatialFixture3D.ColliderState()));
 
         internal static ColliderHandle3D CreateCollider(
             SpatialFixture3D world, object subject = null, Action disposed = null) =>
-            new(world.Space, CreateComponent(world), subject ?? new object(),
+            new(world.Space, CreateColliderObject(world), subject ?? new object(),
                 new ColliderCallbacks<Vector3>(disposed: disposed));
 
         [TestCase(SelectType.Clean), TestCase(SelectType.Additional), TestCase(SelectType.Subtractive)]
@@ -56,6 +63,26 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(system.Selections, Is.EqualTo(expected));
             system.Select(Array.Empty<ColliderHandle>(), type);
             Assert.That(system.Selections, type == SelectType.Clean ? Is.Empty : Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void PhysicalWallsCannotBeSelectedAndDoNotHideOtherCandidates()
+        {
+            _world.Space.SetBounds(new SpatialBounds<Vector3>(-Vector3.One, Vector3.One), SpatialBoundsMode.Physical);
+            var walls = _world.Agency.ColliderObjects.Where(c => c.Handle.Subject == _world.Space).ToArray();
+            Assert.That(walls.Length, Is.EqualTo(6));
+            var ray = new TestRay();
+            var rectangle = new TestRectangle();
+            using var selection = new Selection();
+            ray.Candidates.AddRange(walls.Select(w => w.Handle));
+            Assert.That(ray.Select(), Is.Empty);
+            ray.Candidates.Add(_world.First);
+            rectangle.Candidates.AddRange(ray.Candidates);
+            selection.Select(ray.Candidates);
+            Assert.That(ray.Select(), Is.EqualTo(new[] { _world.First }));
+            Assert.That(ray.SelectNext(), Is.EqualTo(new[] { _world.First }));
+            Assert.That(rectangle.Select(), Is.EqualTo(new[] { _world.First }));
+            Assert.That(selection.Selections, Is.EqualTo(new[] { _world.First }));
         }
 
         [Test]

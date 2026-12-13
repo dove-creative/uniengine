@@ -13,17 +13,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private static U.SphereCollider Native(UnityObjectReference reference) => (U.SphereCollider)reference.Value;
 
 
-        internal SphereCollider3DUnity(CollisionSpace<Vector3> space, ColliderHandle3DUnity handle, object subject,
-            ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
-            : base(space, handle,
+        internal SphereCollider3DUnity(CollisionSpace<Vector3> space, ColliderObject3DUnity colliderObject,
+            object subject, ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
+            : base(space, colliderObject,
                 UnityBindingUtility.Property<float>(
-                    () => Native(handle.Reference).radius,
-                    value => Native(handle.Reference).radius = value),
+                    () => Native(colliderObject.Reference).radius,
+                    value => Native(colliderObject.Reference).radius = value),
                 UnityBindingUtility.Property<N.Vector3>(
-                    () => UnityBindingUtility.Common(Native(handle.Reference).center),
-                    value => Native(handle.Reference).center = UnityBindingUtility.Native(value)), subject,
+                    () => UnityBindingUtility.Common(Native(colliderObject.Reference).center),
+                    value => Native(colliderObject.Reference).center = UnityBindingUtility.Native(value)), subject,
                         callbacks, layers, masks) =>
-                    _reference = handle.Reference;
+                    _reference = colliderObject.Reference;
     }
 }
 #endif

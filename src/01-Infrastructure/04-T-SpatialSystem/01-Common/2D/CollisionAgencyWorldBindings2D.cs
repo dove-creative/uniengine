@@ -7,16 +7,16 @@ namespace BlackThunder.UniEngine.SpatialSystem
     public class CollisionAgencyWorldBindings2D
     {
         public Action<float> Update { get; }
-        public Func<Transform2D, Vector2, IColliderComponent2D> CreateBox { get; }
-        public Func<Transform2D, float, IColliderComponent2D> CreateCircle { get; }
-        public Func<Transform2D, Vector2, CapsuleDirection2D, IColliderComponent2D> CreateCapsule { get; }
+        public Func<Transform2D, Vector2, IColliderObject2D> CreateBox { get; }
+        public Func<Transform2D, float, IColliderObject2D> CreateCircle { get; }
+        public Func<Transform2D, Vector2, CapsuleDirection2D, IColliderObject2D> CreateCapsule { get; }
 
 
         public CollisionAgencyWorldBindings2D(
             Action<float> update,
-            Func<Transform2D, Vector2, IColliderComponent2D> createBox,
-            Func<Transform2D, float, IColliderComponent2D> createCircle,
-            Func<Transform2D, Vector2, CapsuleDirection2D, IColliderComponent2D> createCapsule)
+            Func<Transform2D, Vector2, IColliderObject2D> createBox,
+            Func<Transform2D, float, IColliderObject2D> createCircle,
+            Func<Transform2D, Vector2, CapsuleDirection2D, IColliderObject2D> createCapsule)
         {
             Update = SpatialValidation.Required(update, nameof(update));
             CreateBox = SpatialValidation.Required(createBox, nameof(createBox));

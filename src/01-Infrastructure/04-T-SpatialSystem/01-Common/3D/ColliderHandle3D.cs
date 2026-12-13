@@ -9,22 +9,22 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         public Transform3D Pose
         {
-            get { ThrowIfInvalid(); return ReadBinding(((ColliderBindings3D)Component.Bindings).Pose.Read); }
+            get { ThrowIfInvalid(); return ReadBinding(((ColliderBindings3D)ColliderObject.Bindings).Pose.Read); }
             set
             {
-                ThrowIfInvalid();
+                RequireMutable();
                 SpatialValidation.Pose(value, nameof(value));
-                WriteBinding(() => ((ColliderBindings3D)Component.Bindings).Pose.Write(value));
+                WriteBinding(() => ((ColliderBindings3D)ColliderObject.Bindings).Pose.Write(value));
             }
         }
 
         public ColliderHandle3D(
             CollisionSpace<Vector3> space,
-            IColliderComponent3D component,
+            IColliderObject3D colliderObject,
             object subject,
             ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U,
             uint masks = uint.MaxValue)
-            : base(space, component, subject, callbacks, layers, masks) { }
+            : base(space, colliderObject, subject, callbacks, layers, masks) { }
     }
 }

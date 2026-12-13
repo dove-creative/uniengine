@@ -51,7 +51,7 @@ namespace BlackThunder.UniEngine.SelectionSystem
             var incoming = new HashSet<ColliderHandle>(ColliderHandleComparer.Instance);
             var ordered = new List<ColliderHandle>();
             foreach (var handle in candidates)
-                if (handle != null && handle.IsValid && incoming.Add(handle)) ordered.Add(handle);
+                if (handle != null && !handle.IsBoundary && handle.IsValid && incoming.Add(handle)) ordered.Add(handle);
             ThrowIfDisposed();
 
             var desired = new List<ColliderHandle>();

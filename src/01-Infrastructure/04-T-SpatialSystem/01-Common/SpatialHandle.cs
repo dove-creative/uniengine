@@ -121,6 +121,12 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialDispatch.Notify(callbacks);
         }
 
+        internal void DisposeWithoutRelease()
+        {
+            _release = null;
+            Dispose();
+        }
+
         internal void Detach(List<Exception> errors, List<Action> callbacks)
         {
             if (IsDisposed) return;

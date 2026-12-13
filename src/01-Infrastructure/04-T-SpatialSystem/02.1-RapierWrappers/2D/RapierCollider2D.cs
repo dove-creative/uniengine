@@ -19,7 +19,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Front
         public Shape Kind { get; }
         public R2.ColliderHandle Native { get; private set; }
-        public ColliderHandle2DRapier Component { get; set; }
+        public ColliderObject2DRapier ColliderObject { get; set; }
         public bool IsReleased { get; private set; }
         public Transform2D Pose { get; private set; }
         public bool Enabled { get; private set; } = true;

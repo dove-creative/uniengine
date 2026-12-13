@@ -31,8 +31,8 @@ using BlackThunder.UniEngine.SelectionSystem.Unity;
 using BlackThunder.UniEngine.SpatialSystem;
 using N = System.Numerics;
 
-var component = space.Agency.CreateUnityCollider<UnityEngine.BoxCollider>();
-using var snap = new SnapHandle<N.Vector3>(space, component, domainObject,
+var colliderObject = space.Agency.CreateUnityCollider<UnityEngine.BoxCollider>();
+using var snap = new SnapHandle<N.Vector3>(space, colliderObject, domainObject,
     p => new N.Vector3(p.X, 1f, p.Z));
 using var system = new SelectionSystem();
 IRaySelector3D ray = new RaySelector3DUnity(space, camera)
@@ -52,7 +52,7 @@ if (ray.Hit is SpatialRaycastHit<N.Vector3> hit && hit.Collider is ISnapHandle<N
 hub.Apply(ray.SelectNext(), SelectType.Clean);
 ```
 
-domainObject는 소비자의 도메인 객체이고 ApplyPosition은 월드 위치를 적용하는 소비자 함수이다. SnapHandle은 주어진 미연결 컴포넌트와 자체 충돌 상태를 가진다. 이미 연결된 Collider를 다시 감싸지 않는다. Ray 질의는 충돌 목록을 변경하지 않는다.
+domainObject는 소비자의 도메인 객체이고 ApplyPosition은 월드 위치를 적용하는 소비자 함수이다. SnapHandle은 주어진 미연결 Collider Object와 자체 충돌 상태를 가진다. 이미 연결된 Collider를 다시 감싸지 않는다. Ray 질의는 충돌 목록을 변경하지 않는다.
 
 재선택할 때 일반 Select를 먼저 호출하면 순환이 처음부터 시작하므로 SelectNext 결과만 적용한다. 2D는 CollisionSpace2DUnity·RaySelector2DUnity·Vector2를 사용한다. 화면 값은 두 차원 모두 Vector2이다.
 

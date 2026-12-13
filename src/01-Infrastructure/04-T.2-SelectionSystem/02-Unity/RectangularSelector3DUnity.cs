@@ -26,9 +26,10 @@ namespace BlackThunder.UniEngine.SelectionSystem.Unity
         {
             if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
             UnitySelectionProjection.RequireCamera(Camera);
-            foreach (var component in Space.Agency.Components)
+            foreach (var colliderObject in Space.Agency.ColliderObjects)
             {
-                if (!(component is ColliderHandle3DUnity unity) || !unity.IsValid || !Allows(unity.Handle)) continue;
+                if (!(colliderObject is ColliderObject3DUnity unity) || !unity.IsValid || !Allows(unity.Handle))
+                    continue;
                 var source = unity.Source;
                 if (!source.enabled || !source.gameObject.activeInHierarchy) continue;
                 if (UnitySelectionProjection.Overlaps(Camera, Start, End, source.bounds))

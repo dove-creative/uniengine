@@ -89,16 +89,16 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ForeignFactoryComponentsAreRejectedWithoutTakingOwnership()
+        public void ForeignFactoryColliderObjectsAreRejectedWithoutTakingOwnership()
         {
             using var other = new SpatialFixture3D();
             var state = new SpatialFixture3D.ColliderState();
-            var foreign = new ColliderComponent3D(other.Agency, other.Bindings(state));
+            var foreign = new ColliderObject3D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency3D(new CollisionAgencyBindings3D(
                 () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector3>>(),
-                (_, _, _) => Array.Empty<IColliderComponent3D>(),
-                (_, _, _) => Array.Empty<IColliderComponent3D>(),
-                (_, _, _, _) => Array.Empty<IColliderComponent3D>(),
+                (_, _, _) => Array.Empty<IColliderObject3D>(),
+                (_, _, _) => Array.Empty<IColliderObject3D>(),
+                (_, _, _, _) => Array.Empty<IColliderObject3D>(),
                 _ => () => { }, new CollisionAgencyWorldBindings3D(
                     _ => { }, (_, _) => foreign, (_, _) => foreign, (_, _, _, _) => foreign)));
             using var space = new CollisionSpace3D(agency);

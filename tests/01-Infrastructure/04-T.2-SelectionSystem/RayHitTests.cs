@@ -23,9 +23,9 @@ namespace BlackThunder.UniEngine.Tests
         public void SelectedHitKeepsTheNearestPointAndCanBeUsedForSnapping()
         {
             using var world = new SpatialFixture2D();
-            var component = new ColliderComponent2D(world.Agency,
+            var colliderObject = new ColliderObject2D(world.Agency,
                 world.Bindings(new SpatialFixture2D.ColliderState()));
-            using var snap = new SnapHandle<Vector2>(world.Space, component, new object(), p => new(p.X, 1f));
+            using var snap = new SnapHandle<Vector2>(world.Space, colliderObject, new object(), p => new(p.X, 1f));
             var ray = new Ray();
             ray.Hits.Add(new SpatialRaycastHit<Vector2>(snap, new(9f, 0.8f), Vector2.UnitY, 9f));
             ray.Hits.Add(new SpatialRaycastHit<Vector2>(world.First, Vector2.Zero, Vector2.UnitY, 4f));

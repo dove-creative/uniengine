@@ -14,13 +14,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         public SnapHandle(
             CollisionSpace<P> space,
-            IColliderComponent<P> component,
+            IColliderObject<P> colliderObject,
             object subject,
             Func<P, P> getDesiredPoint,
             ColliderCallbacks<P> callbacks = null,
             uint layers = 1U,
             uint masks = uint.MaxValue)
-            : base(space, component, Validate(subject, getDesiredPoint), callbacks, layers, masks) =>
+            : base(space, colliderObject, Validate(subject, getDesiredPoint), callbacks, layers, masks) =>
             _getDesiredPoint = getDesiredPoint;
 
         private static object Validate(object subject, Func<P, P> getDesiredPoint)

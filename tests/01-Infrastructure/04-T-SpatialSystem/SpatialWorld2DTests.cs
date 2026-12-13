@@ -94,16 +94,16 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ForeignFactoryComponentsAreRejectedWithoutTakingOwnership()
+        public void ForeignFactoryColliderObjectsAreRejectedWithoutTakingOwnership()
         {
             using var other = new SpatialFixture2D();
             var state = new SpatialFixture2D.ColliderState();
-            var foreign = new ColliderComponent2D(other.Agency, other.Bindings(state));
+            var foreign = new ColliderObject2D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency2D(new CollisionAgencyBindings2D(
                 () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
-                (_, _, _) => Array.Empty<IColliderComponent2D>(),
-                (_, _, _) => Array.Empty<IColliderComponent2D>(),
-                (_, _, _, _) => Array.Empty<IColliderComponent2D>(),
+                (_, _, _) => Array.Empty<IColliderObject2D>(),
+                (_, _, _) => Array.Empty<IColliderObject2D>(),
+                (_, _, _, _) => Array.Empty<IColliderObject2D>(),
                 _ => () => { }, new CollisionAgencyWorldBindings2D(
                     _ => { }, (_, _) => foreign, (_, _) => foreign, (_, _, _) => foreign)));
             using var space = new CollisionSpace2D(agency);

@@ -7,17 +7,17 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         // Front
         public CollisionSpace<P> Space { get; }
-        public IColliderComponent<P> Component { get; }
+        public IColliderObject<P> ColliderObject { get; }
         public override object Subject { get; }
         public override uint Layers
         {
             get { ThrowIfInvalid(); return _pendingLayers ?? AppliedLayers; }
-            set { ThrowIfInvalid(); _pendingLayers = value; _filterRequest++; }
+            set { RequireMutable(); _pendingLayers = value; _filterRequest++; }
         }
         public override uint Masks
         {
             get { ThrowIfInvalid(); return _pendingMasks ?? AppliedMasks; }
-            set { ThrowIfInvalid(); _pendingMasks = value; _filterRequest++; }
+            set { RequireMutable(); _pendingMasks = value; _filterRequest++; }
         }
         public IReadOnlyList<CollisionInfo<P>> Collisions { get { ThrowIfInvalid(); return _collisions; } }
         public bool Enabled
@@ -25,7 +25,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             get { ThrowIfInvalid(); return _pendingEnabled ?? ReadBinding(_bindings.Enabled.Read); }
             set
             {
-                ThrowIfInvalid();
+                RequireMutable();
                 _pendingEnabled = value;
                 _enabledRequest++;
             }
@@ -35,7 +35,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             get { ThrowIfInvalid(); return _pendingTrigger ?? ReadBinding(_bindings.IsTrigger.Read); }
             set
             {
-                ThrowIfInvalid();
+                RequireMutable();
                 _pendingTrigger = value;
                 _triggerRequest++;
             }
@@ -74,33 +74,34 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
 
         // Content
-        public ColliderHandle(CollisionSpace<P> space, IColliderComponent<P> component, object subject,
+        public ColliderHandle(CollisionSpace<P> space, IColliderObject<P> colliderObject, object subject,
             ColliderCallbacks<P> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
-            : base(Validate(space, component, subject), component.Dispose, callbacks?.Disposed)
+            : base(Validate(space, colliderObject, subject), colliderObject.Dispose, callbacks?.Disposed)
         {
             Space = space;
-            Component = component;
+            ColliderObject = colliderObject;
             Subject = subject;
             AppliedLayers = layers;
             AppliedMasks = masks;
             _callbacks = callbacks;
-            _bindings = component.Bindings;
-            component.Connect(this);
-            space.RegisterCollider(this, component);
-            component.Disposed += Dispose;
+            _bindings = colliderObject.Bindings;
+            colliderObject.Connect(this);
+            space.RegisterCollider(this, colliderObject);
+            colliderObject.Disposed += Dispose;
         }
 
-        private static Func<bool> Validate(CollisionSpace<P> space, IColliderComponent<P> component, object subject)
+        private static Func<bool> Validate(CollisionSpace<P> space, IColliderObject<P> colliderObject, object subject)
         {
             SpatialValidation.Required(space, nameof(space));
-            SpatialValidation.Required(component, nameof(component));
+            SpatialValidation.Required(colliderObject, nameof(colliderObject));
             SpatialValidation.Required(subject, nameof(subject));
             if (!space.IsValid) throw new ObjectDisposedException(nameof(space));
-            if (!component.IsValid) throw new ObjectDisposedException(nameof(component));
-            if (!ReferenceEquals(space.Agency, component.Agency))
-                throw new ArgumentException("The component belongs to another agency.", nameof(component));
-            if (component.Handle != null) throw new InvalidOperationException("The component is already connected.");
-            return () => component.IsValid;
+            if (!colliderObject.IsValid) throw new ObjectDisposedException(nameof(colliderObject));
+            if (!ReferenceEquals(space.Agency, colliderObject.Agency))
+                throw new ArgumentException("The collider object belongs to another agency.", nameof(colliderObject));
+            if (colliderObject.Handle != null)
+                throw new InvalidOperationException("The collider object is already connected.");
+            return () => colliderObject.IsValid;
         }
 
         public CollisionView<P> Filtered(uint layers = uint.MaxValue, uint masks = uint.MaxValue)
@@ -235,7 +236,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         {
             _callbacks = null;
             _bindings = null;
-            Component.Disposed -= Dispose;
+            ColliderObject.Disposed -= Dispose;
             Space.Unregister(this);
             _collisions = Array.Empty<CollisionInfo<P>>();
             _enteredCollision.Clear();

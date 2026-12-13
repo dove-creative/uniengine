@@ -2,16 +2,16 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 {
-    public sealed class ColliderHandle3DRapier : ColliderComponent3D
+    public sealed class ColliderObject3DRapier : ColliderObject3D
     {
         internal RapierCollider3D Source { get; }
 
 
-        internal ColliderHandle3DRapier(RapierSpaceContext3D context, RapierCollider3D source)
+        internal ColliderObject3DRapier(RapierSpaceContext3D context, RapierCollider3D source)
             : base(context.Agency, context.ColliderBindings(source))
         {
             Source = source;
-            source.Component = this;
+            source.ColliderObject = this;
         }
 
         public override ColliderHandle<Vector3> CreateHandle(CollisionSpace<Vector3> space, object subject,

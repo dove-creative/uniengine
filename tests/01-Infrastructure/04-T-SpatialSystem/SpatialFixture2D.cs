@@ -47,6 +47,7 @@ namespace BlackThunder.UniEngine.Tests
         public int UpdateCount;
         public float ElapsedTime;
         public Action<float> OnUpdate;
+        public Action BeforeCreateBox;
         private long _nextRelationship;
         private readonly Dictionary<bool, long> _nativeRelationships = new();
         private readonly Dictionary<bool, long> _lastRelationships = new();
@@ -62,7 +63,7 @@ namespace BlackThunder.UniEngine.Tests
                     LastDirection = direction;
                     LastFilter = filter;
                     return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector2>(
-                        hit.Collider.Component, hit.Point, hit.Normal, hit.Distance));
+                        hit.Collider.ColliderObject, hit.Point, hit.Normal, hit.Distance));
                 },
                 (pose, size, filter) => Capture(filter),
                 (center, radius, filter) => Capture(filter),
@@ -70,8 +71,8 @@ namespace BlackThunder.UniEngine.Tests
                 notify =>
                 {
                     Notify = value => notify(value.Pair.First == null || value.Pair.Second == null ? default :
-                        new AgencyCollisionNotification<Vector2>(value.Pair.First.Component,
-                            value.Pair.Second.Component,
+                        new AgencyCollisionNotification<Vector2>(value.Pair.First.ColliderObject,
+                            value.Pair.Second.ColliderObject,
                             value.IsTrigger, value.Phase, value.RelationshipId, value.ContactPoints));
                     return () => Disconnects++;
                 },
@@ -106,42 +107,47 @@ namespace BlackThunder.UniEngine.Tests
                 () => state.Releases++);
         }
 
-        private IColliderComponent2D CreateBox(Transform2D pose, Vector2 size) => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new BoxCollider2D(space, component, new Cell<Vector2>(size).Property,
+        private IColliderObject2D CreateBox(Transform2D pose, Vector2 size)
+        {
+            BeforeCreateBox?.Invoke();
+            return new ShapeColliderObject(Agency, CreatedBindings(pose),
+                (space, colliderObject, subject, callbacks, layers, masks) =>
+                new BoxCollider2D(space, colliderObject, new Cell<Vector2>(size).Property,
                     new Cell<Vector2>(Vector2.Zero).Property, subject, callbacks, layers, masks));
-        private IColliderComponent2D CreateCircle(Transform2D pose, float radius) => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new CircleCollider2D(space, component, new Cell<float>(radius).Property,
+        }
+
+        private IColliderObject2D CreateCircle(Transform2D pose, float radius) => new ShapeColliderObject(
+            Agency, CreatedBindings(pose), (space, colliderObject, subject, callbacks, layers, masks) =>
+                new CircleCollider2D(space, colliderObject, new Cell<float>(radius).Property,
                     new Cell<Vector2>(Vector2.Zero).Property, subject, callbacks, layers, masks));
-        private IColliderComponent2D CreateCapsule(Transform2D pose, Vector2 size, CapsuleDirection2D direction)
-            => new ShapeComponent(
-            Agency, CreatedBindings(pose), (space, component, subject, callbacks, layers, masks) =>
-                new CapsuleCollider2D(space, component, new Cell<Vector2>(size).Property,
+        private IColliderObject2D CreateCapsule(Transform2D pose, Vector2 size, CapsuleDirection2D direction)
+            => new ShapeColliderObject(
+            Agency, CreatedBindings(pose), (space, colliderObject, subject, callbacks, layers, masks) =>
+                new CapsuleCollider2D(space, colliderObject, new Cell<Vector2>(size).Property,
                     new Cell<Vector2>(Vector2.Zero).Property, new Cell<CapsuleDirection2D>(direction).Property,
                     subject, callbacks, layers, masks));
 
         public ColliderHandle2D Create(ColliderBindings2D bindings) =>
-            SpatialTestEvents2D.Bind(Space, new ColliderComponent2D(Agency, bindings), new object());
+            SpatialTestEvents2D.Bind(Space, new ColliderObject2D(Agency, bindings), new object());
 
-        private sealed class ShapeComponent : ColliderComponent2D
+        private sealed class ShapeColliderObject : ColliderObject2D
         {
-            private readonly Func<CollisionSpace<Vector2>, IColliderComponent2D, object, ColliderCallbacks<Vector2>,
+            private readonly Func<CollisionSpace<Vector2>, IColliderObject2D, object, ColliderCallbacks<Vector2>,
                 uint, uint,
                 ColliderHandle2D> _create;
-            public ShapeComponent(CollisionAgency2D agency, ColliderBindings2D bindings,
-                Func<CollisionSpace<Vector2>, IColliderComponent2D, object, ColliderCallbacks<Vector2>, uint, uint,
+            public ShapeColliderObject(CollisionAgency2D agency, ColliderBindings2D bindings,
+                Func<CollisionSpace<Vector2>, IColliderObject2D, object, ColliderCallbacks<Vector2>, uint, uint,
                     ColliderHandle2D> create) : base(agency, bindings) => _create = create;
             public override ColliderHandle2D CreateHandle(CollisionSpace<Vector2> space, object subject,
                 ColliderCallbacks<Vector2> callbacks, uint layers, uint masks) =>
                 _create(space, this, subject, callbacks, layers, masks);
         }
 
-        private IReadOnlyList<IColliderComponent<Vector2>> Capture(SpatialQueryFilter filter)
+        private IReadOnlyList<IColliderObject<Vector2>> Capture(SpatialQueryFilter filter)
         {
             QueryCount++;
             LastFilter = filter;
-            return Overlaps.ConvertAll(handle => handle.Component);
+            return Overlaps.ConvertAll(handle => handle.ColliderObject);
         }
 
         public void Send(bool entering, bool trigger = false, bool reverse = false)

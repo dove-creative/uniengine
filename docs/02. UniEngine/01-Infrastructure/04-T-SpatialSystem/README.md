@@ -26,15 +26,18 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 
 | 구성 | 현재 책임 |
 | --- | --- |
-| `CollisionSpace<P>` | 공통 Handle 관리, Update, 관계 갱신, Ray 질의·알림 |
+| `CollisionSpace<P>` | 월드 범위와 물리 경계, 공통 Handle 관리, Update, 관계 갱신, Ray 질의·알림 |
+| `SpatialBounds<P>` | 월드 범위의 최솟값·최댓값·중심·크기, 점의 포함 판정과 위치 제한 |
 | CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap |
-| `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 엔진 컴포넌트 관리, 진행 방식·원본 소유권 |
+| `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권 |
+| `ICollisionSpaceInitializer<P>` | Space 연결 시 Agency의 선택적 초기 설정 적용 |
+| CollisionAgency2DUnity·CollisionAgency3DUnity | 매니저에 부착하거나 Create로 생성하는 MonoBehaviour, 인스펙터에서 진행 방식과 경계 설정 |
 | `ColliderHandle<P>` | 고정 Subject, 설정·관계 스냅샷·생성 시 콜백·해제 |
 | ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근 |
 | `ISnapHandle<P>`·`SnapHandle<P>` | Collider 상속과 월드 기준점의 스냅 위치 계산 |
-| `IColliderComponent<P>` | 원본 Collider 접근과 연결 수명 |
+| `IColliderObject<P>` | 원본 Collider 하나의 연결 수명과 공통 Handle 대응 |
 | `IColliderHandle<P>`·`CollisionView<P>` | Subject·Layers·Masks·Collisions·유효성의 비소유 읽기 계약 |
-| Unity 연결 | native 객체와 핸들 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
+| Unity 연결 | Collider Object와 원본 Collider 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
 | Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의. 물리 진행은 하지 않음 |
 

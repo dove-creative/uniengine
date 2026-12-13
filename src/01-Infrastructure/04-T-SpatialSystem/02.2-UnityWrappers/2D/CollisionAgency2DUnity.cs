@@ -1,55 +1,132 @@
 #if UNITY_2022_3_OR_NEWER
+using System;
+using System.Collections.Generic;
+using System.Numerics;
 using BlackThunder.UniEngine.Objects;
 using UnityEngine.SceneManagement;
 using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
-    public class CollisionAgency2DUnity : CollisionAgency2D
+    [U.AddComponentMenu("UniEngine/Collision Agency 2D Unity")]
+    public sealed class CollisionAgency2DUnity : U.MonoBehaviour, ICollisionAgency2D,
+        ICollisionSpaceInitializer<Vector2>, IUnityAgencySettings
     {
-        // Front
-        public U.PhysicsScene2D Source { get { ThrowIfInvalid(); return _context.Scene; } }
-        public SpatialOwnership Ownership => _context.Ownership;
-
-        // Internal
-        private readonly UnitySpaceContext2D _context;
-
-
-        // Content
-        public CollisionAgency2DUnity() : this(new UnitySpaceContext2D()) { }
-
-        public CollisionAgency2DUnity(
-            U.PhysicsScene2D source,
-            SpatialOwnership? ownership = null,
-            SpatialSimulationMode simulationMode = SpatialSimulationMode.External)
-            : this(new UnitySpaceContext2D(source, ownership, simulationMode)) { }
-
-        public CollisionAgency2DUnity(
-            Scene source,
-            SpatialOwnership? ownership = null,
-            SpatialSimulationMode simulationMode = SpatialSimulationMode.External)
-            : this(U.PhysicsSceneExtensions2D.GetPhysicsScene2D(source), ownership, simulationMode) { }
-
-        private CollisionAgency2DUnity(UnitySpaceContext2D context)
-            : base(context.CreateBindings(), context.SimulationMode)
+        public U.PhysicsScene2D Source { get { RequireValid(); return _context.Scene; } }
+        public SpatialOwnership Ownership { get { RequireValid(); return _context.Ownership; } }
+        public SpatialSimulationMode SimulationMode => _runtime?.SimulationMode ?? _simulationMode;
+        public CollisionAgencyBindings2D Bindings => (CollisionAgencyBindings2D)Runtime.Bindings;
+        CollisionAgencyBindings<Vector2> ICollisionAgency<Vector2>.Bindings => Bindings;
+        public IReadOnlyCollection<IColliderObject<Vector2>> ColliderObjects =>
+            _runtime?.ColliderObjects ?? Array.Empty<IColliderObject<Vector2>>();
+        public bool IsDisposed => _disposed || (_runtime?.IsDisposed ?? false);
+        public bool IsValid
         {
-            _context = context;
-            context.Attach(this);
+            get
+            {
+                if (!this) Dispose();
+                if (IsDisposed || !U.Application.isPlaying) return false;
+                EnsureInitialized();
+                return _runtime.IsValid;
+            }
+        }
+        public event Action Disposed
+        {
+            add => Runtime.Disposed += value;
+            remove { if (_runtime != null) _runtime.Disposed -= value; }
         }
 
-        protected override void PrepareUpdate() { _context.Prune(); _context.ApplyDirtyFilters(); }
+        bool IUnityAgencySettings.IsInitialized => _runtime != null;
+        bool IUnityAgencySettings.CanApplyBounds => !IsDisposed && _runtime?.IsConnected == true;
 
-        public ColliderHandle2DUnity CreateColliderComponent(
+        [U.SerializeField] private SpatialSimulationMode _simulationMode = SpatialSimulationMode.External;
+        [U.SerializeField] private SpatialBoundsMode _boundsMode = SpatialBoundsMode.None;
+        [U.SerializeField] private U.Vector2 _min = -U.Vector2.one;
+        [U.SerializeField] private U.Vector2 _max = U.Vector2.one;
+
+        private UnitySpaceContext2D _context;
+        private UnityAgencyRuntime<Vector2> _runtime;
+        private bool _disposed;
+        private UnityAgencyRuntime<Vector2> Runtime { get { RequireValid(); return _runtime; } }
+
+
+        public static CollisionAgency2DUnity Create() => Create(new UnitySpaceContext2D());
+
+        public static CollisionAgency2DUnity Create(U.PhysicsScene2D source,
+            SpatialOwnership? ownership = null,
+            SpatialSimulationMode simulationMode = SpatialSimulationMode.External) =>
+            Create(new UnitySpaceContext2D(source, ownership, simulationMode));
+
+        public static CollisionAgency2DUnity Create(Scene source,
+            SpatialOwnership? ownership = null,
+            SpatialSimulationMode simulationMode = SpatialSimulationMode.External) =>
+            Create(U.PhysicsSceneExtensions2D.GetPhysicsScene2D(source), ownership, simulationMode);
+
+        private static CollisionAgency2DUnity Create(UnitySpaceContext2D context) =>
+            UnityBindingUtility.CreateAgency<CollisionAgency2DUnity>(context.OwnerScene,
+                agency => agency.Initialize(context, agency.gameObject));
+
+        private void Awake()
+        {
+            if (!IsDisposed) EnsureInitialized();
+        }
+
+        private void EnsureInitialized()
+        {
+            if (_runtime != null) return;
+            var owner = gameObject.scene;
+            var scene = U.PhysicsSceneExtensions2D.GetPhysicsScene2D(owner);
+            Initialize(new UnitySpaceContext2D(scene, SpatialOwnership.Borrowed, _simulationMode, owner), null);
+        }
+
+        private void Initialize(UnitySpaceContext2D context, U.GameObject ownedHost)
+        {
+            var runtime = new UnityAgencyRuntime<Vector2>(this, context.CreateBindings(), context.SimulationMode,
+                () => { context.Prune(); context.ApplyDirtyFilters(); }, ownedHost);
+            context.Attach(this);
+            _simulationMode = context.SimulationMode;
+            _context = context;
+            _runtime = runtime;
+        }
+
+        private void RequireValid()
+        {
+            if (!IsValid) throw new ObjectDisposedException(nameof(CollisionAgency2DUnity));
+        }
+
+        private void OnDestroy() => Dispose();
+
+        public void Dispose()
+        {
+            if (IsDisposed) return;
+            _disposed = true;
+            _runtime?.Dispose();
+        }
+
+        public void Connect() => Runtime.Connect();
+        public void CancelConnection() => _runtime?.CancelConnection();
+        public void Register(IColliderObject<Vector2> colliderObject) => Runtime.Register(colliderObject);
+        public void Unregister(IColliderObject<Vector2> colliderObject) => _runtime?.Unregister(colliderObject);
+        public void Advance(float deltaTime) => Runtime.Advance(deltaTime);
+
+        void ICollisionSpaceInitializer<Vector2>.InitializeSpace(CollisionSpace<Vector2> space) =>
+            Runtime.InitializeSpace(space, _boundsMode,
+                UnityBindingUtility.Common(_min), UnityBindingUtility.Common(_max));
+
+        public void ApplyBounds() =>
+            Runtime.ApplyBounds(_boundsMode, UnityBindingUtility.Common(_min), UnityBindingUtility.Common(_max));
+
+        public ColliderObject2DUnity CreateColliderObject(
             U.Collider2D source, SpatialOwnership ownership = SpatialOwnership.Owned)
         {
-            ThrowIfInvalid();
-            return _context.CreateHandle(source, ownership);
+            RequireValid();
+            return _context.CreateColliderObject(source, ownership);
         }
 
-        public ColliderHandle2DUnity CreateUnityCollider<T>(Transform2D? pose = null) where T : U.Collider2D
+        public ColliderObject2DUnity CreateUnityCollider<T>(Transform2D? pose = null) where T : U.Collider2D
         {
-            ThrowIfInvalid();
-            var actualPose = pose ?? new Transform2D(System.Numerics.Vector2.Zero, 0f);
+            RequireValid();
+            var actualPose = pose ?? new Transform2D(Vector2.Zero, 0f);
             UnitySpatialValidation.Pose(actualPose, nameof(pose));
             return _context.CreateUnityCollider<T>(actualPose);
         }

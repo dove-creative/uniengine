@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public class CollisionSpace<P> : SpatialSpace
+    public partial class CollisionSpace<P> : SpatialSpace
     {
         public ICollisionAgency<P> Agency { get; }
         // Control
@@ -32,7 +32,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private readonly CollisionAgencyBindings<P> _bindings;
         private Action _unsubscribe;
         private bool _updating;
-        private readonly Dictionary<IColliderComponent<P>, ColliderHandle<P>> _colliderMap = new();
+        private readonly Dictionary<IColliderObject<P>, ColliderHandle<P>> _colliderMap = new();
         private readonly Queue<CollisionNotification<P>> _notifications = new();
         private Action<CollisionPair<P>> _collisionEnter;
         private Action<CollisionPair<P>> _collisionExit;
@@ -52,31 +52,41 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 _unsubscribe = _bindings.Subscribe(Receive)
                     ?? throw new InvalidOperationException("Subscription must return a disconnect action.");
                 agency.Disposed += Dispose;
+                if (agency is ICollisionSpaceInitializer<P> initializer) initializer.InitializeSpace(this);
             }
-            catch { agency.CancelConnection(); throw; }
+            catch
+            {
+                // Roll back this connection without disposing the caller's agency.
+                try { DisposeWithoutRelease(); }
+                finally { agency.CancelConnection(); }
+                throw;
+            }
         }
 
-        public ColliderHandle<P> BindCollider(IColliderComponent<P> component, object subject,
+        public ColliderHandle<P> BindCollider(IColliderObject<P> colliderObject, object subject,
             ColliderCallbacks<P> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
         {
             ThrowIfInvalid();
-            SpatialValidation.Required(component, nameof(component));
+            SpatialValidation.Required(colliderObject, nameof(colliderObject));
             SpatialValidation.Required(subject, nameof(subject));
-            if (!ReferenceEquals(Agency, component.Agency))
-                throw new ArgumentException("The component belongs to another agency.", nameof(component));
-            if (!component.IsValid) throw new ObjectDisposedException(nameof(component));
-            if (component.Handle != null) throw new InvalidOperationException("The component is already connected.");
-            var handle = component.CreateHandle(this, subject, callbacks, layers, masks);
-            if (handle != null && ReferenceEquals(handle.Space, this) && ReferenceEquals(handle.Component, component)
-                && ReferenceEquals(component.Handle, handle) && handle.IsValid) return handle;
+            if (!ReferenceEquals(Agency, colliderObject.Agency))
+                throw new ArgumentException("The collider object belongs to another agency.", nameof(colliderObject));
+            if (!colliderObject.IsValid) throw new ObjectDisposedException(nameof(colliderObject));
+            if (colliderObject.Handle != null)
+                throw new InvalidOperationException("The collider object is already connected.");
+            var handle = colliderObject.CreateHandle(this, subject, callbacks, layers, masks);
             if (handle != null && ReferenceEquals(handle.Space, this)
-                && ReferenceEquals(handle.Component, component)) handle.Dispose();
-            throw new InvalidOperationException("The component created an invalid domain handle.");
+                && ReferenceEquals(handle.ColliderObject, colliderObject))
+            {
+                if (ReferenceEquals(colliderObject.Handle, handle) && handle.IsValid) return handle;
+                handle.Dispose();
+            }
+            throw new InvalidOperationException("The collider object created an invalid domain handle.");
         }
 
-        internal void RegisterCollider(ColliderHandle<P> collider, IColliderComponent<P> component)
+        internal void RegisterCollider(ColliderHandle<P> collider, IColliderObject<P> colliderObject)
         {
-            _colliderMap.Add(component, collider);
+            _colliderMap.Add(colliderObject, collider);
             Register(collider);
         }
 
@@ -167,44 +177,46 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return hits.AsReadOnly();
         }
 
-        private ColliderHandle<P> Resolve(IColliderComponent<P> component, SpatialQueryFilter filter)
+        private ColliderHandle<P> Resolve(IColliderObject<P> colliderObject, SpatialQueryFilter filter)
         {
-            if (component == null || !ReferenceEquals(component.Agency, Agency))
-                throw new InvalidOperationException("The agency returned a foreign or missing component.");
-            if (!_colliderMap.TryGetValue(component, out var handle) || !handle.IsValid) return null;
+            if (colliderObject == null || !ReferenceEquals(colliderObject.Agency, Agency))
+                throw new InvalidOperationException("The agency returned a foreign or missing collider object.");
+            if (!_colliderMap.TryGetValue(colliderObject, out var handle) || handle.IsBoundary || !handle.IsValid)
+                return null;
             return (handle.AppliedLayers & filter.LayerMask) != 0 && (filter.IncludeTriggers || !handle.IsTrigger)
                 ? handle : null;
         }
 
         protected IReadOnlyList<ColliderHandle<P>> CopyColliders(
-            IReadOnlyList<IColliderComponent<P>> source, SpatialQueryFilter filter)
+            IReadOnlyList<IColliderObject<P>> source, SpatialQueryFilter filter)
         {
             if (source == null) throw new InvalidOperationException("The agency returned no overlap collection.");
             var seen = new HashSet<ColliderHandle<P>>();
             var result = new List<ColliderHandle<P>>();
-            foreach (var component in source)
+            foreach (var colliderObject in source)
             {
-                var handle = Resolve(component, filter);
+                var handle = Resolve(colliderObject, filter);
                 if (handle != null && seen.Add(handle)) result.Add(handle);
             }
             return result.AsReadOnly();
         }
 
-        protected T BindCreated<T>(IColliderComponent<P> component, object subject,
+        protected T BindCreated<T>(IColliderObject<P> colliderObject, object subject,
             ColliderCallbacks<P> callbacks, uint layers, uint masks) where T : ColliderHandle<P>
         {
-            if (component == null || !ReferenceEquals(component.Agency, Agency))
-                throw new InvalidOperationException("The agency returned a missing or foreign created component.");
+            if (colliderObject == null || !ReferenceEquals(colliderObject.Agency, Agency))
+                throw new InvalidOperationException("The agency created a missing or foreign collider object.");
             try
             {
-                var handle = BindCollider(component, subject, callbacks, layers, masks);
+                var handle = BindCollider(colliderObject, subject, callbacks, layers, masks);
                 if (handle is T result) return result;
                 handle.Dispose();
                 throw new InvalidOperationException("The agency created the wrong collider shape.");
             }
             catch
             {
-                if (ReferenceEquals(component.Agency, Agency) && component.Handle == null) component.Dispose();
+                if (ReferenceEquals(colliderObject.Agency, Agency) && colliderObject.Handle == null)
+                    colliderObject.Dispose();
                 throw;
             }
         }
@@ -221,6 +233,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             }
             if (!_colliderMap.TryGetValue(notification.First, out var first)
                 || !_colliderMap.TryGetValue(notification.Second, out var second)) return;
+            if (first.IsBoundary && second.IsBoundary) return;
             _notifications.Enqueue(new CollisionNotification<P>(new CollisionPair<P>(first, second),
                 notification.IsTrigger, notification.Phase, notification.RelationshipId, notification.ContactPoints));
         }
@@ -324,7 +337,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         protected override void RemoveRelations(SpatialHandle value)
         {
             var handle = (ColliderHandle<P>)value;
-            _colliderMap.Remove(handle.Component);
+            _colliderMap.Remove(handle.ColliderObject);
             foreach (var entry in handle.Relations)
             {
                 var other = entry.Key.Other;
@@ -332,10 +345,14 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 other.RebuildCollisions();
             }
             handle.Relations.Clear();
+            if (!IsDisposed && handle.IsBoundary && _walls != null && _walls.Contains(handle))
+                ReplaceBounds(Bounds, null);
         }
 
         protected override void OnDispose()
         {
+            _walls = null;
+            Bounds = null;
             Agency.Disposed -= Dispose;
             _colliderMap.Clear();
             var unsubscribe = _unsubscribe;

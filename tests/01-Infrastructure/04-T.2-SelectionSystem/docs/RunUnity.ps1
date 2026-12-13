@@ -63,7 +63,8 @@ foreach ($package in @($TestFrameworkPackage, $NUnitPackage)) {
     }
 }
 $dependencies = @{}
-foreach ($name in @('physics', 'physics2d', 'terrain', 'terrainphysics', 'vehicles', 'imgui', 'jsonserialize')) {
+foreach ($name in @('physics', 'physics2d', 'terrain', 'terrainphysics', 'vehicles', 'imgui',
+    'uielements', 'jsonserialize')) {
     $dependencies["com.unity.modules.$name"] = '1.0.0'
 }
 Write-Text (Join-Path $workspace 'Packages/manifest.json') (@{ dependencies = $dependencies } | ConvertTo-Json)

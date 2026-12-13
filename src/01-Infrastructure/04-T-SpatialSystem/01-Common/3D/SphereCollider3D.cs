@@ -34,25 +34,25 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public SphereCollider3D(
             CollisionSpace<Vector3> space,
-            IColliderComponent3D component,
+            IColliderObject3D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<Vector3> center,
             object subject, ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
-            : base(space, ValidateComponent(component, radius, center), subject, callbacks, layers, masks)
+            : base(space, ValidateColliderObject(colliderObject, radius, center), subject, callbacks, layers, masks)
         {
             _radius = radius;
             _center = center;
         }
 
-        private static IColliderComponent3D ValidateComponent(
-            IColliderComponent3D component,
+        private static IColliderObject3D ValidateColliderObject(
+            IColliderObject3D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<Vector3> center)
         {
             SpatialValidation.Required(radius, nameof(radius));
             SpatialValidation.Required(center, nameof(center));
-            return SpatialValidation.Required(component, nameof(component));
+            return SpatialValidation.Required(colliderObject, nameof(colliderObject));
         }
 
         protected override void OnDispose()

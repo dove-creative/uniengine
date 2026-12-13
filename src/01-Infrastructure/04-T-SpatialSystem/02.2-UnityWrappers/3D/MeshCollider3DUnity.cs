@@ -10,9 +10,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private readonly UnityObjectReference _reference;
 
 
-        internal MeshCollider3DUnity(CollisionSpace<Vector3> space, ColliderHandle3DUnity handle, object subject,
-            ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
-            : base(space, handle, subject, callbacks, layers, masks) => _reference = handle.Reference;
+        internal MeshCollider3DUnity(CollisionSpace<Vector3> space, ColliderObject3DUnity colliderObject,
+            object subject, ColliderCallbacks<Vector3> callbacks, uint layers, uint masks)
+            : base(space, colliderObject, subject, callbacks, layers, masks) => _reference = colliderObject.Reference;
     }
 }
 #endif

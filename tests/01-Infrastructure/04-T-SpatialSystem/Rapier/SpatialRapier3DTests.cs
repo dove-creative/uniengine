@@ -50,8 +50,49 @@ namespace BlackThunder.UniEngine.Tests
 
         private CollisionInfo<Vector3> Logged(string name) => _log.Single(entry => entry.Name == name).Info;
 
+        [Test]
+        public void PhysicalBoundsContactEachFaceWithoutAppearingInQueries()
+        {
+            var bounds = new SpatialBounds<Vector3>(new Vector3(3, 4, 5), new Vector3(7, 10, 13));
+            var enters = 0;
+            _space.CollisionEnter += _ => enters++;
+            _space.SetBounds(bounds, SpatialBoundsMode.Physical);
+            _space.Update(0.02f);
+            Assert.That(enters, Is.Zero);
+            Assert.That(_space.OverlapSphere(bounds.Center, 20f), Is.Empty);
+            Assert.That(_space.RaycastAll(bounds.Center, Vector3.UnitX), Is.Empty);
+
+            var probe = _space.CreateSphereCollider("probe", 0.5f, layers: 8U, masks: 16U);
+            foreach (var axis in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
+            {
+                foreach (var sign in new[] { -1f, 1f })
+                {
+                    var direction = axis * sign;
+                    var point = bounds.Center + direction * (bounds.Size * 0.5f - Vector3.One * 0.25f);
+                    probe.Pose = new Transform3D(point, Quaternion.Identity);
+                    _space.Update(0.02f);
+                    var contact = probe.Collisions.Single();
+                    Assert.That(contact.Subject, Is.SameAs(_space));
+                    Assert.That(contact.Contacts.Count, Is.EqualTo(1));
+                    Assert.That(Vector3.Dot(contact.ContactPoints[0].Normal, direction), Is.LessThan(-0.99f));
+                    Assert.That(_space.OverlapSphere(point, 1f), Is.EqualTo(new[] { probe }));
+                }
+            }
+
+            Assert.That(enters, Is.EqualTo(6));
+            _space.SetBounds(bounds);
+            Assert.That(probe.Collisions, Is.Empty);
+            _space.Update(0.02f);
+            Assert.That(_space.Agency.ColliderObjects.Count, Is.EqualTo(1));
+            _space.SetBounds(bounds, SpatialBoundsMode.Physical);
+            _space.Update(0.02f);
+            Assert.That(probe.Collisions.Count, Is.EqualTo(1));
+            _space.ClearBounds();
+            Assert.That(probe.Collisions, Is.Empty);
+        }
+
         private static Dictionary<(RapierCollider3D Other, bool Trigger), long> Relations(ColliderHandle3D handle) =>
-            ((ColliderHandle3DRapier)handle.Component).Source.Relations;
+            ((ColliderObject3DRapier)handle.ColliderObject).Source.Relations;
 
         private float Distance(Vector3 origin, Vector3 direction, SpatialQueryFilter? filter = null) =>
             _space.Raycast(origin, direction, out var hit, filter: filter) ? hit.Distance : float.NaN;
@@ -62,8 +103,8 @@ namespace BlackThunder.UniEngine.Tests
             var box = _space.CreateBoxCollider(new object(), Vector3.One * 2f, Pose(0f));
             var ball = _space.CreateSphereCollider(new object(), 1.5f, Pose(10f));
             var capsule = _space.CreateCapsuleCollider(new object(), 0.5f, 4f, CapsuleDirection3D.X, Pose(20f));
-            Assert.That(box.Component, Is.TypeOf<ColliderHandle3DRapier>());
-            Assert.That(_space.Agency.Components, Has.Count.EqualTo(3));
+            Assert.That(box.ColliderObject, Is.TypeOf<ColliderObject3DRapier>());
+            Assert.That(_space.Agency.ColliderObjects, Has.Count.EqualTo(3));
             _space.Update(0.02f);
 
             Assert.That(_space.Raycast(new Vector3(0f, 10f, 0f), -Vector3.UnitY, out var hit), Is.True);
@@ -257,7 +298,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             Assert.Throws<SpatialEngineException>(() => _space.CreateSphereCollider(new object(), 0f));
             Assert.Throws<SpatialEngineException>(() => _space.CreateBoxCollider(new object(), Vector3.UnitX));
-            Assert.That(_space.Agency.Components, Is.Empty);
+            Assert.That(_space.Agency.ColliderObjects, Is.Empty);
 
             var box = _space.CreateBoxCollider(new object(), Vector3.One, Pose(0f));
             Assert.Throws<SpatialEngineException>(() => box.Size = Vector3.Zero);
@@ -277,11 +318,11 @@ namespace BlackThunder.UniEngine.Tests
             _log.Clear();
 
             // Release does not guarantee Exit; the stale native pair must not reach the slot's next collider.
-            var released = ((ColliderHandle3DRapier)first.Component).Source.Native;
+            var released = ((ColliderObject3DRapier)first.ColliderObject).Source.Native;
             first.Dispose();
             Assert.That(Relations(second), Is.Empty);
             var third = Box("C", 1.6f);
-            var reused = ((ColliderHandle3DRapier)third.Component).Source.Native;
+            var reused = ((ColliderObject3DRapier)third.ColliderObject).Source.Native;
             Assert.That(reused.Index, Is.EqualTo(released.Index));
             Assert.That(reused.Generation, Is.Not.EqualTo(released.Generation));
             _log.Clear();
@@ -290,7 +331,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Drain(), Is.EquivalentTo(new[] { "B.CollisionEnter", "C.CollisionEnter" }));
             Assert.That(second.Collisions.Single().Subject, Is.EqualTo("C"));
             Assert.That(Relations(second).Keys.Single().Other,
-                Is.SameAs(((ColliderHandle3DRapier)third.Component).Source));
+                Is.SameAs(((ColliderObject3DRapier)third.ColliderObject).Source));
 
             var agency = _space.Agency;
             _space.Dispose();

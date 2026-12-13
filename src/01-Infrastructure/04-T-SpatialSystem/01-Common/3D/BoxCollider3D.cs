@@ -10,7 +10,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             get { ThrowIfInvalid(); return ReadBinding(_size.Read); }
             set
             {
-                ThrowIfInvalid();
+                RequireMutable();
                 SpatialValidation.Size(value, nameof(value));
                 WriteBinding(() => _size.Write(value));
             }
@@ -20,7 +20,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             get { ThrowIfInvalid(); return ReadBinding(_center.Read); }
             set
             {
-                ThrowIfInvalid();
+                RequireMutable();
                 SpatialValidation.Vector(value, nameof(value));
                 WriteBinding(() => _center.Write(value));
             }
@@ -34,25 +34,25 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public BoxCollider3D(
             CollisionSpace<Vector3> space,
-            IColliderComponent3D component,
+            IColliderObject3D colliderObject,
             SpatialProperty<Vector3> size,
             SpatialProperty<Vector3> center,
             object subject, ColliderCallbacks<Vector3> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
-            : base(space, ValidateComponent(component, size, center), subject, callbacks, layers, masks)
+            : base(space, ValidateColliderObject(colliderObject, size, center), subject, callbacks, layers, masks)
         {
             _size = size;
             _center = center;
         }
 
-        private static IColliderComponent3D ValidateComponent(
-            IColliderComponent3D component,
+        private static IColliderObject3D ValidateColliderObject(
+            IColliderObject3D colliderObject,
             SpatialProperty<Vector3> size,
             SpatialProperty<Vector3> center)
         {
             SpatialValidation.Required(size, nameof(size));
             SpatialValidation.Required(center, nameof(center));
-            return SpatialValidation.Required(component, nameof(component));
+            return SpatialValidation.Required(colliderObject, nameof(colliderObject));
         }
 
         protected override void OnDispose()

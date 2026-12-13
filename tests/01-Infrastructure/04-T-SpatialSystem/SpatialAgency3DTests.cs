@@ -17,16 +17,16 @@ namespace BlackThunder.UniEngine.Tests
             public bool Alive = true;
             public bool Enabled = true;
             public bool Trigger;
-                        public int Releases;
+            public int Releases;
             public Transform3D Pose = new Transform3D(Vector3.Zero, Quaternion.Identity);
         }
 
-        private class BoxHandle : ColliderComponent3D
+        private class BoxColliderObject : ColliderObject3D
         {
             private Vector3 _size;
             private Vector3 _center;
 
-            public BoxHandle(CollisionAgency3D agency, ColliderBindings3D bindings, Vector3 size)
+            public BoxColliderObject(CollisionAgency3D agency, ColliderBindings3D bindings, Vector3 size)
                 : base(agency, bindings) => _size = size;
 
             public override ColliderHandle3D CreateHandle(CollisionSpace<Vector3> space, object subject,
@@ -38,7 +38,7 @@ namespace BlackThunder.UniEngine.Tests
         private class Fixture : IDisposable
         {
             public readonly CollisionAgency3D Agency;
-            public readonly List<IColliderComponent3D> Handles = new();
+            public readonly List<IColliderObject3D> ColliderObjects = new();
             public readonly List<NativeCollider> Sources = new();
             public readonly List<AgencyRaycastHit<Vector3>> Hits = new();
             public Action<AgencyCollisionNotification<Vector3>> Notify;
@@ -52,7 +52,7 @@ namespace BlackThunder.UniEngine.Tests
             {
                 Agency = new(new CollisionAgencyBindings3D(
                     () => Alive, (_, _, _, _) => Hits,
-                    (_, _, _) => Handles, (_, _, _) => Handles, (_, _, _, _) => Handles,
+                    (_, _, _) => ColliderObjects, (_, _, _) => ColliderObjects, (_, _, _, _) => ColliderObjects,
                     callback => { Notify = callback; return () => { Notify = null; Disconnects++; }; },
                     new CollisionAgencyWorldBindings3D(
                         _ => { Advances++; OnAdvance?.Invoke(); },
@@ -61,29 +61,29 @@ namespace BlackThunder.UniEngine.Tests
                     () => Releases++), mode);
             }
 
-            public IColliderComponent3D Create(Vector3? size = null, Transform3D? pose = null)
+            public IColliderObject3D Create(Vector3? size = null, Transform3D? pose = null)
             {
                 var source = new NativeCollider();
                 if (pose.HasValue) source.Pose = pose.Value;
                 Sources.Add(source);
-                var handle = new BoxHandle(Agency, new ColliderBindings3D(
+                var colliderObject = new BoxColliderObject(Agency, new ColliderBindings3D(
                     new(() => source.Pose, value => source.Pose = value),
                     new(() => source.Enabled, value => source.Enabled = value),
                     new(() => source.Trigger, value => source.Trigger = value),
                     () => source.Alive, (_, _) => { }, () => source.Releases++), size ?? Vector3.One);
-                Handles.Add(handle);
-                return handle;
+                ColliderObjects.Add(colliderObject);
+                return colliderObject;
             }
 
             public void Send(bool entering, long id = 1) => Notify?.Invoke(
-                new AgencyCollisionNotification<Vector3>(Handles[0], Handles[1], false,
+                new AgencyCollisionNotification<Vector3>(ColliderObjects[0], ColliderObjects[1], false,
                     entering ? CollisionPhase.Enter : CollisionPhase.Exit, id));
 
             public void Dispose() => Agency.Dispose();
         }
 
         [Test]
-        public void PreexistingHandlesBindOnceAndQueriesExposeOnlyDomainColliders()
+        public void PreexistingColliderObjectsBindOnceAndQueriesExposeOnlyDomainColliders()
         {
             using var fixture = new Fixture();
             var first = fixture.Create();
@@ -109,8 +109,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
-            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             Assert.Throws<InvalidOperationException>(() => new CollisionSpace3D(fixture.Agency));
             var enters = 0;
             space.CollisionEnter += _ => enters++;
@@ -121,7 +121,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ForeignAndDisposedHandlesAreRejectedWithoutTakingOwnership()
+        public void ForeignAndDisposedColliderObjectsAreRejectedWithoutTakingOwnership()
         {
             using var fixture = new Fixture();
             using var other = new Fixture();
@@ -142,8 +142,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            var first = SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
-            var second = SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            var first = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            var second = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var enters = 0;
             SpatialTestEvents3D.For(first).CollisionEnter += pair => { Assert.That(pair.Other(first),
                 Is.SameAs(second)); enters++; };
@@ -165,8 +165,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
-            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var inside = false;
             var enters = 0;
             fixture.OnAdvance = () => { inside = true; fixture.Send(true); inside = false; };
@@ -181,7 +181,7 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new Fixture();
             using var space = new CollisionSpace3D(fixture.Agency);
             var collider = space.CreateBoxCollider(new object(), Vector3.One * 3f);
-            Assert.That(collider.Component, Is.SameAs(fixture.Handles[0]));
+            Assert.That(collider.ColliderObject, Is.SameAs(fixture.ColliderObjects[0]));
             Assert.That(collider.Size, Is.EqualTo(Vector3.One * 3f));
             collider.Size = Vector3.One * 5f;
             Assert.That(collider.Size, Is.EqualTo(Vector3.One * 5f));
@@ -196,9 +196,9 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
             fixture.Send(true);
-            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var enters = 0;
             space.CollisionEnter += _ => enters++;
             space.Update(0.02f);
@@ -212,12 +212,12 @@ namespace BlackThunder.UniEngine.Tests
         public void DisposalAndExternalInvalidationReleaseEachConnectionOnce()
         {
             using var fixture = new Fixture();
-            var raw = fixture.Create();
+            var colliderObject = fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            var collider = SpatialTestEvents3D.Bind(space, raw, new object());
+            var collider = SpatialTestEvents3D.Bind(space, colliderObject, new object());
             var events = 0;
             SpatialTestEvents3D.For(collider).Disposed += () => events++;
-            raw.Dispose();
+            colliderObject.Dispose();
             Assert.That(collider.IsDisposed, Is.True);
             Assert.That(events, Is.EqualTo(1));
             Assert.That(fixture.Sources[0].Releases, Is.EqualTo(1));
@@ -245,8 +245,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = new CollisionSpace3D(fixture.Agency);
-            SpatialTestEvents3D.Bind(space, fixture.Handles[0], new object());
-            SpatialTestEvents3D.Bind(space, fixture.Handles[1], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var exits = 0;
             space.CollisionEnter += _ => fixture.Send(false);
             space.CollisionExit += _ => exits++;
@@ -287,10 +287,10 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     case "Create": fixture.Create(); break;
                     case "Bind":
-                        foreach (var raw in fixture.Handles)
+                        foreach (var colliderObject in fixture.ColliderObjects)
                         {
-                            if (!raw.IsValid || raw.Handle != null) continue;
-                            colliders.Add(SpatialTestEvents3D.Bind(space, raw, new object()));
+                            if (!colliderObject.IsValid || colliderObject.Handle != null) continue;
+                            colliders.Add(SpatialTestEvents3D.Bind(space, colliderObject, new object()));
                             break;
                         }
                         break;

@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.SelectionSystem
             var seen = new HashSet<ColliderHandle>(ColliderHandleComparer.Instance);
             var result = new List<ColliderHandle>();
             foreach (var handle in candidates)
-                if (handle != null && handle.IsValid && seen.Add(handle)) result.Add(handle);
+                if (handle != null && !handle.IsBoundary && handle.IsValid && seen.Add(handle)) result.Add(handle);
             return result.AsReadOnly();
         }
 

@@ -36,8 +36,8 @@ namespace BlackThunder.UniEngine.SelectionSystem.Unity
                 _hits = new U.RaycastHit2D[checked(_hits.Length * 2)];
 
             var registered = new Dictionary<U.Collider2D, ColliderHandle<Vector2>>();
-            foreach (var component in Space.Agency.Components)
-                if (component is ColliderHandle2DUnity unity && unity.IsValid && Allows(unity.Handle))
+            foreach (var colliderObject in Space.Agency.ColliderObjects)
+                if (colliderObject is ColliderObject2DUnity unity && unity.IsValid && Allows(unity.Handle))
                     registered[unity.Source] = unity.Handle;
             for (var i = 0; i < count; i++)
                 if (_hits[i].collider && registered.TryGetValue(_hits[i].collider, out var handle))

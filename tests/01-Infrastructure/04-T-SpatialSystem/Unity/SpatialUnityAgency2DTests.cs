@@ -30,7 +30,7 @@ namespace BlackThunder.UniEngine.Tests
             Scene scene, SpatialOwnership? ownership = null,
             SpatialSimulationMode mode = SpatialSimulationMode.External)
         {
-            var agency = new CollisionAgency2DUnity(scene, ownership, mode);
+            var agency = CollisionAgency2DUnity.Create(scene, ownership, mode);
             _agencies.Add(agency);
             return agency;
         }
@@ -66,13 +66,13 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(agency.Source, Is.EqualTo(U.Physics2D.defaultPhysicsScene));
             Assert.That(agency.Ownership, Is.EqualTo(SpatialOwnership.Borrowed));
             Assert.That(agency.SimulationMode, Is.EqualTo(SpatialSimulationMode.External));
-            Assert.Throws<InvalidOperationException>(() => new CollisionAgency2DUnity(secondScene));
-            var firstRaw = agency.CreateColliderComponent(Box(firstScene), SpatialOwnership.Borrowed);
-            var secondRaw = agency.CreateColliderComponent(Box(secondScene), SpatialOwnership.Borrowed);
+            Assert.Throws<InvalidOperationException>(() => CollisionAgency2DUnity.Create(secondScene));
+            var firstObject = agency.CreateColliderObject(Box(firstScene), SpatialOwnership.Borrowed);
+            var secondObject = agency.CreateColliderObject(Box(secondScene), SpatialOwnership.Borrowed);
             using var space = new CollisionSpace2DUnity(agency);
-            var first = SpatialTestEvents2D.Create(callbacks => space.BindCollider(firstRaw, new object(),
+            var first = SpatialTestEvents2D.Create(callbacks => space.BindCollider(firstObject, new object(),
                 callbacks: callbacks));
-            var second = SpatialTestEvents2D.Create(callbacks => space.BindCollider(secondRaw, new object(),
+            var second = SpatialTestEvents2D.Create(callbacks => space.BindCollider(secondObject, new object(),
                 callbacks: callbacks));
             yield return new U.WaitForFixedUpdate();
             yield return null;
@@ -112,7 +112,7 @@ namespace BlackThunder.UniEngine.Tests
             yield return null;
             Assert.That(source && body && source.gameObject, Is.True);
             Assert.That(source.enabled, Is.True);
-            Assert.That(source.GetComponents<ColliderHandle2DUnity>(), Is.Empty);
+            Assert.That(source.GetComponents<ColliderObject2DUnity>(), Is.Empty);
             var rebound = SpatialTestEvents2D.Create(callbacks => space.BindCollider(source, new object(),
                 SpatialOwnership.Borrowed, callbacks: callbacks));
             Assert.That(rebound.IsValid, Is.True);
@@ -142,9 +142,9 @@ namespace BlackThunder.UniEngine.Tests
             var source = Box(scene);
             var agency = Agency(scene);
             Assert.That(agency.Ownership, Is.EqualTo(SpatialOwnership.Owned));
-            var raw = agency.CreateColliderComponent(source);
+            var colliderObject = agency.CreateColliderObject(source);
             using var space = new CollisionSpace2DUnity(agency);
-            var collider = SpatialTestEvents2D.Create(callbacks => space.BindCollider(raw, new object(),
+            var collider = SpatialTestEvents2D.Create(callbacks => space.BindCollider(colliderObject, new object(),
                 callbacks: callbacks));
             agency.Dispose();
             Assert.That(space.IsDisposed && collider.IsDisposed, Is.True);
@@ -198,28 +198,58 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [UnityTest]
-        public IEnumerator ExternalUpdatePrunesUnboundHandlesWithoutAdvancingPhysics()
+        public IEnumerator ExternalUpdatePrunesUnboundColliderObjectsWithoutAdvancingPhysics()
         {
             var scene = AddScene();
             var source = Box(scene);
             var agency = Agency(scene);
-            var handle = agency.CreateColliderComponent(source, SpatialOwnership.Borrowed);
+            var colliderObject = agency.CreateColliderObject(source, SpatialOwnership.Borrowed);
             using var space = new CollisionSpace2D(agency);
             U.Object.Destroy(source);
             yield return null;
-            Assert.That(handle.IsDisposed, Is.False);
+            Assert.That(colliderObject.IsDisposed, Is.False);
             space.Update(0.02f);
-            Assert.That(handle.IsDisposed, Is.True);
+            Assert.That(colliderObject.IsDisposed, Is.True);
             Assert.That(space.IsValid, Is.True);
         }
 
         [Test]
         public void DefaultPhysicsSceneRejectsOwnershipAndManualAdvancement()
         {
-            Assert.Throws<ArgumentException>(() => new CollisionAgency2DUnity(
+            Assert.Throws<ArgumentException>(() => CollisionAgency2DUnity.Create(
                 U.Physics2D.defaultPhysicsScene, SpatialOwnership.Owned));
-            Assert.Throws<NotSupportedException>(() => new CollisionAgency2DUnity(
+            Assert.Throws<NotSupportedException>(() => CollisionAgency2DUnity.Create(
                 U.Physics2D.defaultPhysicsScene, simulationMode: SpatialSimulationMode.Manual));
+        }
+
+        [Test]
+        public void PhysicalBoundsStopMovingBodiesUntilCleared()
+        {
+            var scene = AddScene(true);
+            var source = Box(scene);
+            var body = source.gameObject.AddComponent<U.Rigidbody2D>();
+            body.gravityScale = 0f;
+            var agency = Agency(scene, SpatialOwnership.Borrowed, SpatialSimulationMode.Manual);
+            using var space = new CollisionSpace2DUnity(agency);
+            space.BindCollider(source, new object(), SpatialOwnership.Borrowed);
+            space.SetBounds(new SpatialBounds<N.Vector2>(-N.Vector2.One, N.Vector2.One),
+                SpatialBoundsMode.Physical);
+            MoveRight();
+            Assert.That(body.position.x, Is.InRange(0.4f, 0.6f));
+            space.ClearBounds();
+            MoveRight();
+            Assert.That(body.position.x, Is.GreaterThan(1.2f));
+            Assert.That(agency.ColliderObjects.Count, Is.EqualTo(1));
+
+            void MoveRight()
+            {
+#if UNITY_6000_0_OR_NEWER
+                body.linearVelocity = U.Vector2.right * 2f;
+#else
+                body.velocity = U.Vector2.right * 2f;
+#endif
+                for (var step = 0; step < 25; step++) space.Update(0.02f);
+            }
         }
 
         [Test]
@@ -251,9 +281,9 @@ namespace BlackThunder.UniEngine.Tests
             source.isTrigger = true;
             source.gameObject.AddComponent<U.BoxCollider2D>();
             var agency = Agency(scene);
-            Assert.Throws<NotSupportedException>(() => agency.CreateColliderComponent(source));
+            Assert.Throws<NotSupportedException>(() => agency.CreateColliderObject(source));
             var foreign = Box(foreignScene);
-            Assert.Throws<ArgumentException>(() => agency.CreateColliderComponent(foreign));
+            Assert.Throws<ArgumentException>(() => agency.CreateColliderObject(foreign));
             Assert.That(source && foreign, Is.True);
         }
     }

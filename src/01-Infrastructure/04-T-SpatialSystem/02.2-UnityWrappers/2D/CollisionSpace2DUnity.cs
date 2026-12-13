@@ -9,7 +9,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
     {
         public new CollisionAgency2DUnity Agency => (CollisionAgency2DUnity)base.Agency;
 
-        public CollisionSpace2DUnity() : this(new CollisionAgency2DUnity()) { }
+        public CollisionSpace2DUnity() : this(CollisionAgency2DUnity.Create()) { }
         public CollisionSpace2DUnity(CollisionAgency2DUnity agency) : base(agency) { }
 
         public ColliderHandle<Vector2> CreateUnityCollider<T>(object subject, Transform2D? pose = null,
@@ -24,7 +24,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         {
             ThrowIfInvalid();
             UnitySpatialValidation.Required(subject, nameof(subject));
-            return BindCollider(Agency.CreateColliderComponent(source, ownership), subject, callbacks, layers, masks);
+            return BindCollider(Agency.CreateColliderObject(source, ownership), subject, callbacks, layers, masks);
         }
         private static Transform2D? ValidateSubject(object subject, Transform2D? pose)
         {

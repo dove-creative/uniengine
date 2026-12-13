@@ -34,25 +34,25 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Content
         public CircleCollider2D(
             CollisionSpace<Vector2> space,
-            IColliderComponent2D component,
+            IColliderObject2D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<Vector2> offset,
             object subject, ColliderCallbacks<Vector2> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
-            : base(space, ValidateComponent(component, radius, offset), subject, callbacks, layers, masks)
+            : base(space, ValidateColliderObject(colliderObject, radius, offset), subject, callbacks, layers, masks)
         {
             _radius = radius;
             _offset = offset;
         }
 
-        private static IColliderComponent2D ValidateComponent(
-            IColliderComponent2D component,
+        private static IColliderObject2D ValidateColliderObject(
+            IColliderObject2D colliderObject,
             SpatialProperty<float> radius,
             SpatialProperty<Vector2> offset)
         {
             SpatialValidation.Required(radius, nameof(radius));
             SpatialValidation.Required(offset, nameof(offset));
-            return SpatialValidation.Required(component, nameof(component));
+            return SpatialValidation.Required(colliderObject, nameof(colliderObject));
         }
 
         protected override void OnDispose()

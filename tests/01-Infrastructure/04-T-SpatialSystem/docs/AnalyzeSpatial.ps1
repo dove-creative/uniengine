@@ -7,6 +7,7 @@
 # TestRunner assemblies of a Unity project that has the Test Framework package are given.
 param(
     [switch]$IncludeTests,
+    [switch]$IncludeEditor,
     [string]$UnityEditors = 'C:/Program Files/Unity/Hub/Editor',
     [string[]]$UnityVersions = @('2022.3.60f1', '6000.3.18f1'),
     [string]$UnityNUnit,
@@ -104,6 +105,10 @@ foreach ($mode in @('Common') + $UnityVersions) {
         $symbols.Add('UNITY_2022_3_OR_NEWER')
         if ($mode.StartsWith('6000')) { $symbols.Add('UNITY_6000_0_OR_NEWER') }
         $referenceFiles += @(Get-ChildItem -LiteralPath $editor -Filter 'UnityEngine*.dll')
+        if ($IncludeEditor) {
+            $symbols.Add('UNITY_EDITOR')
+            $referenceFiles += @(Get-ChildItem -LiteralPath $editor -Filter 'UnityEditor*.dll')
+        }
         if ($withTests) {
             # Unity tests use the NUnit that Unity ships instead of the package one.
             $symbols.Add('UNITY_INCLUDE_TESTS')

@@ -20,12 +20,19 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public abstract uint Masks { get; set; }
 
         // Internal
+        internal bool IsBoundary { get; set; }
         private readonly List<Func<Action>> _connections = new();
 
 
         // Content
         protected ColliderHandle(Func<bool> isValid, Action release = null, Action disposed = null)
             : base(isValid, release, disposed) { }
+
+        internal void RequireMutable()
+        {
+            ThrowIfInvalid();
+            if (IsBoundary) throw new InvalidOperationException("Boundary colliders are managed by their space.");
+        }
 
         internal Action ConnectLifetime(Func<Action> disconnect)
         {

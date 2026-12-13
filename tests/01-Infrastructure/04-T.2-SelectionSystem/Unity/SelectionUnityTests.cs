@@ -115,6 +115,34 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCase(false), TestCase(true)]
+        public void PhysicalBoundsAreExcludedFromScreenQueries(bool twoD)
+        {
+            if (twoD)
+            {
+                _space2D.SetBounds(new SpatialBounds<N.Vector2>(-N.Vector2.One, N.Vector2.One),
+                    SpatialBoundsMode.Physical);
+                _space2D.Update(0.02f);
+            }
+            else
+            {
+                _space3D.SetBounds(new SpatialBounds<N.Vector3>(-N.Vector3.One, N.Vector3.One),
+                    SpatialBoundsMode.Physical);
+                _space3D.Update(0.02f);
+            }
+            var ray = Ray(twoD);
+            if (twoD) ray.ScreenPosition = Point(new U.Vector3(1.5f, 0f, 0f));
+            var rectangle = Rectangle(twoD);
+            rectangle.Start = Point(new U.Vector3(-3f, -3f, 0f));
+            rectangle.End = Point(new U.Vector3(3f, 3f, 0f));
+            Assert.That(ray.Select(), Is.Empty);
+            Assert.That(rectangle.Select(), Is.Empty);
+
+            var target = Create(twoD, z: 3f, x: twoD ? 1.5f : 0f);
+            Assert.That(ray.Select(), Is.EqualTo(new[] { target.Collider }));
+            Assert.That(rectangle.Select(), Is.EqualTo(new[] { target.Collider }));
+        }
+
+        [TestCase(false), TestCase(true)]
         public void RayCyclesSeparateCollidersWithTheSameSubjectAndSkipsFilteredOccluders(bool twoD)
         {
             var front = Create(twoD);
@@ -156,8 +184,8 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void Ray2DReturnsTheNativePointForAnIndependentSnapCollider()
         {
-            var component = _space2D.Agency.CreateUnityCollider<U.BoxCollider2D>();
-            using var snap = new SnapHandle<N.Vector2>(_space2D, component, new object(),
+            var colliderObject = _space2D.Agency.CreateUnityCollider<U.BoxCollider2D>();
+            using var snap = new SnapHandle<N.Vector2>(_space2D, colliderObject, new object(),
                 point => new N.Vector2(point.X, 1f));
             var ray = new RaySelector2DUnity(_space2D, _camera)
             {
@@ -178,14 +206,14 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(component.IsValid, Is.False);
+            Assert.That(colliderObject.IsValid, Is.False);
         }
 
         [Test]
         public void Ray3DReturnsTheNativePointForAnIndependentSnapCollider()
         {
-            var component = _space3D.Agency.CreateUnityCollider<U.BoxCollider>();
-            using var snap = new SnapHandle<N.Vector3>(_space3D, component, new object(),
+            var colliderObject = _space3D.Agency.CreateUnityCollider<U.BoxCollider>();
+            using var snap = new SnapHandle<N.Vector3>(_space3D, colliderObject, new object(),
                 point => new N.Vector3(point.X, 1f, point.Z));
             var ray = new RaySelector3DUnity(_space3D, _camera)
             {
@@ -207,7 +235,7 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(component.IsValid, Is.False);
+            Assert.That(colliderObject.IsValid, Is.False);
         }
 
         [TestCase(false, false), TestCase(false, true), TestCase(true, false), TestCase(true, true)]

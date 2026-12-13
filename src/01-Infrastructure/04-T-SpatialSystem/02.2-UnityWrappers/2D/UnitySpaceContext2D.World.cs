@@ -63,7 +63,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             body.sleepMode = U.RigidbodySleepMode2D.NeverSleep;
         }
 
-        public ColliderHandle2DUnity CreateUnityCollider<T>(Transform2D pose) where T : U.Collider2D
+        public ColliderObject2DUnity CreateUnityCollider<T>(Transform2D pose) where T : U.Collider2D
         {
             // It has no shape of its own, and this system offers no way to add the colliders it merges.
             if (typeof(T) == typeof(U.CompositeCollider2D))
@@ -72,7 +72,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             return Create<T>(pose, null);
         }
 
-        private ColliderHandle2DUnity Create<T>(Transform2D pose, Action<T> configure) where T : U.Collider2D
+        private ColliderObject2DUnity Create<T>(Transform2D pose, Action<T> configure) where T : U.Collider2D
         {
             if (!Agency.IsValid) throw new ObjectDisposedException(nameof(Agency));
             var host = NewObject(typeof(T).Name);
@@ -82,13 +82,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 UnityBindingUtility.SetPose2D(host.transform, pose);
                 var source = host.AddComponent<T>();
                 configure?.Invoke(source);
-                _colliderObjects[source.GetInstanceID()] = host;
-                return CreateHandle(source, SpatialOwnership.Owned);
+                _createdHosts[source.GetInstanceID()] = host;
+                return CreateColliderObject(source, SpatialOwnership.Owned);
             }
             catch
             {
                 foreach (var component in host.GetComponents<U.Collider2D>())
-                    _colliderObjects.Remove(component.GetInstanceID());
+                    _createdHosts.Remove(component.GetInstanceID());
 
                 host.SetActive(false);
                 UnityBindingUtility.DestroyOwned(host);

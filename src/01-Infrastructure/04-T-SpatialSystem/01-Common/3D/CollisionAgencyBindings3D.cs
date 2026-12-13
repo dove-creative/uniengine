@@ -9,20 +9,20 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         public CollisionAgencyWorldBindings3D World { get; }
         public Func<Transform3D, Vector3, SpatialQueryFilter,
-            IReadOnlyList<IColliderComponent<Vector3>>> OverlapBox { get; }
+            IReadOnlyList<IColliderObject<Vector3>>> OverlapBox { get; }
         public Func<Vector3, float, SpatialQueryFilter,
-            IReadOnlyList<IColliderComponent<Vector3>>> OverlapSphere { get; }
-        public Func<Vector3, Vector3, float, SpatialQueryFilter, IReadOnlyList<IColliderComponent<Vector3>>>
+            IReadOnlyList<IColliderObject<Vector3>>> OverlapSphere { get; }
+        public Func<Vector3, Vector3, float, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>>
             OverlapCapsule { get; }
 
 
         public CollisionAgencyBindings3D(
             Func<bool> isValid,
             Func<Vector3, Vector3, float, SpatialQueryFilter, IReadOnlyList<AgencyRaycastHit<Vector3>>> raycastAll,
-            Func<Transform3D, Vector3, SpatialQueryFilter, IReadOnlyList<IColliderComponent<Vector3>>> overlapBox,
-            Func<Vector3, float, SpatialQueryFilter, IReadOnlyList<IColliderComponent<Vector3>>> overlapSphere,
+            Func<Transform3D, Vector3, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>> overlapBox,
+            Func<Vector3, float, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>> overlapSphere,
             Func<Vector3, Vector3, float, SpatialQueryFilter,
-                IReadOnlyList<IColliderComponent<Vector3>>> overlapCapsule,
+                IReadOnlyList<IColliderObject<Vector3>>> overlapCapsule,
             Func<Action<AgencyCollisionNotification<Vector3>>, Action> subscribe,
             CollisionAgencyWorldBindings3D world,
             Action release = null)
@@ -33,5 +33,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             OverlapSphere = SpatialValidation.Required(overlapSphere, nameof(overlapSphere));
             OverlapCapsule = SpatialValidation.Required(overlapCapsule, nameof(overlapCapsule));
         }
+
+        internal override IColliderObject<Vector3> CreateBoundaryBox(Vector3 center, Vector3 size) =>
+            World.CreateBox(new Transform3D(center, Quaternion.Identity), size);
     }
 }

@@ -10,22 +10,28 @@ namespace BlackThunder.UniEngine.SpatialSystem
         event Action Disposed;
         SpatialSimulationMode SimulationMode { get; }
         CollisionAgencyBindings<P> Bindings { get; }
-        IReadOnlyCollection<IColliderComponent<P>> Components { get; }
+        IReadOnlyCollection<IColliderObject<P>> ColliderObjects { get; }
         void Connect();
         void CancelConnection();
-        void Register(IColliderComponent<P> component);
-        void Unregister(IColliderComponent<P> component);
+        void Register(IColliderObject<P> colliderObject);
+        void Unregister(IColliderObject<P> colliderObject);
         void Advance(float deltaTime);
+    }
+
+    public interface ICollisionSpaceInitializer<P>
+    {
+        void InitializeSpace(CollisionSpace<P> space);
     }
 
     public class CollisionAgency<P> : SpatialHandle, ICollisionAgency<P>
     {
         public SpatialSimulationMode SimulationMode { get; }
         public CollisionAgencyBindings<P> Bindings { get; }
-        public IReadOnlyCollection<IColliderComponent<P>> Components
-            => new List<IColliderComponent<P>>(_components).AsReadOnly();
+        public IReadOnlyCollection<IColliderObject<P>> ColliderObjects
+            => new List<IColliderObject<P>>(_colliderObjects).AsReadOnly();
         public new event Action Disposed { add => base.Disposed += value; remove => base.Disposed -= value; }
-        private readonly HashSet<IColliderComponent<P>> _components = new();
+        protected virtual ICollisionAgency<P> ColliderObjectOwner => this;
+        private readonly HashSet<IColliderObject<P>> _colliderObjects = new();
         private bool _connected;
 
 
@@ -46,15 +52,15 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         public void CancelConnection() => _connected = false;
-        public void Register(IColliderComponent<P> component)
+        public void Register(IColliderObject<P> colliderObject)
         {
             ThrowIfInvalid();
-            if (component == null || !ReferenceEquals(component.Agency, this))
-                throw new ArgumentException("The component must belong to this agency.", nameof(component));
-            if (!_components.Add(component))
-                throw new InvalidOperationException("The component is already registered.");
+            if (colliderObject == null || !ReferenceEquals(colliderObject.Agency, ColliderObjectOwner))
+                throw new ArgumentException("The collider object must belong to this agency.", nameof(colliderObject));
+            if (!_colliderObjects.Add(colliderObject))
+                throw new InvalidOperationException("The collider object is already registered.");
         }
-        public void Unregister(IColliderComponent<P> component) => _components.Remove(component);
+        public void Unregister(IColliderObject<P> colliderObject) => _colliderObjects.Remove(colliderObject);
 
         public void Advance(float deltaTime)
         {
@@ -67,20 +73,20 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         internal override void CollectChildren(List<Exception> errors, List<Action> callbacks)
         {
-            var components = new List<IColliderComponent<P>>(_components);
-            _components.Clear();
-            foreach (var component in components) SpatialDispatch.Run(component.Dispose, errors);
+            var colliderObjects = new List<IColliderObject<P>>(_colliderObjects);
+            _colliderObjects.Clear();
+            foreach (var colliderObject in colliderObjects) SpatialDispatch.Run(colliderObject.Dispose, errors);
         }
     }
 
     public readonly struct AgencyRaycastHit<P>
     {
-        public IColliderComponent<P> Collider { get; }
+        public IColliderObject<P> Collider { get; }
         public P Point { get; }
         public P Normal { get; }
         public float Distance { get; }
 
-        public AgencyRaycastHit(IColliderComponent<P> collider, P point, P normal, float distance)
+        public AgencyRaycastHit(IColliderObject<P> collider, P point, P normal, float distance)
         {
             Collider = collider ?? throw new ArgumentNullException(nameof(collider));
             SpatialVector<P>.Validate(point, nameof(point));
@@ -94,20 +100,21 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
     public readonly struct AgencyCollisionNotification<P>
     {
-        public IColliderComponent<P> First { get; }
-        public IColliderComponent<P> Second { get; }
+        public IColliderObject<P> First { get; }
+        public IColliderObject<P> Second { get; }
         public bool IsTrigger { get; }
         public CollisionPhase Phase { get; }
         public long RelationshipId { get; }
         public IReadOnlyList<ContactPoint<P>> ContactPoints { get; }
 
-        public AgencyCollisionNotification(IColliderComponent<P> first, IColliderComponent<P> second,
+        public AgencyCollisionNotification(IColliderObject<P> first, IColliderObject<P> second,
             bool isTrigger, CollisionPhase phase, long relationshipId,
                 IReadOnlyList<ContactPoint<P>> contactPoints = null)
         {
             First = first ?? throw new ArgumentNullException(nameof(first));
             Second = second ?? throw new ArgumentNullException(nameof(second));
-            if (ReferenceEquals(first, second)) throw new ArgumentException("A pair requires distinct components.");
+            if (ReferenceEquals(first, second))
+                throw new ArgumentException("A pair requires distinct collider objects.");
             if (relationshipId <= 0) throw new ArgumentOutOfRangeException(nameof(relationshipId));
             SpatialValidation.EnumValue(phase, nameof(phase));
             IsTrigger = isTrigger;

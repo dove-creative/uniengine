@@ -9,28 +9,28 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         public CollisionAgencyWorldBindings2D World { get; }
         public Func<Transform2D, Vector2, SpatialQueryFilter,
-            IReadOnlyList<IColliderComponent<Vector2>>> OverlapBox { get; }
+            IReadOnlyList<IColliderObject<Vector2>>> OverlapBox { get; }
         public Func<Vector2, float, SpatialQueryFilter,
-            IReadOnlyList<IColliderComponent<Vector2>>> OverlapCircle { get; }
+            IReadOnlyList<IColliderObject<Vector2>>> OverlapCircle { get; }
         public Func<
             Transform2D,
             Vector2,
             CapsuleDirection2D,
             SpatialQueryFilter,
-            IReadOnlyList<IColliderComponent<Vector2>>> OverlapCapsule { get; }
+            IReadOnlyList<IColliderObject<Vector2>>> OverlapCapsule { get; }
 
 
         public CollisionAgencyBindings2D(
             Func<bool> isValid,
             Func<Vector2, Vector2, float, SpatialQueryFilter, IReadOnlyList<AgencyRaycastHit<Vector2>>> raycastAll,
-            Func<Transform2D, Vector2, SpatialQueryFilter, IReadOnlyList<IColliderComponent<Vector2>>> overlapBox,
-            Func<Vector2, float, SpatialQueryFilter, IReadOnlyList<IColliderComponent<Vector2>>> overlapCircle,
+            Func<Transform2D, Vector2, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector2>>> overlapBox,
+            Func<Vector2, float, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector2>>> overlapCircle,
             Func<
                 Transform2D,
                 Vector2,
                 CapsuleDirection2D,
                 SpatialQueryFilter,
-                IReadOnlyList<IColliderComponent<Vector2>>> overlapCapsule,
+                IReadOnlyList<IColliderObject<Vector2>>> overlapCapsule,
             Func<Action<AgencyCollisionNotification<Vector2>>, Action> subscribe,
             CollisionAgencyWorldBindings2D world,
             Action release = null)
@@ -41,5 +41,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             OverlapCircle = SpatialValidation.Required(overlapCircle, nameof(overlapCircle));
             OverlapCapsule = SpatialValidation.Required(overlapCapsule, nameof(overlapCapsule));
         }
+
+        internal override IColliderObject<Vector2> CreateBoundaryBox(Vector2 center, Vector2 size) =>
+            World.CreateBox(new Transform2D(center, 0f), size);
     }
 }

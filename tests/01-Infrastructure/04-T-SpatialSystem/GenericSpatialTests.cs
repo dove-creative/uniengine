@@ -10,6 +10,45 @@ namespace BlackThunder.UniEngine.Tests
     [TestFixture, Category("SpatialSystem")]
     public class GenericSpatialTests
     {
+        private sealed class ConfiguredAgency : CollisionAgency<Vector2>, ICollisionSpaceInitializer<Vector2>
+        {
+            public CollisionSpace<Vector2> Attempt { get; private set; }
+
+            public ConfiguredAgency(CollisionAgencyBindings<Vector2> bindings) : base(bindings) { }
+
+            public void InitializeSpace(CollisionSpace<Vector2> space)
+            {
+                var first = Attempt == null;
+                Attempt = space;
+                space.SetBounds(new SpatialBounds<Vector2>(Vector2.Zero, Vector2.One));
+                if (first) throw new InvalidOperationException("Rejected initial settings.");
+            }
+        }
+
+        [Test]
+        public void FailedInitializationReleasesOnlyTheAttemptAndAllowsRetry()
+        {
+            var subscriptions = 0;
+            using var agency = new ConfiguredAgency(new CollisionAgencyBindings<Vector2>(() => true,
+                (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                _ => { subscriptions++; return () => subscriptions--; }, _ => { }));
+
+            Assert.Throws<InvalidOperationException>(() => new CollisionSpace<Vector2>(agency));
+            Assert.That(agency.Attempt.IsDisposed, Is.True);
+            Assert.That(agency.Attempt.HasBounds, Is.False);
+            Assert.That(agency.IsValid, Is.True);
+            Assert.That(subscriptions, Is.Zero);
+
+            using var space = new CollisionSpace<Vector2>(agency);
+            Assert.That(agency.Attempt, Is.SameAs(space));
+            Assert.That(space.BoundsMode, Is.EqualTo(SpatialBoundsMode.Logical));
+            Assert.Throws<InvalidOperationException>(() => new CollisionSpace<Vector2>(agency));
+            Assert.That(subscriptions, Is.EqualTo(1));
+            agency.Dispose();
+            Assert.That(space.IsDisposed, Is.True);
+            Assert.That(subscriptions, Is.Zero);
+        }
+
         [Test]
         public void TwoDimensionalConsumersUseThePositionContract() =>
             Verify(new Vector2(3f, 0.2f), new Vector2(3f, 1f), Vector2.UnitY);
@@ -30,26 +69,31 @@ namespace BlackThunder.UniEngine.Tests
             var enabled = new SpatialProperty<bool>(() => true, _ => { });
             var trigger = new SpatialProperty<bool>(() => false, _ => { });
             var source = new ColliderBindings(enabled, trigger, () => true, (_, _) => { });
-            IColliderComponent<P> component = new ColliderComponent<P>(agency, source);
-            using var snap = new SnapHandle<P>(space, component, new object(), point =>
+            IColliderObject<P> colliderObject = new ColliderObject<P>(agency, source);
+            using var snap = new SnapHandle<P>(space, colliderObject, new object(), point =>
             {
                 Assert.That(point, Is.EqualTo(position));
                 return desired;
             });
-            var otherComponent = new ColliderComponent<P>(agency, source);
-            var other = space.BindCollider(otherComponent, new object());
+            var otherObject = new ColliderObject<P>(agency, source);
+            var other = space.BindCollider(otherObject, new object());
             using var selection = new Selection();
             selection.Select(new[] { snap });
-            hits.Add(new AgencyRaycastHit<P>(component, position, normal, 1f));
+            hits.Add(new AgencyRaycastHit<P>(colliderObject, position, normal, 1f));
 
             var hit = space.RaycastAll(position, normal)[0];
             Assert.That(hit.Collider, Is.SameAs(snap));
             Assert.That(((ISnapHandle<P>)hit.Collider).GetDesiredPoint(hit.Point), Is.EqualTo(desired));
             Assert.That(snap.Collisions, Is.Empty);
             Assert.That(other.Collisions, Is.Empty);
-            Assert.That(agency.Components.Count, Is.EqualTo(2));
+            Assert.That(agency.ColliderObjects, Is.EquivalentTo(new[] { colliderObject, otherObject }));
+            Assert.That(snap.ColliderObject, Is.SameAs(colliderObject));
+            Assert.That(colliderObject.Handle, Is.SameAs(snap));
+            Assert.That(other.ColliderObject, Is.SameAs(otherObject));
+            Assert.That(otherObject.Handle, Is.SameAs(other));
+            Assert.That(typeof(IColliderHandle<P>).GetProperty(nameof(snap.ColliderObject)), Is.Null);
 
-            notify(new AgencyCollisionNotification<P>(component, otherComponent, false, CollisionPhase.Enter, 1,
+            notify(new AgencyCollisionNotification<P>(colliderObject, otherObject, false, CollisionPhase.Enter, 1,
                 new[] { new ContactPoint<P>(position, normal, -0.1f) }));
             space.Update(0.02f);
             IColliderHandle<P> readOnly = snap;
@@ -67,7 +111,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(selection.Selections, Is.Empty);
             Assert.That(view.IsValid, Is.False);
             Assert.That(snapshot[0].Contacts.Count, Is.EqualTo(1));
-            Assert.That(agency.Components, Is.Empty);
+            Assert.That(agency.ColliderObjects, Is.Empty);
         }
     }
 }

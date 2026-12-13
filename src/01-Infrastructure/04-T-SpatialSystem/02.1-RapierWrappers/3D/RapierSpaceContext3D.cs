@@ -53,18 +53,18 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.SetFilter,
             () => ReleaseCollider(collider));
 
-        private IColliderComponent3D CreateBox(Transform3D pose, Vector3 size) =>
+        private IColliderObject3D CreateBox(Transform3D pose, Vector3 size) =>
             Create(new RapierCollider3D(RapierCollider3D.Shape.Box, pose, size));
 
-        private IColliderComponent3D CreateSphere(Transform3D pose, float radius) =>
+        private IColliderObject3D CreateSphere(Transform3D pose, float radius) =>
             Create(new RapierCollider3D(RapierCollider3D.Shape.Sphere, pose, radius: radius));
 
-        private IColliderComponent3D CreateCapsule(Transform3D pose, float radius, float height,
+        private IColliderObject3D CreateCapsule(Transform3D pose, float radius, float height,
             CapsuleDirection3D direction) =>
             Create(new RapierCollider3D(RapierCollider3D.Shape.Capsule, pose, radius: radius, height: height,
                 direction: direction));
 
-        private IColliderComponent3D Create(RapierCollider3D collider)
+        private IColliderObject3D Create(RapierCollider3D collider)
         {
             RequireValid();
             var shape = collider.CreateShape();
@@ -94,7 +94,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.Attach(native);
             _colliders.Add(native.Key, collider);
 
-            try { return new ColliderHandle3DRapier(this, collider); }
+            try { return new ColliderObject3DRapier(this, collider); }
             catch
             {
                 ReleaseCollider(collider);
@@ -175,7 +175,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             }
             if (phase == CollisionPhase.Exit) first.EndRelation(second, trigger);
             _publish?.Invoke(new AgencyCollisionNotification<Vector3>(
-                first.Component, second.Component, trigger, phase, relationship, points));
+                first.ColliderObject, second.ColliderObject, trigger, phase, relationship, points));
         }
 
         // Rapier reports points in the narrow-phase pair order and normals from its first to its second
@@ -218,37 +218,37 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             foreach (var hit in hits)
             {
                 if (Find(hit.Collider) is { } collider)
-                    result.Add(new AgencyRaycastHit<Vector3>(collider.Component,
+                    result.Add(new AgencyRaycastHit<Vector3>(collider.ColliderObject,
                         origin + direction * hit.TimeOfImpact, hit.Normal.Common, hit.TimeOfImpact));
             }
 
             return result;
         }
 
-        private IReadOnlyList<IColliderComponent3D> OverlapBox(
+        private IReadOnlyList<IColliderObject3D> OverlapBox(
             Transform3D pose, Vector3 size, SpatialQueryFilter filter) =>
             Overlap(new R3.Pose(pose.Position, Quaternion.Normalize(pose.Rotation)), R3.Cuboid(size * 0.5f));
 
-        private IReadOnlyList<IColliderComponent3D> OverlapSphere(
+        private IReadOnlyList<IColliderObject3D> OverlapSphere(
             Vector3 center, float radius, SpatialQueryFilter filter) =>
             Overlap(new R3.Pose(center, Quaternion.Identity), R3.Ball(radius));
 
-        private IReadOnlyList<IColliderComponent3D> OverlapCapsule(
+        private IReadOnlyList<IColliderObject3D> OverlapCapsule(
             Vector3 firstCenter, Vector3 secondCenter, float radius, SpatialQueryFilter filter) =>
             Overlap(new R3.Pose(Vector3.Zero, Quaternion.Identity), R3.Capsule(firstCenter, secondCenter, radius));
 
-        private IReadOnlyList<IColliderComponent3D> Overlap(R3.Pose pose, IntPtr shape)
+        private IReadOnlyList<IColliderObject3D> Overlap(R3.Pose pose, IntPtr shape)
         {
             try
             {
                 RequireValid();
                 var handles = R3.Collect<R3.ColliderHandle>((buffer, capacity) =>
                     (int)R3.r3IntersectShape(_world, IntPtr.Zero, pose, shape, buffer, (UIntPtr)capacity));
-                var result = new List<IColliderComponent3D>(handles.Length);
+                var result = new List<IColliderObject3D>(handles.Length);
 
                 foreach (var handle in handles)
                 {
-                    if (Find(handle) is { } collider) result.Add(collider.Component);
+                    if (Find(handle) is { } collider) result.Add(collider.ColliderObject);
                 }
 
                 return result;
