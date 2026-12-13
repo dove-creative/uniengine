@@ -1,0 +1,222 @@
+using System;
+using System.Runtime.InteropServices;
+using N = System.Numerics;
+
+namespace BlackThunder.UniEngine.SpatialSystem.Rapier
+{
+    // Declarations of the 2D single-precision Rapier C ABI used by the collision adapter.
+    // R2Bool is uint32_t; it is never marshalled as a C# bool.
+    internal static class Rapier2DNative
+    {
+        private const string Library = "rapier2d_ffi";
+        private const int ColliderDescSize = 288;
+
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Vector
+        {
+            public float X, Y;
+
+            public Vector(N.Vector2 value) { X = value.X; Y = value.Y; }
+            public N.Vector2 Common => new(X, Y);
+        }
+
+        // The rotation is an angle in radians.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct Pose
+        {
+            public Vector Translation;
+            public float Angle;
+
+            public Pose(N.Vector2 position, float angle)
+            {
+                Translation = new Vector(position);
+                Angle = angle;
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ColliderHandle
+        {
+            public IntPtr World;
+            public uint Index, Generation;
+
+            public (uint Index, uint Generation) Key => (Index, Generation);
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct InteractionGroups
+        {
+            public uint Memberships, Filter, TestMode;
+        }
+
+        // Only the size is declared: descriptions come from native constructors and are passed back unchanged.
+        [StructLayout(LayoutKind.Sequential, Size = ColliderDescSize)]
+        public struct ColliderDesc { }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CollisionEvent
+        {
+            public ColliderHandle Collider1, Collider2;
+            public uint Started, Flags;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ContactPair
+        {
+            public ColliderHandle Collider1, Collider2;
+            public uint HasAnyActiveContact;
+            public Vector TotalImpulse;
+            public float TotalImpulseMagnitude, MaxImpulse;
+            public Vector MaxImpulseDirection;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct OptionalContactPair
+        {
+            public ContactPair Pair;
+            public uint Found;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ContactPoint
+        {
+            public UIntPtr ManifoldIndex;
+            public Vector LocalPoint1, LocalPoint2, Normal;
+            public float Distance, Impulse, TangentImpulse;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct RayHit
+        {
+            public ColliderHandle Collider;
+            public float TimeOfImpact;
+            public Vector Normal;
+            public uint FeatureType, FeatureId;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PodLayout
+        {
+            public UIntPtr RigidBodyDesc, ColliderDesc, ShapeDesc, JointDesc, SoftBodyMaterial;
+            public UIntPtr IntegrationParameters, SoftBodyDesc, SoftMeshBindingDesc, QueryOptions;
+            public UIntPtr UrdfLoaderOptions, MjcfLoaderOptions;
+        }
+
+
+        private static readonly Lazy<bool> Abi = new(() =>
+        {
+            Check(r2CheckAbi(RapierInterop.AbiVersion, 2, (UIntPtr)sizeof(float),
+                (UIntPtr)Marshal.SizeOf<Vector>(), (UIntPtr)Marshal.SizeOf<Pose>(), 0));
+            if (r2PodLayout().ColliderDesc != (UIntPtr)Marshal.SizeOf<ColliderDesc>())
+                throw RapierInterop.Failure("The collider description layout does not match the native library.");
+            return true;
+        });
+
+        public static void EnsureAbi() => _ = Abi.Value;
+        public static void Check(uint status) => RapierInterop.Check(status, r2LastError);
+        public static void CheckLast() => Check(r2LastStatus());
+        public static T[] Collect<T>(Func<T[], int, int> copy) =>
+            RapierInterop.Collect(copy, r2LastStatus, r2LastError);
+
+        // Shared shapes are owned by the caller and released with r2FreeSharedShape.
+        public static IntPtr Cuboid(N.Vector2 halfExtents) => Created(r2CuboidSharedShape(new Vector(halfExtents)));
+        public static IntPtr Ball(float radius) => Created(r2BallSharedShape(radius));
+        public static IntPtr Capsule(N.Vector2 first, N.Vector2 second, float radius) =>
+            Created(r2CapsuleSharedShape(new Vector(first), new Vector(second), radius));
+        private static IntPtr Created(IntPtr shape) { CheckLast(); return shape; }
+
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern uint r2CheckAbi(uint version, uint dimension, UIntPtr realSize, UIntPtr vectorSize,
+            UIntPtr poseSize, uint features);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern PodLayout r2PodLayout();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern uint r2LastStatus();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern IntPtr r2LastError();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2NewWorld();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2FreeWorld(IntPtr world);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2NewEventCollector();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2FreeEventCollector(IntPtr events);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2EventCollector_Clear(IntPtr events);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2EventCollector_CollisionEvents(IntPtr events,
+            [Out] CollisionEvent[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2DetectCollisions(IntPtr world, IntPtr hooks, IntPtr events);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern ColliderDesc r2DefaultColliderDesc();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern ColliderHandle r2InsertColliderWithoutParent(IntPtr world, in ColliderDesc desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RemoveCollider(ColliderHandle handle, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetPosition(ColliderHandle handle, Pose value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetShape(ColliderHandle handle, IntPtr shape);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetEnabled(ColliderHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetSensor(ColliderHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetCollisionGroups(ColliderHandle handle, InteractionGroups value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetActiveCollisionTypes(ColliderHandle handle, ushort value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetActiveEvents(ColliderHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2CuboidSharedShape(Vector halfExtents);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2BallSharedShape(float radius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2CapsuleSharedShape(Vector first, Vector second, float radius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2FreeSharedShape(IntPtr shape);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern OptionalContactPair r2TryContactPair(ColliderHandle first, ColliderHandle second);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2ContactPoints(ColliderHandle first, ColliderHandle second,
+            [Out] ContactPoint[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2IntersectRay(IntPtr world, IntPtr options, Vector origin, Vector direction,
+            float maxDistance, uint solid, [Out] RayHit[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2IntersectShape(IntPtr world, IntPtr options, Pose pose, IntPtr shape,
+            [Out] ColliderHandle[] buffer, UIntPtr capacity);
+    }
+}

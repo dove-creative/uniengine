@@ -15,6 +15,24 @@
       "version": "0.4.3",
       "file": "BlackThunder.UniTest.0.4.3.nupkg",
       "sha256": "133EEF305C41763F7CF17AC8B8951F50D215254DFE9CEB79BA28EE45DEC5A4CD"
+    },
+    {
+      "repository": "https://github.com/dimforge/rapier",
+      "commit": "475caa3ff4646fd9a796b67d14116256f4962bc7",
+      "id": "rapier2d_ffi",
+      "version": "0.36.1+c.0",
+      "file": "rapier/win-x64/rapier2d_ffi.dll",
+      "sha256": "6E9873255A552316DFA5B138F774CAE708D65A452FBE88C5DE0E000C72A5B4F5",
+      "license": "Apache-2.0"
+    },
+    {
+      "repository": "https://github.com/dimforge/rapier",
+      "commit": "475caa3ff4646fd9a796b67d14116256f4962bc7",
+      "id": "rapier3d_ffi",
+      "version": "0.36.1+c.0",
+      "file": "rapier/win-x64/rapier3d_ffi.dll",
+      "sha256": "37CA818F7D0AB970AAEA436D42F61CB59AD98BE01326405863645F50E6914BE8",
+      "license": "Apache-2.0"
     }
   ]
 }

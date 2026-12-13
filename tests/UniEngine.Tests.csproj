@@ -17,4 +17,9 @@
   <ItemGroup>
     <ProjectReference Include="../src/UniEngine.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <!-- Native libraries of the Spatial System Rapier adapter; only Windows x64 builds are kept. -->
+    <None Include="../packages/rapier/win-x64/*.dll" Link="%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
 </Project>

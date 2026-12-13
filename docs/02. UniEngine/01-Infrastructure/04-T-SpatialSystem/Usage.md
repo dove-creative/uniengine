@@ -70,6 +70,28 @@ public class SpatialComposition : U.MonoBehaviour
 
 전용 물리 월드의 물체와 화면 객체의 자세를 조립부가 연결한다. 생성한 기본 형상에 필요한 내부 고정 강체와 ColliderHandleUnity 중계는 엔진 연결 코드가 구성한다. 이 기능은 공개 강체 운동 API가 아니다.
 
+## Rapier 조립
+
+```csharp
+using System;
+using System.Numerics;
+using BlackThunder.UniEngine.Objects;
+using BlackThunder.UniEngine.SpatialSystem;
+using BlackThunder.UniEngine.SpatialSystem.Rapier;
+
+using var space = new CollisionSpace3DRapier();
+using var sensor = new ContactSensor(space, "sensor",
+    info => Console.WriteLine($"Entered {info.Subject}"), info => Console.WriteLine($"Exited {info.Subject}"));
+space.CreateBoxCollider("wall", Vector3.One,
+    new Transform3D(new Vector3(0.8f, 0f, 0f), Quaternion.Identity), layers: 2U);
+
+space.Update(1f / 60f);
+if (space.Raycast(new Vector3(0.8f, 5f, 0f), -Vector3.UnitY, out var hit))
+    Console.WriteLine($"{hit.Collider.Subject} at {hit.Distance}");
+```
+
+Rapier 연결은 Unity 없이 같은 공통 소비자를 실행한다. Update는 시간을 진행하지 않고 충돌 판정만 갱신하므로, 형상을 만들거나 옮긴 뒤의 질의는 Update 다음에 정확하다. 네이티브 라이브러리는 Windows x64용이며 제약은 [Engine Binding](04.%20Engine%20Binding.md)의 Rapier 연결을 따른다.
+
 ## 관계·접촉점·View
 
 ```csharp
