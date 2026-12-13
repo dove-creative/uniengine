@@ -7,6 +7,9 @@
     <StartupObject>BlackThunder.UniEngine.Tests.InfrastructureProgram</StartupObject>
     <!-- The benchmarks are a separate executable project with their own build output. -->
     <DefaultItemExcludes>$(DefaultItemExcludes);02-Core/02-E.3-EventStream/Benchmarks/**</DefaultItemExcludes>
+    <!-- A background GC voids thread allocation contexts without correcting their byte counts, so
+         GC.GetAllocatedBytesForCurrentThread can rise by up to one allocation quantum without any allocation. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BlackThunder.UniTest" Version="[0.4.3]" />

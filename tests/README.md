@@ -153,6 +153,8 @@ Plans에는 검증 범위·절차·실행 명령·기대값을, Results에는 �
 
 본체는 `InternalsVisibleTo("UniEngine.Tests")`로 테스트 어셈블리에 internal 접근 권한을 허용한다. 이 선언은 역방향 프로젝트 참조를 만들지 않으며 private 접근은 허용하지 않는다. 현재 Infrastructure 테스트는 공개 API를 사용한다.
 
+테스트 프로젝트는 백그라운드 GC를 끈다. 할당량 사례는 `GC.GetAllocatedBytesForCurrentThread`로 측정 구간 전후의 현재 스레드 할당량을 비교한다. 그런데 백그라운드 GC는 마킹 단계 끝에서 모든 스레드의 할당 컨텍스트를 할당 바이트 보정 없이 비운다. 이 시점이 측정 구간과 겹치면 실제 할당이 없어도 할당 컨텍스트에 남아 있던 크기(약 8 KB 이하)만큼 값이 늘어난다. 확인 과정과 실행 결과는 [Adaptive Collections 검증 결과](02-Core/02-E.2-AdaptiveCollections/docs/03.%20Results.md)에 있다.
+
 ## 테스트 작성 기준
 
 변경 유형별 검증 범위는 [AGENTS](../AGENTS.md)와 UniTest의 [테스트 작성 워크플로](https://github.com/dove-creative/unitest/blob/e53ef8b012f58dc2e851f44498985cb8df772ecd/docs/Wiki.ko/05.%20Test%20Authoring%20Workflow.md) 6절을 따른다. 동작 변화가 없는 코드 변경은 빌드만 수행하고, 국소적인 동작 변경은 영향을 받는 테스트만 실행한다. 여러 모듈에 걸친 코드 변경, 공개 API·빌드 설정·의존성 변경, 릴리즈·패키징 작업은 전체 테스트를 실행한다. 국소적인 수정의 통합 테스트도 영향을 받는 연동 범위로 제한한다.
