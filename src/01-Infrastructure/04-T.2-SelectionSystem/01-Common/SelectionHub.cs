@@ -6,13 +6,18 @@ namespace BlackThunder.UniEngine.SelectionSystem
 {
     public class SelectionHub
     {
-        public ISelector Selector { get; }
+        public ISelector Selector
+        {
+            get => _selector;
+            set => _selector = value ?? throw new ArgumentNullException(nameof(value));
+        }
         public SelectionSystem System { get; }
+        private ISelector _selector;
 
 
         public SelectionHub(ISelector selector, SelectionSystem system)
         {
-            Selector = selector ?? throw new ArgumentNullException(nameof(selector));
+            _selector = selector ?? throw new ArgumentNullException(nameof(selector));
             System = system ?? throw new ArgumentNullException(nameof(system));
         }
 

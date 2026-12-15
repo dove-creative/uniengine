@@ -90,7 +90,7 @@ using var snap = new SnapHandle<N.Vector3>(space, domainObject, p => new N.Vecto
 snap.Connect(colliderObject);
 space.Update(deltaTime);
 using var system = new SelectionSystem();
-IRaySelector3D ray = new RaySelector3DUnity(space, camera)
+var ray = new RaySelector3DUnity(space, camera)
 {
     ScreenPosition = new N.Vector2(pointerX, pointerY),
 };
@@ -113,15 +113,26 @@ domainObject는 소비자의 도메인 객체이고 ApplyPosition은 월드 위�
 
 ## 화면 사각형
 
+hub와 ray는 앞 절에서 만든 객체이다. Hub를 새로 만들지 않고 드래그하는 동안만 Selector를 사각형 선택기로 교체한다.
+
 ```csharp
-IRectangularSelector rectangle = new RectangularSelector3DUnity(space, camera)
+IRectangularSelector rectangle = new RectangularSelector3DUnity(space, camera);
+
+void OnDragStarted(N.Vector2 position)
 {
-    Start = new N.Vector2(dragStartX, dragStartY),
-    End = new N.Vector2(pointerX, pointerY),
-};
-var hub = new SelectionHub(rectangle, system);
-hub.Select(SelectType.Additional);
+    rectangle.Start = position;
+    hub.Selector = rectangle;
+}
+
+void OnDragEnded(N.Vector2 position)
+{
+    rectangle.End = position;
+    hub.Select(SelectType.Additional);
+    hub.Selector = ray;
+}
 ```
+
+OnDragStarted·OnDragEnded는 앱의 입력 처리 함수이다. 교체해도 선택 집합은 그대로이므로, Ray로 고른 대상에 사각형으로 찾은 대상을 추가할 수 있다.
 
 2D는 RectangularSelector2DUnity를 사용한다. 사각형은 QueryManager 갱신 없이 투영한 바운드로 가려진 대상도 일괄 선택하며 SelectNext를 제공하지 않는다. 마우스 버튼·수정 키를 SelectType으로 바꾸는 작업과 카메라·공간 수명 관리는 소비자의 책임이다.
 

@@ -7,7 +7,7 @@ using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SelectionSystem.Unity
 {
-    public class RaySelector3DUnity : RaySelector<Vector3>, IRaySelector3D, IScreenInput
+    public class RaySelector3DUnity : RaySelector<Vector3>, IRaySelector3D
     {
         public CollisionSpace<Vector3> Space { get; }
         public U.Camera Camera { get; }

@@ -313,6 +313,33 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(system.Selections, Is.EqualTo(new[] { second }));
         }
 
+        [Test]
+        public void HubUsesTheCurrentSelectorAndKeepsTheSelectionWhenItIsReplaced()
+        {
+            using var first = CreateCollider(_world);
+            using var second = CreateCollider(_world);
+            using var third = CreateCollider(_world);
+            using var system = new Selection();
+            var ray = new TestRay();
+            ray.Candidates.AddRange(new[] { first, second });
+            var rectangle = new TestRectangle();
+            rectangle.Candidates.Add(third);
+            var hub = new SelectionHub(ray, system);
+            hub.Select();
+
+            hub.Selector = rectangle;
+            Assert.That(system.Selections, Is.EqualTo(new[] { first }));
+            hub.Select(SelectType.Additional);
+            Assert.That(system.Selections, Is.EqualTo(new[] { first, third }));
+            Assert.Throws<ArgumentNullException>(() => hub.Selector = null);
+            Assert.That(hub.Selector, Is.SameAs(rectangle));
+
+            // The ray selector continues its own sequence after the other selector was used.
+            hub.Selector = ray;
+            hub.Apply(ray.SelectNext());
+            Assert.That(system.Selections, Is.EqualTo(new[] { second }));
+        }
+
         [TestCase(false), TestCase(true)]
         public void ColliderDisposalRemovesOnlyThatColliderAndItsViewBecomesInvalid(bool use3D)
         {

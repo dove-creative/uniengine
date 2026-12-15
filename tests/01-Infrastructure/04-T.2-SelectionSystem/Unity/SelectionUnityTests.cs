@@ -109,6 +109,12 @@ namespace BlackThunder.UniEngine.Tests
             return new RaySelector3DUnity(_space3D, _camera) { ScreenPosition = point };
         }
 
+        private static void MoveRay(IRaySelector ray, N.Vector2 point)
+        {
+            if (ray is RaySelector2DUnity ray2D) ray2D.ScreenPosition = point;
+            else ((RaySelector3DUnity)ray).ScreenPosition = point;
+        }
+
         private IRectangularSelector Rectangle(bool twoD)
         {
             IRectangularSelector rect = twoD ? new RectangularSelector2DUnity(_space2D, _camera)
@@ -433,14 +439,14 @@ namespace BlackThunder.UniEngine.Tests
             var first = Create(twoD);
             var second = Create(twoD, 3f);
             var ray = Ray(twoD);
-            var input = (IScreenInput)ray;
+            var point = Point(U.Vector3.zero);
             Assert.That(ray.Select(), Is.EqualTo(new[] { first.Collider }));
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { second.Collider }));
             _camera.transform.position += U.Vector3.back;
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first.Collider }));
-            input.ScreenPosition += N.Vector2.One;
+            MoveRay(ray, point + N.Vector2.One);
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first.Collider }));
-            input.ScreenPosition = new N.Vector2(-100f, -100f);
+            MoveRay(ray, new N.Vector2(-100f, -100f));
             Assert.That(ray.SelectNext(), Is.Empty);
         }
 

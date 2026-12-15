@@ -30,19 +30,18 @@ Selection System은 공간에서 찾은 선택 대상을 독립적인 선택 집
 | ISelector | Layers·Masks와 일반 선택 결과 제공 |
 | IRaySelector | 광선 결과의 최근접 선택과 SelectNext 재선택 |
 | `IRaySelector<P>`·IRaySelector2D·3D | 위치 타입에 맞는 Hit와 공간을 사용하는 Ray 계약 |
-| IScreenInput | 화면 위치 ScreenPosition. Spatial이 정의하며 Unity 즉시 조회 선택기와 `Pointer<P>`가 구현 |
 | IRectangularSelector | 화면 사각형 영역의 일괄 선택 |
 | IRectangularSelector2D·3D | 차원별 CollisionSpace를 사용하는 사각형 계약 |
 | RaySelector·RectangularSelector | 공통 결과 정리와 Ray 순환 상태를 구현하는 확장 기반 |
 | `SharedRaySelector<P>` | 공간이 소유한 `SpatialQuery<P>`의 최근 결과에서 선택기별 필터·거리순 재선택·Hit 관리 |
-| Unity Selector 네 종류 | 주입된 카메라와 Unity 공간을 이용한 실제 검색 |
+| Unity Selector 네 종류 | 주입된 카메라와 Unity 공간을 이용한 실제 검색. Ray 선택기의 화면 위치는 ScreenPosition으로 지정 |
 | ColliderHandle | Spatial이 소유하는 실제 선택 대상과 수명 |
 | SelectionSystem | 자기 선택 집합과 변경 알림 |
-| SelectionHub | ISelector와 SelectionSystem을 연결하며 결과 적용 경로 제공 |
+| SelectionHub | 교체할 수 있는 ISelector와 SelectionSystem을 연결하며 결과 적용 경로 제공 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SelectionSystem이며 Unity 구현은 그 아래 Unity이다. 공통 인터페이스의 화면 값은 System.Numerics.Vector2이다. Unity 타입은 Unity 구현의 카메라 연결에만 나타난다.
 
-SelectionHub는 생성 시 받은 Selector와 System을 빌려 사용한다. 두 객체의 수명은 조립부가 관리한다. 일반 선택은 Hub.Select로 수행하고, Ray 재선택 결과는 Hub.Apply로 같은 선택 적용 경로에 전달한다. 재선택은 IRaySelector의 사양이며 Hub와 사각형 계약에 SelectNext를 추가하지 않는다.
+SelectionHub는 Selector와 System을 빌려 사용한다. 두 객체의 수명은 조립부가 관리한다. System은 생성할 때 고정하고 Selector는 언제든 교체할 수 있으므로, Hub 하나로 Ray 선택과 사각형 선택을 오갈 수 있다. Selector를 교체해도 선택 집합과 각 선택기의 순환 위치·Hit는 바뀌지 않는다. 일반 선택은 Hub.Select로 수행하고, Ray 재선택 결과는 Hub.Apply로 같은 선택 적용 경로에 전달한다. 재선택은 IRaySelector의 사양이며 Hub와 사각형 계약에 SelectNext를 추가하지 않는다.
 
 ## 계층과 선택 대상
 
@@ -121,4 +120,4 @@ Changed는 상태 변경 후 Added·Removed·Selections의 읽기 전용 스냅�
 - [사용법](Usage.md): Collider 선택, 선택 방식, Ray 재선택과 Unity 검색
 - [계층 기준](../../../01.%20Concepts/02.%20Hierarchy.md): Infrastructure와 의존 방향
 - [테스트 계획](../../../../tests/01-Infrastructure/04-T.2-SelectionSystem/docs/02.%20Plans.md)·[결과](../../../../tests/01-Infrastructure/04-T.2-SelectionSystem/docs/03.%20Results.md)
-- [설계 다이어그램](Selection%20System%20-%20TTC.drawio)
+- [설계 다이어그램](Selection%20System%20-%20TTC.ttd)

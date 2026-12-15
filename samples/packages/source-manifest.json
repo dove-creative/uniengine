@@ -154,9 +154,9 @@
     },
     {
       "id": "Microsoft.Bcl.AsyncInterfaces",
-      "version": "10.0.14",
-      "file": "Microsoft.Bcl.AsyncInterfaces.10.0.14.nupkg",
-      "sha256": "FB9352E6211DF8509094861281E627547956E3A81FBBA41B6AF1D829BAE5C80B",
+      "version": "10.0.16",
+      "file": "Microsoft.Bcl.AsyncInterfaces.10.0.16.nupkg",
+      "sha256": "BDE6E975DA89D97DBAA3D049219B63C2F64C5625AB91FB20F3DFAF9BCFF75FF8",
       "source": "https://api.nuget.org/v3/index.json",
       "license": "MIT"
     },
@@ -210,9 +210,9 @@
     },
     {
       "id": "System.IO.Pipelines",
-      "version": "10.0.14",
-      "file": "System.IO.Pipelines.10.0.14.nupkg",
-      "sha256": "CC153AAE0DB94E775E985F907C2BED88BAD3D3E8C1660597412CA37905560037",
+      "version": "10.0.16",
+      "file": "System.IO.Pipelines.10.0.16.nupkg",
+      "sha256": "8DDE2B09AFDA3D8F30F1DD5057109E9137F2CF575639D9C968EE3391A78237B3",
       "source": "https://api.nuget.org/v3/index.json",
       "license": "MIT"
     },
@@ -234,17 +234,17 @@
     },
     {
       "id": "System.Text.Encodings.Web",
-      "version": "10.0.14",
-      "file": "System.Text.Encodings.Web.10.0.14.nupkg",
-      "sha256": "3DB3934F595C30618E751C003852DC9B6406781653F9A1936C8DF0203E379261",
+      "version": "10.0.16",
+      "file": "System.Text.Encodings.Web.10.0.16.nupkg",
+      "sha256": "FE42AB593DD56A97CCCA21B9D9CF7D372387FFCAB1EB790222D83CA95F62A553",
       "source": "https://api.nuget.org/v3/index.json",
       "license": "MIT"
     },
     {
       "id": "System.Text.Json",
-      "version": "10.0.14",
-      "file": "System.Text.Json.10.0.14.nupkg",
-      "sha256": "EFB4116EFC788602D167DA9BC086C65D97CB32FD4624110EB00E3FF88E57C8C8",
+      "version": "10.0.16",
+      "file": "System.Text.Json.10.0.16.nupkg",
+      "sha256": "017DFC648FB2ACD4D3D0E9E650A43725FDBEDF2CD3CEF9CE07DA4246A9EEE5ED",
       "source": "https://api.nuget.org/v3/index.json",
       "license": "MIT"
     },

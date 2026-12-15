@@ -1,0 +1,916 @@
+{
+  "format": "twin-turbo-diagrams",
+  "version": 6,
+  "pages": [
+    {
+      "id": "4aefb3265b",
+      "name": "페이지",
+      "paper": {
+        "width": 1620,
+        "height": 560,
+        "scale": 1,
+        "visible": true
+      },
+      "nodes": [
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-2",
+          "type": "box",
+          "x": 250,
+          "y": 50,
+          "width": 400,
+          "height": 60,
+          "columns": [220, 180],
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Selection Hub",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Selector가 찾은 결과를 Selection System에 적용하는 연결 객체",
+          "detail": "- Selector를 교체하여 Hub 하나로 여러 선택 방식 사용\n- 수명: Selector와 System을 빌려 사용, 만든 쪽이 해제",
+          "children": [
+            {
+              "id": "5d1f0a73c2",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "System",
+              "x": 270,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "선택 결과를 적용할 `SelectionSystem`",
+              "detail": "- 생성할 때 지정, 이후 변경 불가"
+            },
+            {
+              "id": "b84e26f19d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Selector",
+              "x": 370,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "선택 대상을 찾는 방식을 정하는 `ISelector`",
+              "detail": "- 언제든 교체 가능, null 불허\n- 교체해도 선택 집합과 선택기별 재선택 위치는 유지"
+            },
+            {
+              "id": "0c97d3ea58",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Select",
+              "x": 490,
+              "y": 80,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Selector의 Select 결과를 System에 적용",
+              "detail": "- 적용 방식: Select Type, 기본값 Clean"
+            },
+            {
+              "id": "e3a2157bf6",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Apply",
+              "x": 570,
+              "y": 80,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이미 찾은 Collider Handle 목록을 System에 적용",
+              "detail": "- Select Next의 결과를 전달할 때 사용\n- 적용 방식: Select Type, 기본값 Clean"
+            }
+          ]
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-4",
+          "type": "box",
+          "x": 80,
+          "y": 180,
+          "width": 320,
+          "height": 90,
+          "columns": [140, 180],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Selection System",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "선택된 Collider Handle 집합과 변경 알림을 관리하는 객체",
+          "detail": "- 선택 여부는 System마다 독립, Handle에는 선택 상태를 저장하지 않음\n- Handle이 해제되면 집합에서 자동 제거\n- 해제: 선택 집합과 구독만 정리, Handle은 유지",
+          "children": [
+            {
+              "id": "gtwkT89HoXcNJGSf5aNm-11",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Selections",
+              "x": 100,
+              "y": 210,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "현재 선택된 Collider Handle의 읽기 전용 목록",
+              "detail": "- 참조 동일성으로 구분, Subject가 같아도 Handle이 다르면 별개 대상\n- 목록 순서는 선택 우선순위를 뜻하지 않음"
+            },
+            {
+              "id": "72bd90e4a1",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Select",
+              "x": 240,
+              "y": 210,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Collider Handle 목록을 Select Type에 따라 집합에 적용",
+              "detail": "- null, 해제된 Handle, 공간의 물리 경계는 제외\n- 집합이 바뀌지 않으면 Changed를 발생시키지 않음"
+            },
+            {
+              "id": "1fe85c36d7",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Clear",
+              "x": 320,
+              "y": 210,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "전체 선택 해제"
+            },
+            {
+              "id": "a6407b2e9c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Changed",
+              "x": 320,
+              "y": 240,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "선택 집합이 바뀐 뒤 `SelectionChange`를 전달하는 이벤트",
+              "detail": "- `SelectionChange`: Selections·Added·Removed의 읽기 전용 스냅샷\n- 알림 중에 바뀐 선택은 상태에 즉시 반영, 알림은 순서대로 전달"
+            }
+          ]
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-17",
+          "type": "box",
+          "x": 220,
+          "y": 310,
+          "width": 100,
+          "height": 70,
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Select Type",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Clean\nAdditional\nSubtractive",
+              "align": "left",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "입력을 현재 선택 집합에 적용하는 방식",
+          "detail": "- Clean: 입력으로 교체, 빈 입력이면 전체 선택 해제\n- Additional: 입력을 추가\n- Subtractive: 입력을 제거"
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-43",
+          "type": "box",
+          "text": "Collider Handle",
+          "x": 90,
+          "y": 310,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "Spatial System에서 정의한 선택 대상",
+          "detail": "- 위치 타입이 없는 `ColliderHandle`로 다루어 2D·3D를 같은 방식으로 선택\n- 수명: Handle의 소유자가 해제, Selection은 빌려 사용"
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-3",
+          "type": "box",
+          "x": 440,
+          "y": 180,
+          "width": 200,
+          "height": 90,
+          "columns": [100, 100],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "ISelector",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "선택 대상을 찾는 모든 선택기의 공통 계약",
+          "detail": "- `Selector`: 필터와 결과 정리를 제공하는 추상 기반\n- 공간의 시간을 진행하지 않음",
+          "children": [
+            {
+              "id": "gtwkT89HoXcNJGSf5aNm-25",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Layers",
+              "x": 460,
+              "y": 210,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "선택기가 속한 레이어의 uint 비트 집합, 기본값 1U",
+              "detail": "- 선택 조건: `(selector.Layers & collider.Masks) != 0 && (collider.Layers & selector.Masks) != 0`\n- Collider 쪽은 마지막 Update에서 적용된 값으로 비교"
+            },
+            {
+              "id": "gtwkT89HoXcNJGSf5aNm-26",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Masks",
+              "x": 460,
+              "y": 240,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "선택을 허용할 Collider 레이어의 uint 비트 집합, 기본값 uint.MaxValue"
+            },
+            {
+              "id": "d95b13f08e",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Select",
+              "x": 560,
+              "y": 210,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "조건에 맞는 Collider Handle 목록 반환",
+              "detail": "- 선택 집합은 변경하지 않음"
+            }
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-3",
+          "type": "box",
+          "x": 700,
+          "y": 180,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "IRay Selector",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "가장 가까운 대상 하나를 고르고 같은 위치에서 다음 대상으로 넘어가는 선택기",
+          "detail": "- Select: 필터를 통과한 대상 중 가장 가까운 하나\n- 필터가 제외한 앞쪽 Collider는 뒤쪽 대상을 가리지 않음\n- `RaySelector`: 재선택 위치를 관리하는 추상 기반, 위치는 선택기마다 독립",
+          "children": [
+            {
+              "id": "38c6ea7d42",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Select Next",
+              "x": 730,
+              "y": 210,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "거리순 후보에서 직전 대상의 다음 대상 반환",
+              "detail": "- 마지막 대상 다음은 처음으로 순환\n- 조회 조건이 바뀌거나 직전 대상이 후보에 없으면 가장 가까운 대상부터 시작"
+            }
+          ]
+        },
+        {
+          "id": "f07a94c1b3",
+          "type": "box",
+          "x": 920,
+          "y": 180,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "IRay Selector<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "선택한 대상의 교차 결과까지 제공하는 위치 타입별 계약",
+          "detail": "- `RaySelector<P>`: 거리순 정렬과 Hit를 제공하는 추상 기반",
+          "children": [
+            {
+              "id": "64e1d82f5b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Hit",
+              "x": 950,
+              "y": 210,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "마지막으로 선택한 대상의 `SpatialRaycastHit<P>`",
+              "detail": "- Select·Select Next로 대상이 바뀌면 함께 변경\n- 선택한 대상이 없으면 null"
+            }
+          ]
+        },
+        {
+          "id": "9b3f5c0de7",
+          "type": "box",
+          "text": "Spatial Raycast Hit<P>",
+          "x": 920,
+          "y": 380,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "Spatial System에서 정의한 Collider 하나의 교차 결과"
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-22",
+          "type": "box",
+          "text": "IRay Selector 2D",
+          "x": 1140,
+          "y": 180,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "2D 공간을 직접 조회하는 Ray 선택기 계약",
+          "detail": "- `IRaySelector<Vector2>` 상속\n- Space: 조회할 `CollisionSpace<Vector2>`"
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-31",
+          "type": "box",
+          "text": "IRay Selector 3D",
+          "x": 1140,
+          "y": 230,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "3D 공간을 직접 조회하는 Ray 선택기 계약",
+          "detail": "- `IRaySelector<Vector3>` 상속\n- Space: 조회할 `CollisionSpace<Vector3>`"
+        },
+        {
+          "id": "c21d7e8a60",
+          "type": "box",
+          "x": 1140,
+          "y": 280,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shared Ray Selector<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "공유 질의의 최근 결과에서 대상을 고르는 선택기",
+          "detail": "- `RaySelector<P>` 상속, 2D·3D 공용\n- 공간을 직접 조회하지 않음, 결과 갱신은 앱이 호출하는 Query Manager의 Update가 담당\n- Layers·Masks·Hit·재선택 위치는 선택기마다 독립\n- 질의 결과가 새로 바뀌면 다음 선택 전까지 Hit는 null",
+          "children": [
+            {
+              "id": "4ae60b97f1",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Query",
+              "x": 1170,
+              "y": 310,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "생성할 때 받아 빌려 읽는 `SpatialQuery<P>`",
+              "detail": "- Pointer 또는 Ray, 여러 선택기가 함께 사용 가능\n- 선택기를 없애도 질의는 유지"
+            }
+          ]
+        },
+        {
+          "id": "83f2c9b4ad",
+          "type": "box",
+          "text": "Spatial Query<P>",
+          "x": 1140,
+          "y": 380,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "Spatial System에서 정의한 공유 질의, 공간의 Query Manager가 소유"
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-1",
+          "type": "box",
+          "text": "Unity Ray Selector 2D",
+          "x": 1360,
+          "y": 180,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "`RaySelector2DUnity`: Unity Camera의 화면 위치로 2D 공간을 조회하는 선택기",
+          "detail": "- `RaySelector<Vector2>` 상속\n- Select·Select Next를 호출할 때마다 조회\n- 후보: 화면 위치가 가리키는 점을 포함한 대상\n- ScreenPosition: 조회할 화면 위치"
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-3",
+          "type": "box",
+          "text": "Unity Ray Selector 3D",
+          "x": 1360,
+          "y": 230,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "`RaySelector3DUnity`: Unity Camera의 화면 위치로 3D 공간을 조회하는 선택기",
+          "detail": "- `RaySelector<Vector3>` 상속\n- Select·Select Next를 호출할 때마다 조회\n- 후보: 화면 위치에서 시작한 광선과 교차한 대상\n- ScreenPosition: 조회할 화면 위치"
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-4",
+          "type": "box",
+          "x": 700,
+          "y": 480,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "IRectangular Selector",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "화면의 사각형 영역에 걸친 대상을 모두 찾는 선택기",
+          "detail": "- `RectangularSelector`: 영역과 결과 정리를 제공하는 추상 기반\n- 공유 질의를 사용하지 않고 Select를 호출할 때 조회",
+          "children": [
+            {
+              "id": "27b8f46d0c",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Start",
+              "x": 720,
+              "y": 510,
+              "width": 50,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "사각형의 한쪽 모서리인 화면 위치"
+            },
+            {
+              "id": "ed503a91c8",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "End",
+              "x": 790,
+              "y": 510,
+              "width": 50,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Start와 마주 보는 모서리인 화면 위치",
+              "detail": "- Start와 End의 방향이 바뀌어도 같은 영역"
+            }
+          ]
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-23",
+          "type": "box",
+          "text": "IRectangular Selector 2D",
+          "x": 920,
+          "y": 480,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "2D 공간을 조회하는 사각형 선택기 계약",
+          "detail": "- Space: 조회할 `CollisionSpace<Vector2>`"
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-32",
+          "type": "box",
+          "text": "IRectangular Selector 3D",
+          "x": 920,
+          "y": 510,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "3D 공간을 조회하는 사각형 선택기 계약",
+          "detail": "- Space: 조회할 `CollisionSpace<Vector3>`"
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-2",
+          "type": "box",
+          "text": "Unity Rectangular Selector 2D",
+          "x": 1120,
+          "y": 480,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "`RectangularSelector2DUnity`: 2D Collider의 바운드를 화면에 투영해 사각형과 비교하는 선택기",
+          "detail": "- `RectangularSelector` 상속\n- 일부라도 겹치면 선택, 다른 객체에 가려진 대상도 포함\n- 바운드는 Z = 0 평면에 놓인 것으로 투영"
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-4",
+          "type": "box",
+          "text": "Unity Rectangular Selector 3D",
+          "x": 1120,
+          "y": 510,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "`RectangularSelector3DUnity`: 3D Collider의 바운드를 화면에 투영해 사각형과 비교하는 선택기",
+          "detail": "- `RectangularSelector` 상속\n- 일부라도 겹치면 선택, 다른 객체에 가려진 대상도 포함"
+        }
+      ],
+      "lines": [
+        {
+          "id": "6c0e9d2f17",
+          "from": "5d1f0a73c2",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "gtwkT89HoXcNJGSf5aNm-4",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [310, 100],
+            [310, 140],
+            [240, 140],
+            [240, 180]
+          ]
+        },
+        {
+          "id": "d8174ba3e5",
+          "from": "b84e26f19d",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "gtwkT89HoXcNJGSf5aNm-3",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [410, 100],
+            [410, 140],
+            [540, 140],
+            [540, 180]
+          ]
+        },
+        {
+          "id": "gtwkT89HoXcNJGSf5aNm-20",
+          "from": "gtwkT89HoXcNJGSf5aNm-11",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "gtwkT89HoXcNJGSf5aNm-43",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [150, 230],
+            [150, 310]
+          ]
+        },
+        {
+          "id": "15f9c7e08b",
+          "from": "72bd90e4a1",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "gtwkT89HoXcNJGSf5aNm-17",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [270, 230],
+            [270, 310]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-10",
+          "from": "gtwkT89HoXcNJGSf5aNm-3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "ALi6qBuxzZn0TDYp_gKv-3",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [640, 190],
+            [700, 190]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-11",
+          "from": "gtwkT89HoXcNJGSf5aNm-3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "ALi6qBuxzZn0TDYp_gKv-4",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [640, 190],
+            [670, 190],
+            [670, 490],
+            [700, 490]
+          ]
+        },
+        {
+          "id": "b02a6e5d94",
+          "from": "ALi6qBuxzZn0TDYp_gKv-3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "f07a94c1b3",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [860, 190],
+            [920, 190]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-6",
+          "from": "f07a94c1b3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "gtwkT89HoXcNJGSf5aNm-22",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 190],
+            [1140, 190]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-7",
+          "from": "f07a94c1b3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "gtwkT89HoXcNJGSf5aNm-31",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 190],
+            [1110, 190],
+            [1110, 240],
+            [1140, 240]
+          ]
+        },
+        {
+          "id": "7e43d1c8fa",
+          "from": "f07a94c1b3",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "c21d7e8a60",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 190],
+            [1110, 190],
+            [1110, 290],
+            [1140, 290]
+          ]
+        },
+        {
+          "id": "50bc8f27e6",
+          "from": "64e1d82f5b",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "9b3f5c0de7",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1000, 230],
+            [1000, 380]
+          ]
+        },
+        {
+          "id": "fa9613d70b",
+          "from": "4ae60b97f1",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "83f2c9b4ad",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1220, 330],
+            [1220, 380]
+          ]
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-5",
+          "from": "gtwkT89HoXcNJGSf5aNm-22",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "7OauyKrz1rPNMj_aApxE-1",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1300, 190],
+            [1360, 190]
+          ]
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-7",
+          "from": "gtwkT89HoXcNJGSf5aNm-31",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "7OauyKrz1rPNMj_aApxE-3",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1300, 240],
+            [1360, 240]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-9",
+          "from": "ALi6qBuxzZn0TDYp_gKv-4",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "gtwkT89HoXcNJGSf5aNm-23",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [860, 490],
+            [920, 490]
+          ]
+        },
+        {
+          "id": "ALi6qBuxzZn0TDYp_gKv-8",
+          "from": "ALi6qBuxzZn0TDYp_gKv-4",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "gtwkT89HoXcNJGSf5aNm-32",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [860, 490],
+            [890, 490],
+            [890, 520],
+            [920, 520]
+          ]
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-6",
+          "from": "gtwkT89HoXcNJGSf5aNm-23",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "7OauyKrz1rPNMj_aApxE-2",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 490],
+            [1120, 490]
+          ]
+        },
+        {
+          "id": "7OauyKrz1rPNMj_aApxE-8",
+          "from": "gtwkT89HoXcNJGSf5aNm-32",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "7OauyKrz1rPNMj_aApxE-4",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 520],
+            [1120, 520]
+          ]
+        }
+      ]
+    }
+  ]
+}

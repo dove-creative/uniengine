@@ -4,12 +4,7 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public interface IScreenInput
-    {
-        Vector2 ScreenPosition { get; set; }
-    }
-
-    public class Pointer<TPosition> : SpatialQuery<TPosition>, IScreenInput
+    public class Pointer<TPosition> : SpatialQuery<TPosition>
     {
         public Vector2 ScreenPosition
         {

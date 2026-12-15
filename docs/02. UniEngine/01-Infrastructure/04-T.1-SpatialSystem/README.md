@@ -86,7 +86,7 @@ unity/Runtime/SpatialSystem/
 
 PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연결 API는 현재 소스에 두지 않는다. [Physical System](03.2.%20Physical%20System.md)에 후속 범위만 기록한다.
 
-구현·검증 상태는 [테스트 결과](../../../../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/03.%20Results.md)와 [이슈 기록](ISSUES.md)의 확인 범위를 따른다. 설계 기준의 문서화는 해당 동작의 구현이나 실행 검증 완료를 의미하지 않는다.
+구현·검증 상태는 [테스트 결과](../../../../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/03.%20Results.md)를, 아직 확인하지 못한 동작은 [이슈 기록](ISSUES.md)을 따른다. 설계 기준의 문서화는 해당 동작의 구현이나 실행 검증 완료를 의미하지 않는다.
 
 ## 상세 문서
 
@@ -97,7 +97,7 @@ PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연�
 | [Collision System](03.1.%20Collision%20System.md) | 공통 형상 생성·질의·알림·수명의 구조 |
 | [Physical System](03.2.%20Physical%20System.md) | 후속 구현 범위 |
 | [Engine Binding](04.%20Engine%20Binding.md) | 대리자 구성과 Unity·Rapier 연결 |
-| [Usage](Usage.md) | 공통 소비자와 Unity·Rapier 조립 예시 |
+| [Usage](Usage.md) | 월드 설정, 핸들 등록·삭제, 질의의 사용 예시 |
 | [ISSUES](ISSUES.md) | 미해결 항목과 범위 변경 상태 |
 | [TODO](TODO.md) | 지금은 지원하지 않고 필요해지면 만들 기능 |
 
