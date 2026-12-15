@@ -34,5 +34,3 @@ DataFormattingExtensions는 표시 문자열을 만들고 JSON 모듈은 형식�
 | [DataFormattingExtensions](DataFormattingExtensions.md) | 값과 컬렉션을 사람이 읽기 쉬운 진단용 문자열로 바꾸는 정적 확장 기능이다. |
 
 직렬화 객체는 [JSON 변환 모듈](Json/README.md)에 정리한다.
-
-[Infrastructure 구성](../README.md)

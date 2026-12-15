@@ -36,8 +36,3 @@ Configuration은 설치 경로와 데이터 저장 경로를 보관한다. Excep
 | --- | --- |
 | [Bootstrapper](Bootstrapper.md) | 입력 기본값, 초기화 상태와 실패 계약이다. |
 | [사용 예제](Usage.md) | 콘솔 기본값과 사용자 로거·예외 정책·초기화 콜백을 사용하는 흐름이다. |
-| [상태·동작 표](../../../../tests/02-Core/04-Bootstrapper/docs/01.%20Tables.md) | 초기화·실패·재진입의 검증 기준이다. |
-| [테스트 계획](../../../../tests/02-Core/04-Bootstrapper/docs/02.%20Plans.md) | 프로세스 격리와 실행 방법이다. |
-| [검증 결과](../../../../tests/02-Core/04-Bootstrapper/docs/03.%20Results.md) | 실행 결과와 확인 범위이다. |
-
-[Core 구성](../README.md)

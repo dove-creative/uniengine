@@ -78,5 +78,3 @@ AdaptiveCollection은 목록의 순회 인덱스를 직접 관리하여 추가·
 | [AdaptiveAction](AdaptiveAction.md) | 순회 중 콜백 변경과 수신자 예외 격리를 지원하는 호출 목록이다. |
 | [AdaptiveDictionary](AdaptiveDictionary.md) | 순회 중 키·값의 추가·제거·교체를 허용하는 사전이다. |
 | [AdaptiveHashSet](AdaptiveHashSet.md) | 중복 값을 저장하지 않으면서 순회 중 추가·제거를 허용하는 집합이다. |
-
-[그림과 편집 원본](Resources/README.md) · [Core 구성](../README.md)

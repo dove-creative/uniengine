@@ -80,5 +80,3 @@ var extrapolated = curve.Evaluate(2f); // (8, -16)
 - 이전 UniEngine API에 라디안으로 전달하던 Transform2D.Rotation과 명시적 angularTolerance는 180/π를 곱해 도 단위로 바꾼다. Transform2D JSON의 Rotation 숫자도 같은 변환이 필요하다.
 - AngularEpsilon의 수치는 0.00001f로 유지되며 단위는 도이다. 이전 기본값 0.00001라디안과 같은 허용 범위가 필요하면 환산한 오차를 명시적으로 전달한다.
 - System.Numerics의 각도 기반 쿼터니언 생성 API와 삼각함수의 라디안 계약은 그대로이다. 도 단위 각도를 전달할 때 π/180을 곱하고, Transform3D의 쿼터니언 성분은 변환하지 않는다.
-
-[모듈 구성](README.md)

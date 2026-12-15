@@ -22,5 +22,3 @@ Configuration과 같은 레벨이며 설정 초기화나 Core 객체에 의존�
 단위·허용 오차·예외 처리의 공통 원칙은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다.
 
 값과 컬렉션의 표시 문자열은 [DataFormattingExtensions](../03-M.1-Utilities/DataFormattingExtensions.md), JSON 직렬화·역직렬화는 [Json](../03-M.1-Utilities/Json/README.md)이 담당한다.
-
-[Infrastructure 구성](../README.md)

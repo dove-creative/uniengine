@@ -70,5 +70,3 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 - 토큰의 Version·Completed에 부여할 의미. 현재 Sequence가 축적하는 값은 각각 null·true이다.
 - 반복 실행에서 누적 토큰을 언제 소비하거나 다시 사용할 수 있는지에 대한 계약
 - 시작·정지 콜백이나 정리 자체가 실패할 때의 상태 복구와 재진입 계약
-
-[Scp 사용 예제](Usage.md) · [StateMachines](../README.md)

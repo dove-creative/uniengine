@@ -59,5 +59,3 @@ EventHub는 이 흐름을 Sleep 해제 신호로 사용한다. Token에 깨어�
 - 콜백 실패 시 예외 보고와 참조 정리는 Handle의 정책을 따른다. 예외 보고에서 예외가 전파되면 남은 콜백은 실행하지 않는다.
 - 폐기 상태는 상속한 IsDisposed로 확인하며, bool로의 암시적 변환은 제공하지 않는다.
 - CancellationToken과 별개의 타입이다.
-
-[모듈 구성](README.md)

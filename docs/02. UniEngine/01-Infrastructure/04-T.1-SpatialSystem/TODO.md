@@ -23,5 +23,3 @@
 - 질의와 알림이 가리킬 핸들
 - 활성 상태의 연결. CompositeCollider2D는 [enabled 변경을 무시하므로](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/CompositeCollider2D.html) Rigidbody2D의 simulated에 연결하는 방법을 검토한다. 합칠 Collider는 Composite와 같은 Rigidbody2D에 붙어 있어야 한다.
 - Unity 실행으로 확인할 동작
-
-[Spatial System](README.md) · [ISSUES](ISSUES.md)

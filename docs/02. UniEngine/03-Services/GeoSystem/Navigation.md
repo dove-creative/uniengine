@@ -63,5 +63,3 @@ IReadOnlyNavNode와 IReadOnlyNavSegment는 Core의 IPropertySubject를 상속한
 NavNode·NavSegment·Route는 최초 접근에 저장소를 만들고 객체별로 유지한다. Pin·Hold·Clip은 기반 클래스의 저장소를 사용하며 원본의 저장소와 공유하지 않는다. Properties 변경은 GeoSystem 알림을 자동 발행하지 않는다.
 
 Properties와 저장된 값의 정리는 사용자 책임이다. 객체 Dispose는 저장소를 비우거나 페이로드를 Dispose하지 않는다. 객체 폐기 후에도 Properties에 접근하여 값을 꺼내고 정리할 수 있으며, 폐기 후 첫 접근도 가능하다. 탐색기는 Properties를 임시 상태 저장소로 사용하지 않는다.
-
-[상위 구성](README.md)

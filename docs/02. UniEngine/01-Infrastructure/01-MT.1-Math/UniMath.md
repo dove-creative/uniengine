@@ -69,7 +69,3 @@ IsParallelWith는 두 Vector2를 정규화하여 평행 여부를 판정한다. 
 IsSameRotationAs는 두 Quaternion이 같은 회전을 나타내는지, IsHalfTurnFrom은 회전 차이가 180도인지 판정한다. 입력은 내부적으로 정규화하되 원본을 수정하지 않으며 q와 -q는 같은 회전으로 취급한다. 각도 경계는 포함한다. AngularEpsilon은 도 단위의 독립된 상수이며 기본 허용 오차는 0.00001도이다.
 
 기존 Unity 구현의 Quaternion.Is와 allowInverse·isSameDirection 오버로드는 제공하지 않는다. 기존의 180도 차이 허용은 IsHalfTurnFrom으로 표현한다. 이는 쿼터니언의 역원이나 특정 방향 벡터의 반대 방향을 검사하는 API가 아니다.
-
-[사용 예시](Usage.md)
-
-[모듈 구성](README.md)

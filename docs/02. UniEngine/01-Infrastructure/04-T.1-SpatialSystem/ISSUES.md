@@ -57,5 +57,3 @@ PhysicalSpace·공개 강체·강체 연결 API를 제거하여 다음 항목은
 | SP-03 강체 해제와 비활성 Collider | 분리 대상을 attachedRigidbody로 고르면 비활성 Collider가 함께 파괴되는지 확인한다. |
 | SP-09 중력과 수면 | 매 Update의 힘 전달이 강체를 [깨어 있는 상태로 설정](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Rigidbody.AddForce.html)하여 수면을 막는지 확인한다. |
 | SP-20 MeshCollider의 강체 연결 | Mesh를 지정하기 전의 attachedRigidbody 값에 따라 강체 연결이 거부되는지 확인한다. |
-
-[Spatial System](README.md) · [Engine Binding](04.%20Engine%20Binding.md) · [테스트 결과](../../../../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/03.%20Results.md)

@@ -31,5 +31,3 @@ Configuration 확정 이후 실패하면 실패 상태로 고정한다. IsInitia
 Main을 준비한 뒤 콜백이 실패하면 Bootstrapper가 준비했던 그 Main을 폐기한다. 콜백이 만든 애플리케이션 자원은 콜백·호스트가 정리한다. 단일 실패는 원래 예외와 스택을 보존해 전파한다. Main 정리도 실패하면 최초 예외, 정리 예외 순서의 AggregateException을 전달한다.
 
 Bootstrapper는 초기화 예외를 ExceptionHandler.Report로 보고하지 않는다. 연결한 정책은 일반 실행에 사용한다. 콜백이나 정리 대상 자체가 Report를 사용하는 기존 동작은 유지하며, Bootstrapper가 그 예외를 추가로 보고하지 않는다.
-
-[모듈 구성](README.md)

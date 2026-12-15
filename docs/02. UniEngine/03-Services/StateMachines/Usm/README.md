@@ -75,5 +75,3 @@ Running인 루트는 다음 외부 갱신에서 수명을 이어 간다. 종료�
 전이·선점·반복 규칙은 [USM 전이 정책](Transitions.md), 실제 조립과 결과 조회는 [USM 사용 예제](Usage.md)에서 다룬다.
 
 이 모델의 설계 배경은 지승민의 'USM - 전이기의 1급화를 통한 FSM(HFSM)–BT 통합 제어 모델'에 기술되어 있다.
-
-[USM 설계도](USM%20-%20TTC.drawio) · [검증 계획](../../../../../tests/03-Services/StateMachines/Usm/docs/02.%20Plans.md) · [StateMachines](../README.md)

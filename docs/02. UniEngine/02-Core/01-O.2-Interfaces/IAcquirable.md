@@ -28,5 +28,3 @@
 
 - AlreadyAcquiredException은 중복 획득을 표현하는 InvalidOperationException 파생 형식이다.
 - 실제 획득·해제와 동시 접근 정책은 이 인터페이스 안에 구현되어 있지 않다.
-
-[모듈 구성](README.md)

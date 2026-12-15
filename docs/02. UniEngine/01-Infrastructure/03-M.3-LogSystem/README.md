@@ -33,5 +33,3 @@ Log는 버퍼·출력기·파일 저장을 관리한다. LogLevel은 메시지�
 | --- | --- |
 | [Log](Log.md) | 진단 메시지를 출력기로 전달하고 버퍼에 모아 파일로 저장하는 정적 로그 객체이다. |
 | [LogLevel](LogLevel.md) | 로그 메시지의 분류를 나타내는 열거형이다. |
-
-[Infrastructure 구성](../README.md)

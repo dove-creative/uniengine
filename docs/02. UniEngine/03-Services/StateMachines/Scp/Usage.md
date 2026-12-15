@@ -63,5 +63,3 @@ Console.WriteLine($"Completed = {succeeded}");
 | 5 | 실행 중인 클립이 없어 false를 반환한다. 반복문을 빠져나오며 'Completed = True'를 출력한다. |
 
 accessGranted를 false로 바꿔 처음부터 실행하면 첫 호출에서 'Access denied'를 출력한다. 둘째 호출에서 denied가 끝나고 셋째 호출에서 시퀀스가 정상 완료된다. 여기서 succeeded는 **시퀀스의 재생 완료**를 뜻한다. 잠금 해제 성공 여부는 unlock의 Payload에 담긴 별개의 결과이다.
-
-[Scp](README.md) · [StateMachines](../README.md)

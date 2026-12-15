@@ -32,5 +32,3 @@
 | 객체·계약 | 역할 |
 | --- | --- |
 | [ExceptionHandler](ExceptionHandler.md) | 각 모듈에서 처리하지 못한 예외를 애플리케이션의 공통 처리기로 전달하는 정적 객체이다. |
-
-[Infrastructure 구성](../README.md)

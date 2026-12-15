@@ -99,5 +99,3 @@ OnCompleted·OnError는 해당 종료 신호를 통지한 뒤 스트림을 폐�
 각 기준을 정하기 전에 쓰거나 검토한 형태와 그 대가, 보류 항목은 [설계 결정](docs/Design%20Decisions.md)에 있다.
 
 When의 성능은 측정하지 않았으며 Unity Mono·IL2CPP에서의 할당도 검증하지 않았다. 이전 구현의 측정 결과를 When의 성능 근거로 사용하지 않는다.
-
-[모듈 구성](README.md)

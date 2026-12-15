@@ -31,5 +31,3 @@
 - TryGet&lt;T&gt;는 키가 없을 때 false이며 저장 형식이 다르면 InvalidCastException이다.
 - null을 수용하는 T에는 null 값을 반환할 수 있다.
 - Remove·Clear는 참조를 제거할 뿐 저장 값의 Dispose를 호출하지 않는다.
-
-[모듈 구성](README.md)

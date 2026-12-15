@@ -119,5 +119,4 @@ Changed는 상태 변경 후 Added·Removed·Selections의 읽기 전용 스냅�
 
 - [사용법](Usage.md): Collider 선택, 선택 방식, Ray 재선택과 Unity 검색
 - [계층 기준](../../../01.%20Concepts/02.%20Hierarchy.md): Infrastructure와 의존 방향
-- [테스트 계획](../../../../tests/01-Infrastructure/04-T.2-SelectionSystem/docs/02.%20Plans.md)·[결과](../../../../tests/01-Infrastructure/04-T.2-SelectionSystem/docs/03.%20Results.md)
 - [설계 다이어그램](Selection%20System%20-%20TTC.ttd)

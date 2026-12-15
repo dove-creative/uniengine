@@ -35,5 +35,3 @@ Vector2Int·Vector3Int는 정수 좌표이고 Transform2D·Transform3D는 위치
 | [Vector3Int](Vector3Int.md) | 3차원 정수 좌표를 값으로 전달하는 가변 구조체이다. |
 | [Transform2D](Transform2D.md) | 2차원 위치와 회전을 함께 전달하는 가변 값 형식이다. |
 | [Transform3D](Transform3D.md) | 3차원 위치와 회전을 함께 전달하는 가변 값 형식이다. |
-
-[Infrastructure 구성](../README.md)

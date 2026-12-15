@@ -34,4 +34,3 @@ IInitializable은 준비 진입점, IAcquirable은 제어 핸들의 획득, IEnu
 | [IInitializable](IInitializable.md) | 초기화 진입점을 공통으로 노출하는 계약이다. |
 | [IAcquirable](IAcquirable.md) | 객체를 제어할 수 있는 단일 프록시의 획득 상태와 획득 경로를 노출하는 계약이다. |
 | [IEnumerationSource](IEnumerationSource.md) | 값 열거자가 사용할 순회의 시작·이동·종료를 제공하는 공통 계약이다. |
-[Core 구성](../README.md)

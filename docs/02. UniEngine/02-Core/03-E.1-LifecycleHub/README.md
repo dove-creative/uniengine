@@ -41,8 +41,3 @@ ILifecycleSubject는 허브를 제공하는 객체의 폐기 계약과 상태를
 | [ILifecycleHub](ILifecycleHub.md) | 수신자의 연결·해제와 폐기 상태 조회 계약이다. |
 | [ILifecycleHubBuilder](ILifecycleHubBuilder.md) | 폐기 완료 반응의 구성 계약이다. |
 | [ILifecycleSubject](ILifecycleSubject.md) | 생애주기 허브를 제공하는 도메인 객체의 계약이다. |
-| [테스트 상태·동작 표](../../../../tests/02-Core/03-E.1-LifecycleHub/docs/01.%20Tables.md) | 연결·해제·폐기와 할당의 검증 기준이다. |
-| [테스트 계획](../../../../tests/02-Core/03-E.1-LifecycleHub/docs/02.%20Plans.md) | 기준별 테스트와 실행 방법이다. |
-| [공통 검증 결과](../../../../tests/02-Core/docs/Hub%20Results.md) | 두 Hub와 전체 테스트의 실행 기록이다. |
-
-[Core 구성](../README.md)

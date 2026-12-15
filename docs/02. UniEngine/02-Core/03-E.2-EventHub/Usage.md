@@ -343,5 +343,3 @@ After batch: health=True, mana=True
 ```
 
 Sleep(Token)은 받은 Token을 그대로 반환하므로, 어느 허브의 반환값을 폐기해도 같은 Token에 묶인 허브가 모두 깨어난다. 이미 폐기된 Token은 연결할 수 없다. Token의 수명 규칙은 [Token](../02-E.1-HandleToken/Token.md)에서 설명한다.
-
-[모듈 구성](README.md)

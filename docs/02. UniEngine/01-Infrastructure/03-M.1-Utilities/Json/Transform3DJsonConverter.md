@@ -31,5 +31,3 @@ Position은 [Vector3JsonConverter](Vector3JsonConverter.md)에, Rotation은 [Qua
 
 - 자세 구조는 이 변환기가 확인하고 개별 숫자와 성분의 검증은 내부 변환기가 담당한다.
 - 두 속성이 모두 필요하며 중복·알 수 없는 속성은 거부한다. 내부 성분 변환은 options에 등록된 다른 변환기를 다시 선택하지 않으며 회전을 자동 정규화하지 않는다.
-
-[모듈 구성](README.md)

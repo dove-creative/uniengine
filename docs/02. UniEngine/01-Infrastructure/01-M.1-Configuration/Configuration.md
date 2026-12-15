@@ -37,5 +37,3 @@
 - 두 속성은 초기화 전 조회 시 InvalidOperationException이다. 두 경로를 변경 불가능한 객체에 담아 초기화 성공 시 volatile 참조 하나로 공개한다. getter는 이 참조를 읽으며 lock을 사용하지 않는다. 다른 스레드에서도 한 경로만 확정된 상태를 노출하지 않는다.
 - 성공한 초기화의 재호출은 InvalidOperationException이다. 설치 경로 검증이나 데이터 폴더 준비에 실패하면 두 경로 모두 미확정 상태를 유지하며 원인을 수정한 뒤 다시 초기화할 수 있다.
 - 단일 인자 Initialize(string applicationId)와 두 인자 Initialize(string applicationId, string installationPath)를 제공한다. 호스트의 전체 초기화 흐름은 [Bootstrapper](../../02-Core/04-Bootstrapper/README.md)에서 조율한다.
-
-[모듈 구성](README.md)

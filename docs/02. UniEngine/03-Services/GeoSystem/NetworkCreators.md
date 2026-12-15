@@ -52,5 +52,3 @@ Factory가 false를 반환하면 결과는 기본값이고 현재 연결 기준�
 감지 공급자의 예외는 마지막 감지와 상태를 유지한다. Factory와 감지 콜백에서 동일 Creator의 편집·폐기를 다시 호출하면 InvalidOperationException이다. 여러 스레드에서 동시에 편집하는 사용은 지원하지 않는다.
 
 성공한 생성 결과의 소유권은 호출자에게 있다. Creator의 Dispose는 자신의 생성 상태와 참조만 비우며 확정한 객체와 감지 대상은 폐기하지 않는다. 중복 Dispose는 아무 변화가 없고 폐기 이후 편집은 ObjectDisposedException이다.
-
-[사용 예시](Usage.md) · [Geometry](Geometry.md) · [상위 구성](README.md)

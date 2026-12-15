@@ -16,5 +16,3 @@ EventStream은 외부 `IObservable<T>`를 입력으로 받을 수 있다. 입력
 입력을 받는 스트림에도 OnNext로 값을 직접 넣을 수 있다. 값을 넣지 못하게 하려면 구독자에게 EventStream 대신 EventPath나 `IObservable<T>`를 넘긴다. EventPath에는 OnNext가 없다.
 
 같은 수신자의 구독도 매번 별도 핸들이 생긴다. 기본 사용 예제는 [사용 예제](Usage.md)에 있다.
-
-[모듈 구성](README.md)

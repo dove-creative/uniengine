@@ -46,5 +46,3 @@ Remove·Clear·그룹 Dispose는 구독과 등록만 정리한다. 원소·하�
 EnumerateNodes·EnumerateSegments와 Route 그룹의 EnumerateHolds·EnumerateRoutes는 현재 그룹과 모든 하위 그룹의 원소를 열거한다. EnumerateDescendants는 현재 그룹을 제외한 하위 그룹을 열거한다. 직접 등록 순서와 하위 그룹 등록 순서에 따른 깊이 우선 순서를 사용하며, 공유 그룹과 공유 원소는 참조 기준으로 한 번만 반환한다.
 
 탐색은 지연 열거이며 호출 때의 스냅샷을 만들지 않는다. 별도의 스냅샷이 필요하면 호출자가 ToArray 등으로 보관한다.
-
-[사용 예시](Usage.md) · [상위 구성](README.md)

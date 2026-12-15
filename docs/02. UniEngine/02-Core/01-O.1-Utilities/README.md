@@ -35,5 +35,3 @@ flags enum은 선언의 기반 형식을 강제하지 않고 ulong 비트 표현
 | --- | --- |
 | [FlagExtensions](FlagExtensions.md) | int·uint·ulong의 비트 포함·결합과 enum의 ToBits 변환을 제공하는 정적 확장 기능이다. |
 | [ObjectTokenExtensions](ObjectTokenExtensions.md) | 참조형 토큰이 null이 아니면서 같은 객체인지 확인하는 정적 확장 기능이다. |
-
-[Core 구성](../README.md)

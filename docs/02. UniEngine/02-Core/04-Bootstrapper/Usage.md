@@ -72,5 +72,3 @@ finally
     Log.Print();
 }
 ```
-
-[모듈 구성](README.md)

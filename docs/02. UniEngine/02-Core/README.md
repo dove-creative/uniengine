@@ -78,5 +78,3 @@ EventHub는 객체별 구독 핸들과 생애주기를 소유하고, 내부 Even
 폐기 상태의 전환과 알림 시점, 재진입 정책은 객체마다 다르다. [Handle](02-E.1-HandleToken/Handle.md)은 보관한 동작의 실행을, [EventStream](02-E.3-EventStream/EventStream.md)은 전파 종료와 구독 정리를, [LifecycleHub](03-E.1-LifecycleHub/LifecycleHub.md)와 [EventHub](03-E.2-EventHub/EventHub.md)는 객체별 생애주기 알림을 정의한다.
 
 연결과 전파의 설계 원칙은 [이벤트](../../01.%20Concepts/04.%20이벤트.md)와 [객체 활동과 연결 원칙](../../01.%20Concepts/03.%20객체%20활동과%20연결%20원칙.md)을 따른다.
-
-[전체 계층](../README.md)

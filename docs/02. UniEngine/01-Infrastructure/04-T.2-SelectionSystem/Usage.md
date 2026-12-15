@@ -248,5 +248,3 @@ ApplyPosition은 월드 위치를 적용하는 앱 함수이다. SnapHandle을 �
 - SelectNext로 대상이 바뀌면 Hit도 그 대상의 교차점으로 바뀐다.
 - 찾은 대상이 없으면 Hit는 null이다.
 - 공유 Pointer를 사용하는 선택기의 Hit는 Pointer의 위치를 바꾸거나 `space.QueryManager.Update()`를 호출하면 null이 된다. 다시 선택하면 새 결과의 값을 갖는다.
-
-[Selection System](README.md)

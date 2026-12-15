@@ -33,5 +33,3 @@ PropertyBag은 값 등록·조회·제거를 맡고 IPropertySubject는 저장�
 | --- | --- |
 | [PropertyBag](PropertyBag.md) | 도메인 객체의 필드를 늘리지 않고 외부 페이로드를 키별로 보관하는 저장 객체이다. |
 | [IPropertySubject](IPropertySubject.md) | 외부 페이로드 저장소를 가진 객체임을 나타내는 계약이다. |
-
-[Core 구성](../README.md)

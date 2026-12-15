@@ -31,5 +31,3 @@ ValueEnumerator는 소비자와 IEnumerationSource 사이의 수명 제어를 �
 | 객체·계약 | 역할 |
 | --- | --- |
 | [ValueEnumerator](ValueEnumerator.md) | IEnumerationSource의 순회 수명을 제어하는 재사용 가능한 구조체 열거자이다. |
-
-[Core 구성](../README.md)

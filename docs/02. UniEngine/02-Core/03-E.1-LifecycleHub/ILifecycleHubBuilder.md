@@ -21,5 +21,3 @@
 ## 설계 기준과 고려사항
 
 Builder는 연결 해제 핸들이 아니며, 연결 제거는 허브의 Disconnect로 요청한다. [IEventHubBuilder](../03-E.2-EventHub/IEventHubBuilder.md)는 이 계약을 확장하여 갱신 경로와 폐기 전후 반응을 구성한다.
-
-[모듈 구성](README.md)

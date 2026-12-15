@@ -32,5 +32,3 @@
 | 객체·계약 | 역할 |
 | --- | --- |
 | [Configuration](Configuration.md) | 애플리케이션별 설치 경로와 데이터 저장 루트를 함께 확정하는 정적 설정 객체이다. |
-
-[Infrastructure 구성](../README.md)

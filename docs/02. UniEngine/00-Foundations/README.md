@@ -28,5 +28,3 @@ Blackbox System은 본체에서 실행 흐름 추적을 지원한다. UniTest는
 | --- | --- | --- |
 | [Blackbox System](BlackboxSystem.md) | 실행 흐름 추적 | 본체의 NuGet 참조 |
 | [UniTest](UniTest.md) | 상태·동작 검증 | 단일 테스트 프로젝트의 NuGet 참조 |
-
-[패키지 출처와 갱신 절차](../../../packages/README.md) · [전체 계층](../README.md)

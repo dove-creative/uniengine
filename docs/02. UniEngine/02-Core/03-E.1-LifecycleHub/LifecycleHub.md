@@ -41,5 +41,3 @@ Dispose는 IsDisposed를 먼저 true로 바꾸고 하나의 사전에 등록된 
 - 폐기 중·완료 후 반복 Dispose는 무시한다.
 - IsDisposed가 true로 전환된 뒤에는 직접 이벤트의 -=도 무시한다. 폐기 중 새 등록은 거부한다.
 - 공개 Dispose 메서드는 있지만 현재 형식 선언에 IDisposable 구현은 없다.
-
-[모듈 구성](README.md)

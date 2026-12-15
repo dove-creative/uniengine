@@ -23,7 +23,7 @@ Configuration·Math·VectorFunctions는 같은 레벨이다. Configuration은 �
 
 다음 레벨의 Objects는 좌표·자세를 값으로 표현하고 Transform의 Is가 Math를 사용하여 위치와 회전을 비교한다. Utilities는 값의 표시와 직렬화를 맡는다. 이 기반 위에서 Log가 기록을 저장하며 ExceptionHandler는 애플리케이션의 예외 처리 방침을 연결한다.
 
-Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 공통 래퍼이다. 현재 구현은 충돌 기능을 제공하는 CollisionSpace 2D·3D와 Unity 연결이다. 공간마다 독립 월드를 소유하며 형상 생성·Update·레이어 정책·질의·접촉 및 Trigger·Disposed를 제공한다. 공통 핸들은 C# 대리자로 외부 객체에 접근하며 실제 계산은 외부 엔진이 담당한다. PhysicalSpace와 공개 강체 기능은 미구현으로 남긴다. 현재 범위의 실행 검증은 테스트 결과 문서를 따른다.
+Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 공통 래퍼이다. 현재 구현은 충돌 기능을 제공하는 CollisionSpace 2D·3D와 Unity 연결이다. 공간마다 독립 월드를 소유하며 형상 생성·Update·레이어 정책·질의·접촉 및 Trigger·Disposed를 제공한다. 공통 핸들은 C# 대리자로 외부 객체에 접근하며 실제 계산은 외부 엔진이 담당한다. PhysicalSpace와 공개 강체 기능은 미구현으로 남긴다.
 
 데이터의 의미와 객체 수명은 소비자가 정한다. Infrastructure는 위치·표현·진단을 제공하며 도메인 객체의 활동을 소유하지 않는다.
 
@@ -50,5 +50,3 @@ Selection System은 Spatial의 ColliderHandle을 직접 선택 집합으로 관�
 | [Log System](03-M.3-LogSystem/README.md) | 메시지 출력과 파일 기록 |
 | [Spatial System](04-T.1-SpatialSystem/README.md) | CollisionSpace의 생성·Update·공유 Ray·Pointer 질의·알림·수명과 Unity·Rapier 연결. PhysicalSpace는 미구현 |
 | [Selection System](04-T.2-SelectionSystem/README.md) | Collider 직접 선택·독립 선택 집합, 공유 질의의 수명과 재선택, 화면 사각형 일괄 선택 |
-
-[전체 계층](../README.md)

@@ -83,5 +83,3 @@ Parallel은 각 갱신에서 미완료 자식을 등록 순서대로 동기 실�
 처음 실행하는 자식의 조건을 확인하고, 그 뒤에는 Self가 지정된 자식의 조건을 다시 확인한다. 조건 거부·Self 중단을 포함해 성공 이외의 자식 종료는 실패로 집계한다. LowerPriority·StopOnFailure·LoopType은 이 전이기의 정책에 포함되지 않는다.
 
 완료 기준에 도달하면 남은 활성 자식을 HaltedByParent로 정지한다. 매 갱신의 Result는 등록 순서대로 각 자식의 OperationInfo를 담은 읽기 전용 스냅샷이다. 예를 들어 자식이 셋인 AnySuccess에서 첫 자식이 Running을 반환하고 둘째가 바로 성공하면, 첫째는 정지하고 셋째는 시작할 차례가 오지 않는다. 결과 목록에는 순서대로 HaltedByParent, Success, NeverRun이 남는다. 다음 갱신은 이미 반환한 목록을 바꾸지 않는다.
-
-[USM](README.md) · [사용 예제](Usage.md)

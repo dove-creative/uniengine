@@ -30,5 +30,3 @@ IEventHub는 [ILifecycleHub](../03-E.1-LifecycleHub/ILifecycleHub.md)의 연결�
 - 구체 형식에는 해당 기능이 별도로 존재한다.
 - 직접 이벤트와 Connect는 같은 연결 키 공간을 사용한다. 직접 구독의 키는 원본 대리자이며, Disconnect는 해당 키의 모든 등록을 제거한다. 이벤트 -=는 해당 이벤트 등록만 제거한다.
 - typed Updated와 object Updated는 별도 등록이다. 같은 대리자를 양쪽으로 등록할 수 있으며, 해제할 때도 각 인터페이스를 사용한다.
-
-[모듈 구성](README.md)

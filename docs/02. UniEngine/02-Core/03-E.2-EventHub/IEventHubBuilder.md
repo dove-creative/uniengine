@@ -46,5 +46,3 @@ EventHubBuilderExtensions의 OnUpdatedForFlags는 `where TFlags : struct, Enum` 
 - 유효한 조건의 null 콜백은 등록하지 않고 같은 Builder를 반환한다. null target은 EqualityComparer&lt;TEventArgs&gt;.Default로 비교한다.
 - OnUpdatedWhen과 OnUpdatedWhere는 서로 다른 이름이므로 null target과 null 조건을 구분하기 위한 형변환이 필요하지 않다. 콜백 자체에 null을 넘길 때는 Action과 Action&lt;TEventArgs&gt; 중 원하는 형식을 명시한다.
 - 같은 연결·콜백 형식·원본 콜백 대리자·조건의 중복 등록은 InvalidOperationException이다. 조건의 비교와 노드 공유, 콜백 등록 단위는 [EventHubBuilder](EventHubBuilder.md)를 따른다.
-
-[모듈 구성](README.md)

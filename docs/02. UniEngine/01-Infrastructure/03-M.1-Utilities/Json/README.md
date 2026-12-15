@@ -43,5 +43,3 @@
 | [ColorJsonConverter](ColorJsonConverter.md) | System.Drawing.Color를 정규화된 RGBA JSON 성분으로 저장하는 변환기이다. |
 | [Transform2DJsonConverter](Transform2DJsonConverter.md) | Transform2D의 위치와 회전을 명시적인 JSON 구조로 변환하는 변환기이다. |
 | [Transform3DJsonConverter](Transform3DJsonConverter.md) | Transform3D의 위치와 회전을 명시적인 JSON 구조로 변환하는 변환기이다. |
-
-[Infrastructure 구성](../../README.md)

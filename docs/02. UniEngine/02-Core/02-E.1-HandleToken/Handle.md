@@ -60,5 +60,3 @@ Console.WriteLine(handle.IsDisposed); // True
 - 현재 공개 생성자는 Action을 받으며, 인자 없는 생성자는 protected internal이다. 생성 이후의 공개 구독·해제 기능은 [Token](Token.md)이 제공한다.
 - bool로의 암시적 변환은 제공하지 않는다. 폐기 전 객체인지 확인할 때는 null 여부와 IsDisposed를 검사한다.
 - Handle 자체가 연결 대상이나 자원을 자동으로 찾아 해제하지는 않는다.
-
-[모듈 구성](README.md)

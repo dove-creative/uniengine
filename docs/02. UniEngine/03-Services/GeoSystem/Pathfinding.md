@@ -69,5 +69,3 @@ AStarPathfinder&lt;TPosition&gt;의 생성자에는 `Func<TPosition, TPosition, 
 목표 목록 전체를 검사하므로 출발점이 목표 중 하나이더라도 잘못된 다른 목표 원소가 있으면 인자 오류이다. 가중치 검사는 실제 확장하는 통행 가능한 구간에 적용하며, 그래프 전체를 사전 검증하는 API는 아니다.
 
 탐색은 동기 방식이며 실행 중 그래프 변경은 지원하지 않는다. 탐색기는 연결·통행 옵션·외부 속성·이벤트 구독을 변경하지 않고 호출별 자료구조에 방문·비용·이전 경로를 보관한다. [Route 끝점 편집](RouteSystem.md)은 명시적인 연결 요청에서 탐색 결과를 검증하여 View 목록으로 반영한다. 원본 변경에 따른 자동 재탐색은 제공하지 않는다.
-
-[사용 예시](Usage.md) · [Navigation](Navigation.md) · [Geometry](Geometry.md) · [상위 구성](README.md)

@@ -2,7 +2,7 @@
 
 Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity·Rapier 연결이다. Physical System의 PhysicalSpace는 후속 구현으로 남긴다.
 
-시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다. 최신 검증 범위와 결과는 테스트 결과 문서에 기록한다.
+시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다.
 
 ## 목차
 
@@ -86,7 +86,7 @@ unity/Runtime/SpatialSystem/
 
 PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연결 API는 현재 소스에 두지 않는다. [Physical System](03.2.%20Physical%20System.md)에 후속 범위만 기록한다.
 
-구현·검증 상태는 [테스트 결과](../../../../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/03.%20Results.md)를, 아직 확인하지 못한 동작은 [이슈 기록](ISSUES.md)을 따른다. 설계 기준의 문서화는 해당 동작의 구현이나 실행 검증 완료를 의미하지 않는다.
+아직 확인하지 못한 동작은 [이슈 기록](ISSUES.md)에 정리한다. 설계 기준의 문서화는 해당 동작의 구현이나 실행 검증 완료를 의미하지 않는다.
 
 ## 상세 문서
 
@@ -100,5 +100,3 @@ PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연�
 | [Usage](Usage.md) | 월드 설정, 핸들 등록·삭제, 질의의 사용 예시 |
 | [ISSUES](ISSUES.md) | 미해결 항목과 범위 변경 상태 |
 | [TODO](TODO.md) | 지금은 지원하지 않고 필요해지면 만들 기능 |
-
-[Infrastructure](../README.md)

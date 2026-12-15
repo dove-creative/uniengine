@@ -415,5 +415,3 @@ foreach (var other in view.Collisions)
 - 목록을 보관하면 이후 Update에서도 값이 유지된다.
 
 충돌 결과만 읽는 소비자에게는 `IColliderHandle<Vector3>`나 View를 전달한다. 둘 다 핸들의 수명을 소유하지 않으며 IDisposable을 요구하지 않는다. 설정 변경과 해제는 핸들을 보유한 조립부가 맡는다.
-
-[Spatial System](README.md) · [Engine Binding](04.%20Engine%20Binding.md)
