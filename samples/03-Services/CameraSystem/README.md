@@ -1,6 +1,6 @@
 # Camera System 시각화 예제
 
-도시 지도를 끌고 확대하며 MapCameraSystem의 조작과 월드 경계를 확인하는 2D 데스크톱 예제이다. 시점과 조작의 규칙은 [MapCameraSystem 설계 문서](../../../docs/02.%20UniEngine/03-Services/CameraSystem/MapCameraSystem.md)에서 설명한다.
+도시 지도를 끌고 확대하며 MapCameraSystem의 조작과 월드 경계를 확인하는 2D 데스크톱 예제이다. 시점과 조작의 규칙은 [MapCameraSystem 설계 문서](../../../docs/02.%20UniEngine/03-Services/CameraSystem/02.1.%20MapCameraSystem.md)에서 설명한다.
 
 ## 실행
 
