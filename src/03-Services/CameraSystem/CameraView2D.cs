@@ -7,11 +7,16 @@ namespace BlackThunder.UniEngine.CameraSystem
     // An orthographic view whose screen axes follow the world X and Y axes.
     public class CameraView2D : CameraView<Vector2>, IEquatable<CameraView2D>
     {
+        // Front
         // World length from the bottom to the top of the viewport.
         public float Height { get; }
         public override Vector2 VisibleSize => new(Height * Viewport.Size.X / Viewport.Size.Y, Height);
 
+        // Internal
+        internal override float ZoomLength => Height;
 
+
+        // Content
         public CameraView2D(Vector2 center, float height, Viewport viewport) : base(center, viewport)
         {
             SpatialValidation.Positive(height, nameof(height));
@@ -30,6 +35,9 @@ namespace BlackThunder.UniEngine.CameraSystem
         internal override CameraView<Vector2> WithCenter(Vector2 center) => new CameraView2D(center, Height, Viewport);
         internal override CameraView<Vector2> WithViewport(Viewport viewport) =>
             new CameraView2D(Center, Height, viewport);
+        internal override CameraView<Vector2> WithZoomLength(float length) =>
+            new CameraView2D(Center, length, Viewport);
+        internal override float ToZoomLength(float visibleHeight) => visibleHeight;
 
         public bool Equals(CameraView2D other) =>
             other != null && Center == other.Center && Height == other.Height && Viewport.Equals(other.Viewport);

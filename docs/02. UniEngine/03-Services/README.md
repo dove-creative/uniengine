@@ -13,7 +13,7 @@ UniEngine의 공통 기능을 조합하여 특정 응용 문제를 해결하는 
 | --- | --- |
 | 개요 | 상태 기계·Mesh 편집·그래프 모델링·카메라 조작을 다룬다. |
 | 목적 | 특정 응용 문제를 해결하는 기능을 UniEngine의 공통 기반 위에서 구성한다. |
-| 구현 상태 | StateMachines.Usm은 FSM·BT 실행을 제공하며, StateMachines.Scp는 기존 클립 재생기를 이관한 초안이다. CameraSystem은 2D 맵형 카메라를 제공하며, 3D 카메라는 설계 단계이다. |
+| 구현 상태 | StateMachines.Usm은 FSM·BT 실행을 제공하며, StateMachines.Scp는 기존 클립 재생기를 이관한 초안이다. CameraSystem은 2D 맵형과 3D 자유형·플라이형 카메라를 제공한다. |
 
 ## 정의된 범위
 

@@ -222,11 +222,11 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
                 var center = map.View.Center;
                 _view.Text = $"중심점  {center.X:F1}, {center.Y:F1}\n"
                     + $"보이는 범위  {map.VisibleSize.X:F1} × {map.VisibleSize.Y:F1}";
-                _minHeightLabel.Text = $"최솟값  {map.MinHeight:F0}  ·  가장 가까이";
-                _maxHeightLabel.Text = $"최댓값  {map.MaxHeight:F0}  ·  가장 멀리";
+                _minHeightLabel.Text = $"최솟값  {map.MinVisibleHeight:F0}  ·  가장 가까이";
+                _maxHeightLabel.Text = $"최댓값  {map.MaxVisibleHeight:F0}  ·  가장 멀리";
                 _worldLabel.Text = $"크기  {_scene.World.Size.X:F0} × {_scene.World.Size.Y:F0}";
-                _minHeight.Value = map.MinHeight;
-                _maxHeight.Value = map.MaxHeight;
+                _minHeight.Value = map.MinVisibleHeight;
+                _maxHeight.Value = map.MaxVisibleHeight;
                 _world.Value = _scene.World.Size.X;
                 _bounds.IsChecked = _scene.HasBounds;
             }

@@ -59,7 +59,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
             var (map, minimap) = CreateViewports();
             Map = new MapCameraSystem(new CameraView2D(Vector2.Zero, 60f, map), _space);
-            Map.SetHeightLimits(10f, 150f);
+            Map.SetVisibleHeightLimits(10f, 150f);
             Minimap = new MapCameraSystem(new CameraView2D(Vector2.Zero, World.Size.Y, minimap), _space);
             Anchor = null;
             IsDragging = false;
@@ -162,12 +162,12 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
         // Settings
         // The limits push each other, since a minimum above the maximum is refused.
-        public void SetMinHeight(float value) => SetHeightLimits(value, MathF.Max(value, Map.MaxHeight));
-        public void SetMaxHeight(float value) => SetHeightLimits(MathF.Min(value, Map.MinHeight), value);
+        public void SetMinHeight(float value) => SetHeightLimits(value, MathF.Max(value, Map.MaxVisibleHeight));
+        public void SetMaxHeight(float value) => SetHeightLimits(MathF.Min(value, Map.MinVisibleHeight), value);
 
         private void SetHeightLimits(float min, float max)
         {
-            Map.SetHeightLimits(min, max);
+            Map.SetVisibleHeightLimits(min, max);
             Changed?.Invoke();
         }
 

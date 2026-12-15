@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using BlackThunder.UniEngine.SpatialSystem;
 
@@ -9,12 +10,17 @@ namespace BlackThunder.UniEngine.CameraSystem
         // Front
         public CameraView<TPosition> View { get; private set; }
         public Vector2 VisibleSize => View.VisibleSize;
+        public float MinVisibleHeight { get; private set; } = SmallestHeight;
+        public float MaxVisibleHeight { get; private set; } = float.MaxValue;
 
         // Null means no world bounds and no colliders to hold.
         public CollisionSpace<TPosition> Space { get; }
 
         // Internal
         private TPosition? _dragAnchor;
+
+        // Not a real limit, but keeps a distance or a ratio from rounding to zero.
+        private const float SmallestHeight = 1e-30f;
 
 
         // Content --------------------
@@ -37,6 +43,18 @@ namespace BlackThunder.UniEngine.CameraSystem
         public void SetViewport(Viewport viewport) => SetView(View.WithViewport(viewport));
         public void Update() => SetView(View);
 
+        // Limits the world length shown from the bottom to the top of the screen.
+        public void SetVisibleHeightLimits(float min, float max)
+        {
+            SpatialValidation.Positive(min, nameof(min));
+            SpatialValidation.Positive(max, nameof(max));
+            if (min > max) throw new ArgumentException("The minimum height exceeds the maximum.", nameof(min));
+            ThrowIfSpaceDisposed();
+
+            (MinVisibleHeight, MaxVisibleHeight) = (min, max);
+            Update();
+        }
+
         // Can be given to a Pointer, so that focus and selection use the view being controlled.
         public ScreenProjection<TPosition>? Project(Vector2 screenPosition) => View.Project(screenPosition);
 
@@ -51,7 +69,7 @@ namespace BlackThunder.UniEngine.CameraSystem
         {
             SpatialValidation.Vector(screenPosition, nameof(screenPosition));
             ThrowIfSpaceDisposed();
-            _dragAnchor = View.Viewport.Contains(screenPosition) ? FindAnchor(screenPosition) : null;
+            _dragAnchor = View.Viewport.Contains(screenPosition) ? FindDragAnchor(screenPosition) : null;
         }
 
         public void Drag(Vector2 screenPosition)
@@ -78,16 +96,38 @@ namespace BlackThunder.UniEngine.CameraSystem
 
         // Rules of each camera
         protected abstract TPosition GetMovement(Vector2 amount);
+
+        // Null lets a zoom keep the center, and a drag not begin.
         protected abstract TPosition? FindAnchor(Vector2 screenPosition);
+        protected virtual TPosition? FindDragAnchor(Vector2 screenPosition) => FindAnchor(screenPosition);
 
         // Finds where the screen position meets the plane the camera moves along, through the anchor.
         protected abstract TPosition? FindDragPoint(TPosition anchor, Vector2 screenPosition);
 
-        // Limits the factor itself, so that the center stays still once the limit is reached.
-        protected abstract CameraView<TPosition> Magnify(TPosition anchor, float factor);
+        protected virtual CameraView<TPosition> Magnify(TPosition anchor, float factor)
+        {
+            // Limits the length itself, so that the center stays still once the limit is reached.
+            var length = LimitLength(View, View.ZoomLength / factor);
+            var center = SpatialVector<TPosition>.ToVector3(View.Center);
+            center += (SpatialVector<TPosition>.ToVector3(anchor) - center) * (1f - length / View.ZoomLength);
+            return View.WithCenter(SpatialVector<TPosition>.FromVector3(center)).WithZoomLength(length);
+        }
 
         // Applies the control limits first and the world bounds last.
-        protected abstract CameraView<TPosition> Limit(CameraView<TPosition> view);
+        protected virtual CameraView<TPosition> Limit(CameraView<TPosition> view)
+        {
+            var length = LimitLength(view, view.ZoomLength);
+            if (length != view.ZoomLength) view = view.WithZoomLength(length);
+            if (!(Space?.Bounds is { } bounds)) return view;
+
+            var center = LimitCenter(view, bounds);
+            return EqualityComparer<TPosition>.Default.Equals(center, view.Center) ? view : view.WithCenter(center);
+        }
+
+        protected abstract TPosition LimitCenter(CameraView<TPosition> view, SpatialBounds<TPosition> bounds);
+
+        protected float LimitLength(CameraView<TPosition> view, float length) => Math.Clamp(
+            length, view.ToZoomLength(MinVisibleHeight), view.ToZoomLength(MaxVisibleHeight));
 
         private void MoveCenter(Vector3 offset) =>
             SetView(View.WithCenter(SpatialVector<TPosition>.FromVector3(

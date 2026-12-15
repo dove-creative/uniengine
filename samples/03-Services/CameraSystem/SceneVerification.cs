@@ -56,14 +56,15 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
             scene.Zoom(50f, pointer);
             var closest = scene.Map.View;
             scene.Zoom(50f, pointer);
-            Require(closest.Height == scene.Map.MinHeight && scene.Map.View.Equals(closest),
+            Require(closest.Height == scene.Map.MinVisibleHeight && scene.Map.View.Equals(closest),
                 "the view does not drift at the closest zoom");
 
             scene.SetMinHeight(30f);
             Require(scene.Map.View.Height == 30f && Near(scene.Map.View.Center, closest.Center),
                 "a new limit applies at once around the center");
             scene.SetMaxHeight(20f);
-            Require(scene.Map.MinHeight == 20f && scene.Map.MaxHeight == 20f, "the limits push each other");
+            Require(scene.Map.MinVisibleHeight == 20f && scene.Map.MaxVisibleHeight == 20f,
+                "the limits push each other");
         }
 
         private static void VerifyKeys()

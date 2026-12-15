@@ -121,7 +121,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var camera = Create();
             var pointer = new Vector2(150, 100);
-            camera.SetHeightLimits(10, 80);
+            camera.SetVisibleHeightLimits(10, 80);
             camera.Zoom(100, pointer);
             AssertView(camera, new Vector2(57.5f, 50), 10);
             AssertPoint(PointAt(camera, pointer), new Vector2(60, 50));
@@ -142,9 +142,9 @@ namespace BlackThunder.UniEngine.Tests
         public void ChangedLimitsApplyAtOnceAroundTheCenter()
         {
             var camera = Create();
-            camera.SetHeightLimits(5, 30);
+            camera.SetVisibleHeightLimits(5, 30);
             AssertView(camera, new Vector2(50, 50), 30);
-            camera.SetHeightLimits(60, 60);
+            camera.SetVisibleHeightLimits(60, 60);
             AssertView(camera, new Vector2(50, 50), 60);
             camera.SetView(new CameraView2D(new Vector2(1, 2), 500, _square));
             AssertView(camera, new Vector2(1, 2), 60);
@@ -154,11 +154,11 @@ namespace BlackThunder.UniEngine.Tests
         public void InvalidLimitsKeepThePreviousOnes()
         {
             var camera = Create();
-            camera.SetHeightLimits(10, 80);
-            Assert.Throws<ArgumentException>(() => camera.SetHeightLimits(20, 19));
-            Assert.Throws<ArgumentOutOfRangeException>(() => camera.SetHeightLimits(0, 19));
-            Assert.Throws<ArgumentOutOfRangeException>(() => camera.SetHeightLimits(1, float.PositiveInfinity));
-            Assert.That((camera.MinHeight, camera.MaxHeight), Is.EqualTo((10f, 80f)));
+            camera.SetVisibleHeightLimits(10, 80);
+            Assert.Throws<ArgumentException>(() => camera.SetVisibleHeightLimits(20, 19));
+            Assert.Throws<ArgumentOutOfRangeException>(() => camera.SetVisibleHeightLimits(0, 19));
+            Assert.Throws<ArgumentOutOfRangeException>(() => camera.SetVisibleHeightLimits(1, float.PositiveInfinity));
+            Assert.That((camera.MinVisibleHeight, camera.MaxVisibleHeight), Is.EqualTo((10f, 80f)));
             AssertView(camera, new Vector2(50, 50), 40);
         }
 
@@ -187,7 +187,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var space = CreateSpace(new Vector2(100, 100));
             var camera = Create(space);
-            camera.SetHeightLimits(10, 80);
+            camera.SetVisibleHeightLimits(10, 80);
             camera.SetView(new CameraView2D(new Vector2(20, 50), 40, _square));
             camera.Zoom(0.25f, new Vector2(0, 100));
 
@@ -279,7 +279,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(click.Select()[0], Is.SameAs(world.First));
 
             // The same view keeps the cycling order, even when it was made again.
-            camera.Update();
+            var view = camera.View;
+            camera.SetView(new CameraView2D(view.Center, view.Height, view.Viewport));
+            Assert.That(camera.View, Is.Not.SameAs(view));
             manager.Update();
             Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
             camera.Move(new Vector2(5, 0));
@@ -347,7 +349,7 @@ namespace BlackThunder.UniEngine.Tests
                 () => camera.Zoom(2),
                 () => camera.SetView(view),
                 () => camera.SetViewport(_square),
-                () => camera.SetHeightLimits(1, 2),
+                () => camera.SetVisibleHeightLimits(1, 2),
             })
             {
                 Assert.Throws<ObjectDisposedException>(() => control());
@@ -355,7 +357,7 @@ namespace BlackThunder.UniEngine.Tests
 
             Assert.DoesNotThrow(camera.EndDrag);
             Assert.That(camera.View, Is.SameAs(view));
-            Assert.That(camera.MaxHeight, Is.EqualTo(float.MaxValue));
+            Assert.That(camera.MaxVisibleHeight, Is.EqualTo(float.MaxValue));
             Assert.Throws<ObjectDisposedException>(() => Create(space));
         }
 

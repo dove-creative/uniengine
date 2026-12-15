@@ -90,7 +90,7 @@ namespace BlackThunder.UniEngine.Tests
                     case "Limits":
                         tight = !tight;
                         (min, max) = tight ? (20, 60) : (5, 200);
-                        camera.SetHeightLimits((float)min, (float)max);
+                        camera.SetVisibleHeightLimits((float)min, (float)max);
                         height = Math.Clamp(height, min, max);
                         break;
                     case "Jump":
