@@ -1,24 +1,16 @@
-using System;
-using System.Collections.Generic;
 using System.Globalization;
 using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Media;
 using BlackThunder.UniEngine.CameraSystem;
 using Vector2 = System.Numerics.Vector2;
 
 namespace BlackThunder.UniEngine.Samples.CameraSystem
 {
-    internal class MapViewport : Control
+    internal class MapViewport : SceneViewport
     {
         // Internal --------------------
         // Scene
-        private readonly CameraDemoScene _scene;
-
-        // Input
-        private bool _onMinimap;
-        private readonly HashSet<Key> _keys = new();
+        private readonly MapDemoScene _scene;
 
         // Style
         private static readonly IBrush _outside = new SolidColorBrush(Color.Parse("#0C1522"));
@@ -27,7 +19,6 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
         private static readonly IBrush _tower = new SolidColorBrush(Color.Parse("#8EA4BF"));
         private static readonly IBrush _park = new SolidColorBrush(Color.Parse("#2F6B57"));
         private static readonly IBrush _edge = new SolidColorBrush(Color.Parse("#64CDE5"));
-        private static readonly IBrush _anchor = new SolidColorBrush(Color.Parse("#FFD166"));
         private static readonly IBrush _seen = new SolidColorBrush(Color.Parse("#E9F1FA"));
         private static readonly IBrush _label = new SolidColorBrush(Color.Parse("#E9F1FA"));
         private static readonly IBrush _shade = new SolidColorBrush(Color.Parse("#B30C1522"));
@@ -36,28 +27,9 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
         // Content --------------------
         // Construction
-        public MapViewport(CameraDemoScene scene)
-        {
-            _scene = scene;
-            ClipToBounds = true;
-            Focusable = true;
-            MinWidth = 440;
-            MinHeight = 320;
-            SizeChanged += (_, _) =>
-            {
-                // A minimized window has no size to show a view in.
-                if (Bounds.Width >= 1d && Bounds.Height >= 1d)
-                    _scene.Resize(new Vector2((float)Bounds.Width, (float)Bounds.Height));
-            };
-            LostFocus += (_, _) =>
-            {
-                _keys.Clear();
-                UpdateDirection();
-            };
-        }
+        public MapViewport(MapDemoScene scene) : base(scene) => _scene = scene;
 
-        // Screen positions of the cameras start at the lower left corner, those of Avalonia at the upper left.
-        private Vector2 ToScreen(Point position) => new((float)position.X, (float)(Bounds.Height - position.Y));
+        public override void Refresh() => InvalidateVisual();
 
         private Rect ToRect(Viewport viewport) => new(
             viewport.Position.X, Bounds.Height - viewport.Position.Y - viewport.Size.Y,
@@ -115,14 +87,6 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
             context.DrawText(text, rect.Position + new Vector(7d, 3d));
         }
 
-        private void DrawAnchor(DrawingContext context, Point position)
-        {
-            var pen = new Pen(_anchor, 2d);
-            context.DrawLine(pen, position - new Vector(13d, 0d), position + new Vector(13d, 0d));
-            context.DrawLine(pen, position - new Vector(0d, 13d), position + new Vector(0d, 13d));
-            context.DrawEllipse(null, pen, position, 7d, 7d);
-        }
-
         private void DrawMinimap(DrawingContext context)
         {
             var view = _scene.Minimap.View;
@@ -142,98 +106,5 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
         private Rect ToRect(Vector2 center, Vector2 size, Matrix transform) => new Rect(
             center.X - size.X / 2f, center.Y - size.Y / 2f, size.X, size.Y).TransformToAABB(transform);
-
-        // Pointer
-        protected override void OnPointerPressed(PointerPressedEventArgs e)
-        {
-            base.OnPointerPressed(e);
-            Focus();
-            var point = e.GetCurrentPoint(this);
-            if (!point.Properties.IsLeftButtonPressed) return;
-
-            var position = ToScreen(point.Position);
-            _onMinimap = _scene.IsOnMinimap(position);
-            if (_onMinimap) _scene.LookAtMinimap(position);
-            else _scene.BeginDrag(position);
-
-            e.Pointer.Capture(this);
-            e.Handled = true;
-        }
-
-        protected override void OnPointerMoved(PointerEventArgs e)
-        {
-            base.OnPointerMoved(e);
-            var position = ToScreen(e.GetPosition(this));
-            if (_onMinimap) _scene.LookAtMinimap(position);
-            else if (_scene.IsDragging) _scene.Drag(position);
-        }
-
-        protected override void OnPointerReleased(PointerReleasedEventArgs e)
-        {
-            base.OnPointerReleased(e);
-            if (e.InitialPressMouseButton != MouseButton.Left) return;
-
-            Release();
-            e.Pointer.Capture(null);
-        }
-
-        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
-        {
-            base.OnPointerCaptureLost(e);
-            Release();
-        }
-
-        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
-        {
-            base.OnPointerWheelChanged(e);
-            var position = ToScreen(e.GetPosition(this));
-            if (!_scene.IsOnMinimap(position)) _scene.Zoom((float)e.Delta.Y, position);
-
-            e.Handled = true;
-        }
-
-        private void Release()
-        {
-            _onMinimap = false;
-            if (_scene.IsDragging) _scene.EndDrag();
-        }
-
-        // Keys
-        protected override void OnKeyDown(KeyEventArgs e)
-        {
-            base.OnKeyDown(e);
-            if (e.Key == Key.F) _scene.ShowWorld();
-            else if (GetDirection(e.Key) != Vector2.Zero) _keys.Add(e.Key);
-            else return;
-
-            UpdateDirection();
-            e.Handled = true;
-        }
-
-        protected override void OnKeyUp(KeyEventArgs e)
-        {
-            base.OnKeyUp(e);
-            if (!_keys.Remove(e.Key)) return;
-
-            UpdateDirection();
-            e.Handled = true;
-        }
-
-        private void UpdateDirection()
-        {
-            var direction = Vector2.Zero;
-            foreach (var key in _keys) direction += GetDirection(key);
-
-            _scene.Direction = direction;
-        }
-
-        private static Vector2 GetDirection(Key key) => key switch
-        {
-            Key.Left or Key.A => -Vector2.UnitX,
-            Key.Right or Key.D => Vector2.UnitX,
-            Key.Down or Key.S => -Vector2.UnitY,
-            Key.Up or Key.W => Vector2.UnitY,
-            _ => Vector2.Zero,
-        };
     }
 }

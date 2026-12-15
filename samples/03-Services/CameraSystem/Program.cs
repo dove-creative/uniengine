@@ -12,7 +12,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
             {
                 Console.WriteLine("CameraSystem desktop sample");
                 Console.WriteLine("  no arguments : open the interactive Avalonia demo");
-                Console.WriteLine("  verify       : verify the POCO scenario without opening a window");
+                Console.WriteLine("  verify       : verify the POCO scenes without opening a window");
                 return 0;
             }
 

@@ -71,7 +71,8 @@ samples/
    │  └─ README.md
    ├─ CameraSystem/
    │  ├─ UniEngine.CameraSystem.Sample.csproj
-   │  ├─ CameraDemoScene.cs
+   │  ├─ MapDemoScene.cs
+   │  ├─ CityDemoScene.cs
    │  └─ README.md
    └─ GeoSystem/
       ├─ UniEngine.GeoSystem.Sample.csproj
@@ -102,7 +103,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 
 | 예시 | 내용 |
 | --- | --- |
-| [CameraSystem Lab](03-Services/CameraSystem/README.md) | 지도를 끌고 확대하며 잡은 지점의 유지, 확대 한도와 월드 경계, 같은 공간을 보는 미니맵을 확인한다. |
+| [CameraSystem Lab](03-Services/CameraSystem/README.md) | 2D 지도와 3D 도시를 끌고 확대하고 돌리며 잡은 지점의 유지, 확대 한도와 월드 경계, 세 카메라의 차이를 확인한다. |
 | [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 RouteBased와 Absolute의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. |
 
 ```powershell

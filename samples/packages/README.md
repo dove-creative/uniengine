@@ -7,10 +7,11 @@
 | 범위 | 보관 내용 |
 | --- | --- |
 | 시각화 예시(CameraSystem·GeoSystem) | Avalonia 12.1.6, SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.3과 하위 의존성 |
+| CameraSystem의 3D 화면 | Aura3D 0.0.5, Silk.NET 2.22.0과 하위 의존성 |
 | 참조하는 UniEngine 본체 | System.Text.Json 10.0.16과 하위 의존성 |
 | 자사 패키지 | 저장소 루트의 [packages](../../packages/README.md)에서 관리 |
 
-외부 패키지 33개, 총 298,287,944바이트(약 284MiB)를 보관한다. Avalonia.Desktop의 Windows·Linux·macOS 및 SkiaSharp·HarfBuzzSharp의 플랫폼별 의존성을 포함한다. 패키지별 ID·버전·원본 피드·SHA-256·라이선스 표기는 [source-manifest.json](source-manifest.json)에 기록한다. license가 파일명인 항목은 해당 패키지 내부 파일을 따른다. 원본 패키지에 포함된 라이선스와 고지는 그대로 유지한다.
+외부 패키지 42개, 총 302,256,747바이트(약 288MiB)를 보관한다. Avalonia.Desktop의 Windows·Linux·macOS 및 SkiaSharp·HarfBuzzSharp의 플랫폼별 의존성을 포함한다. 패키지별 ID·버전·원본 피드·SHA-256·라이선스 표기는 [source-manifest.json](source-manifest.json)에 기록한다. license가 파일명인 항목은 해당 패키지 내부 파일을 따른다. 패키지에 라이선스 이름이 없는 OneOf와 StbImageSharp는 원본 저장소의 표기를 적는다. 원본 패키지에 포함된 라이선스와 고지는 그대로 유지한다.
 
 ## 복원과 실행
 

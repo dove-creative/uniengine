@@ -1,6 +1,22 @@
 {
   "packages": [
     {
+      "id": "Aura3D.Avalonia",
+      "version": "0.0.5",
+      "file": "Aura3D.Avalonia.0.0.5.nupkg",
+      "sha256": "A3CEE1A2AB699A2CE27F9D57951C5E33795FEBBBD3E392C12E71A9BA9BA0F709",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
+      "id": "Aura3D.Core",
+      "version": "0.0.5",
+      "file": "Aura3D.Core.0.0.5.nupkg",
+      "sha256": "22EA40C6A01587D2EA8B893A3E7DB0F3C5E3151EC7FE735224AD8F329A2E1A58",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
       "id": "Avalonia.Angle.Windows.Natives",
       "version": "2.1.27548.20260419",
       "file": "Avalonia.Angle.Windows.Natives.2.1.27548.20260419.nupkg",
@@ -161,6 +177,54 @@
       "license": "MIT"
     },
     {
+      "id": "Microsoft.DotNet.PlatformAbstractions",
+      "version": "3.1.6",
+      "file": "Microsoft.DotNet.PlatformAbstractions.3.1.6.nupkg",
+      "sha256": "45F336A978AA7626A63E45EBE080E435CD0865217D89366FE2EA2EFC4EF3352D",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "LICENSE.TXT"
+    },
+    {
+      "id": "Microsoft.Extensions.DependencyModel",
+      "version": "8.0.0",
+      "file": "Microsoft.Extensions.DependencyModel.8.0.0.nupkg",
+      "sha256": "AA409DC1E9AA75963FC885B95E687B131BFBE17B84DFD4FC6871870A87E8560A",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
+      "id": "OneOf",
+      "version": "3.0.271",
+      "file": "OneOf.3.0.271.nupkg",
+      "sha256": "B455B2F0983F5D525F54E75D8D7782022CEAFC05258C9AEAE89F0F17A02B6125",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
+      "id": "Silk.NET.Core",
+      "version": "2.22.0",
+      "file": "Silk.NET.Core.2.22.0.nupkg",
+      "sha256": "D5A06207089F2DE97D69A188F7B8316EF203FD729B166D5DA55BF6CE6D0D4847",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
+      "id": "Silk.NET.Maths",
+      "version": "2.22.0",
+      "file": "Silk.NET.Maths.2.22.0.nupkg",
+      "sha256": "C01C9D1DFE11EBD037766F129C3F36CE305DE508305DB9A2A51A97B64F808E91",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
+      "id": "Silk.NET.OpenGLES",
+      "version": "2.22.0",
+      "file": "Silk.NET.OpenGLES.2.22.0.nupkg",
+      "sha256": "1A9B15317CE9C7B6621283A4E8050172499129FA73E76607DFFBDAC41A740805",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "MIT"
+    },
+    {
       "id": "SkiaSharp.NativeAssets.Linux",
       "version": "3.119.4",
       "file": "SkiaSharp.NativeAssets.Linux.3.119.4.nupkg",
@@ -199,6 +263,14 @@
       "sha256": "E32A449D31945C0B9D169EB5BC676E1E3F589AAB69888E49D703FDC1C384C176",
       "source": "https://api.nuget.org/v3/index.json",
       "license": "MIT"
+    },
+    {
+      "id": "StbImageSharp",
+      "version": "2.30.15",
+      "file": "StbImageSharp.2.30.15.nupkg",
+      "sha256": "5AF73AB8028EB0EC770F6FCFDCF283B3629DA2044D381CD7962FDFC0DBF5E44E",
+      "source": "https://api.nuget.org/v3/index.json",
+      "license": "Public Domain OR MIT"
     },
     {
       "id": "System.Buffers",

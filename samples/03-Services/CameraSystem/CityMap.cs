@@ -11,9 +11,15 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
         public LotKind Kind { get; }
         public Vector2 Center { get; }
         public Vector2 Size { get; }
+        public float Height { get; }
+
+        // The map lies on the ground of the 3D city, with its Y axis along Z.
+        public Vector3 Center3D => new(Center.X, Height / 2f, Center.Y);
+        public Vector3 Size3D => new(Size.X, Height, Size.Y);
 
 
-        public Lot(LotKind kind, Vector2 center, Vector2 size) => (Kind, Center, Size) = (kind, center, size);
+        public Lot(LotKind kind, Vector2 center, Vector2 size, float height) =>
+            (Kind, Center, Size, Height) = (kind, center, size, height);
     }
 
     // A fixed picture to look at. The cameras know nothing about it.
@@ -21,6 +27,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
     {
         // Front
         public const float Length = 200f;
+        public const float GroundLength = Length + BlockLength;
         public static IReadOnlyList<Lot> Lots { get; } = CreateLots();
         public static IReadOnlyList<(string Name, Vector2 Position)> Places { get; } = new[]
         {
@@ -40,6 +47,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
         private static List<Lot> CreateLots()
         {
             var random = new Random(7);
+            var heights = new Random(11);
             var lots = new List<Lot>();
 
             // Blocks are centered on the places, with roads between them.
@@ -55,7 +63,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
                 var size = BlockLength - RoadWidth;
                 if (center == Vector2.Zero || random.NextDouble() < 0.14d)
                 {
-                    lots.Add(new Lot(LotKind.Park, center, new Vector2(size)));
+                    lots.Add(new Lot(LotKind.Park, center, new Vector2(size), 0.3f));
                     return;
                 }
 
@@ -66,7 +74,9 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
                 {
                     var corner = center - new Vector2(size / 2f) + new Vector2(i % columns, i / columns) * cell;
                     var kind = random.NextDouble() < 0.12d ? LotKind.Tower : LotKind.Building;
-                    lots.Add(new Lot(kind, corner + cell / 2f, cell - new Vector2(1f)));
+                    var height = (float)heights.NextDouble() * (kind == LotKind.Tower ? 8f : 4f)
+                        + (kind == LotKind.Tower ? 11f : 3f);
+                    lots.Add(new Lot(kind, corner + cell / 2f, cell - new Vector2(1f), height));
                 }
             }
         }
