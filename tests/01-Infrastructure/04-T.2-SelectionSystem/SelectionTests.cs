@@ -17,6 +17,8 @@ namespace BlackThunder.UniEngine.Tests
         internal class TestRay : RaySelector
         {
             public List<ColliderHandle> Candidates { get; } = new();
+            public object View { get; set; }
+            protected override object QueryIdentity => (base.QueryIdentity, View);
             protected override IEnumerable<ColliderHandle> FindCandidates() => Candidates;
         }
 
@@ -29,7 +31,7 @@ namespace BlackThunder.UniEngine.Tests
         private class EqualHandle : ColliderHandle3D
         {
             public EqualHandle(SpatialFixture3D world)
-                : base(world.Space, CreateColliderObject(world), new object()) { }
+                : base(world.Space, new object()) => Connect(CreateColliderObject(world));
             public override bool Equals(object value) => value is EqualHandle;
             public override int GetHashCode() => 1;
         }
@@ -45,9 +47,13 @@ namespace BlackThunder.UniEngine.Tests
             new(world.Agency, world.Bindings(new SpatialFixture3D.ColliderState()));
 
         internal static ColliderHandle3D CreateCollider(
-            SpatialFixture3D world, object subject = null, Action disposed = null) =>
-            new(world.Space, CreateColliderObject(world), subject ?? new object(),
+            SpatialFixture3D world, object subject = null, Action disposed = null)
+        {
+            var handle = new ColliderHandle3D(world.Space, subject ?? new object(),
                 new ColliderCallbacks<Vector3>(disposed: disposed));
+            handle.Connect(CreateColliderObject(world));
+            return handle;
+        }
 
         [TestCase(SelectType.Clean), TestCase(SelectType.Additional), TestCase(SelectType.Subtractive)]
         public void SetOperationsAndEmptyInputs(SelectType type)
@@ -69,12 +75,12 @@ namespace BlackThunder.UniEngine.Tests
         public void PhysicalWallsCannotBeSelectedAndDoNotHideOtherCandidates()
         {
             _world.Space.SetBounds(new SpatialBounds<Vector3>(-Vector3.One, Vector3.One), SpatialBoundsMode.Physical);
-            var walls = _world.Agency.ColliderObjects.Where(c => c.Handle.Subject == _world.Space).ToArray();
+            var walls = _world.Agency.ColliderObjects.Where(c => _world.Space.FindCollider(c)?.Subject == _world.Space).ToArray();
             Assert.That(walls.Length, Is.EqualTo(6));
             var ray = new TestRay();
             var rectangle = new TestRectangle();
             using var selection = new Selection();
-            ray.Candidates.AddRange(walls.Select(w => w.Handle));
+            ray.Candidates.AddRange(walls.Select(_world.Space.FindCollider));
             Assert.That(ray.Select(), Is.Empty);
             ray.Candidates.Add(_world.First);
             rectangle.Candidates.AddRange(ray.Candidates);
@@ -285,13 +291,12 @@ namespace BlackThunder.UniEngine.Tests
             ray.Masks = 1U;
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first }));
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { second }));
-            ray.ScreenPosition = Vector2.One;
+            ray.View = new object();
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first }));
             first.Dispose();
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { second }));
             second.Dispose();
             Assert.That(ray.SelectNext(), Is.Empty);
-            Assert.Throws<ArgumentOutOfRangeException>(() => ray.ScreenPosition = new(float.NaN, 0f));
         }
 
         [Test]
@@ -358,12 +363,15 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void DiscoveringAnInvalidSourceRemovesTheSelection()
+        public void LosingTheSourceKeepsTheHandleUntilItIsDisposed()
         {
             using var system = new Selection();
             system.Select(new[] { _world.First });
             _world.FirstState.Alive = false;
-            Assert.That(_world.First.IsValid, Is.False);
+            Assert.That(_world.First.IsValid, Is.True);
+            Assert.That(_world.First.IsConnected, Is.False);
+            Assert.That(system.Selections.Single(), Is.SameAs(_world.First));
+            _world.First.Dispose();
             Assert.That(system.Selections, Is.Empty);
             system.Select(new[] { _world.First, _world.Second });
             Assert.That(system.Selections.Single(), Is.SameAs(_world.Second));

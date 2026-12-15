@@ -48,7 +48,7 @@ Selection System은 Spatial의 ColliderHandle을 직접 선택 집합으로 관�
 | [Utilities](03-M.1-Utilities/README.md) | 표시와 JSON 변환 |
 | [Exception Handler](03-M.2-ExceptionHandler/README.md) | 공통 예외 보고 |
 | [Log System](03-M.3-LogSystem/README.md) | 메시지 출력과 파일 기록 |
-| [Spatial System](04-T-SpatialSystem/README.md) | 외부 엔진을 감싼 공간 시스템. CollisionSpace의 생성·Update·질의·알림·수명과 Unity 연결. PhysicalSpace는 미구현 |
-| [Selection System](04-T.2-SelectionSystem/README.md) | Collider 직접 선택·독립 선택 집합, Ray 재선택과 화면 사각형 일괄 선택 |
+| [Spatial System](04-T.1-SpatialSystem/README.md) | CollisionSpace의 생성·Update·공유 Ray·Pointer 질의·알림·수명과 Unity·Rapier 연결. PhysicalSpace는 미구현 |
+| [Selection System](04-T.2-SelectionSystem/README.md) | Collider 직접 선택·독립 선택 집합, 공유 질의의 수명과 재선택, 화면 사각형 일괄 선택 |
 
 [전체 계층](../README.md)

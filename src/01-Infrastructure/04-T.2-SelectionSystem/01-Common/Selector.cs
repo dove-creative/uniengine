@@ -13,10 +13,11 @@ namespace BlackThunder.UniEngine.SelectionSystem
 
         public abstract IReadOnlyList<ColliderHandle> Select();
 
-        protected bool Allows(ColliderHandle<Vector2> handle) => handle != null && handle.IsValid && handle.Enabled
-            && SpatialFilter.Allows(Layers, Masks, handle.AppliedLayers, handle.AppliedMasks);
+        protected bool Allows(ColliderHandle<Vector2> handle) => Allows<Vector2>(handle);
+        protected bool Allows(ColliderHandle<Vector3> handle) => Allows<Vector3>(handle);
 
-        protected bool Allows(ColliderHandle<Vector3> handle) => handle != null && handle.IsValid && handle.Enabled
+        protected bool Allows<TPosition>(ColliderHandle<TPosition> handle) =>
+            handle != null && handle.IsConnected && handle.Enabled
             && SpatialFilter.Allows(Layers, Masks, handle.AppliedLayers, handle.AppliedMasks);
 
         protected IReadOnlyList<ColliderHandle> Distinct(IEnumerable<ColliderHandle> candidates)
@@ -40,13 +41,7 @@ namespace BlackThunder.UniEngine.SelectionSystem
 
     public abstract class RaySelector : Selector, IRaySelector
     {
-        public Vector2 ScreenPosition
-        {
-            get => _screenPosition;
-            set => _screenPosition = ValidatePoint(value, nameof(ScreenPosition));
-        }
-        protected virtual object QueryIdentity => (ScreenPosition, Layers, Masks);
-        private Vector2 _screenPosition;
+        protected virtual object QueryIdentity => (Layers, Masks);
         private object _previousQuery;
         private ColliderHandle _previous;
 
@@ -72,20 +67,26 @@ namespace BlackThunder.UniEngine.SelectionSystem
         }
     }
 
-    public abstract class RaySelector<P> : RaySelector, IRaySelector<P>
+    public abstract class RaySelector<TPosition> : RaySelector, IRaySelector<TPosition>
     {
-        public SpatialRaycastHit<P>? Hit { get; private set; }
-        private readonly Dictionary<ColliderHandle, SpatialRaycastHit<P>> _hits = new(ColliderHandleComparer.Instance);
+        public virtual SpatialRaycastHit<TPosition>? Hit { get; private set; }
+        private readonly Dictionary<ColliderHandle, SpatialRaycastHit<TPosition>> _hits =
+            new(ColliderHandleComparer.Instance);
 
 
-        protected abstract IEnumerable<SpatialRaycastHit<P>> FindHits();
+        protected abstract IEnumerable<SpatialRaycastHit<TPosition>> FindHits();
 
         protected override IEnumerable<ColliderHandle> FindCandidates()
         {
-            _hits.Clear();
             var hits = FindHits() ?? throw new InvalidOperationException("The selector returned no hit collection.");
-            var ordered = new List<SpatialRaycastHit<P>>(hits);
+            var ordered = new List<SpatialRaycastHit<TPosition>>(hits);
             ordered.Sort((first, second) => first.Distance.CompareTo(second.Distance));
+            return CollectOrdered(ordered);
+        }
+
+        protected IEnumerable<ColliderHandle> CollectOrdered(IEnumerable<SpatialRaycastHit<TPosition>> ordered)
+        {
+            _hits.Clear();
             var candidates = new List<ColliderHandle>();
             foreach (var hit in ordered)
             {

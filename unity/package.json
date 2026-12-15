@@ -1,0 +1,14 @@
+{
+  "name": "com.blackthunder.uniengine.unity",
+  "displayName": "UniEngine Unity",
+  "version": "0.1.1",
+  "unity": "2022.3",
+  "description": "Unity adapters for UniEngine. Requires UniEngine.dll of the same version.",
+  "dependencies": {
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.physics2d": "1.0.0",
+    "com.unity.modules.terrain": "1.0.0",
+    "com.unity.modules.terrainphysics": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0"
+  }
+}

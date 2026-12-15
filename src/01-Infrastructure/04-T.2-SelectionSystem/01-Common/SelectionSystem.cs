@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using BlackThunder.UniEngine.SpatialSystem;
 
 namespace BlackThunder.UniEngine.SelectionSystem
@@ -36,10 +37,47 @@ namespace BlackThunder.UniEngine.SelectionSystem
         private readonly Dictionary<ColliderHandle, Action> _subscriptions = new(ColliderHandleComparer.Instance);
         private readonly Queue<SelectionChange> _notifications = new();
         private readonly SelectionListeners<Action<SelectionChange>> _changed = new();
+        private readonly HashSet<IDisposable> _queries = new();
         private bool _notifying;
 
 
         // Content
+        public IRay<TPosition> CreateRay<TPosition>(CollisionSpace<TPosition> space, TPosition origin,
+            TPosition direction, float maxDistance = float.PositiveInfinity, SpatialQueryFilter? filter = null)
+        {
+            var ray = new Ray<TPosition>(origin, direction, maxDistance, filter);
+            RegisterQuery(space, ray);
+            return ray;
+        }
+
+        public IPointer<TPosition> CreatePointer<TPosition>(CollisionSpace<TPosition> space,
+            Func<Vector2, ScreenRayProjection?> project, SpatialQueryFilter? filter = null)
+        {
+            var pointer = new Pointer<TPosition>(project, filter);
+            RegisterQuery(space, pointer);
+            return pointer;
+        }
+
+        public void RegisterQuery<TPosition>(CollisionSpace<TPosition> space, ISpatialQuery<TPosition> query)
+        {
+            ThrowIfDisposed();
+            if (space == null) throw new ArgumentNullException(nameof(space));
+            var target = SpatialQuery<TPosition>.From(query, nameof(query));
+            target.RegisterOwned(space.RayManager, ForgetQuery);
+            _queries.Add(target);
+        }
+
+        private void ForgetQuery(IDisposable query) => _queries.Remove(query);
+
+        public bool ReleaseQuery<TPosition>(ISpatialQuery<TPosition> query)
+        {
+            ThrowIfDisposed();
+            if (query == null) throw new ArgumentNullException(nameof(query));
+            if (!_queries.Contains(query)) return false;
+            query.Dispose();
+            return true;
+        }
+
         public void Select(IEnumerable<ColliderHandle> candidates, SelectType type = SelectType.Clean)
         {
             ThrowIfDisposed();
@@ -133,6 +171,7 @@ namespace BlackThunder.UniEngine.SelectionSystem
         {
             if (IsDisposed) return;
             IsDisposed = true;
+            foreach (var query in new List<IDisposable>(_queries)) query.Dispose();
             _changed.Clear();
             _notifications.Clear();
             foreach (var disconnect in _subscriptions.Values) disconnect();

@@ -25,7 +25,8 @@ namespace BlackThunder.UniEngine.Tests
             using var world = new SpatialFixture2D();
             var colliderObject = new ColliderObject2D(world.Agency,
                 world.Bindings(new SpatialFixture2D.ColliderState()));
-            using var snap = new SnapHandle<Vector2>(world.Space, colliderObject, new object(), p => new(p.X, 1f));
+            using var snap = new SnapHandle<Vector2>(world.Space, new object(), p => new(p.X, 1f));
+            snap.Connect(colliderObject);
             var ray = new Ray();
             ray.Hits.Add(new SpatialRaycastHit<Vector2>(snap, new(9f, 0.8f), Vector2.UnitY, 9f));
             ray.Hits.Add(new SpatialRaycastHit<Vector2>(world.First, Vector2.Zero, Vector2.UnitY, 4f));

@@ -28,14 +28,16 @@ Selection System은 공간에서 찾은 선택 대상을 독립적인 선택 집
 | 구성 | 책임 |
 | --- | --- |
 | ISelector | Layers·Masks와 일반 선택 결과 제공 |
-| IRaySelector | 화면 점을 통한 최근접 선택과 SelectNext 재선택 |
+| IRaySelector | 광선 결과의 최근접 선택과 SelectNext 재선택 |
 | `IRaySelector<P>`·IRaySelector2D·3D | 위치 타입에 맞는 Hit와 공간을 사용하는 Ray 계약 |
+| IScreenInput | 화면 위치 ScreenPosition. Spatial이 정의하며 Unity 즉시 조회 선택기와 `IPointer<P>`가 구현 |
 | IRectangularSelector | 화면 사각형 영역의 일괄 선택 |
 | IRectangularSelector2D·3D | 차원별 CollisionSpace를 사용하는 사각형 계약 |
 | RaySelector·RectangularSelector | 공통 결과 정리와 Ray 순환 상태를 구현하는 확장 기반 |
+| `SharedRaySelector<P>` | 등록된 `IRay<P>`나 `IPointer<P>`의 최근 교차 결과에서 선택기별 필터·거리순 재선택·Hit 관리 |
 | Unity Selector 네 종류 | 주입된 카메라와 Unity 공간을 이용한 실제 검색 |
 | ColliderHandle | Spatial이 소유하는 실제 선택 대상과 수명 |
-| SelectionSystem | 자기 선택 집합과 변경 알림 |
+| SelectionSystem | 자기 선택 집합과 변경 알림, 생성하거나 넘겨받은 Ray·Pointer의 등록과 수명 관리 |
 | SelectionHub | ISelector와 SelectionSystem을 연결하며 결과 적용 경로 제공 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SelectionSystem이며 Unity 구현은 그 아래 Unity이다. 공통 인터페이스의 화면 값은 System.Numerics.Vector2이다. Unity 타입은 Unity 구현의 카메라 연결에만 나타난다.
@@ -62,7 +64,19 @@ null 항목과 폐기된 핸들은 결과에서 제외한다. 입력 컬렉션 �
 
 Ray의 Select는 필터를 통과한 가장 가까운 유효 선택 대상 하나를 반환한다. 선택 불가능한 앞쪽 Collider는 뒤쪽 선택 대상을 가리지 않는다. SelectNext는 현재 거리순 후보에서 직전 대상의 다음 대상을 반환하며 마지막 다음에는 처음으로 돌아간다. 같은 Collider의 hit가 여러 개이면 가장 가까운 hit를 사용하며 대상은 한 번만 나타난다.
 
-Ray는 호출할 때마다 후보를 다시 검색한다. 화면 점·Layers·Masks·카메라 위치·투영·표시 영역·깊이 범위가 바뀌거나 이전 대상이 후보에서 사라지면 처음부터 선택한다. 이전 결과가 없을 때의 SelectNext도 최근접 대상부터 시작한다. 순환 위치는 Ray Selector별로 독립적이며 선택 집합을 바꾸어도 자동으로 바뀌지 않는다. 동거리 후보 간 순서는 보장하지 않는다.
+화면 점·Layers·Masks·카메라 위치·투영·표시 영역·깊이 범위가 바뀌거나 이전 대상이 후보에서 사라지면 처음부터 선택한다. 이전 결과가 없을 때의 SelectNext도 최근접 대상부터 시작한다. 순환 위치는 Ray Selector별로 독립적이며 선택 집합을 바꾸어도 자동으로 바뀌지 않는다. 동거리 후보 간 순서는 보장하지 않는다.
+
+### 즉시 조회와 공유 조회
+
+| 선택기 | 공간을 질의하는 시점 | 결과 사용 |
+| --- | --- | --- |
+| RaySelector2DUnity·RaySelector3DUnity | Select·SelectNext를 호출할 때마다 | 기존 카메라와 공간만 연결해 즉시 선택 |
+| `SharedRaySelector<P>` | 앱이 `space.RayManager.Update()`를 호출할 때 | Select·SelectNext는 같은 질의의 최신 Hits에서 후보만 계산 |
+| IRectangularSelector | Select를 호출할 때 | 드래그 영역과 투영한 바운드의 겹침을 판정하며 Ray 등록을 요구하지 않음 |
+
+포커스와 클릭에 `SharedRaySelector<P>`를 하나씩 두고 같은 `IPointer<P>`를 전달한다. 두 선택기는 질의를 공유하되 Layers·Masks·Hit·순환 위치는 따로 가진다. 화면 위치는 선택기가 아니라 Pointer에서 바꾼다. 한쪽에서 Select를 반복해도 다른 쪽의 SelectNext는 이어진다. 공간 안에서 시작하는 광선은 `IRay<P>`를 같은 방식으로 전달한다. 질의의 Filter가 제외한 대상은 어느 선택기에서도 복원할 수 없으므로 두 용도가 모두 필요한 후보를 포함하도록 설정한다.
+
+같은 위치에서 물체가 움직여도 [RayManager의 갱신](../04-T.1-SpatialSystem/03.1.%20Collision%20System.md)마다 후보가 바뀔 수 있다. 갱신만으로 순환 순서를 초기화하지 않는다. 공유 선택기의 Hit는 현재 결과에서 선택한 값으로 한정한다. 새 결과가 들어오거나 선택한 Handle이 무효화되면 다음 선택 전까지 null이다.
 
 ## Ray 위치와 Snap
 
@@ -90,9 +104,23 @@ CollisionSpace의 Physical 범위에 속한 경계 Collider는 Ray·사각형 �
 
 ## 수명과 알림
 
-ColliderHandle.Dispose와 감지된 원본 소멸은 연결된 모든 선택 집합에서 해당 Collider를 제거한다. 공개 폐기·선택 변경 알림 전에 구조적인 연결 해제를 마치므로, 알림이 실패해도 다른 System에 폐기된 항목을 남기지 않는다. Subject는 폐기하지 않는다. 원본 소멸 감지는 Spatial의 접근·Update 규칙을 따른다.
+ColliderHandle.Dispose는 연결된 모든 선택 집합에서 해당 Collider를 제거한다. 공개 폐기·선택 변경 알림 전에 구조적인 연결 해제를 마치므로, 알림이 실패해도 다른 System에 폐기된 항목을 남기지 않는다. Subject는 폐기하지 않는다. 원본이 사라져 Collider Object와의 연결만 끊긴 Handle은 유효하므로 선택 집합에 남으며, 소유자가 그 Handle을 해제할 때 제거된다. 연결이 끊긴 Handle은 Selector의 검색 결과에 나타나지 않는다. 원본 소멸 감지는 Spatial의 접근·Update 규칙을 따른다.
 
-System.Dispose는 선택 집합과 구독을 정리하며 대상 핸들을 폐기하지 않는다. 폐기 중에는 새로운 Changed를 발행하지 않고 진행 중인 전파도 중단한다. 폐기된 System의 변경 호출은 ObjectDisposedException이다.
+**하나의 Ray 또는 Pointer는 한 번에 하나의 SelectionSystem만 소유할 수 있다.** 같은 질의를 여러 선택기와 카메라가 빌려 읽어도 소유자는 바뀌지 않는다.
+
+RegisterQuery는 소유자가 없고 공간에도 등록되지 않은 Spatial 질의를 등록한 뒤 소유한다. 이미 공간에 등록된 질의나 Spatial 밖의 구현은 거부한다. 등록이 실패하면 소유권도 바뀌지 않는다. CreateRay·CreatePointer는 새 `Ray<P>`·`Pointer<P>`를 만들어 이 절차를 수행한다. Unity의 `CreatePointer(space, camera)`도 `PointerUnity<P>`에 같은 규칙을 적용한다.
+
+| 동작 | 소유권과 결과 |
+| --- | --- |
+| 소유자가 있는 질의로 RegisterQuery 호출 | 같은 System에서 재등록하거나 다른 System에서 등록하면 InvalidOperationException이 발생한다. 기존 소유자와 공간 연결은 유지한다. |
+| RayManager.Unregister 또는 Space.Dispose | 공간 연결과 현재 결과만 지운다. 소유자는 유지된다. |
+| 분리된 질의를 다른 공간의 RayManager.Register로 연결 | 새 공간에서 갱신하며 기존 소유자가 계속 수명을 관리한다. |
+| ReleaseQuery | 소유한 질의를 폐기하고 true를 반환한다. 소유하지 않은 질의에는 영향을 주지 않고 false를 반환한다. |
+| 질의를 직접 Dispose | 공간 등록과 소유 목록에서 제거한다. 폐기한 질의는 재사용할 수 없다. |
+
+Unity 카메라로 만든 Pointer는 카메라가 소멸해도 자동으로 해제되지 않는다. 해제하지 않으면 [RayManager의 갱신](../04-T.1-SpatialSystem/03.1.%20Collision%20System.md)이 매번 ObjectDisposedException을 전달하고 같은 공간의 다른 질의 결과도 비우므로, 카메라를 없애기 전에 ReleaseQuery를 호출한다.
+
+System.Dispose는 선택 집합·구독과 자신이 소유한 질의를 정리한다. RayManager에 직접 등록하고 선택기에만 빌려준 질의와 ColliderHandle은 유지한다. 폐기 중에는 새로운 Changed를 발행하지 않고 진행 중인 전파도 중단한다. 폐기된 System의 변경 호출은 ObjectDisposedException이다.
 
 Changed는 상태 변경 후 Added·Removed·Selections의 읽기 전용 스냅샷을 전달한다. 과거 스냅샷의 구성은 이후 변경에 의해 바뀌지 않지만 안에 든 핸들은 폐기될 수 있다. 알림 중 발생한 재진입 변경은 즉시 상태에 반영하고, 알림은 현재 알림 뒤에 순서대로 전달한다. 이때 과거 변경 스냅샷과 최신 System 상태가 다를 수 있다.
 

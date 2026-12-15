@@ -2,7 +2,7 @@
 
 ## 실행 범위
 
-[Spatial 계획](../../04-T-SpatialSystem/docs/02.%20Plans.md)과 [Selection 계획](../../04-T.2-SelectionSystem/docs/02.%20Plans.md)을 실행했다. 사용자가 전체 .NET과 Unity 한 버전을 승인했으며 Unity 6000.3.18f1만 PlayMode로 실행했다. Windows·.NET SDK 10.0.404·C# 9, 본체 .NET Standard 2.1, 테스트 .NET 10 Release 환경이다.
+[Spatial 계획](../../04-T.1-SpatialSystem/docs/02.%20Plans.md)과 [Selection 계획](../../04-T.2-SelectionSystem/docs/02.%20Plans.md)을 실행했다. 사용자가 전체 .NET과 Unity 한 버전을 승인했으며 Unity 6000.3.18f1만 PlayMode로 실행했다. Windows·.NET SDK 10.0.404·C# 9, 본체 .NET Standard 2.1, 테스트 .NET 10 Release 환경이다.
 
 ## 실행 결과 발췌
 

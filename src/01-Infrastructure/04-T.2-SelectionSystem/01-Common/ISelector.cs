@@ -13,13 +13,12 @@ namespace BlackThunder.UniEngine.SelectionSystem
 
     public interface IRaySelector : ISelector
     {
-        Vector2 ScreenPosition { get; set; }
         IReadOnlyList<ColliderHandle> SelectNext();
     }
 
-    public interface IRaySelector<P> : IRaySelector
+    public interface IRaySelector<TPosition> : IRaySelector
     {
-        SpatialRaycastHit<P>? Hit { get; }
+        SpatialRaycastHit<TPosition>? Hit { get; }
     }
 
     public interface IRaySelector2D : IRaySelector<Vector2>

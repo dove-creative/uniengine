@@ -19,10 +19,10 @@ namespace BlackThunder.UniEngine.Tests
     public class SelectionUnityTests
     {
         private U.Camera _camera;
-        private readonly List<SpatialSpace> _spaces = new();
+        private readonly List<IDisposable> _owners = new();
         private readonly List<Scene> _scenes = new();
-        private CollisionSpace2DUnity _space2D;
-        private CollisionSpace3DUnity _space3D;
+        private CollisionSpace2D _space2D;
+        private CollisionSpace3D _space3D;
 
         private class Target
         {
@@ -44,28 +44,40 @@ namespace BlackThunder.UniEngine.Tests
             _camera.farClipPlane = 50f;
             _camera.pixelRect = new U.Rect(0f, 0f, 800f, 600f);
             _camera.aspect = 4f / 3f;
-            _space2D = new CollisionSpace2DUnity();
-            _space3D = new CollisionSpace3DUnity();
-            _spaces.Add(_space2D);
-            _spaces.Add(_space3D);
-            // Record the owned scenes even when a test never creates a target in one dimension.
-            var probe2D = (BoxCollider2DUnity)_space2D.CreateBoxCollider(new object(), N.Vector2.One);
-            var probe3D = (BoxCollider3DUnity)_space3D.CreateBoxCollider(new object(), N.Vector3.One);
-            _scenes.Add(probe2D.Source.gameObject.scene);
-            _scenes.Add(probe3D.Source.gameObject.scene);
-            probe2D.Dispose();
-            probe3D.Dispose();
+            _space2D = Space2D();
+            _space3D = Space3D();
+        }
+
+        // Spaces are disposed before the agencies that own the scenes.
+        private CollisionSpace2D Space2D()
+        {
+            var agency = CollisionAgency2DUnity.Create();
+            _owners.Add(agency);
+            _scenes.Add(agency.gameObject.scene);
+            var space = SpatialUnityWorlds.Connect(agency);
+            _owners.Insert(0, space);
+            return space;
+        }
+
+        private CollisionSpace3D Space3D()
+        {
+            var agency = CollisionAgency3DUnity.Create();
+            _owners.Add(agency);
+            _scenes.Add(agency.gameObject.scene);
+            var space = SpatialUnityWorlds.Connect(agency);
+            _owners.Insert(0, space);
+            return space;
         }
 
         [UnityTearDown]
         public IEnumerator TearDown()
         {
-            foreach (var space in _spaces) space.Dispose();
+            foreach (var owner in _owners) owner.Dispose();
             if (_camera) U.Object.Destroy(_camera.gameObject);
             for (var i = 0; i < 100 && _scenes.Exists(scene => scene.IsValid() && scene.isLoaded); i++)
                 yield return null;
             Assert.That(_scenes.Exists(scene => scene.IsValid() && scene.isLoaded), Is.False);
-            _spaces.Clear();
+            _owners.Clear();
             _scenes.Clear();
         }
 
@@ -75,27 +87,26 @@ namespace BlackThunder.UniEngine.Tests
             subject ??= new object();
             if (twoD)
             {
-                var collider = (BoxCollider2DUnity)_space2D.CreateBoxCollider(subject, N.Vector2.One * 2f,
+                var collider = _space2D.CreateBoxCollider(subject, N.Vector2.One * 2f,
                     new Transform2D(new N.Vector2(x, 0f), 0f), layers: layers, masks: masks);
-                collider.Source.transform.position = new U.Vector3(x, 0f, z);
+                collider.Source().transform.position = new U.Vector3(x, 0f, z);
                 U.Physics2D.SyncTransforms();
-                return new Target { Collider = collider, Source = collider.Source.gameObject };
+                return new Target { Collider = collider, Source = collider.Source().gameObject };
             }
             else
             {
-                var collider = (BoxCollider3DUnity)_space3D.CreateBoxCollider(subject, N.Vector3.One * 2f,
+                var collider = _space3D.CreateBoxCollider(subject, N.Vector3.One * 2f,
                     new Transform3D(new N.Vector3(x, 0f, z), N.Quaternion.Identity), layers: layers, masks: masks);
                 U.Physics.SyncTransforms();
-                return new Target { Collider = collider, Source = collider.Source.gameObject };
+                return new Target { Collider = collider, Source = collider.Source().gameObject };
             }
         }
 
-        private IRaySelector Ray(bool twoD)
+        private IRaySelector Ray(bool twoD, U.Vector3 world = default)
         {
-            IRaySelector ray = twoD ? new RaySelector2DUnity(_space2D, _camera)
-                : new RaySelector3DUnity(_space3D, _camera);
-            ray.ScreenPosition = Point(U.Vector3.zero);
-            return ray;
+            var point = Point(world);
+            if (twoD) return new RaySelector2DUnity(_space2D, _camera) { ScreenPosition = point };
+            return new RaySelector3DUnity(_space3D, _camera) { ScreenPosition = point };
         }
 
         private IRectangularSelector Rectangle(bool twoD)
@@ -115,6 +126,80 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCase(false), TestCase(true)]
+        public void UnityPointerKeepsItsOwnerAfterUnregister(bool twoD)
+        {
+            var target = Create(twoD);
+            if (twoD) VerifyPointerOwnership(_space2D, target);
+            else VerifyPointerOwnership(_space3D, target);
+        }
+
+        private void VerifyPointerOwnership<TPosition>(CollisionSpace<TPosition> space, Target target)
+        {
+            using var owner = new SelectionSystem.SelectionSystem();
+            using var other = new SelectionSystem.SelectionSystem();
+            var pointer = owner.CreatePointer(space, _camera);
+            pointer.ScreenPosition = Point(U.Vector3.zero);
+            var selector = new SharedRaySelector<TPosition>(pointer);
+            Assert.That(space.RayManager.Unregister(pointer), Is.True);
+            Assert.Throws<InvalidOperationException>(() => other.RegisterQuery(space, pointer));
+            space.RayManager.Register(pointer);
+            other.Dispose();
+            space.RayManager.Update();
+            Assert.That(selector.Select(), Is.EqualTo(new[] { target.Collider }));
+            owner.Dispose();
+            Assert.That(space.RayManager.Queries, Is.Empty);
+            Assert.That(selector.Hit, Is.Null);
+        }
+
+        [TestCase(false), TestCase(true)]
+        public void SharedPointerTracksMovingTargetsAndPreservesIndependentCycles(bool twoD)
+        {
+            var near = Create(twoD, 0f, 4f);
+            var far = Create(twoD, 3f);
+            Create(twoD, 100f);
+            Create(twoD, -20f);
+            using var selection = new SelectionSystem.SelectionSystem();
+            if (twoD) VerifySharedPointer(_space2D, selection.CreatePointer(_space2D, _camera), near, far);
+            else VerifySharedPointer(_space3D, selection.CreatePointer(_space3D, _camera), near, far);
+        }
+
+        private void VerifySharedPointer<TPosition>(CollisionSpace<TPosition> space, IPointer<TPosition> ray,
+            Target near, Target far)
+        {
+            var manager = space.RayManager;
+            var click = new SharedRaySelector<TPosition>(ray);
+            var focus = new SharedRaySelector<TPosition>(ray);
+            ray.ScreenPosition = Point(U.Vector3.zero);
+            manager.Update();
+            Assert.That(ray.Hits.Count, Is.EqualTo(1));
+            Assert.That(focus.Select()[0], Is.SameAs(far.Collider));
+            near.Source.transform.position = U.Vector3.zero;
+            U.Physics.SyncTransforms();
+            U.Physics2D.SyncTransforms();
+            Assert.That(click.Select()[0], Is.SameAs(far.Collider));
+            manager.Update();
+            Assert.That(ray.Hits.Count, Is.EqualTo(2));
+            Assert.That(ray.Hits[0].Distance, Is.LessThan(ray.Hits[1].Distance));
+            Assert.That(click.Select()[0], Is.SameAs(near.Collider));
+            manager.Update();
+            Assert.That(focus.Select()[0], Is.SameAs(near.Collider));
+            Assert.That(click.SelectNext()[0], Is.SameAs(far.Collider));
+            click.Select();
+            _camera.orthographicSize = 4f;
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(near.Collider));
+            ray.ScreenPosition = -N.Vector2.One;
+            manager.Update();
+            Assert.That(ray.Hits, Is.Empty);
+            ray.ScreenPosition = Point(U.Vector3.zero);
+            manager.Update();
+            Assert.That(ray.Hits.Count, Is.EqualTo(2));
+            U.Object.DestroyImmediate(_camera.gameObject);
+            Assert.Throws<ObjectDisposedException>(manager.Update);
+            Assert.That(focus.Select(), Is.Empty);
+        }
+
+        [TestCase(false), TestCase(true)]
         public void PhysicalBoundsAreExcludedFromScreenQueries(bool twoD)
         {
             if (twoD)
@@ -129,13 +214,29 @@ namespace BlackThunder.UniEngine.Tests
                     SpatialBoundsMode.Physical);
                 _space3D.Update(0.02f);
             }
-            var ray = Ray(twoD);
-            if (twoD) ray.ScreenPosition = Point(new U.Vector3(1.5f, 0f, 0f));
+            var world = twoD ? new U.Vector3(1.5f, 0f, 0f) : U.Vector3.zero;
+            var ray = Ray(twoD, world);
             var rectangle = Rectangle(twoD);
             rectangle.Start = Point(new U.Vector3(-3f, -3f, 0f));
             rectangle.End = Point(new U.Vector3(3f, 3f, 0f));
             Assert.That(ray.Select(), Is.Empty);
             Assert.That(rectangle.Select(), Is.Empty);
+
+            using var selection = new SelectionSystem.SelectionSystem();
+            if (twoD)
+            {
+                var shared = selection.CreatePointer(_space2D, _camera);
+                shared.ScreenPosition = Point(world);
+                _space2D.RayManager.Update();
+                Assert.That(shared.Hits, Is.Empty);
+            }
+            else
+            {
+                var shared = selection.CreatePointer(_space3D, _camera);
+                shared.ScreenPosition = Point(world);
+                _space3D.RayManager.Update();
+                Assert.That(shared.Hits, Is.Empty);
+            }
 
             var target = Create(twoD, z: 3f, x: twoD ? 1.5f : 0f);
             Assert.That(ray.Select(), Is.EqualTo(new[] { target.Collider }));
@@ -184,9 +285,10 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void Ray2DReturnsTheNativePointForAnIndependentSnapCollider()
         {
-            var colliderObject = _space2D.Agency.CreateUnityCollider<U.BoxCollider2D>();
-            using var snap = new SnapHandle<N.Vector2>(_space2D, colliderObject, new object(),
+            var colliderObject = _space2D.UnityAgency().CreateUnityCollider<U.BoxCollider2D>();
+            using var snap = new SnapHandle<N.Vector2>(_space2D, new object(),
                 point => new N.Vector2(point.X, 1f));
+            snap.Connect(colliderObject);
             var ray = new RaySelector2DUnity(_space2D, _camera)
             {
                 ScreenPosition = Point(new U.Vector3(0.2f, 0.1f, 0f)),
@@ -206,15 +308,17 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(colliderObject.IsValid, Is.False);
+            Assert.That(colliderObject.IsValid && !colliderObject.IsConnected, Is.True);
+            colliderObject.Dispose();
         }
 
         [Test]
         public void Ray3DReturnsTheNativePointForAnIndependentSnapCollider()
         {
-            var colliderObject = _space3D.Agency.CreateUnityCollider<U.BoxCollider>();
-            using var snap = new SnapHandle<N.Vector3>(_space3D, colliderObject, new object(),
+            var colliderObject = _space3D.UnityAgency().CreateUnityCollider<U.BoxCollider>();
+            using var snap = new SnapHandle<N.Vector3>(_space3D, new object(),
                 point => new N.Vector3(point.X, 1f, point.Z));
+            snap.Connect(colliderObject);
             var ray = new RaySelector3DUnity(_space3D, _camera)
             {
                 ScreenPosition = Point(new U.Vector3(0.2f, 0.1f, 0f)),
@@ -235,7 +339,8 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(colliderObject.IsValid, Is.False);
+            Assert.That(colliderObject.IsValid && !colliderObject.IsConnected, Is.True);
+            colliderObject.Dispose();
         }
 
         [TestCase(false, false), TestCase(false, true), TestCase(true, false), TestCase(true, true)]
@@ -265,13 +370,14 @@ namespace BlackThunder.UniEngine.Tests
             var first = Create(twoD);
             var second = Create(twoD, 3f);
             var ray = Ray(twoD);
+            var input = (IScreenInput)ray;
             Assert.That(ray.Select(), Is.EqualTo(new[] { first.Collider }));
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { second.Collider }));
             _camera.transform.position += U.Vector3.back;
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first.Collider }));
-            ray.ScreenPosition += N.Vector2.One;
+            input.ScreenPosition += N.Vector2.One;
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { first.Collider }));
-            ray.ScreenPosition = new N.Vector2(-100f, -100f);
+            input.ScreenPosition = new N.Vector2(-100f, -100f);
             Assert.That(ray.SelectNext(), Is.Empty);
         }
 
@@ -304,19 +410,14 @@ namespace BlackThunder.UniEngine.Tests
             U.GameObject outsider;
             if (twoD)
             {
-                var other = new CollisionSpace2DUnity();
-                _spaces.Add(other);
-                var box = (BoxCollider2DUnity)other.CreateBoxCollider(new object(), N.Vector2.One * 3f);
-                outsider = box.Source.gameObject;
+                var box = Space2D().CreateBoxCollider(new object(), N.Vector2.One * 3f);
+                outsider = box.Source().gameObject;
             }
             else
             {
-                var other = new CollisionSpace3DUnity();
-                _spaces.Add(other);
-                var box = (BoxCollider3DUnity)other.CreateBoxCollider(new object(), N.Vector3.One * 3f);
-                outsider = box.Source.gameObject;
+                var box = Space3D().CreateBoxCollider(new object(), N.Vector3.One * 3f);
+                outsider = box.Source().gameObject;
             }
-            _scenes.Add(outsider.scene);
             U.Physics.SyncTransforms();
             U.Physics2D.SyncTransforms();
             Assert.That(Ray(twoD).Select(), Is.EqualTo(new[] { own.Collider }));

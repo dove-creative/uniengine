@@ -1,0 +1,20 @@
+{
+    "name": "BlackThunder.UniEngine.Unity.Editor",
+    "rootNamespace": "BlackThunder.UniEngine",
+    "references": [
+        "BlackThunder.UniEngine.Unity"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "UniEngine.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

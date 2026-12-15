@@ -1,30 +1,61 @@
-# Unity 공동 개발
+# Unity 연동
 
-UniEngine의 src 폴더는 .NET 프로젝트와 Unity 로컬 UPM 패키지가 공유하는 원본 소스이다. Unity 프로젝트에서 패키지의 코드를 수정하면 이 저장소의 파일이 변경된다. 소스를 복사하거나 DLL을 교체할 필요가 없다.
+UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고 개발하는 기준이다.
 
-## 연결
+| 항목 | 내용 |
+| --- | --- |
+| 개요 | 본체는 DLL로, UnityEngine을 참조하는 어댑터는 Unity가 컴파일하는 소스 패키지로 전달한다. |
+| 목적 | 본체를 Unity와 무관한 .NET Standard 2.1 라이브러리로 유지하면서 Unity 버전에 맞는 어댑터를 제공한다. |
+| 구현 | 본체는 NuGet 패키지 BlackThunder.UniEngine, 어댑터는 저장소 unity 폴더의 UPM 패키지 com.blackthunder.uniengine.unity이다. |
 
-1. RabbitTownStory에서는 상위 작업공간의 packages/uniengine에 저장소를 복제한다. `git clone --recurse-submodules https://github.com/dove-creative/uniengine.git packages/uniengine`을 상위 RabbitTownStory 폴더에서 실행하면 작업 지침 서브모듈도 초기화된다.
-2. 예전 빌드에서 생성한 src/bin과 src/obj가 있다면 Unity 패키지를 연결하기 전에 src 밖으로 옮기거나 제거한다. 현재 .NET 빌드는 .artifacts/UniEngine에 산출물을 생성한다.
-3. 소비 프로젝트에 com.dovecreative.uniengine.dependencies 패키지를 배치한다. RabbitTownStory의 Packages에 있는 패키지는 Blackbox System 0.2.1, System.Text.Json 10.0.14와 전이 의존 DLL, Editor 전용 UniTest 0.4.3을 제공한다. 이 패키지는 공개 레지스트리에 배포된 것으로 가정하지 않는다.
-4. Unity Package Manager의 로컬 패키지 추가에서 이 저장소의 src/package.json을 선택한다. RabbitTownStory의 manifest.json에는 `file:../../packages/uniengine/src`를 사용한다. 상대 경로의 기준은 Unity 프로젝트의 Packages 폴더이다.
-5. 기존 UniEngine.dll을 제거하고 소비 어셈블리의 references에 UniEngine을 추가한다. precompiledReferences의 UniEngine.dll 항목은 제거한다.
+## 구성
 
-Unity 패키지와 .NET 프로젝트는 같은 소스 파일을 사용하지만 컴파일 설정은 각각 UniEngine.asmdef와 UniEngine.csproj·Directory.Build.props에서 관리한다. Unity 조건부 공간 시스템 래퍼는 Unity에서만 활성화된다. UniEngine 소스 어셈블리는 필요한 외부 DLL을 명시적으로 참조한다.
+| 구성 | 위치 | 전달 방식 |
+| --- | --- | --- |
+| 본체 | src | UniEngine.dll과 의존 DLL. NuGet 패키지 BlackThunder.UniEngine |
+| Unity 어댑터 | unity | UPM 소스 패키지 com.blackthunder.uniengine.unity |
+
+어댑터를 DLL이 아닌 소스로 전달하는 이유는 Unity 버전 분기가 컴파일 시점에 결정되기 때문이다. .NET에서 빌드한 DLL에는 Unity 심볼이 없어 어댑터를 포함할 수 없고, 특정 Unity 버전으로 빌드하면 그 버전의 분기로 고정된다. 소스 패키지는 소비 프로젝트의 Unity가 자신의 버전으로 컴파일한다.
+
+어댑터 패키지는 두 어셈블리로 나뉜다.
+
+| 어셈블리 | 폴더 | 내용 |
+| --- | --- | --- |
+| BlackThunder.UniEngine.Unity | Runtime | Spatial System·Selection System의 Unity 구현. UniEngine.dll만 참조한다. |
+| BlackThunder.UniEngine.Unity.Editor | Editor | Agency 인스펙터. Editor에서만 컴파일한다. |
+
+어댑터는 별도 어셈블리이므로 본체의 공개 API만 사용한다. 어댑터에 필요한 본체 기능은 공개 API로 제공하며, 본체가 어댑터를 위해 internal 접근을 허용하지 않는다. 인스펙터는 Runtime의 internal 설정 인터페이스를 사용하므로 Runtime이 Editor 어셈블리에 internal 접근을 허용한다.
+
+## 소비 프로젝트 연결
+
+1. UniEngine.dll과 의존 DLL을 배치한다. Unity에는 NuGet이 기본으로 포함되어 있지 않으므로 Plugins 폴더, DLL을 담은 UPM 패키지, NuGet 연동 도구 중 하나를 사용한다. Unity는 플러그인 DLL의 참조를 검사하므로 BlackThunder.BlackboxSystem, System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web을 함께 둔다.
+2. Packages/manifest.json에 어댑터 패키지를 추가한다. 커밋을 고정할 때는 Git URL에 패키지 경로와 커밋 또는 태그를 지정한다.
+
+```json
+"com.blackthunder.uniengine.unity": "https://github.com/dove-creative/uniengine.git?path=/unity#<커밋 또는 태그>"
+```
+
+어댑터를 함께 수정하는 동안에는 `file:<저장소 경로>/unity`로 이 저장소의 unity 폴더를 연결할 수 있다. 상대 경로의 기준은 Unity 프로젝트의 Packages 폴더이다.
+
+어댑터 패키지의 최소 Unity 버전은 2022.3이다. 어댑터 패키지와 본체 NuGet 패키지는 같은 버전 번호를 사용하며, 소비 프로젝트도 같은 버전끼리 사용한다. UPM 패키지는 NuGet 패키지에 대한 의존성을 선언할 수 없으므로 버전 번호로 짝을 맞춘다.
 
 ## 개발과 버전 관리
 
-소스와 .meta는 UniEngine 저장소에, 게임 코드와 패키지 연결 설정은 게임 저장소에 커밋한다. 소스 변경은 Unity의 새로 고침·재컴파일 후 반영된다. Auto Refresh를 끈 경우 수동으로 새로 고친다.
+본체 소스는 src, 어댑터 소스는 unity에서 관리한다. src에는 Unity의 .meta와 패키지 파일을 두지 않는다.
 
-로컬 경로는 커밋을 고정하지 않으며 체크아웃의 미커밋 변경도 사용한다. 게임 버전을 재현하려면 함께 사용한 UniEngine 커밋을 기록하고 해당 커밋을 체크아웃해야 한다. 추후 서브모듈로 전환하면 게임 저장소에서 엔진 커밋을 고정할 수 있다.
+unity 폴더는 모든 파일과 폴더의 .meta를 저장소에 커밋한다. 씬과 프리팹은 .meta의 GUID로 MonoBehaviour 스크립트를 찾으므로 GUID를 바꾸지 않는다. Git URL로 받은 패키지는 변경할 수 없는 경로이므로 Unity가 .meta를 만들지 않는다. 파일을 추가할 때는 .meta를 함께 커밋한다.
 
-## .NET 빌드
+본체의 공개 API를 바꾸면 어댑터를 함께 고치고 두 패키지의 버전을 함께 올린다. 본체 변경은 NuGet 패키지를 새로 만들어 소비 프로젝트에 반영한다. file 경로로 연결한 어댑터 변경은 Unity의 새로 고침·재컴파일 후 반영된다.
 
-저장소 루트에서 기존 명령을 사용한다.
+## 빌드와 검증
+
+저장소 루트에서 본체와 테스트 어셈블리를 빌드한다. 두 번째 명령은 테스트를 실행하지 않는다.
 
 ```powershell
 dotnet build src/UniEngine.csproj -c Release
 dotnet build tests/UniEngine.Tests.csproj -c Release
 ```
 
-두 번째 명령은 테스트 어셈블리를 빌드하며 테스트를 실행하지 않는다. 라이브러리의 출력과 중간 파일은 .artifacts/UniEngine 아래에 생성된다. src 안에 빌드 산출물이나 배포 DLL을 두지 않는다.
+본체의 출력과 중간 파일은 .artifacts/UniEngine 아래에 생성된다. src 안에 빌드 산출물이나 배포 DLL을 두지 않는다.
+
+어댑터는 .NET 빌드에 포함되지 않는다. 어댑터의 어셈블리 경계 정적 분석과 Unity PlayMode 실행은 [Spatial System 테스트 계획](../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/02.%20Plans.md)을 따른다.
