@@ -168,6 +168,7 @@ namespace BlackThunder.UniEngine.Tests
 
             space.Connect(new CollisionAgency2D(new CollisionAgencyBindings2D(() => true,
                 (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                (_, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _, _) => Array.Empty<IColliderObject<Vector2>>(), _ => () => { },

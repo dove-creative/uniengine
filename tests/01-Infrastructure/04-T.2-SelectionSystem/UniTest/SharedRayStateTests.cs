@@ -1,9 +1,8 @@
-using System;
 using System.Numerics;
 using System.Threading.Tasks;
 using BlackThunder.UniEngine.SelectionSystem;
+using BlackThunder.UniEngine.SpatialSystem;
 using NUnit.Framework;
-using Selection = BlackThunder.UniEngine.SelectionSystem.SelectionSystem;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -13,16 +12,15 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(0), TestCase(1), TestCase(2), Category("RandomContinuous")]
         public Task RandomSharedRayConsumers(int seed) => RandomContinuousTest.RunAsync(
             new InfrastructureContinuousProject(
-                _ => new[] { "Refresh", "Focus", "First", "Next", "Move", "Toggle", "Reconnect" }, Verify), seed);
+                _ => new[] { "Refresh", "Focus", "First", "Next", "Move", "Toggle", "Replace" }, Verify), seed);
 
         private static void Verify(string[] history)
         {
             using var world = new SpatialFixture3D();
-            using var selection = new Selection();
-            using var other = new Selection();
+            var manager = world.Space.QueryManager;
             world.Hits.Add(new(world.First, Vector3.One, Vector3.UnitY, 1));
             world.Hits.Add(new(world.Second, Vector3.One, Vector3.UnitY, 2));
-            var ray = selection.CreateRay(world.Space, Vector3.Zero, Vector3.UnitZ);
+            var ray = new Ray<Vector3>(manager, "aim", Vector3.Zero, Vector3.UnitZ);
             var click = new SharedRaySelector<Vector3>(ray);
             var focus = new SharedRaySelector<Vector3>(ray);
             var queries = 0;
@@ -34,7 +32,7 @@ namespace BlackThunder.UniEngine.Tests
                 switch (action)
                 {
                     case "Refresh":
-                        world.Space.RayManager.Update();
+                        manager.Update();
                         ready = enabled;
                         if (enabled) queries++;
                         break;
@@ -43,11 +41,14 @@ namespace BlackThunder.UniEngine.Tests
                         ready = false;
                         last = -1;
                         break;
-                    case "Reconnect":
-                        Assert.That(world.Space.RayManager.Unregister(ray), Is.True);
-                        Assert.Throws<InvalidOperationException>(() => other.RegisterQuery(world.Space, ray));
-                        Assert.That(other.ReleaseQuery(ray), Is.False);
-                        world.Space.RayManager.Register(ray);
+                    case "Replace":
+                        ray.Dispose();
+                        Assert.That(click.Select(), Is.Empty);
+                        Assert.That(focus.Hit, Is.Null);
+                        ray = new Ray<Vector3>(manager, "aim", Vector3.Zero, Vector3.UnitZ);
+                        click = new SharedRaySelector<Vector3>(ray);
+                        focus = new SharedRaySelector<Vector3>(ray);
+                        enabled = true;
                         ready = false;
                         last = -1;
                         break;

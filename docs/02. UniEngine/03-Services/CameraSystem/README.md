@@ -32,8 +32,7 @@ CameraSystem은 애플리케이션이 전달한 조작 요청을 받아 2D·3D �
 | CameraSystem2D·CameraSystem3D | 차원별 이동·확대·회전 계산과 경계 제한 |
 | `CollisionSpace<P>` | 월드 범위와 유효성, 공간에 연결된 Collider의 질의 기반 제공 |
 | 카메라 연결부 | 현재 자세·투영·화면 영역 읽기, 화면 점과 월드 위치 간 변환, 계산한 시점 반영 |
-| SelectionSystem | 화면에서 시작하는 `IPointer<P>`를 생성하고 공간에 등록하며 수명 관리 |
-| `RayManager<P>` | 등록된 활성 질의의 거리순 교차 결과 갱신 |
+| `QueryManager<P>` | 화면에서 시작하는 `Pointer<P>`를 비롯한 공간의 질의를 소유하고 거리순 결과 갱신 |
 | 포커스용 `SharedRaySelector<P>` | 클릭 선택과 공유한 결과에서 포커스 필터를 통과한 최근접 Collider와 교차점 조회 |
 
 앱은 이동량, 이전·현재 포인터 위치, 확대 배율, 회전량처럼 조작의 의미를 전달한다. 예를 들어 키를 누른 시간과 이동 속도로 이번 갱신의 이동량을 구하는 일은 앱이 맡는다. CameraSystem은 키 코드나 입력 장치의 상태를 직접 읽지 않는다.
@@ -52,9 +51,9 @@ CameraSystem은 애플리케이션이 전달한 조작 요청을 받아 2D·3D �
 
 공통 좌표에는 System.Numerics를 사용한다. P는 월드 위치의 차원을 정한다. 같은 월드 위치도 카메라의 자세와 투영에 따라 화면의 다른 곳에 나타나므로, 화면 좌표를 해석할 때는 카메라 정보가 함께 필요하다.
 
-Unity에서는 앱이 기존 Space와 카메라로 `selection.CreatePointer(space, camera)`를 호출한다. 매니저에 부착한 CollisionAgency3DUnity로 이미 Space를 만들었다면 그 인스턴스를 그대로 사용한다. 같은 카메라와 포인터를 관찰하는 포커스용·클릭용 선택기에 같은 Pointer를 전달한다. 카메라나 포인터가 추가되면 같은 Space에 별도 Pointer를 등록한다.
+Unity에서는 앱이 기존 Space의 QueryManager와 카메라로 `PointerUnity<P>`를 만든다. 매니저에 부착한 CollisionAgency3DUnity로 이미 Space를 만들었다면 그 인스턴스를 그대로 사용한다. 같은 카메라와 포인터를 관찰하는 포커스용·클릭용 선택기에 같은 Pointer를 전달한다. 카메라나 포인터가 추가되면 같은 Space에 다른 이름의 Pointer를 만든다.
 
-월드 범위는 [Spatial System의 CollisionSpace](../../01-Infrastructure/04-T.1-SpatialSystem/03.1.%20Collision%20System.md)에서 읽는다. Pointer와 두 선택기의 조립은 [Selection System 사용법](../../01-Infrastructure/04-T.2-SelectionSystem/Usage.md)에 있다. Rapier 3D에서는 앱이 화면 점을 월드 광선으로 변환하는 함수를 제공한다.
+월드 범위는 [Spatial System의 CollisionSpace](../../01-Infrastructure/04-T.1-SpatialSystem/03.1.%20Collision%20System.md)에서 읽는다. Pointer와 두 선택기의 조립은 [Selection System 사용법](../../01-Infrastructure/04-T.2-SelectionSystem/Usage.md)에 있다. Rapier에서는 앱이 화면 점을 2D 월드 점이나 3D 월드 광선으로 변환하는 함수를 제공한다.
 
 ## 시점 이동과 포인터 포커스
 
@@ -72,11 +71,11 @@ Unity에서는 앱이 기존 Space와 카메라로 `selection.CreatePointer(spac
 1. 앱은 필요한 물리 진행과 `Space.Update`를 마친 뒤 카메라별 조작 요청과 포인터 위치를 전달한다.
 2. CameraSystem은 현재 시점과 Space의 최신 범위를 읽는다. 조작에 기준점이 필요하면 이동 전 화면에서 구한다.
 3. 차원별 이동을 계산하고 경계를 적용한 뒤 카메라에 반영한다.
-4. 앱은 최종 시점에서 모든 포인터 위치를 반영한 후 공간별로 `space.RayManager.Update()`를 호출한다. 포커스 표시와 클릭 선택은 이 결과를 함께 읽는다.
+4. 앱은 최종 시점에서 모든 포인터 위치를 반영한 후 공간별로 `space.QueryManager.Update()`를 호출한다. 포커스 표시와 클릭 선택은 이 결과를 함께 읽는다.
 
 포인터가 정지해 있어도 카메라나 대상이 움직일 수 있다. 포커스는 포인터 이동 이벤트에만 의존하지 않는다. 앱이 UI 위의 포인터 입력을 차단하면 해당 화면의 포커스를 비운다.
 
-CameraSystem은 주입받은 Space·카메라·공유 Pointer를 빌려 사용한다. 자체적으로 물리 시간을 진행하거나 월드 경계·Collider를 변경하지 않는다. 카메라 조작을 종료할 때는 진행 중인 조작과 포커스 참조를 정리한다. Space가 폐기되거나 카메라가 소멸하면 조작을 중단하고 이전 포커스를 반환하지 않는다. CameraSystem은 공유 Pointer를 해제하지 않으므로, 카메라를 소멸시키는 앱이 그 전에 Pointer를 생성한 SelectionSystem의 ReleaseQuery를 호출한다.
+CameraSystem은 주입받은 Space·카메라·공유 Pointer를 빌려 사용한다. 자체적으로 물리 시간을 진행하거나 월드 경계·Collider를 변경하지 않는다. 카메라 조작을 종료할 때는 진행 중인 조작과 포커스 참조를 정리한다. Space가 폐기되거나 카메라가 소멸하면 조작을 중단하고 이전 포커스를 반환하지 않는다. CameraSystem은 공유 Pointer를 해제하지 않으므로, 카메라를 소멸시키는 앱이 그 전에 Pointer를 폐기한다.
 
 ## 상세 문서
 

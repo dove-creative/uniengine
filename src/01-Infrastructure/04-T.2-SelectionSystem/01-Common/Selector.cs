@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using BlackThunder.UniEngine.SpatialSystem;
 
@@ -79,9 +80,9 @@ namespace BlackThunder.UniEngine.SelectionSystem
         protected override IEnumerable<ColliderHandle> FindCandidates()
         {
             var hits = FindHits() ?? throw new InvalidOperationException("The selector returned no hit collection.");
-            var ordered = new List<SpatialRaycastHit<TPosition>>(hits);
-            ordered.Sort((first, second) => first.Distance.CompareTo(second.Distance));
-            return CollectOrdered(ordered);
+
+            // A stable sort keeps the order of the space for hits at the same distance.
+            return CollectOrdered(hits.OrderBy(hit => hit.Distance).ToList());
         }
 
         protected IEnumerable<ColliderHandle> CollectOrdered(IEnumerable<SpatialRaycastHit<TPosition>> ordered)

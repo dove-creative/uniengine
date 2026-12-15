@@ -44,6 +44,7 @@ namespace BlackThunder.UniEngine.Tests
         public List<ColliderHandle2D> Overlaps = new();
         public Action<CollisionNotification<Vector2>> Notify;
         public Vector2 LastDirection;
+        public Vector2 LastPoint;
         public SpatialQueryFilter LastFilter;
         public int QueryCount;
         public int UpdateCount;
@@ -68,6 +69,7 @@ namespace BlackThunder.UniEngine.Tests
                     return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector2>(
                         hit.Collider.ColliderObject, hit.Point, hit.Normal, hit.Distance));
                 },
+                (point, filter) => { LastPoint = point; return Capture(filter); },
                 (pose, size, filter) => Capture(filter),
                 (center, radius, filter) => Capture(filter),
                 (pose, size, direction, filter) => Capture(filter),

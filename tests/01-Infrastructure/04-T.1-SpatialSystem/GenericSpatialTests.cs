@@ -97,6 +97,17 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void ScreenPointsNeed2DBindingsOnceTheSpaceIsConnected()
+        {
+            using var agency = new RequestingAgency(Bindings(() => { }, () => { }));
+            using var space = new CollisionSpace<Vector2>();
+            var point = ScreenProjection.Point(Vector2.Zero);
+            Assert.That(space.QueryScreen(point), Is.Empty);
+            space.Connect(agency);
+            Assert.Throws<NotSupportedException>(() => space.QueryScreen(point));
+        }
+
+        [Test]
         public void TwoDimensionalConsumersUseThePositionContract() =>
             Verify(new Vector2(3f, 0.2f), new Vector2(3f, 1f), Vector2.UnitY);
 

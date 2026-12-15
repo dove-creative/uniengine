@@ -77,6 +77,15 @@ namespace BlackThunder.UniEngine.SpatialSystem
             };
 
         // Query
+        public IReadOnlyList<ColliderHandle<Vector2>> OverlapPoint(Vector2 point, SpatialQueryFilter? filter = null)
+        {
+            ThrowIfInvalid();
+            SpatialValidation.Vector(point, nameof(point));
+            if (Agency == null) return NoColliders;
+            return CopyColliders(Agency.Bindings.OverlapPoint(point, filter ?? SpatialQueryFilter.Default),
+                filter ?? SpatialQueryFilter.Default);
+        }
+
         public IReadOnlyList<ColliderHandle<Vector2>> OverlapBox(Transform2D pose, Vector2 size,
             SpatialQueryFilter? filter = null)
         {

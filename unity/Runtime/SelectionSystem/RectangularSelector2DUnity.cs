@@ -34,9 +34,13 @@ namespace BlackThunder.UniEngine.SelectionSystem.Unity
                 if (!Allows(handle)) continue;
                 var source = unity.Source;
                 if (!source.enabled || !source.gameObject.activeInHierarchy) continue;
-                if (UnitySelectionProjection.Overlaps(Camera, Start, End, source.bounds))
+                if (UnitySelectionProjection.Overlaps(Camera, Start, End, Flatten(source.bounds)))
                     yield return handle;
             }
         }
+
+        // A 2D space has no depth, so only the XY range on the Z = 0 plane is projected.
+        private U.Bounds Flatten(U.Bounds bounds) =>
+            new(new U.Vector3(bounds.center.x, bounds.center.y, 0f), new U.Vector3(bounds.size.x, bounds.size.y, 0f));
     }
 }

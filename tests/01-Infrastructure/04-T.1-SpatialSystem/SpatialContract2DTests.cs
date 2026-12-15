@@ -58,6 +58,8 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Overlaps.AddRange(new[] { fixture.First, fixture.Second, fixture.First });
             var overlaps = fixture.Space.OverlapCircle(Vector2.Zero, 2f, filter);
             Assert.That(overlaps, Is.EqualTo(new[] { fixture.First, fixture.Second }));
+            Assert.That(fixture.Space.OverlapPoint(Vector2.One, filter), Is.EqualTo(overlaps));
+            Assert.That(fixture.LastPoint, Is.EqualTo(Vector2.One));
             fixture.Space.OverlapBox(new Transform2D(new Vector2(2f, 4f), 90f), Vector2.One, filter);
             fixture.Space.OverlapCapsule(
                 new Transform2D(Vector2.Zero, 30f),
@@ -166,6 +168,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => fixture.Space.RaycastAll(Vector2.Zero, Vector2.Zero));
             fixture.Overlaps.Add(other.First);
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapCircle(Vector2.Zero, 1f));
+            Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapPoint(Vector2.Zero));
+            Assert.Throws<InvalidOperationException>(
+                () => fixture.Space.QueryScreen(ScreenProjection.Point(Vector2.Zero)));
             fixture.Notify(new CollisionNotification<Vector2>(new CollisionPair<Vector2>(fixture.First, other.First),
                 false,
                 true ? CollisionPhase.Enter : CollisionPhase.Exit, 1));

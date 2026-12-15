@@ -119,6 +119,10 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_space.RaycastAll(-N.Vector2.UnitX * 2f, N.Vector2.UnitX, 100f,
                 new SpatialQueryFilter(1 << 8, true)).Count, Is.EqualTo(40));
             Assert.That(other.OverlapCircle(N.Vector2.Zero, 100f).Count, Is.EqualTo(1));
+            Assert.That(other.OverlapPoint(N.Vector2.Zero), Is.EqualTo(new[] { foreign }));
+            Assert.That(_space.OverlapPoint(N.Vector2.Zero).Count, Is.EqualTo(1));
+            Assert.That(_space.OverlapPoint(N.Vector2.Zero, new SpatialQueryFilter(1 << 8, false)), Is.Empty);
+            Assert.That(_space.OverlapPoint(N.Vector2.UnitX), Is.Empty);
             foreach (var handle in all) Assert.That(handle.Space, Is.SameAs(_space));
         }
 

@@ -179,6 +179,36 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void PointQueriesAndPointersCoverTheShapeAndOmitPhysicalWalls()
+        {
+            _space.SetBounds(new SpatialBounds<Vector2>(new(-10f), new(10f)), SpatialBoundsMode.Physical);
+            var first = _space.CreateBoxCollider(new object(), Vector2.One * 2f, Pose(0f));
+            var turned = _space.CreateBoxCollider(new object(), Vector2.One * 2f, Pose(0f, 0f, 45f), layers: 2U);
+            turned.IsTrigger = true;
+            var mouse = new Pointer<Vector2>(_space.QueryManager, "mouse",
+                position => ScreenProjection.Point(position));
+            _space.Update(0.02f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits.Select(hit => hit.Collider), Is.EqualTo(new ColliderHandle2D[] { first, turned }));
+            Assert.That(_space.OverlapPoint(new Vector2(0.9f, 0.9f)), Is.EqualTo(new[] { first }));
+            Assert.That(_space.OverlapPoint(new Vector2(1.3f, 0f)), Is.EqualTo(new[] { turned }));
+            Assert.That(_space.OverlapPoint(Vector2.Zero, new SpatialQueryFilter(1U)), Is.EqualTo(new[] { first }));
+            Assert.That(_space.OverlapPoint(Vector2.Zero, new SpatialQueryFilter(2U, false)), Is.Empty);
+
+            mouse.ScreenPosition = new Vector2(1.3f, 0f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits.Single().Collider, Is.SameAs(turned));
+            Assert.That(mouse.Hits[0].Point, Is.EqualTo(new Vector2(1.3f, 0f)));
+            turned.Pose = Pose(5f);
+            _space.Update(0.02f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits, Is.Empty);
+            mouse.ScreenPosition = new Vector2(10.01f, 0f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits, Is.Empty);
+        }
+
+        [Test]
         public void EngineRejectsZeroSizedShapes()
         {
             Assert.Throws<SpatialEngineException>(() => _space.CreateCircleCollider(new object(), 0f));

@@ -107,7 +107,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         }
 
         public CollisionAgencyBindings2D CreateBindings() => new(
-            IsValid, RaycastAll, OverlapBox, OverlapCircle, OverlapCapsule,
+            IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapCircle, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
             CreateWorldBindings(), Release);
 
@@ -394,13 +394,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         // Restores the pair blocks the logical filter added while the object was connected.
         public void DisconnectFilters(UnityObjectReference reference) => RestoreFilters(reference);
 
-        public IReadOnlyList<AgencyRaycastHit<Vector2>> RaycastScreen(ScreenRayProjection projection)
-        {
-            var ray = new U.Ray(UnityBindingUtility.Native(projection.Origin), UnityBindingUtility.Native(projection.Direction));
-            return Convert(UnityBindingUtility.QueryAll<U.RaycastHit2D>(buffer =>
-                Scene.GetRayIntersection(ray, projection.MaxDistance, buffer, ~0)));
-        }
-
         private IReadOnlyList<AgencyRaycastHit<Vector2>> RaycastAll(
             N.Vector2 origin, N.Vector2 direction, float distance, SpatialQueryFilter filter)
         {
@@ -437,6 +430,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
             return result;
         }
+
+        private IReadOnlyList<IColliderObject2D> OverlapPoint(N.Vector2 point, SpatialQueryFilter filter) =>
+            Convert(UnityBindingUtility.QueryAll<U.Collider2D>(buffer => Scene.OverlapPoint(
+                UnityBindingUtility.Native(point), UnityBindingUtility.Filter(filter), buffer)));
 
         private IReadOnlyList<IColliderObject2D> OverlapBox(
             Transform2D pose,

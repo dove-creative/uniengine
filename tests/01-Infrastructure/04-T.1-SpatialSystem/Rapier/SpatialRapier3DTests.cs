@@ -135,20 +135,19 @@ namespace BlackThunder.UniEngine.Tests
         {
             _space.SetBounds(new SpatialBounds<Vector3>(new(-10), new(10)), SpatialBoundsMode.Physical);
             var box = Box("target", 4);
-            using var ray = new Pointer<Vector3>(p => new ScreenRayProjection(
-                new Vector3(p.X, 5, p.Y), -Vector3.UnitY, 20));
-            _space.RayManager.Register(ray);
+            var ray = new Pointer<Vector3>(_space.QueryManager, "mouse",
+                p => ScreenProjection.Ray(new Vector3(p.X, 5, p.Y), -Vector3.UnitY, 20));
             _space.Update(0.02f);
-            _space.RayManager.Update();
+            _space.QueryManager.Update();
             Assert.That(ray.Hits, Is.Empty);
             box.Pose = Pose(0);
             _space.Update(0.02f);
-            _space.RayManager.Update();
+            _space.QueryManager.Update();
             Assert.That(ray.Hits.Single().Collider, Is.SameAs(box));
             Assert.That(ray.Hits[0].Distance, Is.EqualTo(4.5f).Within(Tolerance));
             box.Pose = Pose(-4);
             _space.Update(0.02f);
-            _space.RayManager.Update();
+            _space.QueryManager.Update();
             Assert.That(ray.Hits, Is.Empty);
         }
 

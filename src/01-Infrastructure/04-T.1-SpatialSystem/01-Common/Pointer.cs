@@ -4,44 +4,12 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public readonly struct ScreenRayProjection
-    {
-        public Vector3 Origin { get; }
-        public Vector3 Direction { get; }
-        public float MaxDistance { get; }
-        public object ViewIdentity { get; }
-
-
-        public ScreenRayProjection(Vector3 origin, Vector3 direction,
-            float maxDistance = float.PositiveInfinity, object viewIdentity = null)
-        {
-            SpatialValidation.Vector(origin, nameof(origin));
-            SpatialValidation.Vector(direction, nameof(direction));
-            SpatialValidation.Distance(maxDistance, nameof(maxDistance));
-            Origin = origin;
-            Direction = SpatialValidation.Direction(direction, nameof(direction));
-            MaxDistance = maxDistance;
-            ViewIdentity = viewIdentity;
-        }
-    }
-
-    public interface IScreenRayAgency<TPosition>
-    {
-        IReadOnlyList<AgencyRaycastHit<TPosition>> RaycastScreen(
-            ScreenRayProjection projection, SpatialQueryFilter filter);
-    }
-
     public interface IScreenInput
     {
         Vector2 ScreenPosition { get; set; }
     }
 
-    public interface IPointer<TPosition> : ISpatialQuery<TPosition>, IScreenInput
-    {
-        IReadOnlyList<SpatialRaycastHit<TPosition>> Hits { get; }
-    }
-
-    public class Pointer<TPosition> : SpatialQuery<TPosition>, IPointer<TPosition>
+    public class Pointer<TPosition> : SpatialQuery<TPosition>, IScreenInput
     {
         public Vector2 ScreenPosition
         {
@@ -52,22 +20,30 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 Change(ref _screenPosition, value);
             }
         }
-        public IReadOnlyList<SpatialRaycastHit<TPosition>> Hits => Results;
         internal override object QueryIdentity => (base.QueryIdentity, _projection);
         private Vector2 _screenPosition;
-        private ScreenRayProjection? _projection;
-        private Func<Vector2, ScreenRayProjection?> _project;
+        private ScreenProjection<TPosition>? _projection;
+        private Func<Vector2, ScreenProjection<TPosition>?> _project;
 
 
-        public Pointer(Func<Vector2, ScreenRayProjection?> project, SpatialQueryFilter? filter = null)
-            : base(filter) => _project = project ?? throw new ArgumentNullException(nameof(project));
+        public Pointer(QueryManager<TPosition> manager, string name,
+            Func<Vector2, ScreenProjection<TPosition>?> project, SpatialQueryFilter? filter = null)
+            : base(manager, filter)
+        {
+            _project = SpatialValidation.Required(project, nameof(project));
+            manager.Add(name, this);
+        }
 
         internal override IReadOnlyList<SpatialRaycastHit<TPosition>> Query(CollisionSpace<TPosition> space)
         {
-            _projection = _project(ScreenPosition);
-            if (!_projection.HasValue || Manager?.Space != space || !Enabled)
-                return Array.Empty<SpatialRaycastHit<TPosition>>();
-            return space.RaycastScreen(_projection.Value, Filter);
+            var projection = _project(ScreenPosition);
+
+            // The projection callback may have disposed or disabled this query.
+            if (IsDisposed || !Enabled) return Array.Empty<SpatialRaycastHit<TPosition>>();
+
+            _projection = projection;
+            return projection.HasValue
+                ? space.QueryScreen(projection.Value, Filter) : Array.Empty<SpatialRaycastHit<TPosition>>();
         }
 
         internal override void OnDispose()

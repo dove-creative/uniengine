@@ -28,6 +28,12 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Release = release;
         }
 
+        // A 3D screen position is a ray; 2D bindings answer a screen position with a point query.
+        internal virtual IReadOnlyList<AgencyRaycastHit<TPosition>> QueryScreen(
+            ScreenProjection<TPosition> projection, SpatialQueryFilter filter) => projection.IsRay
+            ? RaycastAll(projection.Origin, projection.Direction, projection.MaxDistance, filter)
+            : throw new NotSupportedException("A screen point requires 2D agency bindings.");
+
         internal virtual IColliderObject<TPosition> CreateBoundaryBox(TPosition center, TPosition size) =>
             throw new NotSupportedException("Physical bounds require box creation bindings.");
     }

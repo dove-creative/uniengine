@@ -8,8 +8,7 @@ using U = UnityEngine;
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
     [U.AddComponentMenu("UniEngine/Collision Agency 2D Unity")]
-    public sealed class CollisionAgency2DUnity : U.MonoBehaviour, ICollisionAgency2D,
-        IScreenRayAgency<Vector2>, IUnityAgencySettings
+    public sealed class CollisionAgency2DUnity : U.MonoBehaviour, ICollisionAgency2D, IUnityAgencySettings
     {
         public U.PhysicsScene2D Source { get { RequireValid(); return _context.Scene; } }
         public SpatialOwnership Ownership { get { RequireValid(); return _context.Ownership; } }
@@ -53,14 +52,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private UnityAgencyRuntime<Vector2> _runtime;
         private bool _disposed;
         private UnityAgencyRuntime<Vector2> Runtime { get { RequireValid(); return _runtime; } }
-
-
-        IReadOnlyList<AgencyRaycastHit<Vector2>> IScreenRayAgency<Vector2>.RaycastScreen(
-            ScreenRayProjection projection, SpatialQueryFilter filter)
-        {
-            RequireValid();
-            return _context.RaycastScreen(projection);
-        }
 
 
         public static CollisionAgency2DUnity Create() => Create(new UnitySpaceContext2D());

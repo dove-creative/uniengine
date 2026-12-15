@@ -39,6 +39,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         // Internal
+        internal long Order { get; set; }
         private Func<bool> _isValid;
         private Action _release;
         private Action _disposed;
@@ -175,6 +176,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         public new event Action Disposed { add => base.Disposed += value; remove => base.Disposed -= value; }
         private readonly HashSet<SpatialHandle> _handles = new();
+        private long _nextOrder;
 
 
         protected SpatialSpace(Func<bool> isValid, Action release = null) : base(isValid, release) { }
@@ -183,6 +185,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         {
             ThrowIfInvalid();
             _handles.Add(handle);
+            handle.Order = _nextOrder++;
         }
 
         internal void Unregister(SpatialHandle handle)

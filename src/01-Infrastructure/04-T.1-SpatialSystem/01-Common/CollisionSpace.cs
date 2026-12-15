@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
@@ -9,8 +8,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Front
         public ICollisionAgency<TPosition> Agency { get; private set; }
         public bool IsConnected => IsValid && Agency != null;
-        public RayManager<TPosition> RayManager { get; }
-        public bool SupportsScreenRays => typeof(TPosition) == typeof(Vector3) || Agency is IScreenRayAgency<TPosition>;
+        public QueryManager<TPosition> QueryManager { get; }
         internal bool IsUpdating => _updating;
 
         // Control
@@ -57,7 +55,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Content --------------------
         // Construction
-        public CollisionSpace() : base(() => true) => RayManager = new RayManager<TPosition>(this);
+        public CollisionSpace() : base(() => true) => QueryManager = new QueryManager<TPosition>(this);
 
         // Connection
         public void Connect(ICollisionAgency<TPosition> agency)
@@ -248,7 +246,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             using var scope = SpatialDispatch.Enter();
             ThrowIfInvalid();
             SpatialValidation.Positive(deltaTime, nameof(deltaTime));
-            if (_updating || RayManager.IsUpdating)
+            if (_updating || QueryManager.IsUpdating)
                 throw new InvalidOperationException("A world update cannot be nested.");
             _updating = true;
             try
@@ -322,20 +320,15 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return ResolveHits(_bindings.RaycastAll(origin, normalized, maxDistance, query), query);
         }
 
-        public IReadOnlyList<SpatialRaycastHit<TPosition>> RaycastScreen(
-            ScreenRayProjection projection, SpatialQueryFilter? filter = null)
+        // Finds what a screen position covers: colliders along the ray in 3D, colliders at the point in 2D.
+        public IReadOnlyList<SpatialRaycastHit<TPosition>> QueryScreen(
+            ScreenProjection<TPosition> projection, SpatialQueryFilter? filter = null)
         {
             ThrowIfInvalid();
-            if (typeof(TPosition) == typeof(Vector3))
-                return RaycastAll(SpatialVector<TPosition>.FromVector3(projection.Origin),
-                    SpatialVector<TPosition>.FromVector3(projection.Direction), projection.MaxDistance, filter);
-            if (Agency == null) return Array.Empty<SpatialRaycastHit<TPosition>>();
-            if (!(Agency is IScreenRayAgency<TPosition> screen))
-                throw new NotSupportedException("This agency does not support projected screen rays.");
-            if (projection.Direction == Vector3.Zero)
-                throw new ArgumentException("Missing ray direction.", nameof(projection));
+            if (_bindings == null) return Array.Empty<SpatialRaycastHit<TPosition>>();
+
             var query = filter ?? SpatialQueryFilter.Default;
-            return ResolveHits(screen.RaycastScreen(projection, query), query);
+            return ResolveHits(_bindings.QueryScreen(projection, query), query);
         }
 
         private IReadOnlyList<SpatialRaycastHit<TPosition>> ResolveHits(
@@ -351,8 +344,15 @@ namespace BlackThunder.UniEngine.SpatialSystem
                     hits.Add(new SpatialRaycastHit<TPosition>(collider, hit.Point, hit.Normal, hit.Distance));
             }
 
-            hits.Sort((left, right) => left.Distance.CompareTo(right.Distance));
+            hits.Sort(CompareHits);
             return hits.AsReadOnly();
+        }
+
+        // Hits at the same distance, as all hits of a point are, keep the order their handles were created in.
+        private static int CompareHits(SpatialRaycastHit<TPosition> left, SpatialRaycastHit<TPosition> right)
+        {
+            var distance = left.Distance.CompareTo(right.Distance);
+            return distance != 0 ? distance : left.Collider.Order.CompareTo(right.Collider.Order);
         }
 
         private ColliderHandle<TPosition> Resolve(IColliderObject<TPosition> colliderObject, SpatialQueryFilter filter)
@@ -520,7 +520,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         protected override void OnDispose()
         {
-            RayManager.DetachAll();
+            QueryManager.DisposeAll();
             _walls = null;
             Bounds = null;
             var agency = Agency;

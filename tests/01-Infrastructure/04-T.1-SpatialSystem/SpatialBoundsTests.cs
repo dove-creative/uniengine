@@ -35,6 +35,7 @@ namespace BlackThunder.UniEngine.Tests
                     () => true, (_, _) => { }));
             agency = new RequestingAgency(new CollisionAgencyBindings2D(() => true,
                 (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                (_, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _) => Array.Empty<IColliderObject<Vector2>>(),
                 (_, _, _, _) => Array.Empty<IColliderObject<Vector2>>(), _ => () => { },

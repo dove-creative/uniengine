@@ -90,6 +90,9 @@ namespace BlackThunder.UniEngine.Tests
             Expect("direction", () => fixture.Space.CreateCapsuleCollider(new object(), Vector2.One, invalidDirection));
             Expect("value", () => capsule.Direction = invalidDirection);
             Expect("direction", () => fixture.Space.RaycastAll(Vector2.Zero, Vector2.Zero));
+            Expect("point", () => fixture.Space.OverlapPoint(new Vector2(float.NaN, 0f)));
+            Expect("point", () => ScreenProjection.Point(new Vector2(float.NaN, 0f)));
+            Expect("direction", () => ScreenProjection.Ray(Vector3.Zero, Vector3.Zero));
             Assert.Throws<ArgumentNullException>(() => fixture.Space.CreateBoxCollider(null, Vector2.One));
         }
 
@@ -101,6 +104,7 @@ namespace BlackThunder.UniEngine.Tests
             var foreign = new ColliderObject2D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency2D(new CollisionAgencyBindings2D(
                 () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                (_, _) => Array.Empty<IColliderObject2D>(),
                 (_, _, _) => Array.Empty<IColliderObject2D>(),
                 (_, _, _) => Array.Empty<IColliderObject2D>(),
                 (_, _, _, _) => Array.Empty<IColliderObject2D>(),

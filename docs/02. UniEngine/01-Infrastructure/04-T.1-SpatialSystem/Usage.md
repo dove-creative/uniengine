@@ -25,21 +25,27 @@ Agency가 범위를 요청하면 Space는 연결할 때와 요청이 바뀔 때 
 
 ## 월드 Ray 공유
 
-다음은 2D 공간에서 오른쪽으로 20만큼 조회하는 예이다. Ray는 한 번 생성해 등록하고 월드와 질의를 별도로 갱신한다.
+다음은 2D 공간에서 오른쪽으로 20만큼 조회하는 예이다. Ray는 공간의 관리자와 이름을 전달해 한 번 만들고, 월드와 질의를 별도로 갱신한다.
 
 ```csharp
-using var ray = new Ray<Vector2>(origin, Vector2.UnitX, 20f);
-space.RayManager.Register(ray);
+var ray = new Ray<Vector2>(space.QueryManager, "sight", origin, Vector2.UnitX, 20f);
 
 space.Update(deltaTime);
-space.RayManager.Update();
+space.QueryManager.Update();
 var hits = ray.Hits;
 if (hits.Count > 0) ShowTarget(hits[0].Collider.Subject, hits[0].Point);
 ```
 
-origin은 시작점이고 ShowTarget은 앱의 표시 함수이다. 다음 틱에 같은 두 Update를 실행하면 정지한 광선 안으로 들어온 물체도 찾는다. 일시 중지는 `ray.Enabled = false`, 재등록할 때는 먼저 `space.RayManager.Unregister(ray)`를 사용한다. using 범위가 끝나면 자동으로 등록이 해제된다.
+origin은 시작점이고 ShowTarget은 앱의 표시 함수이다. 다음 틱에 같은 두 Update를 실행하면 정지한 광선 안으로 들어온 물체도 찾는다. 일시 중지는 `ray.Enabled = false`를 사용한다. 더 쓰지 않으면 `ray.Dispose()`로 없애고, 그대로 두면 space를 폐기할 때 함께 폐기된다.
 
-3D에서는 `Ray<Vector3>`를 사용한다. 화면 좌표에서 시작하는 광선은 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `PointerUnity<P>`를 사용한다. 화면 좌표 예제는 [Selection System의 공유 Pointer 예제](../04-T.2-SelectionSystem/Usage.md)를 참고한다. 일회성 질의는 등록 없이 기존 Raycast나 RaycastAll을 호출한다.
+ray를 전달받지 않은 곳에서는 이름으로 같은 질의를 찾는다.
+
+```csharp
+if (space.QueryManager.TryFind("sight", out var query) && query.Hits.Count > 0)
+    ShowTarget(query.Hits[0].Collider.Subject, query.Hits[0].Point);
+```
+
+3D에서는 `Ray<Vector3>`를 사용한다. 화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `PointerUnity<P>`를 사용한다. 화면 좌표 예제는 [Selection System의 공유 Pointer 예제](../04-T.2-SelectionSystem/Usage.md)를 참고한다. 일회성 질의는 질의 객체를 만들지 않고 Raycast·RaycastAll이나 Overlap 계열을 호출한다.
 
 ## 공통 소비자
 

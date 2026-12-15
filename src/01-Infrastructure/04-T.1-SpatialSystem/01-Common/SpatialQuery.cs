@@ -3,23 +3,12 @@ using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public interface ISpatialQuery<TPosition> : IDisposable
+    // Belongs to the manager it was created with until either of them is disposed.
+    public abstract class SpatialQuery<TPosition> : IDisposable
     {
-        bool Enabled { get; set; }
-        SpatialQueryFilter Filter { get; set; }
-    }
-
-    public interface IRay<TPosition> : ISpatialQuery<TPosition>
-    {
-        TPosition Origin { get; set; }
-        TPosition Direction { get; set; }
-        float MaxDistance { get; set; }
-        IReadOnlyList<SpatialRaycastHit<TPosition>> Hits { get; }
-    }
-
-    public abstract class SpatialQuery<TPosition> : ISpatialQuery<TPosition>
-    {
-        public RayManager<TPosition> Manager { get; private set; }
+        public QueryManager<TPosition> Manager { get; }
+        public IReadOnlyList<SpatialRaycastHit<TPosition>> Hits { get; private set; } =
+            Array.Empty<SpatialRaycastHit<TPosition>>();
         public bool IsDisposed { get; private set; }
         public bool Enabled
         {
@@ -32,39 +21,17 @@ namespace BlackThunder.UniEngine.SpatialSystem
             set => Change(ref _filter, value);
         }
 
-        internal IReadOnlyList<SpatialRaycastHit<TPosition>> Results { get; private set; } =
-            Array.Empty<SpatialRaycastHit<TPosition>>();
-        internal bool IsOwned => _notifyOwner != null;
         internal virtual object QueryIdentity => _revision;
-        private Action<IDisposable> _notifyOwner;
         private bool _enabled = true;
         private SpatialQueryFilter _filter;
         private long _revision;
 
 
-        internal SpatialQuery(SpatialQueryFilter? filter) => _filter = filter ?? SpatialQueryFilter.Default;
-
-        // Only queries built on this class carry the refresh and lifetime guarantees of RayManager.
-        internal static SpatialQuery<TPosition> From(ISpatialQuery<TPosition> query, string name)
+        // A derived constructor adds the query to the manager under a name once its own values are valid.
+        internal SpatialQuery(QueryManager<TPosition> manager, SpatialQueryFilter? filter)
         {
-            if (query == null) throw new ArgumentNullException(name);
-            return query as SpatialQuery<TPosition>
-                ?? throw new ArgumentException("Only queries created by the Spatial System are supported.", name);
-        }
-
-        // Ownership survives detaching from a space and ends only when the query is disposed.
-        internal void RegisterOwned(RayManager<TPosition> manager, Action<IDisposable> notifyOwner)
-        {
-            if (IsOwned) throw new InvalidOperationException("The query already has an owner.");
-            if (notifyOwner == null) throw new ArgumentNullException(nameof(notifyOwner));
-            manager.Register(this);
-            _notifyOwner = notifyOwner;
-        }
-
-        internal void Attach(RayManager<TPosition> manager)
-        {
-            Manager = manager;
-            Invalidate();
+            Manager = SpatialValidation.Required(manager, nameof(manager));
+            _filter = filter ?? SpatialQueryFilter.Default;
         }
 
         protected void Change<T>(ref T field, T value)
@@ -78,16 +45,16 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private void Invalidate()
         {
             _revision++;
-            ClearResults();
+            ClearHits();
         }
 
-        internal void ClearResults() => Results = Array.Empty<SpatialRaycastHit<TPosition>>();
+        internal void ClearHits() => Hits = Array.Empty<SpatialRaycastHit<TPosition>>();
 
-        internal void Refresh(RayManager<TPosition> manager)
+        internal void Refresh()
         {
             var revision = _revision;
-            var results = Query(manager.Space);
-            if (_revision == revision) Results = results;
+            var hits = Query(Manager.Space);
+            if (_revision == revision) Hits = hits;
         }
 
         internal abstract IReadOnlyList<SpatialRaycastHit<TPosition>> Query(CollisionSpace<TPosition> space);
@@ -97,15 +64,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
         {
             if (IsDisposed) return;
             IsDisposed = true;
-            Manager?.Unregister(this);
+            Manager.Remove(this);
+            Invalidate();
             OnDispose();
-            var notifyOwner = _notifyOwner;
-            _notifyOwner = null;
-            notifyOwner?.Invoke(this);
         }
     }
 
-    public sealed class Ray<TPosition> : SpatialQuery<TPosition>, IRay<TPosition>
+    public sealed class Ray<TPosition> : SpatialQuery<TPosition>
     {
         public TPosition Origin
         {
@@ -135,18 +100,18 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 Change(ref _maxDistance, value);
             }
         }
-        public IReadOnlyList<SpatialRaycastHit<TPosition>> Hits => Results;
         private TPosition _origin;
         private TPosition _direction;
         private float _maxDistance;
 
 
-        public Ray(TPosition origin, TPosition direction, float maxDistance = float.PositiveInfinity,
-            SpatialQueryFilter? filter = null) : base(filter)
+        public Ray(QueryManager<TPosition> manager, string name, TPosition origin, TPosition direction,
+            float maxDistance = float.PositiveInfinity, SpatialQueryFilter? filter = null) : base(manager, filter)
         {
             Origin = origin;
             Direction = direction;
             MaxDistance = maxDistance;
+            manager.Add(name, this);
         }
 
         internal override IReadOnlyList<SpatialRaycastHit<TPosition>> Query(CollisionSpace<TPosition> space) =>

@@ -18,18 +18,38 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                 camera.pixelRect, camera.nearClipPlane, camera.farClipPlane);
         }
 
-        public static ScreenRayProjection? Project(U.Camera camera, N.Vector2 point)
+        public static ScreenProjection<N.Vector3>? Ray(U.Camera camera, N.Vector2 position) =>
+            TryCast(camera, position, out var ray, out var distance)
+                ? ScreenProjection.Ray(UnityBindingUtility.Common(ray.origin),
+                    UnityBindingUtility.Common(ray.direction), distance, Identity(camera))
+                : null;
+
+        // A 2D space has no depth, so the camera ray only tells which point of the Z = 0 plane is on the screen.
+        public static ScreenProjection<N.Vector2>? Point(U.Camera camera, N.Vector2 position)
+        {
+            if (!TryCast(camera, position, out var ray, out var distance) || ray.direction.z == 0f) return null;
+
+            var crossing = -ray.origin.z / ray.direction.z;
+            if (crossing < 0f || crossing > distance) return null;
+
+            var point = ray.GetPoint(crossing);
+            return ScreenProjection.Point(new N.Vector2(point.x, point.y), Identity(camera));
+        }
+
+        // Casts through the visible depth of the camera; fails outside its viewport.
+        private static bool TryCast(U.Camera camera, N.Vector2 position, out U.Ray ray, out float distance)
         {
             RequireCamera(camera);
-            if (!camera.pixelRect.Contains(new U.Vector2(point.X, point.Y))) return null;
-            var ray = camera.ScreenPointToRay(new U.Vector3(point.X, point.Y, 0f));
+            ray = default;
+            distance = 0f;
+            if (!camera.pixelRect.Contains(new U.Vector2(position.X, position.Y))) return false;
+
+            ray = camera.ScreenPointToRay(new U.Vector3(position.X, position.Y, 0f));
             var forward = camera.transform.forward;
             var depth = U.Vector3.Dot(ray.origin - camera.transform.position, forward);
             var step = U.Vector3.Dot(ray.direction, forward);
-            var distance = step > 0f ? (camera.farClipPlane - depth) / step : 0f;
-            if (distance <= 0f) return null;
-            return new ScreenRayProjection(new N.Vector3(ray.origin.x, ray.origin.y, ray.origin.z),
-                new N.Vector3(ray.direction.x, ray.direction.y, ray.direction.z), distance, Identity(camera));
+            distance = step > 0f ? (camera.farClipPlane - depth) / step : 0f;
+            return distance > 0f;
         }
     }
 }

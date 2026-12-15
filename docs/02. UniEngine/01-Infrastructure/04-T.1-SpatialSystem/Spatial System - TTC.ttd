@@ -38,7 +38,7 @@
             }
           ],
           "summary": "Unity PhysicsScene 하나를 공통 Space에 연결하는 MonoBehaviour",
-          "detail": "- 2D: CollisionAgency2DUnity, ICollisionAgency2D 구현\n- 3D: CollisionAgency3DUnity, ICollisionAgency3D 구현\n- Requested Bounds: 인스펙터의 Bounds Mode와 Min·Max, Apply Bounds 버튼으로 변경 알림\n- 2D 화면 광선: `IScreenRayAgency<Vector2>` 추가 구현\n- 매니저에 직접 부착: 소속 Scene의 물리 월드를 빌려 External로 진행\n- `Create()`: 전용 로컬 PhysicsScene을 만들어 Manual로 진행",
+          "detail": "- 2D: CollisionAgency2DUnity, ICollisionAgency2D 구현\n- 3D: CollisionAgency3DUnity, ICollisionAgency3D 구현\n- Requested Bounds: 인스펙터의 Bounds Mode와 Min·Max, Apply Bounds 버튼으로 변경 알림\n- 매니저에 직접 부착: 소속 Scene의 물리 월드를 빌려 사용, 진행 방식의 기본값은 External\n- `Create()`: 전용 로컬 PhysicsScene을 만들어 Manual로 진행\n- `Create(source)`: 기존 PhysicsScene이나 Scene에 연결",
           "children": [
             {
               "id": "_VOCu6nhwM-YB9AFULTT-4",
@@ -51,7 +51,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "이 Agency에 등록된 Unity Collider Object 목록",
-              "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CreateColliderObject(source, ownership)`로 기존 Unity Collider 등록"
+              "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CreateColliderObject(source, ownership)`로 기존 Unity Collider 등록\n- `CreateUnityCollider<T>(pose)`로 새 Unity Collider를 만들어 등록"
             }
           ]
         },
@@ -122,13 +122,15 @@
           "type": "box",
           "x": 400,
           "y": 600,
-          "width": 320,
+          "width": 890,
           "height": 120,
+          "columns": [760, 130],
           "rows": [20, 100],
           "cells": [
             {
               "row": 0,
               "column": 0,
+              "columnSpan": 2,
               "text": "Collision Space<P>",
               "bold": true,
               "fontSize": 12
@@ -138,10 +140,16 @@
               "column": 0,
               "fontSize": 12,
               "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
             }
           ],
-          "summary": "Agency 하나와 연결해 Handle 등록, 엔진 알림의 Handle 대응, Update, Ray 질의를 담당하는 공간",
-          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, Agency는 외부에서 한 번 등록\n- 등록 전: 질의는 빈 결과, 설정과 형상 생성은 예약 후 등록 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제",
+          "summary": "Agency 하나와 연결해 Handle 등록, 엔진 알림의 Handle 대응, Update, 공간 질의를 담당하는 공간",
+          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, 외부에서 한 번 연결\n- 연결 전: 질의는 빈 결과, 미리 만든 형상은 연결할 때 원본 생성, 설정은 연결 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제",
           "children": [
             {
               "id": "mAHGPU9PSEYAX-20xO8I-7",
@@ -154,7 +162,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "Space에 등록된 Collider Handle 집합",
-              "detail": "- 등록 경로: BindCollider, 형상 생성 API\n- Agency가 알린 Collider Object를 대응하는 Handle로 바꾸어 소비자에게 전달\n- 등록 목록을 공개하는 API는 없음"
+              "detail": "- 등록: Handle을 생성할 때 자동, 생성 경로는 Handle 직접 생성·BindCollider·형상 생성 API\n- Agency가 알린 Collider Object를 대응하는 Handle로 바꾸어 소비자에게 전달\n- 등록 목록을 공개하는 API는 없음, Collider Object에 대응하는 Handle은 `FindCollider`로 조회"
             },
             {
               "id": "9WrLSksQdb3wqrU0xgEt-10",
@@ -166,42 +174,66 @@
               "width": 160,
               "height": 20,
               "fontSize": 12,
-              "summary": "외부에서 한 번 등록하는 `ICollisionAgency<P>`, 이후 변경 불가",
-              "detail": "- 등록 시 Space가 이 Agency에 연결하여 알림 구독\n- 등록 시 Agency의 Requested Bounds를 읽어 적용하고 변경 알림 구독\n- 요청이 없으면 기존 Bounds 유지"
+              "summary": "외부에서 한 번 연결하는 `ICollisionAgency<P>`, 이후 변경 불가",
+              "detail": "- 연결할 때 Agency의 충돌 알림 구독\n- 연결할 때 Agency의 Requested Bounds를 읽어 적용하고 변경 알림 구독\n- 요청이 없으면 기존 Bounds 유지"
             },
             {
               "id": "9WrLSksQdb3wqrU0xgEt-17",
               "type": "box",
               "cell": [1, 0],
-              "text": "Ray Manager",
-              "x": 600,
+              "text": "Query Manager",
+              "x": 1040,
               "y": 640,
               "width": 100,
               "height": 20,
-              "bold": true,
               "fontSize": 12,
-              "summary": "Space가 만들어 보관하는 공유 질의 관리자",
-              "detail": "- Register: `SpatialQuery<P>`에서 파생한 질의만 등록\n- Update: 호출자가 Space.Update 뒤에 한 번 호출, 활성 질의마다 결과 재계산\n- 즉시 질의인 Raycast·RaycastAll·RaycastScreen은 등록 목록과 무관"
+              "summary": "Space와 함께 생성되는 이 공간의 공유 질의 관리자"
             },
             {
               "id": "3caa1dcf5f",
               "type": "box",
               "cell": [1, 0],
               "text": "Bounds",
-              "x": 600,
-              "y": 680,
+              "x": 620,
+              "y": 640,
               "width": 100,
               "height": 20,
               "fontSize": 12,
               "summary": "Space가 보관하는 월드 범위",
               "detail": "- `SetBounds(bounds, mode)`로 설정, ClearBounds로 해제\n- None: 범위 없음, 초기 상태\n- Logical: 위치 판단 기준만 공유, 충돌과 질의에는 영향 없음\n- Physical: 각 면 바깥에 공간이 관리하는 고정 Box 벽 추가"
+            },
+            {
+              "id": "e6bd0388d6",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Connect",
+              "x": 1180,
+              "y": 640,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "`Connect(agency)`: 따로 만든 Agency에 한 번 연결",
+              "detail": "- 연결하지 못하면 양쪽 모두 연결 전 상태로 복귀"
+            },
+            {
+              "id": "81c2873ace",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Bind Collider",
+              "x": 1180,
+              "y": 680,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "`BindCollider(colliderObject, subject)`: 기존 Collider Object의 Handle을 만들어 연결",
+              "detail": "- 콜백·Layers·Masks도 함께 지정 가능\n- 같은 Agency의 미연결 Collider Object만 허용"
             }
           ]
         },
         {
           "id": "bc734e8ce5",
           "type": "box",
-          "x": 520,
+          "x": 540,
           "y": 760,
           "width": 260,
           "height": 90,
@@ -237,7 +269,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Min",
-              "x": 530,
+              "x": 550,
               "y": 790,
               "width": 60,
               "height": 20,
@@ -249,7 +281,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Max",
-              "x": 610,
+              "x": 630,
               "y": 790,
               "width": 60,
               "height": 20,
@@ -261,7 +293,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Center",
-              "x": 530,
+              "x": 550,
               "y": 820,
               "width": 60,
               "height": 20,
@@ -273,7 +305,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Size",
-              "x": 610,
+              "x": 630,
               "y": 820,
               "width": 60,
               "height": 20,
@@ -285,7 +317,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Contains",
-              "x": 690,
+              "x": 710,
               "y": 790,
               "width": 80,
               "height": 20,
@@ -297,7 +329,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Clamp",
-              "x": 690,
+              "x": 710,
               "y": 820,
               "width": 80,
               "height": 20,
@@ -375,7 +407,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "연결한 엔진 쪽 원본인 `IColliderObject<P>`",
-              "detail": "- 따로 만든 원본을 외부에서 한 번 연결, 이후 변경 불가\n- 연결 전: 질의·알림에서 제외, 설정과 형상은 예약 후 연결 뒤 다음 Update에 적용\n- 원본이 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 자세와 형상 조작은 원본에 위임"
+              "detail": "- 따로 만든 원본을 외부에서 한 번 연결, 이후 변경 불가\n- 연결 전: 질의·알림에서 제외, 설정은 보관했다가 연결 뒤 다음 Update에 적용\n- 원본이 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 자세와 형상 조작은 원본에 위임\n- 해제: 외부에서 연결한 원본은 유지, 형상 생성 API로 만든 원본은 Handle과 함께 해제"
             },
             {
               "id": "_VOCu6nhwM-YB9AFULTT-25",
@@ -443,12 +475,25 @@
               "detail": "- `SetTags(tags)`: 입력 복사, 대소문자를 구분한 중복 제거, 즉시 교체\n- 충돌·콜백·질의 필터에는 영향 없음\n- 소비자가 질의 결과에서 태그로 선별\n- 물리 경계의 태그는 변경 불가"
             },
             {
+              "id": "f2f6c8a74b",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Connect",
+              "x": 570,
+              "y": 960,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "`Connect(colliderObject)`: 따로 만든 Collider Object에 한 번 연결",
+              "detail": "- Space가 연결된 Agency의 Collider Object만 허용"
+            },
+            {
               "id": "_VOCu6nhwM-YB9AFULTT-31",
               "type": "box",
               "cell": [2, 1],
               "text": "Filtered",
               "x": 570,
-              "y": 960,
+              "y": 990,
               "width": 60,
               "height": 20,
               "fontSize": 12,
@@ -460,25 +505,17 @@
         {
           "id": "BPKscIhyShDWs09M2yvO-15",
           "type": "box",
-          "x": 710,
+          "x": 700,
           "y": 900,
-          "width": 240,
+          "width": 170,
           "height": 100,
           "rows": [20, 20, 60],
           "cells": [
             {
               "row": 0,
               "column": 0,
-              "text": "ISnap Handle<P> : ICollider Handle<P>",
-              "runs": [
-                {
-                  "text": "ISnap Handle<P>",
-                  "bold": true
-                },
-                {
-                  "text": " : ICollider Handle<P>"
-                }
-              ],
+              "text": "ISnap Handle<P>",
+              "bold": true,
               "fontSize": 12
             },
             {
@@ -496,16 +533,16 @@
             }
           ],
           "summary": "`ISnapHandle<P>`: 기준점에 대응하는 목표 위치를 묻는 읽기 계약",
-          "detail": "- `SnapHandle<P>`: 미연결 Collider Object를 받아 자체 Collider로 등록\n- 기존 Collider를 감싸거나 그 수명을 공유하지 않음",
+          "detail": "- `SnapHandle<P>`: 생성 후 미연결 Collider Object에 연결하여 자체 Collider로 사용\n- 기존 Collider를 감싸거나 그 수명을 공유하지 않음",
           "children": [
             {
               "id": "BPKscIhyShDWs09M2yvO-5",
               "type": "box",
               "cell": [2, 0],
               "text": "Get Desired Point",
-              "x": 750,
+              "x": 720,
               "y": 960,
-              "width": 160,
+              "width": 130,
               "height": 20,
               "fontSize": 12,
               "summary": "`GetDesiredPoint(referencePoint)`: 월드 위치를 받아 월드 위치 반환",
@@ -760,207 +797,6 @@
           ]
         },
         {
-          "id": "Tneg1WdL31Za1VPqp_5N-1",
-          "type": "box",
-          "x": 1140,
-          "y": 600,
-          "width": 190,
-          "height": 100,
-          "rows": [20, 20, 60],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "IRay<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "text": "Ray<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "공간 안의 시작점에서 해당 차원의 광선을 쏘는 질의",
-          "detail": "- 입력: 시작점 Origin, 방향 Direction, 최대 거리 MaxDistance\n- Hits: 거리 오름차순의 읽기 전용 목록",
-          "children": [
-            {
-              "id": "0496314424",
-              "type": "box",
-              "cell": [2, 0],
-              "text": "Hits",
-              "x": 1160,
-              "y": 660,
-              "width": 150,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "마지막 RayManager.Update의 교차 결과",
-              "detail": "- `SpatialRaycastHit<P>`의 읽기 전용 목록, Distance 오름차순\n- 조건 변경이나 비활성화 시 빈 목록\n- 이전에 받은 목록은 다음 갱신 뒤에도 유지"
-            }
-          ]
-        },
-        {
-          "id": "Tneg1WdL31Za1VPqp_5N-2",
-          "type": "box",
-          "x": 1140,
-          "y": 720,
-          "width": 190,
-          "height": 120,
-          "rows": [20, 20, 20, 60],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "IPointer<P> : IScreen Input",
-              "runs": [
-                {
-                  "text": "IPointer<P>",
-                  "bold": true
-                },
-                {
-                  "text": " : IScreen Input"
-                }
-              ],
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "text": "Pointer<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 0,
-              "text": "Pointer Unity<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 3,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "화면 위치 ScreenPosition을 투영 함수로 3D 광선으로 바꾸어 하는 질의",
-          "detail": "- 2D 공간에서도 화면 광선은 3D\n- 등록 조건: Space의 SupportsScreenRays가 참\n- 화면 밖이면 질의를 생략하고 결과를 비움\n- `PointerUnity<P>`: Unity Camera로 투영, 카메라를 없애기 전에 해제하거나 Enabled 해제 필요",
-          "children": [
-            {
-              "id": "a077e1274a",
-              "type": "box",
-              "cell": [3, 0],
-              "text": "Hits",
-              "x": 1160,
-              "y": 800,
-              "width": 150,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "마지막 RayManager.Update의 교차 결과",
-              "detail": "- `SpatialRaycastHit<P>`의 읽기 전용 목록, Distance 오름차순\n- 화면에서 투영한 3D 광선의 결과지만 Point와 Normal은 P\n- 화면 밖, 조건 변경, 비활성화 시 빈 목록\n- 이전에 받은 목록은 다음 갱신 뒤에도 유지"
-            }
-          ]
-        },
-        {
-          "id": "Tneg1WdL31Za1VPqp_5N-5",
-          "type": "box",
-          "text": "ISpatialQuery<P>",
-          "x": 940,
-          "y": 600,
-          "width": 120,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "Ray Manager에 등록하여 공유하는 질의의 공통 계약",
-          "detail": "- Enabled와 Filter 보유\n- 조건 변경이나 비활성화 시 현재 결과를 비움\n- Ray Manager는 `SpatialQuery<P>`에서 파생한 질의만 허용"
-        },
-        {
-          "id": "a65add85d9",
-          "type": "box",
-          "x": 1155,
-          "y": 880,
-          "width": 160,
-          "height": 150,
-          "rows": [20, 130],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "Spatial Raycast Hit<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "광선과 Collider 하나의 교차 결과를 담은 읽기 전용 구조체",
-          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll·RaycastScreen이 반환\n- 목록은 Distance 오름차순\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
-          "children": [
-            {
-              "id": "3892391bf8",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Collider",
-              "x": 1175,
-              "y": 910,
-              "width": 120,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "교차한 Collider의 `ColliderHandle<P>`",
-              "detail": "- 보관 후 소유자가 해제하면 무효가 될 수 있음"
-            },
-            {
-              "id": "de1c64ec30",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Point",
-              "x": 1175,
-              "y": 940,
-              "width": 120,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "광선과 Collider 표면이 만난 월드 위치"
-            },
-            {
-              "id": "d8c0509aae",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Normal",
-              "x": 1175,
-              "y": 970,
-              "width": 120,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "교차 지점에서 Collider 표면의 법선"
-            },
-            {
-              "id": "7f170830c6",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Distance",
-              "x": 1175,
-              "y": 1000,
-              "width": 120,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "광선 시작점에서 교차 지점까지의 거리(float), 0 이상"
-            }
-          ]
-        },
-        {
           "id": "d20924194d",
           "type": "box",
           "text": "Rapier Collider Object",
@@ -970,8 +806,8 @@
           "height": 20,
           "bold": true,
           "fontSize": 12,
-          "summary": "Unity Collider 하나를 공통 Handle에 연결하는 MonoBehaviour",
-          "detail": "- 2D: ColliderObject2DUnity, IColliderObject2D 구현\n- 3D: ColliderObject3DUnity, IColliderObject3D 구현\n- Owned(기본값): 해제 시 Collider 컴포넌트 제거\n- Borrowed: 해제 후에도 원본 유지\n- 같은 원본의 중복 등록과 다른 PhysicsScene의 원본은 거부"
+          "summary": "Rapier Collider 하나를 공통 Handle에 연결하는 일반 C# 객체",
+          "detail": "- 2D: ColliderObject2DRapier, ColliderObject2D 상속\n- 3D: ColliderObject3DRapier, ColliderObject3D 상속\n- 원본: 강체 없는 고정 Collider\n- 생성: Space의 형상 생성 API만 사용, 외부에서 직접 생성 불가\n- 해제 시 Rapier 월드에서 Collider 제거"
         },
         {
           "id": "794c5af6b3",
@@ -1007,7 +843,7 @@
           "fontSize": 12,
           "dashed": true,
           "summary": "`ICollisionAgency<P>`: 외부 엔진의 월드를 공통 Space에 연결하는 계약",
-          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나에 한 번만 등록, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행"
+          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나와 한 번만 연결, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행"
         },
         {
           "id": "348ebfd7be",
@@ -1047,7 +883,7 @@
             }
           ],
           "summary": "`ICollisionAgency<P>`: 외부 엔진의 월드를 공통 Space에 연결하는 계약",
-          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나에 한 번만 등록, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행",
+          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나와 한 번만 연결, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행",
           "children": [
             {
               "id": "559adc8ee2",
@@ -1060,7 +896,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "Agency가 Space에 요청하는 Bounds 설정",
-              "detail": "- Mode와 범위, 요청 없음 가능\n- 값이 바뀌면 변경 알림\n- Space는 등록 시 읽어 적용하고, 이후 알림마다 다시 읽어 적용"
+              "detail": "- Mode와 범위, 요청 없음 가능\n- 값이 바뀌면 변경 알림\n- Space는 연결할 때 읽어 적용하고, 이후 알림마다 다시 읽어 적용"
             },
             {
               "id": "fa1d03f3c4",
@@ -1089,6 +925,252 @@
           "fontSize": 12,
           "summary": "엔진 쪽 Collider 원본과 그 수명을 감싼 연결 계약",
           "detail": "- 생성 시 Agency에 등록\n- ColliderBindings로 필터·활성 상태 등을 엔진에 전달\n- 공통 Handle과 최초 한 번만 연결, Handle은 보관하지 않고 연결 여부만 앎\n- 수명: Handle과 연동하지 않음"
+        },
+        {
+          "id": "a0b168a61a",
+          "type": "box",
+          "x": 950,
+          "y": 760,
+          "width": 280,
+          "height": 70,
+          "columns": [100, 180],
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Query Manager",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fill": "none"
+            }
+          ],
+          "summary": "Space가 만들어 보관하는 공유 질의 관리자",
+          "detail": "- 질의의 유일한 소유자, 다른 객체는 빌려서 읽기만 함\n- 등록: 질의를 생성할 때 자동, 별도의 등록·해제 없음\n- Space를 해제하면 질의도 함께 해제\n- 즉시 질의인 Raycast·RaycastAll·QueryScreen은 Queries와 무관",
+          "children": [
+            {
+              "id": "c2332b7b8d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Queries",
+              "x": 960,
+              "y": 790,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이름(string)을 키로 질의를 보관하는 딕셔너리",
+              "detail": "- 외부에는 읽기 전용으로 공개\n- 이름은 질의를 생성할 때 전달, 필수, 이후 변경 불가\n- 같은 이름은 한 공간에 하나만 허용"
+            },
+            {
+              "id": "157451dd2c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Find",
+              "x": 1060,
+              "y": 790,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "`TryFind(name, out query)`: 이름으로 질의를 찾아 빌려 줌",
+              "detail": "- 대소문자 구분"
+            },
+            {
+              "id": "c587d1c241",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Update",
+              "x": 1140,
+              "y": 790,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "활성 질의의 Hits를 다시 계산",
+              "detail": "- 호출자가 Space.Update 뒤에 한 번 호출\n- 질의 중 예외가 나면 모든 질의의 결과를 비우고 호출자에게 전달"
+            }
+          ]
+        },
+        {
+          "id": "10af8997bb",
+          "type": "box",
+          "text": "Pointer Unity<P>",
+          "x": 840,
+          "y": 120,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "Unity Camera로 화면 위치를 투영하는 Pointer",
+          "detail": "- 2D: 카메라 광선이 Z = 0 평면과 만나는 점, 객체의 Z 위치는 무시\n- 3D: 카메라가 보는 깊이 범위의 광선\n- 카메라를 없애기 전에 해제하거나 Enabled 해제 필요"
+        },
+        {
+          "id": "68b35215a2",
+          "type": "box",
+          "text": "Pointer<P>",
+          "x": 680,
+          "y": 120,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "화면 위치 ScreenPosition을 투영 함수로 공간의 점이나 광선으로 바꾸어 하는 질의",
+          "detail": "- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움"
+        },
+        {
+          "id": "b8c4168ceb",
+          "type": "box",
+          "text": "Ray<P>",
+          "x": 1140,
+          "y": 900,
+          "width": 140,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "공간 안의 시작점에서 해당 차원의 광선을 쏘는 질의",
+          "detail": "- 입력: 시작점 Origin, 방향 Direction, 최대 거리 MaxDistance\n- Hits: 거리 오름차순의 읽기 전용 목록"
+        },
+        {
+          "id": "790398a6e8",
+          "type": "box",
+          "text": "Pointer<P>",
+          "x": 1140,
+          "y": 930,
+          "width": 140,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "화면 위치 ScreenPosition을 투영 함수로 공간의 점이나 광선으로 바꾸어 하는 질의",
+          "detail": "- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움\n- IScreen Input 구현"
+        },
+        {
+          "id": "7776bc4ee8",
+          "type": "box",
+          "x": 920,
+          "y": 900,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Spatial Query<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "summary": "Query Manager가 소유하고 여러 소비자가 함께 읽는 질의의 공통 타입",
+          "detail": "- Enabled와 Filter 보유\n- 생성할 때 받은 Query Manager에 속하며 다른 공간으로 이동 불가\n- 자신의 이름은 모름, 이름은 Queries의 키로만 존재\n- 조건 변경이나 비활성화 시 현재 결과를 비움",
+          "children": [
+            {
+              "id": "1d1b4b0803",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Hits",
+              "x": 940,
+              "y": 930,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "마지막 갱신에서 찾은 `SpatialRaycastHit<P>`의 읽기 전용 목록",
+              "detail": "- 갱신할 때 새 목록으로 교체, 이전에 받은 목록은 불변"
+            }
+          ]
+        },
+        {
+          "id": "d956cb67f4",
+          "type": "box",
+          "x": 920,
+          "y": 1000,
+          "width": 160,
+          "height": 150,
+          "rows": [20, 130],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Spatial Raycast Hit<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "질의가 찾은 Collider 하나의 교차 결과를 담은 읽기 전용 구조체",
+          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll·QueryScreen이 반환\n- 목록은 Distance 오름차순, 거리가 같으면 Handle 생성 순서\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
+          "children": [
+            {
+              "id": "e119732ef5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Collider",
+              "x": 940,
+              "y": 1030,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "교차한 Collider의 `ColliderHandle<P>`",
+              "detail": "- 보관 후 소유자가 해제하면 무효가 될 수 있음"
+            },
+            {
+              "id": "b7799d47ad",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Point",
+              "x": 940,
+              "y": 1060,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "광선과 Collider 표면이 만난 월드 위치",
+              "detail": "- 2D Pointer: 질의한 점"
+            },
+            {
+              "id": "9ee66d706e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Normal",
+              "x": 940,
+              "y": 1090,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "교차 지점에서 Collider 표면의 법선",
+              "detail": "- 2D Pointer: 영벡터"
+            },
+            {
+              "id": "c902739a96",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Distance",
+              "x": 940,
+              "y": 1120,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "광선 시작점에서 교차 지점까지의 거리(float), 0 이상",
+              "detail": "- 2D Pointer: 항상 0"
+            }
+          ]
         }
       ],
       "lines": [
@@ -1118,8 +1200,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 700],
-            [650, 760]
+            [670, 660],
+            [670, 760]
           ]
         },
         {
@@ -1149,7 +1231,7 @@
           "markerSize": 65,
           "points": [
             [650, 910],
-            [710, 910]
+            [700, 910]
           ]
         },
         {
@@ -1164,7 +1246,7 @@
           "markerSize": 65,
           "points": [
             [650, 930],
-            [710, 930]
+            [700, 930]
           ]
         },
         {
@@ -1192,7 +1274,7 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [600, 980],
+            [600, 1010],
             [600, 1130]
           ]
         },
@@ -1227,61 +1309,13 @@
           ]
         },
         {
-          "id": "Tneg1WdL31Za1VPqp_5N-8",
-          "from": "Tneg1WdL31Za1VPqp_5N-5",
-          "fromCell": [0, 0],
-          "to": "Tneg1WdL31Za1VPqp_5N-1",
-          "toCell": [0, 0],
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [1060, 610],
-            [1140, 610]
-          ]
-        },
-        {
-          "id": "Tneg1WdL31Za1VPqp_5N-14",
-          "from": "Tneg1WdL31Za1VPqp_5N-5",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "Tneg1WdL31Za1VPqp_5N-2",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "manualRoute": true,
-          "points": [
-            [1060, 610],
-            [1100, 610],
-            [1100, 730],
-            [1140, 730]
-          ]
-        },
-        {
-          "id": "f95d6ad462",
-          "from": "a077e1274a",
-          "fromCell": [0, 0],
-          "to": "a65add85d9",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [1235, 820],
-            [1235, 880]
-          ]
-        },
-        {
           "id": "9122b41393",
           "startMarker": "none",
           "endMarker": "none",
           "markerSize": 65,
           "points": [
             [40, 520],
-            [1720, 520]
+            [1360, 520]
           ]
         },
         {
@@ -1419,6 +1453,105 @@
           "points": [
             [250, 970],
             [370, 970]
+          ]
+        },
+        {
+          "id": "ebea27a3f9",
+          "from": "9WrLSksQdb3wqrU0xgEt-17",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "a0b168a61a",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1090, 660],
+            [1090, 760]
+          ]
+        },
+        {
+          "id": "6468328d14",
+          "from": "68b35215a2",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "10af8997bb",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [800, 130],
+            [840, 130]
+          ]
+        },
+        {
+          "id": "fa86c56d3a",
+          "from": "7776bc4ee8",
+          "fromCell": [0, 0],
+          "to": "b8c4168ceb",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1080, 910],
+            [1140, 910]
+          ]
+        },
+        {
+          "id": "c6f4825099",
+          "from": "7776bc4ee8",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "790398a6e8",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1080, 910],
+            [1110, 910],
+            [1110, 940],
+            [1140, 940]
+          ]
+        },
+        {
+          "id": "b823eec4f8",
+          "from": "1d1b4b0803",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "d956cb67f4",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1000, 950],
+            [1000, 1000]
+          ]
+        },
+        {
+          "id": "b61d5981d4",
+          "from": "7776bc4ee8",
+          "fromCell": [0, 0],
+          "fromSide": "top",
+          "to": "c2332b7b8d",
+          "toCell": [0, 0],
+          "toSide": "bottom",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "dashed": true,
+          "points": [
+            [1000, 900],
+            [1000, 810]
           ]
         }
       ]

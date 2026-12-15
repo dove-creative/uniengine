@@ -41,7 +41,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public bool IsValid() => !_released;
 
         public CollisionAgencyBindings2D CreateBindings() => new(
-            IsValid, RaycastAll, OverlapBox, OverlapCircle, OverlapCapsule,
+            IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapCircle, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
             new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule), Release);
 
@@ -241,6 +241,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             return result;
         }
 
+        private IReadOnlyList<IColliderObject<Vector2>> OverlapPoint(Vector2 point, SpatialQueryFilter filter)
+        {
+            RequireValid();
+            return Convert(R2.Collect<R2.ColliderHandle>((buffer, capacity) => (int)R2.r2IntersectPoint(
+                _world, IntPtr.Zero, new R2.Vector(point), buffer, (UIntPtr)capacity)));
+        }
+
         private IReadOnlyList<IColliderObject<Vector2>> OverlapBox(
             Transform2D pose, Vector2 size, SpatialQueryFilter filter) =>
             Overlap(new R2.Pose(pose.Position, RapierCollider2D.Radians(pose.Rotation)), R2.Cuboid(size * 0.5f));
@@ -259,18 +266,22 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             try
             {
                 RequireValid();
-                var handles = R2.Collect<R2.ColliderHandle>((buffer, capacity) =>
-                    (int)R2.r2IntersectShape(_world, IntPtr.Zero, pose, shape, buffer, (UIntPtr)capacity));
-                var result = new List<IColliderObject<Vector2>>(handles.Length);
-
-                foreach (var handle in handles)
-                {
-                    if (Find(handle) is { } collider) result.Add(collider.ColliderObject);
-                }
-
-                return result;
+                return Convert(R2.Collect<R2.ColliderHandle>((buffer, capacity) =>
+                    (int)R2.r2IntersectShape(_world, IntPtr.Zero, pose, shape, buffer, (UIntPtr)capacity)));
             }
             finally { R2.r2FreeSharedShape(shape); }
+        }
+
+        private IReadOnlyList<IColliderObject<Vector2>> Convert(R2.ColliderHandle[] handles)
+        {
+            var result = new List<IColliderObject<Vector2>>(handles.Length);
+
+            foreach (var handle in handles)
+            {
+                if (Find(handle) is { } collider) result.Add(collider.ColliderObject);
+            }
+
+            return result;
         }
     }
 }
