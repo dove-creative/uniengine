@@ -14,7 +14,7 @@
 
 ## 패키지 관리
 
-- 본체(`src`)는 Unity에도 NuGet 패키지 BlackThunder.UniEngine의 DLL로 전달한다. UnityEngine을 참조하는 어댑터만 DLL 연동 원칙의 예외로 `unity`의 UPM 소스 패키지 com.blackthunder.uniengine.unity로 전달하며, 어댑터는 본체의 공개 API만 사용한다. `src`에는 Unity의 .meta나 패키지 파일을 두지 않는다. 세부 기준은 [Unity 연동](docs/Unity%20Development.md)을 따른다.
+- 본체(`src`)는 Unity에도 NuGet 패키지 BlackThunder.UniEngine의 DLL로 전달한다. UnityEngine을 참조하는 어댑터만 DLL 연동 원칙의 예외로 `unity`의 UPM 소스 패키지 com.blackthunder.uniengine.unity로 전달하며, 어댑터는 본체의 공개 API만 사용한다. `src`에는 Unity의 .meta나 패키지 파일을 두지 않는다. 세부 기준은 [Unity 연동](docs/02.%20UniEngine/Unity%20Development.md)을 따른다.
 - 자사 NuGet 패키지는 `packages/README.md`의 갱신 절차에 따라 관리한다.
 - 각 패키지는 현재 채택한 버전만 보관한다. 새 버전으로 참조를 갱신하고 검증을 마치면, 더 이상 참조하지 않는 이전 버전의 `.nupkg`를 삭제한다.
 

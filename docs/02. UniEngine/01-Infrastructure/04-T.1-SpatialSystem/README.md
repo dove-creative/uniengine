@@ -61,7 +61,7 @@ Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코
 
 ## 구현 범위
 
-공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers)는 본체에 둔다. Unity 연결은 [Unity 어댑터 패키지](../../../../unity/Runtime/SpatialSystem)에, Agency 인스펙터는 같은 패키지의 [Editor](../../../../unity/Editor)에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. 어댑터 패키지의 전달 방식과 어셈블리 경계는 [Unity 연동](../../../Unity%20Development.md)을 따른다.
+공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers)는 본체에 둔다. Unity 연결은 [Unity 어댑터 패키지](../../../../unity/Runtime/SpatialSystem)에, Agency 인스펙터는 같은 패키지의 [Editor](../../../../unity/Editor)에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. 어댑터 패키지의 전달 방식과 어셈블리 경계는 [Unity 연동](../../Unity%20Development.md)을 따른다.
 
 ~~~text
 src/01-Infrastructure/04-T.1-SpatialSystem/

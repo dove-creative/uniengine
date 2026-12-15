@@ -47,15 +47,14 @@ unity 폴더는 모든 파일과 폴더의 .meta를 저장소에 커밋한다. �
 
 본체의 공개 API를 바꾸면 어댑터를 함께 고치고 두 패키지의 버전을 함께 올린다. 본체 변경은 NuGet 패키지를 새로 만들어 소비 프로젝트에 반영한다. file 경로로 연결한 어댑터 변경은 Unity의 새로 고침·재컴파일 후 반영된다.
 
-## 빌드와 검증
+## 빌드
 
-저장소 루트에서 본체와 테스트 어셈블리를 빌드한다. 두 번째 명령은 테스트를 실행하지 않는다.
+저장소 루트에서 본체를 빌드한다.
 
 ```powershell
 dotnet build src/UniEngine.csproj -c Release
-dotnet build tests/UniEngine.Tests.csproj -c Release
 ```
 
 본체의 출력과 중간 파일은 .artifacts/UniEngine 아래에 생성된다. src 안에 빌드 산출물이나 배포 DLL을 두지 않는다.
 
-어댑터는 .NET 빌드에 포함되지 않는다. 어댑터의 어셈블리 경계 정적 분석과 Unity PlayMode 실행은 [Spatial System 테스트 계획](../tests/01-Infrastructure/04-T.1-SpatialSystem/docs/02.%20Plans.md)을 따른다.
+어댑터는 .NET 빌드에 포함되지 않으며 소비 프로젝트의 Unity가 컴파일한다.
