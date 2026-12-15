@@ -109,7 +109,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(agency && agency.gameObject, Is.True);
             Assert.That(agency.IsDisposed && space.IsDisposed && handle.IsDisposed, Is.True);
             Assert.That(releases, Is.EqualTo(1));
-            Assert.Throws<ObjectDisposedException>(() => agency.Connect());
+            Assert.That(agency.Space, Is.Null);
+            Assert.Throws<ObjectDisposedException>(() => agency.Connect(space));
         }
 
         [UnityTest]
@@ -244,7 +245,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(agency && agency.gameObject, Is.True);
             Assert.That(agency.IsDisposed && space.IsDisposed && handle.IsDisposed, Is.True);
             Assert.That(releases, Is.EqualTo(1));
-            Assert.Throws<ObjectDisposedException>(() => agency.Connect());
+            Assert.That(agency.Space, Is.Null);
+            Assert.Throws<ObjectDisposedException>(() => agency.Connect(space));
         }
 
         [UnityTest]

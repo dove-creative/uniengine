@@ -26,10 +26,10 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 
 | 구성 | 현재 책임 |
 | --- | --- |
-| `CollisionSpace<P>` | Agency 연결, 월드 범위와 물리 경계, 공통 Handle 관리, Update, 관계 갱신, Ray 질의·알림 |
+| `CollisionSpace<P>` | Agency 연결, 월드 범위와 물리 경계, 공통 Handle 관리, Update, 관계 갱신, Ray 질의 |
 | `QueryManager<P>` | 해당 공간의 공유 질의를 이름별로 소유, 이름으로 찾기, 명시적 일괄 갱신 |
 | `SpatialQuery<P>` | 공유 질의의 공통 타입. 사용 여부, 필터, 거리순 결과 |
-| `Ray<P>`·`Pointer<P>`·`PointerUnity<P>` | 공간 안의 광선 질의와 화면 위치의 질의. PointerUnity는 Unity 카메라로 투영 |
+| `Ray<P>`·`Pointer<P>` | 공간 안의 광선 질의와 화면 위치의 질의. Unity 카메라의 투영은 UnityScreenProjection이 제공 |
 | `SpatialBounds<P>` | 월드 범위의 최솟값·최댓값·중심·크기, 점의 포함 판정과 위치 제한 |
 | CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap |
 | `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권, 월드 범위 요청 |
@@ -37,7 +37,8 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | `ColliderHandle<P>` | 고정 Subject, Collider Object 연결, 태그, 설정·관계 스냅샷·생성 시 콜백·해제 |
 | ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근 |
 | `ISnapHandle<P>`·`SnapHandle<P>` | Collider 상속과 월드 기준점의 스냅 위치 계산 |
-| `IColliderObject<P>` | 원본 Collider 하나의 수명과 연결 상태, 형상별 Bindings |
+| `IColliderObject<P>` | 원본 Collider 하나의 수명과 연결한 Handle, 형상별 Bindings |
+| `ICollisionSpace<P>` | 월드 범위·유효성의 읽기 계약. Agency가 연결한 Space를 보는 타입 |
 | `IColliderHandle<P>`·`CollisionView<P>` | Subject·Tags·Layers·Masks·Collisions·유효성의 비소유 읽기 계약 |
 | Unity 연결 | Collider Object와 원본 Collider 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |

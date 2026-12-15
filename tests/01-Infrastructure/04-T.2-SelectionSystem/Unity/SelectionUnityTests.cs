@@ -125,6 +125,20 @@ namespace BlackThunder.UniEngine.Tests
             return new N.Vector2(value.x, value.y);
         }
 
+        // The generic cases leave the choice of the projection to their dimension.
+        private Pointer<TPosition> CreatePointer<TPosition>(QueryManager<TPosition> manager, U.Vector3 world)
+        {
+            Func<N.Vector2, ScreenProjection<N.Vector2>?> point =
+                position => UnityScreenProjection.Point(_camera, position);
+            Func<N.Vector2, ScreenProjection<N.Vector3>?> ray =
+                position => UnityScreenProjection.Ray(_camera, position);
+            var project = typeof(TPosition) == typeof(N.Vector2) ? (object)point : ray;
+            return new Pointer<TPosition>(manager, "mouse", (Func<N.Vector2, ScreenProjection<TPosition>?>)project)
+            {
+                ScreenPosition = Point(world),
+            };
+        }
+
         [TestCase(false), TestCase(true)]
         public void UnityPointerLivesUntilItsSpaceIsDisposed(bool twoD)
         {
@@ -136,12 +150,7 @@ namespace BlackThunder.UniEngine.Tests
         private void VerifyPointerLifetime<TPosition>(CollisionSpace<TPosition> space, Target target)
         {
             var manager = space.QueryManager;
-            Assert.Throws<ArgumentNullException>(() => new PointerUnity<TPosition>(manager, "mouse", null));
-            Assert.That(manager.Queries, Is.Empty);
-            var pointer = new PointerUnity<TPosition>(manager, "mouse", _camera)
-            {
-                ScreenPosition = Point(U.Vector3.zero),
-            };
+            var pointer = CreatePointer(manager, U.Vector3.zero);
             Assert.That(manager.TryFind("mouse", out var query), Is.True);
             Assert.That(query, Is.SameAs(pointer));
             var selector = new SharedRaySelector<TPosition>(query);
@@ -176,10 +185,9 @@ namespace BlackThunder.UniEngine.Tests
         private void VerifySharedPointer<TPosition>(CollisionSpace<TPosition> space, Target near, Target far)
         {
             var manager = space.QueryManager;
-            var ray = new PointerUnity<TPosition>(manager, "mouse", _camera);
+            var ray = CreatePointer(manager, U.Vector3.zero);
             var click = new SharedRaySelector<TPosition>(ray);
             var focus = new SharedRaySelector<TPosition>(ray);
-            ray.ScreenPosition = Point(U.Vector3.zero);
             manager.Update();
             Assert.That(ray.Hits.Count, Is.EqualTo(1));
             Assert.That(focus.Select()[0], Is.SameAs(far.Collider));
@@ -244,10 +252,7 @@ namespace BlackThunder.UniEngine.Tests
 
         private void VerifyNoPointerHit<TPosition>(CollisionSpace<TPosition> space, U.Vector3 world)
         {
-            var pointer = new PointerUnity<TPosition>(space.QueryManager, "mouse", _camera)
-            {
-                ScreenPosition = Point(world),
-            };
+            var pointer = CreatePointer(space.QueryManager, world);
             space.QueryManager.Update();
             Assert.That(pointer.Hits, Is.Empty);
         }
@@ -257,10 +262,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             _camera.orthographic = false;
             var target = Create(true, 8f, 3f);
-            var pointer = new PointerUnity<N.Vector2>(_space2D.QueryManager, "mouse", _camera)
-            {
-                ScreenPosition = Point(new U.Vector3(3.9f, 0f, 0f)),
-            };
+            var pointer = CreatePointer(_space2D.QueryManager, new U.Vector3(3.9f, 0f, 0f));
             var rectangle = Rectangle(true);
 
             void Verify(bool found)
@@ -285,10 +287,7 @@ namespace BlackThunder.UniEngine.Tests
         public void PointersIn2DFindNothingWhenTheCameraDoesNotSeeThePlane()
         {
             Create(true);
-            var pointer = new PointerUnity<N.Vector2>(_space2D.QueryManager, "mouse", _camera)
-            {
-                ScreenPosition = Point(U.Vector3.zero),
-            };
+            var pointer = CreatePointer(_space2D.QueryManager, U.Vector3.zero);
             int Count()
             {
                 _space2D.QueryManager.Update();
@@ -370,7 +369,8 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(colliderObject.IsValid && !colliderObject.IsConnected, Is.True);
+            Assert.That(colliderObject.IsValid, Is.True);
+            Assert.That(colliderObject.Handle, Is.Null);
             colliderObject.Dispose();
         }
 
@@ -401,7 +401,8 @@ namespace BlackThunder.UniEngine.Tests
             system.Select(new[] { snap });
             snap.Dispose();
             Assert.That(system.Selections, Is.Empty);
-            Assert.That(colliderObject.IsValid && !colliderObject.IsConnected, Is.True);
+            Assert.That(colliderObject.IsValid, Is.True);
+            Assert.That(colliderObject.Handle, Is.Null);
             colliderObject.Dispose();
         }
 

@@ -108,8 +108,11 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(source.excludeLayers.value, Is.EqualTo(1 << 7));
             Assert.That(source.layerOverridePriority, Is.EqualTo(9));
             Assert.Throws<InvalidOperationException>(() => agency.CreateColliderObject(source));
+            Assert.That(colliderObject.Handle, Is.SameAs(collider));
+            Assert.That(agency.Space, Is.SameAs(space));
             collider.Dispose();
-            Assert.That(colliderObject.IsValid && !colliderObject.IsConnected, Is.True);
+            Assert.That(colliderObject.IsValid, Is.True);
+            Assert.That(colliderObject.Handle, Is.Null);
             colliderObject.Dispose();
             yield return null;
             Assert.That(source && body && source.gameObject, Is.True);
@@ -118,6 +121,9 @@ namespace BlackThunder.UniEngine.Tests
             var rebound = SpatialTestEvents3D.Create(callbacks => space.BindSource(source, new object(),
                 SpatialOwnership.Borrowed, callbacks: callbacks));
             Assert.That(rebound.IsValid, Is.True);
+            space.Dispose();
+            Assert.That(agency.IsValid, Is.True);
+            Assert.That(agency.Space, Is.Null);
         }
 
         [UnityTest]

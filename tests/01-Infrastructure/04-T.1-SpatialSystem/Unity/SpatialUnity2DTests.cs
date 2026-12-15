@@ -132,13 +132,17 @@ namespace BlackThunder.UniEngine.Tests
             var other = CollisionWorld();
             var firstEvents = 0;
             var secondEvents = 0;
-            _space.TriggerEnter += _ => firstEvents++;
-            other.TriggerEnter += _ => secondEvents++;
 
             foreach (var world in new[] { _space, other })
             {
-                SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector2.One,
-                    callbacks: callbacks)).IsTrigger = true;
+                var sensor = SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(),
+                    N.Vector2.One, callbacks: callbacks));
+                sensor.IsTrigger = true;
+                SpatialTestEvents2D.For(sensor).TriggerEnter += _ =>
+                {
+                    if (ReferenceEquals(world, other)) secondEvents++;
+                    else firstEvents++;
+                };
                 SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector2.One,
                     Pose(0.5f), callbacks: callbacks));
             }
@@ -164,14 +168,17 @@ namespace BlackThunder.UniEngine.Tests
             ColliderHandle2D blocked = null;
             var enabledEnters = 0;
             var disabledEnters = 0;
-            enabled.TriggerEnter += _ => enabledEnters++;
-            disabled.TriggerEnter += _ => disabledEnters++;
             foreach (var world in new[] { enabled, disabled })
             {
                 var sensor = SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(),
                     N.Vector2.One, callbacks: callbacks));
                 sensor.IsTrigger = true;
                 sensor.Layers = 1U << 8;
+                SpatialTestEvents2D.For(sensor).TriggerEnter += _ =>
+                {
+                    if (ReferenceEquals(world, enabled)) enabledEnters++;
+                    else disabledEnters++;
+                };
                 if (ReferenceEquals(world, disabled)) { sensor.Masks = 0U; blocked = sensor; }
                 SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector2.One,
                     Pose(0.5f), callbacks: callbacks)).Layers = 1U << 9;
@@ -203,7 +210,6 @@ namespace BlackThunder.UniEngine.Tests
                 N.Vector2.One, Pose(0.5f), callbacks: callbacks));
             var enters = 0;
             var exits = 0;
-            var firstEvents = 0;
             var secondEvents = 0;
             void Enter(CollisionPair<Vector2> pair)
             {
@@ -216,22 +222,19 @@ namespace BlackThunder.UniEngine.Tests
             }
             if (trigger)
             {
-                world.TriggerEnter += Enter;
-                world.TriggerExit += _ => exits++;
-                SpatialTestEvents2D.For(first).TriggerEnter += _ => firstEvents++;
+                SpatialTestEvents2D.For(first).TriggerEnter += Enter;
+                SpatialTestEvents2D.For(first).TriggerExit += _ => exits++;
                 SpatialTestEvents2D.For(second).TriggerEnter += _ => secondEvents++;
             }
             else
             {
-                world.CollisionEnter += Enter;
-                world.CollisionExit += _ => exits++;
-                SpatialTestEvents2D.For(first).CollisionEnter += _ => firstEvents++;
+                SpatialTestEvents2D.For(first).CollisionEnter += Enter;
+                SpatialTestEvents2D.For(first).CollisionExit += _ => exits++;
                 SpatialTestEvents2D.For(second).CollisionEnter += _ => secondEvents++;
             }
             world.Update(0.02f);
             world.Update(0.02f);
             Assert.That(enters, Is.EqualTo(1));
-            Assert.That(firstEvents, Is.EqualTo(1));
             Assert.That(secondEvents, Is.EqualTo(1));
             second.Pose = Pose(10f);
             world.Update(0.02f);
@@ -251,7 +254,7 @@ namespace BlackThunder.UniEngine.Tests
             SpatialTestEvents2D.Create(callbacks => world.CreateBoxCollider(new object(), N.Vector2.One, Pose(0.5f),
                 callbacks: callbacks));
             var enters = 0;
-            world.TriggerEnter += _ => enters++;
+            SpatialTestEvents2D.For(sensor).TriggerEnter += _ => enters++;
             world.Update(0.02f);
             sensor.Enabled = false;
             world.Update(0.02f);
@@ -270,8 +273,8 @@ namespace BlackThunder.UniEngine.Tests
                 Pose(0.5f), callbacks: callbacks));
             var enters = 0;
             var exits = 0;
-            _space.TriggerEnter += _ => enters++;
-            _space.TriggerExit += _ => exits++;
+            SpatialTestEvents2D.For(sensor).TriggerEnter += _ => enters++;
+            SpatialTestEvents2D.For(sensor).TriggerExit += _ => exits++;
             _space.Update(0.02f);
             sensor.Enabled = false;
             sensor.Enabled = true;

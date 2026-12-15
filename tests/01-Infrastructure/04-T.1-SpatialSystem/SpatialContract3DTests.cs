@@ -74,26 +74,26 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var events = new List<string>();
-            void SpaceEnter(CollisionPair<Vector3> pair)
+            void FirstEnter(CollisionPair<Vector3> pair)
             {
                 Assert.That(pair.Other(fixture.First), Is.SameAs(fixture.Second));
-                events.Add("space enter");
+                events.Add("first enter");
             }
             fixture.First.IsTrigger = trigger;
             fixture.Space.Update(0.01f);
             if (trigger)
             {
-                fixture.Space.TriggerEnter += SpaceEnter;
-                fixture.Space.TriggerExit += pair => events.Add("space exit");
-                SpatialTestEvents3D.For(fixture.First).TriggerEnter += pair => events.Add("first");
-                SpatialTestEvents3D.For(fixture.Second).TriggerEnter += pair => events.Add("second");
+                SpatialTestEvents3D.For(fixture.First).TriggerEnter += FirstEnter;
+                SpatialTestEvents3D.For(fixture.First).TriggerExit += pair => events.Add("first exit");
+                SpatialTestEvents3D.For(fixture.Second).TriggerEnter += pair => events.Add("second enter");
+                SpatialTestEvents3D.For(fixture.Second).TriggerExit += pair => events.Add("second exit");
             }
             else
             {
-                fixture.Space.CollisionEnter += SpaceEnter;
-                fixture.Space.CollisionExit += pair => events.Add("space exit");
-                SpatialTestEvents3D.For(fixture.First).CollisionEnter += pair => events.Add("first");
-                SpatialTestEvents3D.For(fixture.Second).CollisionEnter += pair => events.Add("second");
+                SpatialTestEvents3D.For(fixture.First).CollisionEnter += FirstEnter;
+                SpatialTestEvents3D.For(fixture.First).CollisionExit += pair => events.Add("first exit");
+                SpatialTestEvents3D.For(fixture.Second).CollisionEnter += pair => events.Add("second enter");
+                SpatialTestEvents3D.For(fixture.Second).CollisionExit += pair => events.Add("second exit");
             }
             fixture.Send(false, trigger);
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
@@ -107,9 +107,11 @@ namespace BlackThunder.UniEngine.Tests
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
             fixture.Send(true, trigger);
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
+
+            // The exit named the pair in the opposite order, and the callbacks follow the order of each notification.
             Assert.That(events, Is.EqualTo(new[]
             {
-                "space enter", "first", "second", "space exit", "space enter", "first", "second",
+                "first enter", "second enter", "second exit", "first exit", "first enter", "second enter",
             }));
             Assert.That(fixture.QueryCount, Is.Zero);
         }
@@ -119,9 +121,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var calls = 0;
-            fixture.Space.CollisionEnter += pair => fixture.First.Dispose();
-            fixture.Space.CollisionEnter += pair => calls++;
-            SpatialTestEvents3D.For(fixture.First).CollisionEnter += pair => calls++;
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += pair => fixture.First.Dispose();
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += pair => calls++;
             fixture.Send(true);
             if (fixture.Space.IsValid) fixture.Space.Update(0.01f);
@@ -136,7 +136,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var calls = 0;
-            fixture.Space.CollisionEnter += pair => calls++;
+            SpatialTestEvents3D.For(fixture.Second).CollisionEnter += pair => calls++;
             fixture.FirstState.Alive = false;
             Assert.That(fixture.First.IsValid, Is.True);
             Assert.That(fixture.First.IsConnected, Is.False);

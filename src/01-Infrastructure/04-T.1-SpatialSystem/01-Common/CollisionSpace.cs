@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
-    public partial class CollisionSpace<TPosition> : SpatialSpace
+    public partial class CollisionSpace<TPosition> : SpatialSpace, ICollisionSpace<TPosition>
     {
         // Front
         public ICollisionAgency<TPosition> Agency { get; private set; }
@@ -12,26 +12,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
         internal bool IsUpdating => _updating;
 
         // Control
-        public event Action<CollisionPair<TPosition>> CollisionEnter
-        {
-            add { ThrowIfInvalid(); _collisionEnter += value; }
-            remove => _collisionEnter -= value;
-        }
-        public event Action<CollisionPair<TPosition>> CollisionExit
-        {
-            add { ThrowIfInvalid(); _collisionExit += value; }
-            remove => _collisionExit -= value;
-        }
-        public event Action<CollisionPair<TPosition>> TriggerEnter
-        {
-            add { ThrowIfInvalid(); _triggerEnter += value; }
-            remove => _triggerEnter -= value;
-        }
-        public event Action<CollisionPair<TPosition>> TriggerExit
-        {
-            add { ThrowIfInvalid(); _triggerExit += value; }
-            remove => _triggerExit -= value;
-        }
         public event Action Disconnected
         {
             add { ThrowIfInvalid(); _disconnected += value; }
@@ -46,10 +26,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private readonly Dictionary<IColliderObject<TPosition>, ColliderHandle<TPosition>> _colliderMap = new();
         private readonly List<ColliderHandle<TPosition>> _reservedObjects = new();
         private readonly Queue<CollisionNotification<TPosition>> _notifications = new();
-        private Action<CollisionPair<TPosition>> _collisionEnter;
-        private Action<CollisionPair<TPosition>> _collisionExit;
-        private Action<CollisionPair<TPosition>> _triggerEnter;
-        private Action<CollisionPair<TPosition>> _triggerExit;
         private Action _disconnected;
 
 
@@ -72,7 +48,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             if (request?.Mode == SpatialBoundsMode.Physical) RequirePhysicalBounds(request.Value.Bounds.Value);
 
             // The agency accepts one space before this space replaces any engine subscription.
-            agency.Connect();
+            agency.Connect(this);
             Agency = agency;
             _bindings = bindings;
             try
@@ -130,6 +106,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialDispatch.Run(() => agency.Disposed -= DisconnectAgency, errors);
             SpatialDispatch.Run(() => agency.RequestedBoundsChanged -= ApplyRequestedBounds, errors);
             SpatialDispatch.Run(unsubscribe, errors);
+            SpatialDispatch.Run(agency.Disconnect, errors);
             foreach (ColliderHandle<TPosition> handle in SnapshotHandles())
                 SpatialDispatch.Run(handle.DisconnectObject, errors);
             SpatialDispatch.Complete(errors);
@@ -150,7 +127,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             if (Agency == null || !ReferenceEquals(Agency, colliderObject.Agency))
                 throw new ArgumentException("The collider object belongs to another agency.", nameof(colliderObject));
             if (!colliderObject.IsValid) throw new ObjectDisposedException(nameof(colliderObject));
-            if (colliderObject.IsConnected)
+            if (colliderObject.Handle != null)
                 throw new InvalidOperationException("The collider object is already connected.");
 
             var handle = CreateHandle(colliderObject.Bindings, subject, callbacks, layers, masks);
@@ -224,7 +201,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             try { handle.Attach(colliderObject, true); }
             catch (Exception exception)
             {
-                if (!colliderObject.IsConnected) colliderObject.Dispose();
+                if (colliderObject.Handle == null) colliderObject.Dispose();
                 if (exception is ArgumentException)
                     throw new InvalidOperationException("The agency created the wrong collider shape.", exception);
                 throw;
@@ -278,7 +255,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 foreach (ColliderHandle<TPosition> handle in SnapshotHandles())
                 {
                     if (!IsValid) return;
-                    handle.RebuildCollisions();
+                    handle.InvalidateCollisions();
                     handle.PublishStays();
                 }
             }
@@ -427,48 +404,40 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 return;
             }
             if (!first.IsValid || !second.IsValid) return;
+
             var trigger = notification.IsTrigger;
-            var firstBefore = first.Info(second.Subject, trigger);
-            var secondBefore = second.Info(first.Subject, trigger);
             first.Relations.TryGetValue((second, trigger), out var current);
-            if (notification.Phase == CollisionPhase.Enter)
+            if (notification.IsEntering)
             {
                 if (!notification.Holds || current != null) return;
+            }
+            else if (current == null || current.Start.RelationshipId != notification.RelationshipId) return;
+
+            if (notification.Phase == CollisionPhase.Stay)
+            {
+                UpdatePoints(current, notification);
+                return;
+            }
+
+            // Both colliders hold the change before either of them is told about it.
+            var firstBefore = first.Info(second.Subject, trigger);
+            var secondBefore = second.Info(first.Subject, trigger);
+            if (notification.IsEntering)
+            {
                 current = new CollisionRelation<TPosition>(notification);
                 first.Relations.Add((second, trigger), current);
                 second.Relations.Add((first, trigger), current);
             }
             else
             {
-                if (current == null || current.Start.RelationshipId != notification.RelationshipId) return;
-                if (notification.Phase == CollisionPhase.Stay)
-                {
-                    if (current.Ended || !current.Start.Holds) return;
-                    if (ReferenceEquals(current.Start.Pair.First, first)) current.SetPoints(notification.ContactPoints);
-                    else
-                    {
-                        var reversed = new List<ContactPoint<TPosition>>();
-                        foreach (var point in notification.ContactPoints) reversed.Add(point.Reversed());
-                        current.SetPoints(reversed.AsReadOnly());
-                    }
-                }
-                else
-                {
-                    first.Relations.Remove((second, trigger));
-                    second.Relations.Remove((first, trigger));
-                }
+                first.Relations.Remove((second, trigger));
+                second.Relations.Remove((first, trigger));
             }
-            first.RebuildCollisions();
-            second.RebuildCollisions();
-            if (notification.Phase == CollisionPhase.Stay) return;
+
+            first.InvalidateCollisions();
+            second.InvalidateCollisions();
             var firstAfter = first.Info(second.Subject, trigger);
             var secondAfter = second.Info(first.Subject, trigger);
-            var handlers = trigger
-                ? (notification.IsEntering ? _triggerEnter : _triggerExit)
-                : (notification.IsEntering ? _collisionEnter : _collisionExit);
-            SpatialDispatch.Invoke(handlers, notification.Pair,
-                () => IsValid && first.IsValid && second.IsValid,
-                (handler, exception) => { Unsubscribe(notification, handler); SpatialDispatch.Report(exception); });
             if (notification.IsEntering)
             {
                 if (firstBefore == null) first.Publish(firstAfter, trigger, CollisionPhase.Enter);
@@ -481,19 +450,36 @@ namespace BlackThunder.UniEngine.SpatialSystem
             }
         }
 
-        private void Unsubscribe(CollisionNotification<TPosition> notification,
-            Action<CollisionPair<TPosition>> handler)
+        private static void UpdatePoints(
+            CollisionRelation<TPosition> relation, CollisionNotification<TPosition> notification)
         {
-            if (notification.IsTrigger)
-            {
-                if (notification.IsEntering) _triggerEnter -= handler;
-                else _triggerExit -= handler;
-            }
+            if (relation.Ended || !relation.Start.Holds) return;
+
+            var first = notification.Pair.First;
+            if (ReferenceEquals(relation.Start.Pair.First, first)) relation.SetPoints(notification.ContactPoints);
             else
             {
-                if (notification.IsEntering) _collisionEnter -= handler;
-                else _collisionExit -= handler;
+                var reversed = new List<ContactPoint<TPosition>>();
+                foreach (var point in notification.ContactPoints) reversed.Add(point.Reversed());
+                relation.SetPoints(reversed.AsReadOnly());
             }
+
+            first.InvalidateCollisions();
+            notification.Pair.Second.InvalidateCollisions();
+        }
+
+        // Finds the registered handles that the contacts expose only through the reading contract.
+        internal SpatialHandle[] FindHandles(IReadOnlyList<Contact<TPosition>> contacts)
+        {
+            var handles = SnapshotHandles();
+            var found = new List<SpatialHandle>(contacts.Count);
+            foreach (var contact in contacts)
+            {
+                var handle = Array.Find(handles, value => ReferenceEquals(value, contact.Handle));
+                if (handle != null) found.Add(handle);
+            }
+
+            return found.ToArray();
         }
 
         protected override void RemoveRelations(SpatialHandle value)
@@ -505,7 +491,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             {
                 var other = entry.Key.Other;
                 other.Relations.Remove((handle, entry.Key.Trigger));
-                other.RebuildCollisions();
+                other.InvalidateCollisions();
             }
             handle.Relations.Clear();
             ReleaseBoundary(handle);
@@ -531,18 +517,14 @@ namespace BlackThunder.UniEngine.SpatialSystem
             var unsubscribe = _unsubscribe;
             _unsubscribe = null;
             _notifications.Clear();
-            _collisionEnter = null;
-            _collisionExit = null;
-            _triggerEnter = null;
-            _triggerExit = null;
             _disconnected = null;
-            if (agency != null)
-            {
-                agency.Disposed -= DisconnectAgency;
-                agency.RequestedBoundsChanged -= ApplyRequestedBounds;
-            }
+            if (agency == null) return;
 
-            unsubscribe?.Invoke();
+            // The agency only learns that the connection ended; it stays with its creator.
+            agency.Disposed -= DisconnectAgency;
+            agency.RequestedBoundsChanged -= ApplyRequestedBounds;
+            try { unsubscribe?.Invoke(); }
+            finally { agency.Disconnect(); }
         }
     }
 }

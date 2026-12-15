@@ -109,6 +109,33 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void StayUpdatesBothSidesBeforeAnyCallbackAndWithoutAStayCallback()
+        {
+            using var fixture = new SpatialFixture3D();
+            ColliderHandle3D other = null;
+            var observed = new List<Vector3>();
+            var self = Create(fixture, new object(), new ColliderCallbacks<Vector3>(collisionStay: info =>
+            {
+                observed.Add(info.ContactPoints.Single().Position);
+                observed.Add(other.Collisions.Single().ContactPoints.Single().Position);
+            }));
+            other = Create(fixture, new object());
+            Send(fixture, self, other, CollisionPhase.Enter, 1,
+                points: new[] { new ContactPoint<Vector3>(Vector3.Zero, Vector3.UnitY, 0f) });
+            fixture.Space.Update(0.02f);
+            var snapshot = other.Collisions;
+
+            // The stay names the pair in the opposite order, so its normals point toward the other collider.
+            Send(fixture, other, self, CollisionPhase.Stay, 1,
+                points: new[] { new ContactPoint<Vector3>(Vector3.One, Vector3.UnitX, 0f) });
+            fixture.Space.Update(0.02f);
+            Assert.That(observed, Is.EqualTo(new[] { Vector3.One, Vector3.One }));
+            Assert.That(other.Collisions.Single().ContactPoints.Single().Normal, Is.EqualTo(Vector3.UnitX));
+            Assert.That(self.Collisions.Single().ContactPoints.Single().Normal, Is.EqualTo(-Vector3.UnitX));
+            Assert.That(snapshot.Single().ContactPoints.Single().Position, Is.EqualTo(Vector3.Zero));
+        }
+
+        [Test]
         public void FiltersViewsAndQueriesUseLogicalBitsAfterUpdate()
         {
             using var fixture = new SpatialFixture3D();

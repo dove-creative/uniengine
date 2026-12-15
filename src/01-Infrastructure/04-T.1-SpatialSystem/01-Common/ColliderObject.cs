@@ -6,11 +6,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
     {
         ICollisionAgency<TPosition> Agency { get; }
         ColliderBindings Bindings { get; }
-        bool IsConnected { get; }
         bool IsValid { get; }
         bool IsDisposed { get; }
         event Action Disposed;
-        void Connect();
+
+        // The connected handle; null before the connection and after it ended.
+        IColliderHandle<TPosition> Handle { get; }
+        void Connect(IColliderHandle<TPosition> handle);
         void Disconnect();
     }
 
@@ -19,7 +21,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Front
         public ICollisionAgency<TPosition> Agency { get; }
         public ColliderBindings Bindings { get; }
-        public bool IsConnected { get; private set; }
+        public IColliderHandle<TPosition> Handle { get; private set; }
         public new event Action Disposed { add => base.Disposed += value; remove => base.Disposed -= value; }
 
         // Internal
@@ -44,19 +46,20 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return bindings.IsValid;
         }
 
-        public void Connect()
+        public void Connect(IColliderHandle<TPosition> handle)
         {
             ThrowIfInvalid();
+            SpatialValidation.Required(handle, nameof(handle));
             if (_connectedOnce) throw new InvalidOperationException("A collider object can be connected only once.");
             _connectedOnce = true;
-            IsConnected = true;
+            Handle = handle;
         }
 
-        public void Disconnect() => IsConnected = false;
+        public void Disconnect() => Handle = null;
 
         protected override void OnDispose()
         {
-            IsConnected = false;
+            Handle = null;
             Agency.Unregister(this);
         }
     }

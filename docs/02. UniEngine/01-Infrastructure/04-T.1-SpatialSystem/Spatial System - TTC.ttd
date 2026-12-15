@@ -7,128 +7,26 @@
       "name": "페이지",
       "nodes": [
         {
-          "id": "_VOCu6nhwM-YB9AFULTT-3",
-          "type": "box",
-          "x": 360,
-          "y": 110,
-          "width": 200,
-          "height": 90,
-          "rows": [40, 50],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "Unity Collision Agency\n: MonoBehaviour",
-              "runs": [
-                {
-                  "text": "Unity Collision Agency\n",
-                  "bold": true
-                },
-                {
-                  "text": ": MonoBehaviour"
-                }
-              ],
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "Unity PhysicsScene 하나를 공통 Space에 연결하는 MonoBehaviour",
-          "detail": "- 2D: CollisionAgency2DUnity, ICollisionAgency2D 구현\n- 3D: CollisionAgency3DUnity, ICollisionAgency3D 구현\n- Requested Bounds: 인스펙터의 Bounds Mode와 Min·Max, Apply Bounds 버튼으로 변경 알림\n- 매니저에 직접 부착: 소속 Scene의 물리 월드를 빌려 사용, 진행 방식의 기본값은 External\n- `Create()`: 전용 로컬 PhysicsScene을 만들어 Manual로 진행\n- `Create(source)`: 기존 PhysicsScene이나 Scene에 연결",
-          "children": [
-            {
-              "id": "_VOCu6nhwM-YB9AFULTT-4",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Collider Objects",
-              "x": 380,
-              "y": 160,
-              "width": 160,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "이 Agency에 등록된 Unity Collider Object 목록",
-              "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CreateColliderObject(source, ownership)`로 기존 Unity Collider 등록\n- `CreateUnityCollider<T>(pose)`로 새 Unity Collider를 만들어 등록"
-            }
-          ]
-        },
-        {
-          "id": "_VOCu6nhwM-YB9AFULTT-20",
-          "type": "box",
-          "text": "Unity Collider Object\n: MonoBehaviour",
-          "x": 380,
-          "y": 260,
-          "width": 160,
-          "height": 40,
-          "runs": [
-            {
-              "text": "Unity Collider Object\n",
-              "bold": true
-            },
-            {
-              "text": ": MonoBehaviour"
-            }
-          ],
-          "fontSize": 12,
-          "summary": "Unity Collider 하나를 공통 Handle에 연결하는 MonoBehaviour",
-          "detail": "- 2D: ColliderObject2DUnity, IColliderObject2D 구현\n- 3D: ColliderObject3DUnity, IColliderObject3D 구현\n- Owned(기본값): 해제 시 Collider 컴포넌트 제거\n- Borrowed: 해제 후에도 원본 유지\n- 같은 원본의 중복 등록과 다른 PhysicsScene의 원본은 거부\n- Source: 원본 Unity Collider, Handle 대신 여기서 조회"
-        },
-        {
-          "id": "_VOCu6nhwM-YB9AFULTT-7",
-          "type": "box",
-          "x": 370,
-          "y": 350,
-          "width": 180,
-          "height": 80,
-          "rows": [20, 60],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "Rapier Collision Agency",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "Rapier 공식 C 바인딩으로 자체 월드 하나를 만들어 소유하는 Agency",
-          "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 강체·중력과 기존 월드·외부 Collider 주입은 미지원",
-          "children": [
-            {
-              "id": "_VOCu6nhwM-YB9AFULTT-8",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Collider Objects",
-              "x": 380,
-              "y": 390,
-              "width": 160,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "Rapier 월드에 몸체 없는 고정 Collider로 삽입한 Collider Object 목록",
-              "detail": "- 구현: ColliderObject2DRapier·3DRapier\n- 형상은 Space의 공통 생성 API로만 생성"
-            }
-          ]
-        },
-        {
           "id": "mAHGPU9PSEYAX-20xO8I-6",
           "type": "box",
-          "x": 400,
-          "y": 600,
+          "x": 320,
+          "y": 580,
           "width": 890,
-          "height": 120,
+          "height": 140,
           "columns": [760, 130],
-          "rows": [20, 100],
+          "rows": [20, 20, 100],
           "cells": [
             {
               "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "ICollision Space<P>",
+              "bold": true,
+              "fontSize": 12,
+              "dashed": true
+            },
+            {
+              "row": 1,
               "column": 0,
               "columnSpan": 2,
               "text": "Collision Space<P>",
@@ -136,40 +34,53 @@
               "fontSize": 12
             },
             {
-              "row": 1,
+              "row": 2,
               "column": 0,
               "fontSize": 12,
               "fill": "none"
             },
             {
-              "row": 1,
+              "row": 2,
               "column": 1,
               "fontSize": 12,
               "fill": "none"
             }
           ],
           "summary": "Agency 하나와 연결해 Handle 등록, 엔진 알림의 Handle 대응, Update, 공간 질의를 담당하는 공간",
-          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, 외부에서 한 번 연결\n- 연결 전: 질의는 빈 결과, 미리 만든 형상은 연결할 때 원본 생성, 설정은 연결 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제",
+          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, 외부에서 한 번 연결\n- 연결 전: 질의는 빈 결과, 미리 만든 형상은 연결할 때 원본 생성, 설정은 연결 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제\n- 해제할 때: Agency에 연결이 끝났음을 알림, Agency는 해제하지 않음",
           "children": [
             {
               "id": "mAHGPU9PSEYAX-20xO8I-7",
               "type": "box",
-              "cell": [1, 0],
+              "cell": [2, 0],
               "text": "Collision Handles",
-              "x": 420,
+              "x": 340,
               "y": 680,
               "width": 160,
               "height": 20,
               "fontSize": 12,
               "summary": "Space에 등록된 Collider Handle 집합",
-              "detail": "- 등록: Handle을 생성할 때 자동, 생성 경로는 Handle 직접 생성·BindCollider·형상 생성 API\n- Agency가 알린 Collider Object를 대응하는 Handle로 바꾸어 소비자에게 전달\n- 등록 목록을 공개하는 API는 없음, Collider Object에 대응하는 Handle은 `FindCollider`로 조회"
+              "detail": "- 등록: Handle을 생성할 때 자동, 생성 경로는 Handle 직접 생성·BindCollider·형상 생성 API\n- Collider Object에 연결하기 전인 Handle도 포함\n- 등록 목록을 공개하는 API는 없음"
+            },
+            {
+              "id": "4f0c9be27d",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Collider Map",
+              "x": 540,
+              "y": 680,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Collider Object를 키로 연결된 Collider Handle을 보관하는 딕셔너리",
+              "detail": "- Agency의 충돌 알림과 질의 결과에 담긴 Collider Object를 Handle로 바꿀 때 사용\n- 추가: Handle을 Collider Object에 연결할 때, 제거: 연결이 끊기거나 Handle을 해제할 때\n- 여기에 없는 Collider Object의 알림과 질의 결과는 제외\n- 외부에는 비공개, Collider Object에 대응하는 Handle은 `FindCollider`로 조회"
             },
             {
               "id": "9WrLSksQdb3wqrU0xgEt-10",
               "type": "box",
-              "cell": [1, 0],
+              "cell": [2, 0],
               "text": "Collision Space Agency",
-              "x": 420,
+              "x": 340,
               "y": 640,
               "width": 160,
               "height": 20,
@@ -180,9 +91,9 @@
             {
               "id": "9WrLSksQdb3wqrU0xgEt-17",
               "type": "box",
-              "cell": [1, 0],
+              "cell": [2, 0],
               "text": "Query Manager",
-              "x": 1040,
+              "x": 960,
               "y": 640,
               "width": 100,
               "height": 20,
@@ -192,9 +103,9 @@
             {
               "id": "3caa1dcf5f",
               "type": "box",
-              "cell": [1, 0],
+              "cell": [2, 0],
               "text": "Bounds",
-              "x": 620,
+              "x": 540,
               "y": 640,
               "width": 100,
               "height": 20,
@@ -205,27 +116,27 @@
             {
               "id": "e6bd0388d6",
               "type": "box",
-              "cell": [1, 1],
+              "cell": [2, 1],
               "text": "Connect",
-              "x": 1180,
+              "x": 1100,
               "y": 640,
               "width": 90,
               "height": 20,
               "fontSize": 12,
-              "summary": "`Connect(agency)`: 따로 만든 Agency에 한 번 연결",
+              "summary": "따로 만든 Agency에 한 번 연결",
               "detail": "- 연결하지 못하면 양쪽 모두 연결 전 상태로 복귀"
             },
             {
               "id": "81c2873ace",
               "type": "box",
-              "cell": [1, 1],
+              "cell": [2, 1],
               "text": "Bind Collider",
-              "x": 1180,
+              "x": 1100,
               "y": 680,
               "width": 90,
               "height": 20,
               "fontSize": 12,
-              "summary": "`BindCollider(colliderObject, subject)`: 기존 Collider Object의 Handle을 만들어 연결",
+              "summary": "기존 Collider Object의 Handle을 만들어 연결",
               "detail": "- 콜백·Layers·Masks도 함께 지정 가능\n- 같은 Agency의 미연결 Collider Object만 허용"
             }
           ]
@@ -233,8 +144,8 @@
         {
           "id": "bc734e8ce5",
           "type": "box",
-          "x": 540,
-          "y": 760,
+          "x": 480,
+          "y": 1940,
           "width": 260,
           "height": 90,
           "columns": [160, 100],
@@ -269,8 +180,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Min",
-              "x": 550,
-              "y": 790,
+              "x": 490,
+              "y": 1970,
               "width": 60,
               "height": 20,
               "fontSize": 12,
@@ -281,8 +192,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Max",
-              "x": 630,
-              "y": 790,
+              "x": 570,
+              "y": 1970,
               "width": 60,
               "height": 20,
               "fontSize": 12,
@@ -293,8 +204,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Center",
-              "x": 550,
-              "y": 820,
+              "x": 490,
+              "y": 2000,
               "width": 60,
               "height": 20,
               "fontSize": 12,
@@ -305,8 +216,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Size",
-              "x": 630,
-              "y": 820,
+              "x": 570,
+              "y": 2000,
               "width": 60,
               "height": 20,
               "fontSize": 12,
@@ -317,8 +228,8 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Contains",
-              "x": 710,
-              "y": 790,
+              "x": 650,
+              "y": 1970,
               "width": 80,
               "height": 20,
               "fontSize": 12,
@@ -329,8 +240,8 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Clamp",
-              "x": 710,
-              "y": 820,
+              "x": 650,
+              "y": 2000,
               "width": 80,
               "height": 20,
               "fontSize": 12,
@@ -341,7 +252,7 @@
         {
           "id": "BPKscIhyShDWs09M2yvO-14",
           "type": "box",
-          "x": 350,
+          "x": 270,
           "y": 900,
           "width": 300,
           "height": 190,
@@ -352,17 +263,10 @@
               "row": 0,
               "column": 0,
               "columnSpan": 2,
-              "text": "ICollider Handle<P> : ICollider Handle",
-              "runs": [
-                {
-                  "text": "ICollider Handle<P>",
-                  "bold": true
-                },
-                {
-                  "text": " : ICollider Handle"
-                }
-              ],
-              "fontSize": 12
+              "text": "ICollider Handle<P>",
+              "bold": true,
+              "fontSize": 12,
+              "dashed": true
             },
             {
               "row": 1,
@@ -393,15 +297,15 @@
               "fill": "none"
             }
           ],
-          "summary": "`IColliderHandle<P>`: 소비자가 읽는 Collider 계약",
-          "detail": "- IColliderHandle에 위치 타입이 있는 Collisions 읽기 추가\n- Dispose는 미노출\n\n- `ColliderHandle<P>`: Collider Object 하나와 필수 Subject를 연결한 공통 구현\n    - 설정·관계·생성 시 받은 콜백·해제 제공\n    - 소유자가 Dispose\n    - 차원별 ColliderHandle2D·3D와 형상별 Handle이 상속",
+          "summary": "`ColliderHandle<P>`: Collider Object 하나와 필수 Subject를 연결한 공통 구현",
+          "detail": "- 설정·관계·생성 시 받은 콜백·해제 제공\n- 소유자가 Dispose\n- 차원별 ColliderHandle2D·3D와 형상별 Handle이 상속",
           "children": [
             {
               "id": "9WrLSksQdb3wqrU0xgEt-11",
               "type": "box",
               "cell": [2, 0],
               "text": "Collider Object",
-              "x": 370,
+              "x": 290,
               "y": 960,
               "width": 150,
               "height": 20,
@@ -414,7 +318,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Subject",
-              "x": 370,
+              "x": 290,
               "y": 990,
               "width": 70,
               "height": 20,
@@ -427,7 +331,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Layers",
-              "x": 460,
+              "x": 380,
               "y": 990,
               "width": 60,
               "height": 20,
@@ -440,7 +344,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Collisions",
-              "x": 370,
+              "x": 290,
               "y": 1020,
               "width": 70,
               "height": 20,
@@ -453,7 +357,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Masks",
-              "x": 460,
+              "x": 380,
               "y": 1020,
               "width": 60,
               "height": 20,
@@ -466,7 +370,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Tags",
-              "x": 460,
+              "x": 380,
               "y": 1050,
               "width": 60,
               "height": 20,
@@ -479,7 +383,7 @@
               "type": "box",
               "cell": [2, 1],
               "text": "Connect",
-              "x": 570,
+              "x": 490,
               "y": 960,
               "width": 60,
               "height": 20,
@@ -492,7 +396,7 @@
               "type": "box",
               "cell": [2, 1],
               "text": "Filtered",
-              "x": 570,
+              "x": 490,
               "y": 990,
               "width": 60,
               "height": 20,
@@ -505,7 +409,7 @@
         {
           "id": "BPKscIhyShDWs09M2yvO-15",
           "type": "box",
-          "x": 700,
+          "x": 620,
           "y": 900,
           "width": 170,
           "height": 100,
@@ -540,7 +444,7 @@
               "type": "box",
               "cell": [2, 0],
               "text": "Get Desired Point",
-              "x": 720,
+              "x": 640,
               "y": 960,
               "width": 130,
               "height": 20,
@@ -553,8 +457,8 @@
         {
           "id": "_VOCu6nhwM-YB9AFULTT-32",
           "type": "box",
-          "x": 300,
-          "y": 1130,
+          "x": 190,
+          "y": 2010,
           "width": 200,
           "height": 90,
           "rows": [20, 70],
@@ -581,8 +485,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Contacts",
-              "x": 310,
-              "y": 1190,
+              "x": 200,
+              "y": 2070,
               "width": 80,
               "height": 20,
               "fontSize": 12,
@@ -594,8 +498,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Subject",
-              "x": 310,
-              "y": 1160,
+              "x": 200,
+              "y": 2040,
               "width": 80,
               "height": 20,
               "fontSize": 12,
@@ -606,8 +510,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Contact Points",
-              "x": 400,
-              "y": 1160,
+              "x": 290,
+              "y": 2040,
               "width": 90,
               "height": 20,
               "fontSize": 12,
@@ -619,8 +523,8 @@
         {
           "id": "_VOCu6nhwM-YB9AFULTT-34",
           "type": "box",
-          "x": 280,
-          "y": 1270,
+          "x": 170,
+          "y": 2130,
           "width": 140,
           "height": 90,
           "rows": [20, 70],
@@ -647,8 +551,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Contact Points",
-              "x": 300,
-              "y": 1330,
+              "x": 190,
+              "y": 2190,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -660,8 +564,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Handle",
-              "x": 300,
-              "y": 1300,
+              "x": 190,
+              "y": 2160,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -673,7 +577,7 @@
         {
           "id": "_VOCu6nhwM-YB9AFULTT-46",
           "type": "box",
-          "x": 530,
+          "x": 450,
           "y": 1130,
           "width": 140,
           "height": 120,
@@ -709,7 +613,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Layers",
-              "x": 560,
+              "x": 480,
               "y": 1180,
               "width": 80,
               "height": 20,
@@ -722,7 +626,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Masks",
-              "x": 560,
+              "x": 480,
               "y": 1210,
               "width": 80,
               "height": 20,
@@ -735,8 +639,8 @@
         {
           "id": "_VOCu6nhwM-YB9AFULTT-63",
           "type": "box",
-          "x": 280,
-          "y": 1400,
+          "x": 170,
+          "y": 2260,
           "width": 140,
           "height": 130,
           "rows": [20, 110],
@@ -763,8 +667,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Normal",
-              "x": 300,
-              "y": 1460,
+              "x": 190,
+              "y": 2320,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -775,8 +679,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Position",
-              "x": 300,
-              "y": 1430,
+              "x": 190,
+              "y": 2290,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -787,8 +691,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Separation",
-              "x": 300,
-              "y": 1490,
+              "x": 190,
+              "y": 2350,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -797,25 +701,12 @@
           ]
         },
         {
-          "id": "d20924194d",
-          "type": "box",
-          "text": "Rapier Collider Object",
-          "x": 380,
-          "y": 460,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "Rapier Collider 하나를 공통 Handle에 연결하는 일반 C# 객체",
-          "detail": "- 2D: ColliderObject2DRapier, ColliderObject2D 상속\n- 3D: ColliderObject3DRapier, ColliderObject3D 상속\n- 원본: 강체 없는 고정 Collider\n- 생성: Space의 형상 생성 API만 사용, 외부에서 직접 생성 불가\n- 해제 시 Rapier 월드에서 Collider 제거"
-        },
-        {
           "id": "794c5af6b3",
           "type": "text",
-          "text": "Bodies",
+          "text": "Base",
           "x": 40,
-          "y": 40,
-          "width": 67,
+          "y": 1800,
+          "width": 49,
           "height": 34,
           "bold": true,
           "fontSize": 18
@@ -823,113 +714,18 @@
         {
           "id": "65d6c1f12f",
           "type": "text",
-          "text": "Core",
+          "text": "Bodies",
           "x": 40,
-          "y": 520,
-          "width": 50,
+          "y": 1280,
+          "width": 67,
           "height": 34,
           "bold": true,
           "fontSize": 18
         },
         {
-          "id": "04c1fd383f",
-          "type": "box",
-          "text": "ICollision Agency<P>",
-          "x": 80,
-          "y": 120,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "dashed": true,
-          "summary": "`ICollisionAgency<P>`: 외부 엔진의 월드를 공통 Space에 연결하는 계약",
-          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나와 한 번만 연결, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행"
-        },
-        {
-          "id": "348ebfd7be",
-          "type": "box",
-          "text": "ICollider Object<P>",
-          "x": 80,
-          "y": 270,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "dashed": true,
-          "summary": "엔진 쪽 Collider 원본과 그 수명을 감싼 연결 계약",
-          "detail": "- 생성 시 Agency에 등록\n- ColliderBindings로 필터·활성 상태 등을 엔진에 전달\n- 공통 Handle과 최초 한 번만 연결, Handle은 보관하지 않고 연결 여부만 앎\n- 수명: Handle과 연동하지 않음"
-        },
-        {
-          "id": "2d485c6144",
-          "type": "box",
-          "x": 80,
-          "y": 640,
-          "width": 180,
-          "height": 120,
-          "rows": [20, 100],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "ICollision Agency<P>",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "fontSize": 12,
-              "fill": "none"
-            }
-          ],
-          "summary": "`ICollisionAgency<P>`: 외부 엔진의 월드를 공통 Space에 연결하는 계약",
-          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나와 한 번만 연결, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행",
-          "children": [
-            {
-              "id": "559adc8ee2",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Requested Bounds",
-              "x": 100,
-              "y": 680,
-              "width": 140,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "Agency가 Space에 요청하는 Bounds 설정",
-              "detail": "- Mode와 범위, 요청 없음 가능\n- 값이 바뀌면 변경 알림\n- Space는 연결할 때 읽어 적용하고, 이후 알림마다 다시 읽어 적용"
-            },
-            {
-              "id": "fa1d03f3c4",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Collider Objects",
-              "x": 100,
-              "y": 720,
-              "width": 140,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "Agency에 등록된 `IColliderObject<P>` 목록",
-              "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CollisionAgency<P>`는 조회 시점의 복사본 반환"
-            }
-          ]
-        },
-        {
-          "id": "3dc322c5d6",
-          "type": "box",
-          "text": "ICollider Object<P>",
-          "x": 90,
-          "y": 960,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "엔진 쪽 Collider 원본과 그 수명을 감싼 연결 계약",
-          "detail": "- 생성 시 Agency에 등록\n- ColliderBindings로 필터·활성 상태 등을 엔진에 전달\n- 공통 Handle과 최초 한 번만 연결, Handle은 보관하지 않고 연결 여부만 앎\n- 수명: Handle과 연동하지 않음"
-        },
-        {
           "id": "a0b168a61a",
           "type": "box",
-          "x": 950,
+          "x": 870,
           "y": 760,
           "width": 280,
           "height": 70,
@@ -963,7 +759,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Queries",
-              "x": 960,
+              "x": 880,
               "y": 790,
               "width": 80,
               "height": 20,
@@ -976,7 +772,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Find",
-              "x": 1060,
+              "x": 980,
               "y": 790,
               "width": 60,
               "height": 20,
@@ -989,7 +785,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Update",
-              "x": 1140,
+              "x": 1060,
               "y": 790,
               "width": 80,
               "height": 20,
@@ -1000,37 +796,10 @@
           ]
         },
         {
-          "id": "10af8997bb",
-          "type": "box",
-          "text": "Pointer Unity<P>",
-          "x": 840,
-          "y": 120,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "Unity Camera로 화면 위치를 투영하는 Pointer",
-          "detail": "- 2D: 카메라 광선이 Z = 0 평면과 만나는 점, 객체의 Z 위치는 무시\n- 3D: 카메라가 보는 깊이 범위의 광선\n- 카메라를 없애기 전에 해제하거나 Enabled 해제 필요"
-        },
-        {
-          "id": "68b35215a2",
-          "type": "box",
-          "text": "Pointer<P>",
-          "x": 680,
-          "y": 120,
-          "width": 120,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "dashed": true,
-          "summary": "화면 위치 ScreenPosition을 투영 함수로 공간의 점이나 광선으로 바꾸어 하는 질의",
-          "detail": "- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움"
-        },
-        {
           "id": "b8c4168ceb",
           "type": "box",
           "text": "Ray<P>",
-          "x": 1140,
+          "x": 1060,
           "y": 900,
           "width": 140,
           "height": 20,
@@ -1043,19 +812,19 @@
           "id": "790398a6e8",
           "type": "box",
           "text": "Pointer<P>",
-          "x": 1140,
+          "x": 1060,
           "y": 930,
           "width": 140,
           "height": 20,
           "bold": true,
           "fontSize": 12,
           "summary": "화면 위치 ScreenPosition을 투영 함수로 공간의 점이나 광선으로 바꾸어 하는 질의",
-          "detail": "- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움\n- IScreen Input 구현"
+          "detail": "- 투영 함수는 생성할 때 전달\n- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움\n- IScreen Input 구현"
         },
         {
           "id": "7776bc4ee8",
           "type": "box",
-          "x": 920,
+          "x": 840,
           "y": 900,
           "width": 160,
           "height": 60,
@@ -1082,7 +851,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Hits",
-              "x": 940,
+              "x": 860,
               "y": 930,
               "width": 120,
               "height": 20,
@@ -1095,7 +864,7 @@
         {
           "id": "d956cb67f4",
           "type": "box",
-          "x": 920,
+          "x": 840,
           "y": 1000,
           "width": 160,
           "height": 150,
@@ -1123,7 +892,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Collider",
-              "x": 940,
+              "x": 860,
               "y": 1030,
               "width": 120,
               "height": 20,
@@ -1136,7 +905,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Point",
-              "x": 940,
+              "x": 860,
               "y": 1060,
               "width": 120,
               "height": 20,
@@ -1149,7 +918,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Normal",
-              "x": 940,
+              "x": 860,
               "y": 1090,
               "width": 120,
               "height": 20,
@@ -1162,13 +931,498 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Distance",
-              "x": 940,
+              "x": 860,
               "y": 1120,
               "width": 120,
               "height": 20,
               "fontSize": 12,
               "summary": "광선 시작점에서 교차 지점까지의 거리(float), 0 이상",
               "detail": "- 2D Pointer: 항상 0"
+            }
+          ]
+        },
+        {
+          "id": "78b7ebf61b",
+          "type": "box",
+          "x": 180,
+          "y": 1390,
+          "width": 180,
+          "height": 120,
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "ICollision Agency<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "`ICollisionAgency<P>`: 외부 엔진의 월드를 공통 Space에 연결하는 계약",
+          "detail": "- `CollisionAgency<P>`: 공통 구현, 차원별 확장은 CollisionAgency2D·3D\n- Collider Object 집합과 진행 방식 제공\n- Bindings: 생성·질의·알림 변환 담당\n- 연결: 따로 만든 Space 하나와 한 번만 연결, 재연결 불가\n- 수명: Space와 연동하지 않음\n- Advance: Manual일 때만 엔진을 한 단계 진행\n- 충돌 알림과 Bounds 요청은 Space가 구독하여 받음",
+          "children": [
+            {
+              "id": "086aab7efc",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Requested Bounds",
+              "x": 200,
+              "y": 1450,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Agency가 Space에 요청하는 Bounds 설정",
+              "detail": "- Mode와 범위, 요청 없음 가능\n- 값이 바뀌면 변경 알림\n- Space는 연결할 때 읽어 적용하고, 이후 알림마다 다시 읽어 적용"
+            },
+            {
+              "id": "ebbd99ef65",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Collider Objects",
+              "x": 200,
+              "y": 1480,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Agency에 등록된 `IColliderObject<P>` 목록",
+              "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CollisionAgency<P>`는 조회 시점의 복사본 반환"
+            },
+            {
+              "id": "03dd7886cf",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Collision Space",
+              "x": 200,
+              "y": 1420,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "연결된 공간인 `ICollisionSpace<P>`",
+              "detail": "- 연결 전과 연결이 끝난 뒤에는 없음\n- 엔진 쪽 원본에서 공간을 찾을 때 사용\n- 읽기 계약이므로 설정 변경과 해제는 불가"
+            }
+          ]
+        },
+        {
+          "id": "06a78489d0",
+          "type": "box",
+          "x": 180,
+          "y": 1540,
+          "width": 180,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "ICollider Object<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "엔진 쪽 Collider 원본과 그 수명을 감싼 연결 계약",
+          "detail": "- 생성 시 Agency에 등록\n- ColliderBindings로 필터·활성 상태 등을 엔진에 전달\n- 공통 Handle과 최초 한 번만 연결, 재연결 불가\n- 수명: Handle과 연동하지 않음",
+          "children": [
+            {
+              "id": "b39224cf0d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Collider Handle",
+              "x": 200,
+              "y": 1570,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "연결된 공통 Handle인 `IColliderHandle<P>`",
+              "detail": "- 연결 전과 연결이 끝난 뒤에는 없음\n- 엔진 쪽 원본에서 Handle과 Subject를 찾을 때 사용\n- 읽기 계약이므로 설정 변경과 해제는 불가"
+            }
+          ]
+        },
+        {
+          "id": "a9145b7c66",
+          "type": "text",
+          "text": "Main",
+          "x": 40,
+          "y": 520,
+          "width": 53,
+          "height": 34,
+          "bold": true,
+          "fontSize": 18
+        },
+        {
+          "id": "bcb0221232",
+          "type": "box",
+          "x": 240,
+          "y": 1840,
+          "width": 180,
+          "height": 130,
+          "rows": [30, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "ICollider Handle<P>\n: ICollider Handle",
+              "runs": [
+                {
+                  "text": "ICollider Handle<P>\n",
+                  "bold": true
+                },
+                {
+                  "text": ": ICollider Handle"
+                }
+              ],
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "`IColliderHandle<P>`: 소비자가 읽는 Collider 계약",
+          "detail": "- IColliderHandle에 위치 타입이 있는 Collisions 읽기 추가\n- Dispose는 미노출\n- 엔진 쪽 원본은 연결된 Handle을 이 계약으로만 앎",
+          "children": [
+            {
+              "id": "a2d4417e0b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Subject",
+              "x": 250,
+              "y": 1880,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Collider가 대표하는 도메인 객체"
+            },
+            {
+              "id": "70be58c1f6",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Layers",
+              "x": 350,
+              "y": 1880,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "자신이 속한 레이어의 uint 비트 집합, 읽기 전용"
+            },
+            {
+              "id": "9c05d3ea27",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Collisions",
+              "x": 250,
+              "y": 1910,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "상대 Subject별 `CollisionInfo<P>`의 읽기 전용 목록"
+            },
+            {
+              "id": "d61b8f4390",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Masks",
+              "x": 350,
+              "y": 1910,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "충돌을 허용할 상대 레이어의 uint 비트 집합, 읽기 전용"
+            },
+            {
+              "id": "38e7a5c90d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Tags",
+              "x": 350,
+              "y": 1940,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "엔진과 무관한 문자열 메타데이터의 읽기 전용 목록"
+            }
+          ]
+        },
+        {
+          "id": "56456440c2",
+          "type": "box",
+          "x": 510,
+          "y": 1360,
+          "width": 460,
+          "height": 415,
+          "rows": [230, 185],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "fill": "#f5f5f5"
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "#f5f5f5"
+            }
+          ],
+          "summary": "외부 엔진에 의존하는 구현 모음",
+          "detail": "- Bodies의 계약과 Base만 사용\n- Main은 Externals를 사용하지 않음",
+          "children": [
+            {
+              "id": "_VOCu6nhwM-YB9AFULTT-3",
+              "type": "box",
+              "cell": [0, 0],
+              "x": 530,
+              "y": 1380,
+              "width": 200,
+              "height": 80,
+              "rows": [40, 40],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Unity Collision Agency\n: MonoBehaviour",
+                  "runs": [
+                    {
+                      "text": "Unity Collision Agency\n",
+                      "bold": true
+                    },
+                    {
+                      "text": ": MonoBehaviour"
+                    }
+                  ],
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12
+                }
+              ],
+              "summary": "Unity PhysicsScene 하나를 공통 Space에 연결하는 MonoBehaviour",
+              "detail": "- 2D: CollisionAgency2DUnity, ICollisionAgency2D 구현\n- 3D: CollisionAgency3DUnity, ICollisionAgency3D 구현\n- Requested Bounds: 인스펙터의 Bounds Mode와 Min·Max, Apply Bounds 버튼으로 변경 알림\n- 매니저에 직접 부착: 소속 Scene의 물리 월드를 빌려 사용, 진행 방식의 기본값은 External\n- `Create()`: 전용 로컬 PhysicsScene을 만들어 Manual로 진행\n- `Create(source)`: 기존 PhysicsScene이나 Scene에 연결",
+              "children": [
+                {
+                  "id": "_VOCu6nhwM-YB9AFULTT-4",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Collider Objects",
+                  "x": 550,
+                  "y": 1430,
+                  "width": 160,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "이 Agency에 등록된 Unity Collider Object 목록",
+                  "detail": "- 공통 Handle에 아직 연결하지 않은 객체도 포함\n- `CreateColliderObject(source, ownership)`로 기존 Unity Collider 등록\n- `CreateUnityCollider<T>(pose)`로 새 Unity Collider를 만들어 등록"
+                }
+              ]
+            },
+            {
+              "id": "_VOCu6nhwM-YB9AFULTT-20",
+              "type": "box",
+              "cell": [0, 0],
+              "text": "Unity Collider Object\n: MonoBehaviour",
+              "x": 550,
+              "y": 1530,
+              "width": 160,
+              "height": 40,
+              "runs": [
+                {
+                  "text": "Unity Collider Object\n",
+                  "bold": true
+                },
+                {
+                  "text": ": MonoBehaviour"
+                }
+              ],
+              "fontSize": 12,
+              "summary": "Unity Collider 하나를 공통 Handle에 연결하는 MonoBehaviour",
+              "detail": "- 2D: ColliderObject2DUnity, IColliderObject2D 구현\n- 3D: ColliderObject3DUnity, IColliderObject3D 구현\n- Owned(기본값): 해제 시 Collider 컴포넌트 제거\n- Borrowed: 해제 후에도 원본 유지\n- 같은 원본의 중복 등록과 다른 PhysicsScene의 원본은 거부\n- Source: 원본 Unity Collider, Handle 대신 여기서 조회"
+            },
+            {
+              "id": "_VOCu6nhwM-YB9AFULTT-7",
+              "type": "box",
+              "cell": [1, 0],
+              "x": 540,
+              "y": 1610,
+              "width": 180,
+              "height": 80,
+              "rows": [20, 60],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Rapier Collision Agency",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12
+                }
+              ],
+              "summary": "Rapier 공식 C 바인딩으로 자체 월드 하나를 만들어 소유하는 Agency",
+              "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 강체·중력과 기존 월드·외부 Collider 주입은 미지원",
+              "children": [
+                {
+                  "id": "_VOCu6nhwM-YB9AFULTT-8",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Collider Objects",
+                  "x": 550,
+                  "y": 1650,
+                  "width": 160,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Rapier 월드에 몸체 없는 고정 Collider로 삽입한 Collider Object 목록",
+                  "detail": "- 구현: ColliderObject2DRapier·3DRapier\n- 형상은 Space의 공통 생성 API로만 생성"
+                }
+              ]
+            },
+            {
+              "id": "d20924194d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Rapier Collider Object",
+              "x": 550,
+              "y": 1730,
+              "width": 160,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12,
+              "summary": "Rapier Collider 하나를 공통 Handle에 연결하는 일반 C# 객체",
+              "detail": "- 2D: ColliderObject2DRapier, ColliderObject2D 상속\n- 3D: ColliderObject3DRapier, ColliderObject3D 상속\n- 원본: 강체 없는 고정 Collider\n- 생성: Space의 형상 생성 API만 사용, 외부에서 직접 생성 불가\n- 해제 시 Rapier 월드에서 Collider 제거"
+            },
+            {
+              "id": "c83d6e104f",
+              "type": "box",
+              "cell": [0, 0],
+              "x": 770,
+              "y": 1380,
+              "width": 180,
+              "height": 60,
+              "rows": [20, 40],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Unity Screen Projection",
+                  "bold": true,
+                  "underline": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12
+                }
+              ],
+              "summary": "Unity Camera로 화면 위치를 투영하는 정적 함수 모음",
+              "detail": "- `ScreenProjection<P>` 반환, 화면 밖이면 결과 없음\n- 카메라를 없애기 전에 이 함수를 쓰는 질의의 해제나 Enabled 해제 필요",
+              "children": [
+                {
+                  "id": "e47a90b35d",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Point",
+                  "x": 780,
+                  "y": 1410,
+                  "width": 70,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "2D: 카메라 광선이 Z = 0 평면과 만나는 점",
+                  "detail": "- 객체의 Z 위치는 무시"
+                },
+                {
+                  "id": "1f9c62d8ab",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Ray",
+                  "x": 870,
+                  "y": 1410,
+                  "width": 70,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "3D: 카메라가 보는 깊이 범위의 광선"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dfb2676269",
+          "type": "text",
+          "text": "Externals",
+          "x": 500,
+          "y": 1320,
+          "width": 88,
+          "height": 34,
+          "bold": true,
+          "fontSize": 18
+        },
+        {
+          "id": "5b1f0c7a92",
+          "type": "box",
+          "text": "Screen Projection<P>",
+          "x": 180,
+          "y": 1640,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "화면 위치가 공간에서 가리키는 점이나 광선을 담은 읽기 전용 구조체",
+          "detail": "- 2D: 점, 3D: 시작점·방향·최대 거리가 있는 광선\n- 투영 함수가 반환하고 Agency의 화면 질의가 입력으로 사용"
+        },
+        {
+          "id": "2879283a4f",
+          "type": "box",
+          "x": 540,
+          "y": 1840,
+          "width": 140,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "ICollision Space<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "연결된 공간의 읽기 계약",
+          "detail": "- 유효 여부와 Bounds 읽기 제공\n- Bounds 설정, 충돌 알림 수신, Query Manager, Dispose는 미노출",
+          "children": [
+            {
+              "id": "b7c20e5f61",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Bounds",
+              "x": 560,
+              "y": 1870,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "공간에 적용된 월드 범위",
+              "detail": "- 적용 방식인 Mode(None·Logical·Physical)도 함께 제공\n- 범위가 없으면 빈 값"
             }
           ]
         }
@@ -1185,23 +1439,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [500, 700],
-            [500, 900]
-          ]
-        },
-        {
-          "id": "d36a18d00d",
-          "from": "3caa1dcf5f",
-          "fromCell": [0, 0],
-          "to": "bc734e8ce5",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [670, 660],
-            [670, 760]
+            [420, 700],
+            [420, 900]
           ]
         },
         {
@@ -1215,8 +1454,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [460, 180],
-            [460, 260]
+            [630, 1450],
+            [630, 1530]
           ]
         },
         {
@@ -1230,8 +1469,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 910],
-            [700, 910]
+            [570, 910],
+            [620, 910]
           ]
         },
         {
@@ -1245,22 +1484,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 930],
-            [700, 930]
-          ]
-        },
-        {
-          "id": "_VOCu6nhwM-YB9AFULTT-43",
-          "from": "_VOCu6nhwM-YB9AFULTT-29",
-          "fromCell": [0, 0],
-          "to": "_VOCu6nhwM-YB9AFULTT-32",
-          "toCell": [0, 0],
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [405, 1040],
-            [405, 1130]
+            [570, 930],
+            [620, 930]
           ]
         },
         {
@@ -1274,8 +1499,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [600, 1010],
-            [600, 1130]
+            [520, 1010],
+            [520, 1130]
           ]
         },
         {
@@ -1289,8 +1514,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [350, 1210],
-            [350, 1270]
+            [240, 2090],
+            [240, 2130]
           ]
         },
         {
@@ -1304,8 +1529,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [350, 1350],
-            [350, 1400]
+            [240, 2210],
+            [240, 2260]
           ]
         },
         {
@@ -1314,8 +1539,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [40, 520],
-            [1360, 520]
+            [40, 1280],
+            [1360, 1280]
           ]
         },
         {
@@ -1329,130 +1554,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [460, 410],
-            [460, 460]
-          ]
-        },
-        {
-          "id": "585daca369",
-          "from": "04c1fd383f",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "_VOCu6nhwM-YB9AFULTT-3",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "color": "#9333ea",
-          "points": [
-            [240, 130],
-            [360, 130]
-          ]
-        },
-        {
-          "id": "3437e3c0c8",
-          "from": "348ebfd7be",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "d20924194d",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "color": "#16a34a",
-          "manualRoute": true,
-          "points": [
-            [240, 280],
-            [280, 280],
-            [280, 470],
-            [380, 470]
-          ]
-        },
-        {
-          "id": "f702137aab",
-          "from": "348ebfd7be",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "_VOCu6nhwM-YB9AFULTT-20",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "color": "#16a34a",
-          "points": [
-            [240, 280],
-            [380, 280]
-          ]
-        },
-        {
-          "id": "dd576ebbf2",
-          "from": "04c1fd383f",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "_VOCu6nhwM-YB9AFULTT-7",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "color": "#9333ea",
-          "points": [
-            [240, 130],
-            [305, 130],
-            [305, 360],
-            [370, 360]
-          ]
-        },
-        {
-          "id": "e6334b39ce",
-          "from": "fa1d03f3c4",
-          "fromCell": [0, 0],
-          "to": "3dc322c5d6",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [170, 740],
-            [170, 960]
-          ]
-        },
-        {
-          "id": "3346209407",
-          "from": "2d485c6144",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "9WrLSksQdb3wqrU0xgEt-10",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "dashed": true,
-          "points": [
-            [260, 650],
-            [420, 650]
-          ]
-        },
-        {
-          "id": "07d9122c98",
-          "from": "3dc322c5d6",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "9WrLSksQdb3wqrU0xgEt-11",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "dashed": true,
-          "points": [
-            [250, 970],
-            [370, 970]
+            [630, 1670],
+            [630, 1730]
           ]
         },
         {
@@ -1468,24 +1571,8 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [1090, 660],
-            [1090, 760]
-          ]
-        },
-        {
-          "id": "6468328d14",
-          "from": "68b35215a2",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "10af8997bb",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [800, 130],
-            [840, 130]
+            [1010, 660],
+            [1010, 760]
           ]
         },
         {
@@ -1498,8 +1585,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [1080, 910],
-            [1140, 910]
+            [1000, 910],
+            [1060, 910]
           ]
         },
         {
@@ -1515,10 +1602,10 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [1080, 910],
-            [1110, 910],
-            [1110, 940],
-            [1140, 940]
+            [1000, 910],
+            [1030, 910],
+            [1030, 940],
+            [1060, 940]
           ]
         },
         {
@@ -1533,8 +1620,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [1000, 950],
-            [1000, 1000]
+            [920, 950],
+            [920, 1000]
           ]
         },
         {
@@ -1550,8 +1637,136 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [1000, 900],
-            [1000, 810]
+            [920, 900],
+            [920, 810]
+          ]
+        },
+        {
+          "id": "7ca4463414",
+          "from": "ebbd99ef65",
+          "fromCell": [0, 0],
+          "to": "06a78489d0",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [270, 1500],
+            [270, 1540]
+          ]
+        },
+        {
+          "id": "c1e8a97cbe",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 1800],
+            [1360, 1800]
+          ]
+        },
+        {
+          "id": "c21961d1f3",
+          "from": "78b7ebf61b",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "_VOCu6nhwM-YB9AFULTT-3",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "color": "#9333ea",
+          "points": [
+            [360, 1400],
+            [530, 1400]
+          ]
+        },
+        {
+          "id": "139e4921dc",
+          "from": "78b7ebf61b",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "_VOCu6nhwM-YB9AFULTT-7",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "color": "#9333ea",
+          "points": [
+            [360, 1400],
+            [450, 1400],
+            [450, 1620],
+            [540, 1620]
+          ]
+        },
+        {
+          "id": "0c32bb8f73",
+          "from": "06a78489d0",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "_VOCu6nhwM-YB9AFULTT-20",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "color": "#16a34a",
+          "points": [
+            [360, 1550],
+            [550, 1550]
+          ]
+        },
+        {
+          "id": "5868e691e6",
+          "from": "06a78489d0",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "d20924194d",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "color": "#16a34a",
+          "manualRoute": true,
+          "points": [
+            [360, 1550],
+            [380, 1550],
+            [380, 1740],
+            [550, 1740]
+          ]
+        },
+        {
+          "id": "4ea7f1830c",
+          "from": "9c05d3ea27",
+          "fromCell": [0, 0],
+          "to": "_VOCu6nhwM-YB9AFULTT-32",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [290, 1930],
+            [290, 2010]
+          ]
+        },
+        {
+          "id": "6a19d3c8e4",
+          "from": "b7c20e5f61",
+          "fromCell": [0, 0],
+          "to": "bc734e8ce5",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [610, 1890],
+            [610, 1940]
           ]
         }
       ]

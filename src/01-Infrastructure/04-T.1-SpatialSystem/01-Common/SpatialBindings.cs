@@ -23,7 +23,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
     }
 
-    public readonly struct CollisionPair<TPosition>
+    internal readonly struct CollisionPair<TPosition>
     {
         public ColliderHandle<TPosition> First { get; }
         public ColliderHandle<TPosition> Second { get; }

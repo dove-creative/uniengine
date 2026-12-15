@@ -20,7 +20,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             get { ThrowIfInvalid(); return _pendingMasks ?? AppliedMasks; }
             set { RequireMutable(); _pendingMasks = value; _filterRequest++; }
         }
-        public IReadOnlyList<CollisionInfo<TPosition>> Collisions { get { ThrowIfInvalid(); return _collisions; } }
+        public IReadOnlyList<CollisionInfo<TPosition>> Collisions
+        { get { ThrowIfInvalid(); return CurrentCollisions; } }
         public bool Enabled
         {
             get { ThrowIfInvalid(); return _pendingEnabled ?? ReadConnected(bindings => bindings.Enabled.Read()); }
@@ -54,6 +55,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Creates the object this handle owns once its space is connected.
         internal Func<IColliderObject<TPosition>> CreateObject { get; set; }
         protected override bool OwnerValid => Space.IsValid;
+        // Built on the first read after the relations changed.
+        private IReadOnlyList<CollisionInfo<TPosition>> CurrentCollisions => _collisions ??= BuildCollisions();
         private IReadOnlyList<CollisionInfo<TPosition>> _collisions = Array.Empty<CollisionInfo<TPosition>>();
         private readonly HashSet<object> _enteredCollision = new(SpatialSubjectComparer.Instance);
         private readonly HashSet<object> _enteredTrigger = new(SpatialSubjectComparer.Instance);
@@ -128,7 +131,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                     nameof(colliderObject));
             }
 
-            colliderObject.Connect();
+            colliderObject.Connect(this);
             _connectedOnce = true;
             _ownsObject = owned;
             ColliderObject = colliderObject;
@@ -320,7 +323,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         // Notification
-        internal void RebuildCollisions()
+        internal void InvalidateCollisions() => _collisions = null;
+
+        private IReadOnlyList<CollisionInfo<TPosition>> BuildCollisions()
         {
             var groups = new Dictionary<object, List<Contact<TPosition>>>(SpatialSubjectComparer.Instance);
             foreach (var entry in Relations)
@@ -328,16 +333,17 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 var other = entry.Key.Other;
                 if (!groups.TryGetValue(other.Subject, out var contacts))
                     groups.Add(other.Subject, contacts = new List<Contact<TPosition>>());
-                contacts.Add(new Contact<TPosition>(other, entry.Key.Trigger, entry.Value.PointsFor(this)));
+                contacts.Add(new Contact<TPosition>(other, other.AppliedLayers, other.AppliedMasks,
+                    entry.Key.Trigger, entry.Value.PointsFor(this)));
             }
             var infos = new List<CollisionInfo<TPosition>>(groups.Count);
             foreach (var group in groups) infos.Add(new CollisionInfo<TPosition>(group.Key, group.Value));
-            _collisions = infos.AsReadOnly();
+            return infos.AsReadOnly();
         }
 
         internal CollisionInfo<TPosition> Info(object subject, bool trigger)
         {
-            foreach (var info in _collisions)
+            foreach (var info in CurrentCollisions)
             {
                 if (!ReferenceEquals(info.Subject, subject)) continue;
                 var contacts = new List<Contact<TPosition>>();
@@ -358,21 +364,16 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 foreach (var contact in info.Contacts) if (!contact.Handle.IsValid) return false;
                 return true;
             }
-            SpatialDispatch.Invoke(_callbacks?.Select(trigger, phase), info, Active, (_, exception) =>
-            {
-                var partners = new HashSet<SpatialHandle>();
-                foreach (var contact in info.Contacts) partners.Add((ColliderHandle<TPosition>)contact.Handle);
-                partners.Remove(this);
-                var values = new SpatialHandle[partners.Count];
-                partners.CopyTo(values);
-                Fail(exception, values);
-            });
+            SpatialDispatch.Invoke(_callbacks?.Select(trigger, phase), info, Active,
+                (_, exception) => Fail(exception, Space.FindHandles(info.Contacts)));
         }
 
         internal void PublishStays()
         {
-            var snapshot = _collisions;
-            foreach (var info in snapshot)
+            if (Relations.Count == 0 || !IsValid) return;
+            if (_callbacks?.CollisionStay == null && _callbacks?.TriggerStay == null) return;
+
+            foreach (var info in CurrentCollisions)
             {
                 if (!IsValid) return;
                 if (!_enteredCollision.Contains(info.Subject)) Publish(Info(info.Subject, false), false,

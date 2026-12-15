@@ -62,14 +62,13 @@ namespace BlackThunder.UniEngine.Tests
         {
             var bounds = new SpatialBounds<Vector3>(new Vector3(3, 4, 5), new Vector3(7, 10, 13));
             var enters = 0;
-            _space.CollisionEnter += _ => enters++;
             _space.SetBounds(bounds, SpatialBoundsMode.Physical);
             _space.Update(0.02f);
-            Assert.That(enters, Is.Zero);
             Assert.That(_space.OverlapSphere(bounds.Center, 20f), Is.Empty);
             Assert.That(_space.RaycastAll(bounds.Center, Vector3.UnitX), Is.Empty);
 
-            var probe = _space.CreateSphereCollider("probe", 0.5f, layers: 8U, masks: 16U);
+            var probe = _space.CreateSphereCollider("probe", 0.5f, layers: 8U, masks: 16U,
+                callbacks: new ColliderCallbacks<Vector3>(collisionEnter: _ => enters++));
             foreach (var axis in new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ })
             {
                 foreach (var sign in new[] { -1f, 1f })

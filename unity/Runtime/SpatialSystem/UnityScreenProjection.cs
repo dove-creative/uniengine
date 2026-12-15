@@ -4,20 +4,9 @@ using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
-    internal static class UnityScreenProjection
+    // Turns a screen position into what a Unity camera shows there, or null where it shows nothing.
+    public static class UnityScreenProjection
     {
-        public static void RequireCamera(U.Camera camera)
-        {
-            if (!camera) throw new ObjectDisposedException(nameof(camera));
-        }
-
-        public static object Identity(U.Camera camera)
-        {
-            RequireCamera(camera);
-            return (camera.GetInstanceID(), camera.worldToCameraMatrix, camera.projectionMatrix,
-                camera.pixelRect, camera.nearClipPlane, camera.farClipPlane);
-        }
-
         public static ScreenProjection<N.Vector3>? Ray(U.Camera camera, N.Vector2 position) =>
             TryCast(camera, position, out var ray, out var distance)
                 ? ScreenProjection.Ray(UnityBindingUtility.Common(ray.origin),
@@ -34,6 +23,18 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
             var point = ray.GetPoint(crossing);
             return ScreenProjection.Point(new N.Vector2(point.x, point.y), Identity(camera));
+        }
+
+        internal static void RequireCamera(U.Camera camera)
+        {
+            if (!camera) throw new ObjectDisposedException(nameof(camera));
+        }
+
+        internal static object Identity(U.Camera camera)
+        {
+            RequireCamera(camera);
+            return (camera.GetInstanceID(), camera.worldToCameraMatrix, camera.projectionMatrix,
+                camera.pixelRect, camera.nearClipPlane, camera.farClipPlane);
         }
 
         // Casts through the visible depth of the camera; fails outside its viewport.

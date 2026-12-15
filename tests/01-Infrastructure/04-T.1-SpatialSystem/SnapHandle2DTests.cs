@@ -52,7 +52,7 @@ namespace BlackThunder.UniEngine.Tests
 
             snap.Dispose();
             Assert.That(colliderObject.IsDisposed, Is.False);
-            Assert.That(colliderObject.IsConnected, Is.False);
+            Assert.That(colliderObject.Handle, Is.Null);
             Assert.That(state.Releases, Is.Zero);
             Assert.That(selection.Selections, Is.Empty);
             Assert.That(world.Second.IsValid, Is.True);
@@ -81,7 +81,7 @@ namespace BlackThunder.UniEngine.Tests
                 world.Bindings(new SpatialFixture2D.ColliderState()));
             Assert.Throws<ArgumentNullException>(() =>
                 Snap(world, colliderObject, new object(), null));
-            Assert.That(colliderObject.IsConnected, Is.False);
+            Assert.That(colliderObject.Handle, Is.Null);
             Assert.That(colliderObject.IsValid, Is.True);
             using var snap = Snap(world, colliderObject, new object(), point => point);
             Assert.Throws<InvalidOperationException>(() =>

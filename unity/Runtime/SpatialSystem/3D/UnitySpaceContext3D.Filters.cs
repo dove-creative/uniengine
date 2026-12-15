@@ -42,12 +42,12 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             foreach (var reference in dirty)
             {
                 if (!(reference.Value is U.Collider first) || !first
-                    || !_colliderObjects.TryGetValue(reference.Id, out var firstObject) || !firstObject.IsConnected)
+                    || !_colliderObjects.TryGetValue(reference.Id, out var firstObject) || firstObject.Handle == null)
                     continue;
                 foreach (var other in _colliderSources.Values)
                 {
                     if (ReferenceEquals(reference, other) || !(other.Value is U.Collider second) || !second
-                        || !_colliderObjects.TryGetValue(other.Id, out var secondObject) || !secondObject.IsConnected)
+                        || !_colliderObjects.TryGetValue(other.Id, out var secondObject) || secondObject.Handle == null)
                         continue;
                     var key = reference.Id < other.Id ? (reference.Id, other.Id) : (other.Id, reference.Id);
                     if (!processed.Add(key)) continue;

@@ -60,7 +60,6 @@ namespace BlackThunder.UniEngine.Tests
             var appliedEnabled = true;
             var appliedTrigger = false;
             var expected = 0;
-            var spaceEvents = 0;
             var firstEvents = 0;
             var secondEvents = 0;
             var updates = 0;
@@ -78,12 +77,8 @@ namespace BlackThunder.UniEngine.Tests
                 lostRelations = 0;
                 requestedEnabled = appliedEnabled = true;
                 requestedTrigger = appliedTrigger = false;
-                expected = spaceEvents = firstEvents = secondEvents = updates = disposed = 0;
+                expected = firstEvents = secondEvents = updates = disposed = 0;
                 fixture.Space.Disposed += () => disposed++;
-                fixture.Space.CollisionEnter += pair => spaceEvents++;
-                fixture.Space.CollisionExit += pair => spaceEvents++;
-                fixture.Space.TriggerEnter += pair => spaceEvents++;
-                fixture.Space.TriggerExit += pair => spaceEvents++;
                 SpatialTestEvents2D.For(fixture.First).CollisionEnter += pair => firstEvents++;
                 SpatialTestEvents2D.For(fixture.First).CollisionExit += pair => firstEvents++;
                 SpatialTestEvents2D.For(fixture.First).TriggerEnter += pair => firstEvents++;
@@ -225,7 +220,11 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(fixture.First.IsConnected, Is.EqualTo(FirstConnected()), action);
                     Assert.That(fixture.Second.IsValid, Is.EqualTo(spaceAlive), action);
                     Assert.That(fixture.Second.IsConnected, Is.EqualTo(spaceAlive && agencyAlive), action);
-                    Assert.That(spaceEvents, Is.EqualTo(expected), action);
+                    Assert.That(fixture.Agency.Space, Is.SameAs(spaceAlive && agencyAlive ? fixture.Space : null),
+                        action);
+                    Assert.That(fixture.FirstObject.Handle, Is.SameAs(FirstConnected() ? fixture.First : null), action);
+                    Assert.That(fixture.SecondObject.Handle,
+                        Is.SameAs(spaceAlive && agencyAlive ? fixture.Second : null), action);
                     Assert.That(firstEvents, Is.EqualTo(expected), action);
                     Assert.That(secondEvents, Is.EqualTo(expected), action);
                     Assert.That(fixture.FirstState.Releases, Is.EqualTo(objectAlive ? 0 : 1), action);

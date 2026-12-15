@@ -25,13 +25,13 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var events = new List<string>();
-            fixture.Space.CollisionEnter += _ =>
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ =>
             {
                 events.Add("enter");
                 fixture.First.Enabled = false;
                 Assert.That(fixture.FirstState.Enabled.Value, Is.True);
             };
-            fixture.Space.CollisionExit += _ => events.Add("exit");
+            SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => events.Add("exit");
             fixture.First.Enabled = false;
             fixture.First.Enabled = true;
             fixture.OnUpdate = _ => fixture.Send(true);
@@ -53,8 +53,8 @@ namespace BlackThunder.UniEngine.Tests
             using var fixture = new SpatialFixture3D();
             var pair = new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
-            fixture.Space.CollisionEnter += _ => events.Add("enter");
-            fixture.Space.CollisionExit += _ => events.Add("exit");
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ => events.Add("enter");
+            SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => events.Add("exit");
             fixture.Notify(new CollisionNotification<Vector3>(pair, false, CollisionPhase.Enter, 10));
             Assert.That(events, Is.Empty);
             fixture.Space.Update(0.1f);
@@ -79,10 +79,10 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var events = new List<string>();
-            fixture.Space.CollisionEnter += _ => events.Add("contact enter");
-            fixture.Space.CollisionExit += _ => events.Add("contact exit");
-            fixture.Space.TriggerEnter += _ => events.Add("trigger enter");
-            fixture.Space.TriggerExit += _ => events.Add("trigger exit");
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ => events.Add("contact enter");
+            SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => events.Add("contact exit");
+            SpatialTestEvents3D.For(fixture.First).TriggerEnter += _ => events.Add("trigger enter");
+            SpatialTestEvents3D.For(fixture.First).TriggerExit += _ => events.Add("trigger exit");
             fixture.Send(true);
             fixture.Space.Update(0.1f);
             fixture.First.IsTrigger = true;
@@ -105,20 +105,19 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var order = new List<string>();
-            fixture.Space.CollisionEnter += _ => { order.Add("world enter"); fixture.Send(false); };
-            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ => order.Add("first enter");
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ =>
+            {
+                order.Add("first enter");
+                fixture.Send(false);
+            };
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += _ => order.Add("second enter");
-            fixture.Space.CollisionExit += _ => order.Add("world exit");
             SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => order.Add("first exit");
             SpatialTestEvents3D.For(fixture.Second).CollisionExit += _ => order.Add("second exit");
             fixture.Send(true);
             fixture.Space.Update(0.1f);
-            Assert.That(order.Count, Is.EqualTo(3));
+            Assert.That(order.Count, Is.EqualTo(2));
             fixture.Space.Update(0.1f);
-            Assert.That(order, Is.EqualTo(new[]
-            {
-                "world enter", "first enter", "second enter", "world exit", "first exit", "second exit",
-            }));
+            Assert.That(order, Is.EqualTo(new[] { "first enter", "second enter", "first exit", "second exit" }));
         }
 
         [Test]
@@ -190,8 +189,8 @@ namespace BlackThunder.UniEngine.Tests
                 ? new CollisionPair<Vector3>(fixture.Second, fixture.First)
                 : new CollisionPair<Vector3>(fixture.First, fixture.Second);
             var events = new List<string>();
-            fixture.Space.TriggerEnter += _ => events.Add("enter");
-            fixture.Space.TriggerExit += _ => events.Add("exit");
+            SpatialTestEvents3D.For(fixture.First).TriggerEnter += _ => events.Add("enter");
+            SpatialTestEvents3D.For(fixture.First).TriggerExit += _ => events.Add("exit");
             fixture.First.IsTrigger = true;
             fixture.Space.Update(0.1f);
             fixture.Notify(new CollisionNotification<Vector3>(pair, true, CollisionPhase.Enter, 1));
@@ -257,8 +256,8 @@ namespace BlackThunder.UniEngine.Tests
             var events = new List<string>();
             fixture.First.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
-            Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
-            Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
+            Listen(fixture.First, trigger, true, _ => events.Add("enter"));
+            Listen(fixture.First, trigger, false, _ => events.Add("exit"));
             fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 1));
             fixture.Space.Update(0.1f);
 
@@ -285,8 +284,8 @@ namespace BlackThunder.UniEngine.Tests
             var events = new List<string>();
             fixture.First.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
-            Listen(fixture.Space, trigger, true, _ => events.Add("enter"));
-            Listen(fixture.Space, trigger, false, _ => events.Add("exit"));
+            Listen(fixture.First, trigger, true, _ => events.Add("enter"));
+            Listen(fixture.First, trigger, false, _ => events.Add("exit"));
             fixture.Notify(new CollisionNotification<Vector3>(pair, trigger, CollisionPhase.Enter, 1));
 
             Change(fixture, change, true);
@@ -307,7 +306,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var fixture = new SpatialFixture3D();
             var exits = 0;
-            fixture.Space.CollisionExit += _ => exits++;
+            SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => exits++;
             fixture.Send(true);
             fixture.Space.Update(0.1f);
             fixture.FirstState.Active = false;
@@ -400,7 +399,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(failures, Is.EqualTo(new[] { failure }));
             Assert.That(fixture.First.IsValid, Is.True);
             Assert.That(fixture.First.IsConnected, Is.False);
-            Assert.That(fixture.FirstObject.IsConnected, Is.False);
+            Assert.That(fixture.FirstObject.Handle, Is.Null);
             Assert.That(fixture.FirstState.Releases, Is.Zero);
             Assert.That(prepared, Is.EqualTo(1));
             Assert.That(disposed, Is.Zero);
@@ -436,7 +435,7 @@ namespace BlackThunder.UniEngine.Tests
             var reports = 0;
             var calls = 0;
             ExceptionHandler.SetHandler(exception => { reports++; throw exception; });
-            fixture.Space.CollisionEnter += _ =>
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ =>
             {
                 calls++;
                 fixture.SecondState.Check = () => throw failure;
@@ -471,7 +470,6 @@ namespace BlackThunder.UniEngine.Tests
                 fixture.Bindings(new SpatialFixture3D.ColliderState())), new object());
             var fourth = SpatialTestEvents3D.Bind(fixture.Space, new ColliderObject3D(fixture.Space.Agency,
                 fixture.Bindings(new SpatialFixture3D.ColliderState())), new object());
-            var spaceCalls = 0;
             var secondCalls = 0;
             var thirdCalls = 0;
             var disposed = new List<string>();
@@ -480,7 +478,6 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.IsTrigger = trigger;
             third.IsTrigger = trigger;
             fixture.Space.Update(0.1f);
-            Listen(fixture.Space, trigger, entering, _ => spaceCalls++);
             Listen(fixture.First, trigger, entering, _ => throw failure);
             Listen(fixture.Second, trigger, entering, _ => secondCalls++);
             Listen(third, trigger, entering, _ => thirdCalls++);
@@ -497,53 +494,18 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(fixture.First.IsDisposed && fixture.Second.IsDisposed, Is.True);
             Assert.That(fixture.FirstState.Releases + fixture.SecondState.Releases, Is.Zero);
             Assert.That(fixture.FirstObject.IsValid && fixture.SecondObject.IsValid, Is.True);
-            Assert.That(fixture.FirstObject.IsConnected || fixture.SecondObject.IsConnected, Is.False);
+            Assert.That(fixture.FirstObject.Handle, Is.Null);
+            Assert.That(fixture.SecondObject.Handle, Is.Null);
             Assert.That(disposed, Is.EqualTo(new[] { "first", "second" }));
             Assert.That(secondCalls, Is.Zero);
-            Assert.That(spaceCalls, Is.EqualTo(2));
             Assert.That(thirdCalls, Is.EqualTo(1));
             Assert.That(fixture.Space.IsValid && third.IsValid && fourth.IsValid, Is.True);
             Assert.That(fixture.Releases, Is.Zero);
         }
 
         [Test]
-        public void SpaceListenerFailureEndsOnlyItsOwnSubscription(
-            [Values] bool trigger, [Values] bool entering)
-        {
-            using var fixture = new SpatialFixture3D();
-            var failures = new List<Exception>();
-            ExceptionHandler.SetHandler(failures.Add);
-            var failure = new ApplicationException("listener");
-            var failingCalls = 0;
-            var calls = new List<string>();
-            fixture.First.IsTrigger = trigger;
-            fixture.Space.Update(0.1f);
-            Listen(fixture.Space, trigger, entering, _ =>
-            {
-                failingCalls++;
-                throw failure;
-            });
-            Listen(fixture.Space, trigger, entering, _ => calls.Add("space"));
-            Listen(fixture.First, trigger, entering, _ => calls.Add("first"));
-            Listen(fixture.Second, trigger, entering, _ => calls.Add("second"));
-
-            for (var step = 0; step < 2; step++)
-            {
-                fixture.Send(true, trigger);
-                fixture.Send(false, trigger);
-                fixture.Space.Update(0.1f);
-            }
-
-            Assert.That(failures, Is.EqualTo(new[] { failure }));
-            Assert.That(failingCalls, Is.EqualTo(1));
-            Assert.That(calls, Is.EqualTo(new[] { "space", "first", "second", "space", "first", "second" }));
-            Assert.That(fixture.Space.IsValid && fixture.First.IsValid && fixture.Second.IsValid, Is.True);
-            Assert.That(fixture.FirstState.Releases + fixture.SecondState.Releases + fixture.Releases, Is.Zero);
-        }
-
-        [Test]
         public void UnhandledListenerFailureIsSettledBeforeItStopsTheUpdate(
-            [Values] bool fromSpace, [Values] bool handlerThrows)
+            [Values] bool handlerThrows)
         {
             using var fixture = new SpatialFixture3D();
             var failure = new ApplicationException("listener");
@@ -562,8 +524,7 @@ namespace BlackThunder.UniEngine.Tests
                 throw failure;
             }
 
-            if (fromSpace) fixture.Space.CollisionEnter += Fail;
-            else SpatialTestEvents3D.For(fixture.First).CollisionEnter += Fail;
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += Fail;
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += _ => secondCalls++;
             SpatialTestEvents3D.For(third).CollisionEnter += _ => thirdCalls++;
             fixture.Send(true);
@@ -572,13 +533,12 @@ namespace BlackThunder.UniEngine.Tests
 
             var observed = Assert.Catch(() => fixture.Space.Update(0.1f));
             Assert.That(observed, Is.SameAs(handlerThrows ? handlerFailure : failure));
-            Assert.That(fixture.First.IsDisposed, Is.EqualTo(!fromSpace));
-            Assert.That(fixture.Second.IsDisposed, Is.EqualTo(!fromSpace));
+            Assert.That(fixture.First.IsDisposed && fixture.Second.IsDisposed, Is.True);
             Assert.That(fixture.FirstState.Releases + fixture.SecondState.Releases, Is.Zero);
             Assert.That(secondCalls + thirdCalls, Is.Zero);
             Assert.That(fixture.Space.IsValid && third.IsValid && fourth.IsValid, Is.True);
 
-            // The pair that was still queued is delivered by the next update without the ended subscription.
+            // The pair that was still queued is delivered by the next update.
             fixture.Space.Update(0.1f);
             Assert.That(failingCalls, Is.EqualTo(1));
             Assert.That(thirdCalls, Is.EqualTo(1));
@@ -587,7 +547,7 @@ namespace BlackThunder.UniEngine.Tests
 
         [Test]
         public void ReadFailureInsideAListenerDisconnectsOnlyTheFailedObject(
-            [Values] bool fromSpace, [Values] bool inPair, [Values] bool caught)
+            [Values] bool inPair, [Values] bool caught)
         {
             using var fixture = new SpatialFixture3D();
             var failures = new List<Exception>();
@@ -610,8 +570,7 @@ namespace BlackThunder.UniEngine.Tests
                 catch (InvalidOperationException) when (caught) { }
             }
 
-            if (fromSpace) fixture.Space.CollisionEnter += Read;
-            else SpatialTestEvents3D.For(fixture.Second).CollisionEnter += Read;
+            SpatialTestEvents3D.For(fixture.Second).CollisionEnter += Read;
             SpatialTestEvents3D.For(fixture.Second).CollisionEnter += _ => laterCalls++;
             fixture.Notify(
                 new CollisionNotification<Vector3>(new CollisionPair<Vector3>(inPair ? failed : fixture.First,
@@ -633,7 +592,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void UsingADisposedHandleIsAFailureOfTheListener([Values] bool fromSpace)
+        public void UsingADisposedHandleIsAFailureOfTheListener()
         {
             using var fixture = new SpatialFixture3D();
             var failures = new List<Exception>();
@@ -648,8 +607,7 @@ namespace BlackThunder.UniEngine.Tests
                 _ = third.Pose;
             }
 
-            if (fromSpace) fixture.Space.CollisionEnter += Read;
-            else SpatialTestEvents3D.For(fixture.First).CollisionEnter += Read;
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += Read;
             for (var step = 0; step < 2; step++)
             {
                 fixture.Send(true);
@@ -660,8 +618,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(failures.Count, Is.EqualTo(1));
             Assert.That(failures[0], Is.TypeOf<ObjectDisposedException>());
             Assert.That(calls, Is.EqualTo(1));
-            Assert.That(fixture.First.IsDisposed, Is.EqualTo(!fromSpace));
-            Assert.That(fixture.Second.IsDisposed, Is.EqualTo(!fromSpace));
+            Assert.That(fixture.First.IsDisposed && fixture.Second.IsDisposed, Is.True);
             Assert.That(fixture.Space.IsValid, Is.True);
         }
 
@@ -673,7 +630,7 @@ namespace BlackThunder.UniEngine.Tests
             ExceptionHandler.SetHandler(_ => reports++);
             var failure = new SpatialEngineException("Framework operation failed.", new ApplicationException());
             var calls = 0;
-            fixture.Space.CollisionEnter += _ =>
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ =>
             {
                 if (++calls == 1) throw failure;
             };
@@ -697,7 +654,7 @@ namespace BlackThunder.UniEngine.Tests
             if (policy == "handled") ExceptionHandler.SetHandler(failures.Add);
             else if (policy == "handler throws") ExceptionHandler.SetHandler(_ => throw handlerFailure);
             var enters = 0;
-            fixture.Space.CollisionEnter += _ => enters++;
+            SpatialTestEvents3D.For(fixture.First).CollisionEnter += _ => enters++;
             fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(fixture.First, foreign.First),
                 false,
                 CollisionPhase.Enter, 1));
@@ -738,11 +695,10 @@ namespace BlackThunder.UniEngine.Tests
             var stepFailure = new ApplicationException("step");
             var handlerFailure = new InvalidOperationException("handler");
             var events = new List<string>();
-            fixture.Space.CollisionEnter += _ => events.Add("enter");
-            fixture.Space.CollisionExit += _ => events.Add("exit");
+            SpatialTestEvents3D.For(fixture.First).CollisionExit += _ => events.Add("exit");
+            SpatialTestEvents3D.For(third).CollisionEnter += _ => events.Add("enter");
             fixture.Send(true);
             fixture.Space.Update(0.1f);
-            events.Clear();
             if (policy == "handled") ExceptionHandler.SetHandler(failures.Add);
             else if (policy == "handler throws") ExceptionHandler.SetHandler(_ => throw handlerFailure);
 
@@ -786,15 +742,6 @@ namespace BlackThunder.UniEngine.Tests
             fixture.OnUpdate = _ => throw new SpatialEngineException("Native step failed.", new ApplicationException());
             Assert.Throws<SpatialEngineException>(() => fixture.Space.Update(0.1f));
             fixture.OnUpdate = null;
-        }
-
-        private static void Listen(
-            CollisionSpace<Vector3> space, bool trigger, bool entering, Action<CollisionPair<Vector3>> listener)
-        {
-            if (trigger && entering) space.TriggerEnter += listener;
-            else if (trigger) space.TriggerExit += listener;
-            else if (entering) space.CollisionEnter += listener;
-            else space.CollisionExit += listener;
         }
 
         private static void Listen(

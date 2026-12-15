@@ -51,7 +51,7 @@ CameraSystem은 애플리케이션이 전달한 조작 요청을 받아 2D·3D �
 
 공통 좌표에는 System.Numerics를 사용한다. P는 월드 위치의 차원을 정한다. 같은 월드 위치도 카메라의 자세와 투영에 따라 화면의 다른 곳에 나타나므로, 화면 좌표를 해석할 때는 카메라 정보가 함께 필요하다.
 
-Unity에서는 앱이 기존 Space의 QueryManager와 카메라로 `PointerUnity<P>`를 만든다. 매니저에 부착한 CollisionAgency3DUnity로 이미 Space를 만들었다면 그 인스턴스를 그대로 사용한다. 같은 카메라와 포인터를 관찰하는 포커스용·클릭용 선택기에 같은 Pointer를 전달한다. 카메라나 포인터가 추가되면 같은 Space에 다른 이름의 Pointer를 만든다.
+Unity에서는 앱이 기존 Space의 QueryManager와 `UnityScreenProjection`의 투영 함수로 `Pointer<P>`를 만든다. 투영 함수는 카메라를 받아 2D에서는 Point, 3D에서는 Ray로 화면 위치를 변환한다. 매니저에 부착한 CollisionAgency3DUnity로 이미 Space를 만들었다면 그 인스턴스를 그대로 사용한다. 같은 카메라와 포인터를 관찰하는 포커스용·클릭용 선택기에 같은 Pointer를 전달한다. 카메라나 포인터가 추가되면 같은 Space에 다른 이름의 Pointer를 만든다.
 
 월드 범위는 [Spatial System의 CollisionSpace](../../01-Infrastructure/04-T.1-SpatialSystem/03.1.%20Collision%20System.md)에서 읽는다. Pointer와 두 선택기의 조립은 [Selection System 사용법](../../01-Infrastructure/04-T.2-SelectionSystem/Usage.md)에 있다. Rapier에서는 앱이 화면 점을 2D 월드 점이나 3D 월드 광선으로 변환하는 함수를 제공한다.
 

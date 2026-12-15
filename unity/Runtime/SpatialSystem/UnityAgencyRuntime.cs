@@ -35,9 +35,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         }
 
         // The inspector fields stay the request until a space connects or bounds are applied.
-        public void ConnectSpace()
+        public void ConnectSpace(ICollisionSpace<TPosition> space)
         {
-            Connect();
+            Connect(space);
             if (_requestFixed) return;
             _requestedBounds = _inspectorRequest();
             _requestFixed = true;

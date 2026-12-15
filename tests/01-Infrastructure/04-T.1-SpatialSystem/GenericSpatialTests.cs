@@ -40,10 +40,15 @@ namespace BlackThunder.UniEngine.Tests
             space.Disconnected += () => disconnected++;
             Assert.That(space.IsConnected, Is.False);
             Assert.That(space.HasBounds, Is.False);
+            Assert.That(agency.Space, Is.Null);
+            Assert.Throws<ArgumentNullException>(() => agency.Connect(null));
 
             space.Connect(agency);
             Assert.That(space.IsConnected, Is.True);
             Assert.That(space.Agency, Is.SameAs(agency));
+            Assert.That(agency.Space, Is.SameAs(space));
+            Assert.That(agency.Space.Bounds, Is.EqualTo(agency.Request.Value.Bounds));
+            Assert.That(agency.Space.BoundsMode, Is.EqualTo(SpatialBoundsMode.Logical));
             Assert.That(space.BoundsMode, Is.EqualTo(SpatialBoundsMode.Logical));
             Assert.That(subscriptions, Is.EqualTo(1));
             Assert.Throws<InvalidOperationException>(() => space.Connect(agency));
@@ -58,8 +63,11 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(space.BoundsMode, Is.EqualTo(SpatialBoundsMode.Logical));
             agency.Change(new SpatialBoundsRequest<Vector2>(SpatialBoundsMode.None));
             Assert.That(space.HasBounds, Is.False);
+            Assert.That(agency.Space.Bounds, Is.Null);
+            Assert.That(agency.Space.BoundsMode, Is.EqualTo(SpatialBoundsMode.None));
 
             agency.Dispose();
+            Assert.That(agency.Space, Is.Null);
             Assert.That(space.IsDisposed, Is.False);
             Assert.That(space.IsConnected, Is.False);
             Assert.That(space.Agency, Is.Null);
@@ -85,14 +93,17 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<InvalidOperationException>(() => space.Connect(agency));
             Assert.That(space.IsConnected, Is.False);
             Assert.That(space.Agency, Is.Null);
+            Assert.That(agency.Space, Is.Null);
             Assert.That(subscriptions, Is.Zero);
 
             reject = false;
             space.Connect(agency);
             Assert.That(space.IsConnected, Is.True);
+            Assert.That(agency.Space, Is.SameAs(space));
             Assert.That(subscriptions, Is.EqualTo(1));
             space.Dispose();
             Assert.That(agency.IsValid, Is.True);
+            Assert.That(agency.Space, Is.Null);
             Assert.That(subscriptions, Is.Zero);
         }
 
@@ -135,7 +146,10 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(point, Is.EqualTo(position));
                 return desired;
             });
+            Assert.That(colliderObject.Handle, Is.Null);
+            Assert.Throws<ArgumentNullException>(() => colliderObject.Connect(null));
             snap.Connect(colliderObject);
+            Assert.That(colliderObject.Handle, Is.SameAs(snap));
             var otherObject = new ColliderObject<TPosition>(agency, source);
             var other = space.BindCollider(otherObject, new object());
             using var selection = new Selection();
@@ -173,7 +187,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(view.IsValid, Is.False);
             Assert.That(snapshot[0].Contacts.Count, Is.EqualTo(1));
             Assert.That(agency.ColliderObjects, Is.EquivalentTo(new[] { colliderObject, otherObject }));
-            Assert.That(colliderObject.IsConnected, Is.False);
+            Assert.That(colliderObject.Handle, Is.Null);
+            Assert.That(otherObject.Handle, Is.Null);
             Assert.That(colliderObject.IsValid, Is.True);
         }
     }

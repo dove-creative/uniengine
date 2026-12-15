@@ -30,6 +30,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             }
         }
         public SpatialBoundsRequest<Vector3>? RequestedBounds => Runtime.RequestedBounds;
+        public ICollisionSpace<Vector3> Space => _runtime?.Space;
         public event Action Disposed
         {
             add => Runtime.Disposed += value;
@@ -110,7 +111,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             _runtime?.Dispose();
         }
 
-        public void Connect() => Runtime.ConnectSpace();
+        public void Connect(ICollisionSpace<Vector3> space) => Runtime.ConnectSpace(space);
+        public void Disconnect() => _runtime?.Disconnect();
         public void CancelConnection() => _runtime?.CancelConnection();
         public void Register(IColliderObject<Vector3> colliderObject) => Runtime.Register(colliderObject);
         public void Unregister(IColliderObject<Vector3> colliderObject) => _runtime?.Unregister(colliderObject);

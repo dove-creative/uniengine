@@ -45,7 +45,7 @@ if (space.QueryManager.TryFind("sight", out var query) && query.Hits.Count > 0)
     ShowTarget(query.Hits[0].Collider.Subject, query.Hits[0].Point);
 ```
 
-3D에서는 `Ray<Vector3>`를 사용한다. 화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `PointerUnity<P>`를 사용한다. 화면 좌표 예제는 [Selection System의 공유 Pointer 예제](../04-T.2-SelectionSystem/Usage.md)를 참고한다. 일회성 질의는 질의 객체를 만들지 않고 Raycast·RaycastAll이나 Overlap 계열을 호출한다.
+3D에서는 `Ray<Vector3>`를 사용한다. 화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `UnityScreenProjection`의 함수를 전달한다. 화면 좌표 예제는 [Selection System의 공유 Pointer 예제](../04-T.2-SelectionSystem/Usage.md)를 참고한다. 일회성 질의는 질의 객체를 만들지 않고 Raycast·RaycastAll이나 Overlap 계열을 호출한다.
 
 ## 공통 소비자
 

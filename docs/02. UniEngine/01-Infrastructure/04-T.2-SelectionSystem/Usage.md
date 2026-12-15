@@ -23,15 +23,17 @@ bodyCollider·wheelCollider는 생성된 ColliderHandle이고 ShowSelection·Hid
 
 ## 포커스와 클릭의 공유 Pointer
 
-아래 예제에서 space는 미리 연결한 3D 공간이고 camera는 Unity 카메라이다. 포인터마다 `PointerUnity<P>`를 하나 만들고 포커스용과 클릭용 선택기에 함께 전달한다. 두 선택기를 한 번 만들어 두어야 클릭 순환 위치가 유지된다.
+아래 예제에서 space는 미리 연결한 3D 공간이고 camera는 Unity 카메라이다. 포인터마다 `Pointer<P>`를 하나 만들고 포커스용과 클릭용 선택기에 함께 전달한다. 두 선택기를 한 번 만들어 두어야 클릭 순환 위치가 유지된다.
 
 ```csharp
 using BlackThunder.UniEngine.SelectionSystem;
+using BlackThunder.UniEngine.SpatialSystem;
 using BlackThunder.UniEngine.SpatialSystem.Unity;
 using N = System.Numerics;
 
 using var selection = new SelectionSystem();
-var pointer = new PointerUnity<N.Vector3>(space.QueryManager, "mouse", camera);
+var pointer = new Pointer<N.Vector3>(space.QueryManager, "mouse",
+    position => UnityScreenProjection.Ray(camera, position));
 var focus = new SharedRaySelector<N.Vector3>(pointer);
 var click = new SharedRaySelector<N.Vector3>(pointer);
 var hub = new SelectionHub(click, selection);
@@ -51,7 +53,7 @@ void UpdatePointer(N.Vector2 position, bool blocked, bool clicked, bool cycle)
 
 앱은 물리 갱신과 카메라 이동을 마친 뒤 매 틱 UpdatePointer를 호출한다. ShowFocus는 null이면 강조를 해제하는 앱 함수이다. 입력 차단·클릭·순환 키는 앱이 결정한다. 같은 공간에서 여러 포인터를 쓰면 모든 Pointer에 위치를 먼저 기록하고 공간별로 한 번만 갱신한 뒤 각 선택기가 결과를 읽는다. 포인터를 먼저 없애거나 카메라를 소멸시킬 때는 그 전에 `pointer.Dispose()`를 호출한다. 소멸한 카메라의 Pointer가 남아 있으면 같은 공간의 다른 질의도 결과를 받지 못한다.
 
-Unity 2D는 같은 조립에서 공간과 선택기의 월드 좌표 타입을 Vector2로 바꾼다. 화면 위치가 가리키는 Z = 0 평면의 점을 포함한 대상을 찾으며 객체의 Z 위치는 사용하지 않는다. 겹친 대상의 우선순위가 필요하면 선택기의 Masks로 후보를 나누거나 pointer.Hits를 앱의 기준으로 정렬한다.
+Unity 2D는 같은 조립에서 공간과 선택기의 월드 좌표 타입을 Vector2로, 투영 함수를 `UnityScreenProjection.Point(camera, position)`으로 바꾼다. 화면 위치가 가리키는 Z = 0 평면의 점을 포함한 대상을 찾으며 객체의 Z 위치는 사용하지 않는다. 겹친 대상의 우선순위가 필요하면 선택기의 Masks로 후보를 나누거나 pointer.Hits를 앱의 기준으로 정렬한다.
 
 Unity를 사용하지 않을 때는 앱의 투영 함수를 Pointer에 전달한다. 아래의 ToWorld는 화면 위치를 월드 점으로 바꾸는 앱 함수이며, 화면 밖에서는 투영 함수가 null을 반환한다. 3D에서는 `ScreenProjection.Ray(origin, direction, maxDistance)`를 반환한다.
 

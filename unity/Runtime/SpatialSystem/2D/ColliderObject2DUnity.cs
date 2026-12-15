@@ -10,7 +10,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public U.Collider2D Source { get { RequireValid(); return (U.Collider2D)Reference.Value; } }
         public ICollisionAgency2D Agency { get; private set; }
         public ColliderBindings2D Bindings { get; private set; }
-        public bool IsConnected { get; private set; }
+        public IColliderHandle<Vector2> Handle { get; private set; }
         ICollisionAgency<Vector2> IColliderObject<Vector2>.Agency => Agency;
         ColliderBindings IColliderObject<Vector2>.Bindings => Bindings;
         public bool IsValid => _lifetime != null && _lifetime.IsValid;
@@ -23,7 +23,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         internal UnityObjectReference Reference { get; private set; }
         private UnitySpaceContext2D _context;
         private UnityComponentLifetime _lifetime;
-        private bool _connected;
+        private bool _connectedOnce;
 
 
         internal void Initialize(UnitySpaceContext2D context, UnityObjectReference reference)
@@ -34,26 +34,27 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             Bindings = context.ColliderBindings(reference);
             _lifetime = new UnityComponentLifetime(() => Agency.IsValid && Bindings.IsValid(), () =>
             {
-                IsConnected = false;
+                Handle = null;
                 Agency.Unregister(this);
                 Bindings.Release?.Invoke();
             });
             Agency.Register(this);
         }
 
-        public void Connect()
+        public void Connect(IColliderHandle<Vector2> handle)
         {
             RequireValid();
-            if (_connected) throw new InvalidOperationException("A collider object can be connected only once.");
-            _connected = true;
-            IsConnected = true;
+            UnitySpatialValidation.Required(handle, nameof(handle));
+            if (_connectedOnce) throw new InvalidOperationException("A collider object can be connected only once.");
+            _connectedOnce = true;
+            Handle = handle;
             _context.MarkFilterDirty(Reference);
         }
 
         public void Disconnect()
         {
-            if (!IsConnected) return;
-            IsConnected = false;
+            if (Handle == null) return;
+            Handle = null;
             if (!IsDisposed) _context.DisconnectFilters(Reference);
         }
 

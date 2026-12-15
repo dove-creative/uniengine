@@ -100,6 +100,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<InvalidOperationException>(() => duplicate.Connect(first));
             Assert.That(duplicate.IsConnected, Is.False);
             Assert.That(space.FindCollider(first), Is.SameAs(collider));
+            Assert.That(first.Handle, Is.SameAs(collider));
             Assert.That(collider.IsValid, Is.True);
         }
 
@@ -110,13 +111,14 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = Connect(fixture);
-            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            var collider = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
             SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             using var duplicate = new CollisionSpace3D();
             Assert.Throws<InvalidOperationException>(() => duplicate.Connect(fixture.Agency));
             Assert.That(duplicate.IsConnected, Is.False);
+            Assert.That(fixture.Agency.Space, Is.SameAs(space));
             var enters = 0;
-            space.CollisionEnter += _ => enters++;
+            SpatialTestEvents3D.For(collider).CollisionEnter += _ => enters++;
             fixture.Send(true);
             space.Update(0.02f);
             Assert.That(enters, Is.EqualTo(1));
@@ -168,12 +170,12 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = Connect(fixture);
-            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            var collider = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
             SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var inside = false;
             var enters = 0;
             fixture.OnAdvance = () => { inside = true; fixture.Send(true); inside = false; };
-            space.CollisionEnter += _ => { Assert.That(inside, Is.False); enters++; };
+            SpatialTestEvents3D.For(collider).CollisionEnter += _ => { Assert.That(inside, Is.False); enters++; };
             space.Update(0.02f);
             Assert.That(enters, Is.EqualTo(1));
         }
@@ -199,11 +201,11 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = Connect(fixture);
-            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            var collider = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
             fixture.Send(true);
             SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var enters = 0;
-            space.CollisionEnter += _ => enters++;
+            SpatialTestEvents3D.For(collider).CollisionEnter += _ => enters++;
             space.Update(0.02f);
             Assert.That(enters, Is.Zero);
             fixture.Send(true, 2);
@@ -218,6 +220,8 @@ namespace BlackThunder.UniEngine.Tests
             var colliderObject = fixture.Create();
             using var space = Connect(fixture);
             var collider = SpatialTestEvents3D.Bind(space, colliderObject, new object());
+            Assert.That(colliderObject.Handle, Is.SameAs(collider));
+            Assert.That(fixture.Agency.Space, Is.SameAs(space));
             var disposed = 0;
             var disconnected = 0;
             var spaceDisconnected = 0;
@@ -229,6 +233,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(collider.IsDisposed, Is.False);
             Assert.That(collider.IsConnected, Is.False);
             Assert.That(collider.ColliderObject, Is.Null);
+            Assert.That(colliderObject.Handle, Is.Null);
             Assert.That(disconnected, Is.EqualTo(1));
             Assert.That(disposed, Is.Zero);
             Assert.That(fixture.Sources[0].Releases, Is.EqualTo(1));
@@ -243,6 +248,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(space.IsConnected, Is.False);
             Assert.That(other.IsValid, Is.True);
             Assert.That(other.IsConnected, Is.False);
+            Assert.That(fixture.Agency.Space, Is.Null);
+            Assert.That(fixture.ColliderObjects[1].Handle, Is.Null);
             Assert.That(spaceDisconnected, Is.EqualTo(1));
             Assert.That(fixture.Releases, Is.EqualTo(1));
             Assert.That(fixture.Disconnects, Is.EqualTo(1));
@@ -259,7 +266,11 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(collider.IsDisposed, Is.True);
             Assert.That(fixture.Agency.IsValid, Is.True);
             Assert.That(colliderObject.IsValid, Is.True);
-            Assert.That(colliderObject.IsConnected, Is.False);
+            Assert.That(colliderObject.Handle, Is.Null);
+            Assert.That(fixture.Agency.Space, Is.Null);
+            using var next = new CollisionSpace3D();
+            Assert.Throws<InvalidOperationException>(() => next.Connect(fixture.Agency));
+            Assert.That(fixture.Agency.Space, Is.Null);
             Assert.That(fixture.Releases, Is.Zero);
             Assert.That(fixture.Sources[0].Releases, Is.Zero);
             Assert.That(fixture.Disconnects, Is.EqualTo(1));
@@ -282,11 +293,11 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Create();
             fixture.Create();
             using var space = Connect(fixture);
-            SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
+            var collider = SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[0], new object());
             SpatialTestEvents3D.Bind(space, fixture.ColliderObjects[1], new object());
             var exits = 0;
-            space.CollisionEnter += _ => fixture.Send(false);
-            space.CollisionExit += _ => exits++;
+            SpatialTestEvents3D.For(collider).CollisionEnter += _ => fixture.Send(false);
+            SpatialTestEvents3D.For(collider).CollisionExit += _ => exits++;
             fixture.Send(true);
             space.Update(0.02f);
             Assert.That(exits, Is.Zero);

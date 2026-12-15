@@ -13,7 +13,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
         IReadOnlyCollection<IColliderObject<TPosition>> ColliderObjects { get; }
         SpatialBoundsRequest<TPosition>? RequestedBounds { get; }
         event Action RequestedBoundsChanged;
-        void Connect();
+
+        // The connected space; null before the connection and after it ended.
+        ICollisionSpace<TPosition> Space { get; }
+        void Connect(ICollisionSpace<TPosition> space);
+        void Disconnect();
         void CancelConnection();
         void Register(IColliderObject<TPosition> colliderObject);
         void Unregister(IColliderObject<TPosition> colliderObject);
@@ -27,11 +31,12 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public IReadOnlyCollection<IColliderObject<TPosition>> ColliderObjects
             => new List<IColliderObject<TPosition>>(_colliderObjects).AsReadOnly();
         public virtual SpatialBoundsRequest<TPosition>? RequestedBounds => null;
+        public ICollisionSpace<TPosition> Space { get; private set; }
         public new event Action Disposed { add => base.Disposed += value; remove => base.Disposed -= value; }
         public event Action RequestedBoundsChanged;
         protected virtual ICollisionAgency<TPosition> ColliderObjectOwner => this;
         private readonly HashSet<IColliderObject<TPosition>> _colliderObjects = new();
-        private bool _connected;
+        private bool _connectedOnce;
 
 
         public CollisionAgency(CollisionAgencyBindings<TPosition> bindings,
@@ -43,15 +48,24 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SimulationMode = simulationMode;
         }
 
-        public void Connect()
+        public void Connect(ICollisionSpace<TPosition> space)
         {
             ThrowIfInvalid();
-            if (_connected) throw new InvalidOperationException("An agency can be connected to only one space.");
-            _connected = true;
+            SpatialValidation.Required(space, nameof(space));
+            if (_connectedOnce) throw new InvalidOperationException("An agency can be connected to only one space.");
+            _connectedOnce = true;
+            Space = space;
         }
 
-        // Undoes Connect when the space fails to finish the connection.
-        public void CancelConnection() => _connected = false;
+        // Ends the connection for good; the agency stays with its creator.
+        public void Disconnect() => Space = null;
+
+        // Undoes Connect when the space fails to finish the connection, so that the agency can still connect.
+        public void CancelConnection()
+        {
+            Space = null;
+            _connectedOnce = false;
+        }
 
         public void Register(IColliderObject<TPosition> colliderObject)
         {
@@ -75,7 +89,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Lets the connected space read RequestedBounds again.
         protected void NotifyRequestedBoundsChanged() => RequestedBoundsChanged?.Invoke();
 
-        protected override void OnDispose() => RequestedBoundsChanged = null;
+        protected override void OnDispose()
+        {
+            Space = null;
+            RequestedBoundsChanged = null;
+        }
 
         internal override void CollectChildren(List<Exception> errors, List<Action> callbacks)
         {

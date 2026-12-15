@@ -106,7 +106,7 @@ namespace BlackThunder.UniEngine.Tests
             var plain = new ColliderObject3D(fixture.Agency, fixture.Bindings(state));
             using var box = new BoxCollider3D(fixture.Space, new object());
             Assert.Throws<ArgumentException>(() => box.Connect(plain));
-            Assert.That(plain.IsConnected, Is.False);
+            Assert.That(plain.Handle, Is.Null);
             Assert.That(box.IsConnected, Is.False);
 
             var shaped = new ColliderObject3D(fixture.Agency, new BoxColliderBindings3D(
