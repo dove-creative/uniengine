@@ -38,7 +38,7 @@ dotnet run --project samples/UniEngine.Samples.csproj -p:RestoreConfigFile=sampl
 
 ## 구성
 
-`UniEngine.Samples.csproj`는 콘솔 예시와 스니펫을 담는다. GeoSystem 시각화는 UI 의존성을 가진 독립 실행 프로젝트로 분리한다. 모듈 폴더는 src·tests·docs와 같은 계층·모듈 이름을 사용하고, 각 폴더에 코드와 README를 둔다. BT 예시 프로젝트 지침은 samples 아래에 PascalCase 폴더를 권하지만, 이 저장소는 모듈 문서·소스·테스트와 같은 경로로 예시를 찾을 수 있도록 번호 폴더를 따른다.
+`UniEngine.Samples.csproj`는 콘솔 예시와 스니펫을 담는다. CameraSystem·GeoSystem 시각화는 UI 의존성을 가진 독립 실행 프로젝트로 각각 분리한다. 모듈 폴더는 src·tests·docs와 같은 계층·모듈 이름을 사용하고, 각 폴더에 코드와 README를 둔다. BT 예시 프로젝트 지침은 samples 아래에 PascalCase 폴더를 권하지만, 이 저장소는 모듈 문서·소스·테스트와 같은 경로로 예시를 찾을 수 있도록 번호 폴더를 따른다.
 
 예시는 세 종류이다.
 
@@ -69,13 +69,17 @@ samples/
    ├─ StateMachines/Usm/
    │  ├─ UsmSample.cs
    │  └─ README.md
+   ├─ CameraSystem/
+   │  ├─ UniEngine.CameraSystem.Sample.csproj
+   │  ├─ CameraDemoScene.cs
+   │  └─ README.md
    └─ GeoSystem/
       ├─ UniEngine.GeoSystem.Sample.csproj
       ├─ GeoDemoScene.cs
       └─ README.md
 ```
 
-Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource를 구현하여 함께 보여 준다. Services 계층은 StateMachines.Usm의 콘솔 예시와 GeoSystem의 시각화 예시를 제공한다.
+Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource를 구현하여 함께 보여 준다. Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem의 시각화 예시를 제공한다.
 
 ## 실행 예시
 
@@ -96,13 +100,17 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 
 ## 시각화 예시
 
-[GeoSystem Lab](03-Services/GeoSystem/README.md)은 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 RouteBased와 Absolute의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다.
+| 예시 | 내용 |
+| --- | --- |
+| [CameraSystem Lab](03-Services/CameraSystem/README.md) | 지도를 끌고 확대하며 잡은 지점의 유지, 확대 한도와 월드 경계, 같은 공간을 보는 미니맵을 확인한다. |
+| [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 RouteBased와 Absolute의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. |
 
 ```powershell
+dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release
 dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release
 ```
 
-이 프로젝트는 콘솔 `all`에 포함되지 않는다. 창 없는 시나리오 검증은 같은 명령에 `-- verify`를 붙여 실행한다.
+이 프로젝트들은 콘솔 `all`에 포함되지 않는다. 창 없는 시나리오 검증은 각 명령에 `-- verify`를 붙여 실행한다.
 
 ## 스니펫
 

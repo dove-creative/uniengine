@@ -1,0 +1,42 @@
+using System;
+using Avalonia;
+
+namespace BlackThunder.UniEngine.Samples.CameraSystem
+{
+    internal static class Program
+    {
+        [STAThread]
+        public static int Main(string[] args)
+        {
+            if (args.Length == 1 && (args[0] == "help" || args[0] == "--help"))
+            {
+                Console.WriteLine("CameraSystem desktop sample");
+                Console.WriteLine("  no arguments : open the interactive Avalonia demo");
+                Console.WriteLine("  verify       : verify the POCO scenario without opening a window");
+                return 0;
+            }
+
+            if (args.Length > 1 || (args.Length == 1 && args[0] != "verify"))
+            {
+                Console.Error.WriteLine("Unknown command. Use help or verify, or run without arguments.");
+                return 1;
+            }
+
+            try
+            {
+                if (args.Length == 1)
+                {
+                    SceneVerification.Run();
+                    return 0;
+                }
+
+                return AppBuilder.Configure<DemoApp>().UsePlatformDetect().StartWithClassicDesktopLifetime(args);
+            }
+            catch (Exception exception)
+            {
+                Console.Error.WriteLine(exception);
+                return 1;
+            }
+        }
+    }
+}

@@ -6,7 +6,7 @@
 
 | 범위 | 보관 내용 |
 | --- | --- |
-| GeoSystem 시각화 | Avalonia 12.1.6, SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.3과 하위 의존성 |
+| 시각화 예시(CameraSystem·GeoSystem) | Avalonia 12.1.6, SkiaSharp 3.119.4, HarfBuzzSharp 8.3.1.3과 하위 의존성 |
 | 참조하는 UniEngine 본체 | System.Text.Json 10.0.16과 하위 의존성 |
 | 자사 패키지 | 저장소 루트의 [packages](../../packages/README.md)에서 관리 |
 
