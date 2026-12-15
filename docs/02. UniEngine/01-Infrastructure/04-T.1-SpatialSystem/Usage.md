@@ -373,7 +373,7 @@ if (space.QueryManager.TryFind("sight", out var query) && query.Hits.Count > 0)
     ShowTarget(query.Hits[0].Collider.Subject, query.Hits[0].Point);
 ```
 
-화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `UnityScreenProjection`의 함수를 전달한다. 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 포커스와 클릭의 공유 Pointer 절을 참고한다.
+화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `UnityScreenProjection`의 함수를 전달한다. 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 공유 Pointer 절을 참고한다.
 
 ### 3-3. 태그로 결과 고르기
 
