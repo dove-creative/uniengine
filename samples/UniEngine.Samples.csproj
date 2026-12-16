@@ -8,6 +8,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/CameraSystem/**</DefaultItemExcludes>
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/GeoSystem/**</DefaultItemExcludes>
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/Mep/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/LineCraft/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

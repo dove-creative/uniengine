@@ -1,0 +1,326 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using BlackThunder.GeoSystem.Geometry.Spatial;
+using BlackThunder.LineCraft;
+
+namespace BlackThunder.UniEngine.Samples.LineCraft
+{
+    internal class SceneViewport : Control
+    {
+        // Front
+        public DemoScene Scene { get; private set; } = new();
+        public event Action Changed;
+
+        // Internal --------------------
+        // An axis as it is drawn: beside the bars, so that both can be seen, and dragged along one plane.
+        private record Line(Axis Axis, IReadOnlyList<Node> Nodes, Vector3 Offset, Vector3 PlaneNormal, Color Color);
+
+        // A Node, or a mark of an axis.
+        private record Handle(Line Line, Vector3 Position, Node Node, int Mark);
+
+        // View, which looks along +Z when both angles are zero
+        private static readonly Vector3 _target = new(3f, 2.4f, 0.8f);
+        private float _distance = 15f;
+        private float _yaw = -0.5f;
+        private float _pitch = 0.36f;
+        private Matrix4x4 _rotation;
+
+        // Input
+        private bool _isPressed;
+        private Point _pointer;
+        private Handle _hovered;
+        private Vector3 _grabbed;
+
+        // Style
+        private const int Sharpness = 2;
+        private static readonly Color _barColor = Color.Parse("#A9B2BC");
+        private static readonly Color _seamColor = Color.Parse("#1B1D20");
+        private static readonly Color _acrossColor = Color.Parse("#5CA3E6");
+        private static readonly Color _upColor = Color.Parse("#3FBF5F");
+        private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
+        private static readonly IBrush _markBrush = new SolidColorBrush(_seamColor);
+        private static readonly IBrush _background = new LinearGradientBrush
+        {
+            StartPoint = new RelativePoint(0d, 0d, RelativeUnit.Relative),
+            EndPoint = new RelativePoint(0d, 1d, RelativeUnit.Relative),
+            GradientStops =
+            {
+                new GradientStop(Color.Parse("#26282B"), 0d), new GradientStop(Color.Parse("#45484C"), 1d),
+            },
+        };
+        private DepthImage _image;
+        private PixelSize _imageSize;
+
+
+        // Content --------------------
+        // Construction
+        public SceneViewport()
+        {
+            ClipToBounds = true;
+            RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+            UpdateRotation();
+        }
+
+        public void Reset()
+        {
+            Scene.Dispose();
+            Scene = new DemoScene();
+            Refresh();
+        }
+
+        public void Edit(Action<DemoScene> edit)
+        {
+            edit(Scene);
+            Refresh();
+        }
+
+        private void Refresh()
+        {
+            _hovered = null;
+            InvalidateVisual();
+            Changed?.Invoke();
+        }
+
+        // Axes --------------------
+        private IEnumerable<Line> GetLines()
+        {
+            var nodes = Scene.WindowNodes;
+            yield return new Line(
+                Scene.Beam, Scene.BeamNodes, Vector3.UnitY * 0.5f, Vector3.UnitY, _acrossColor);
+            yield return new Line(
+                Scene.Across, new[] { nodes[0], nodes[1] }, Vector3.UnitY * -0.4f, Vector3.UnitZ, _acrossColor);
+            yield return new Line(
+                Scene.Up, new[] { nodes[0], nodes[2] }, Vector3.UnitX * -0.4f, Vector3.UnitZ, _upColor);
+        }
+
+        private IEnumerable<Handle> GetHandles()
+        {
+            foreach (var line in GetLines())
+            {
+                var marks = line.Axis.Points.Where(point => point.IsMark).ToArray();
+                for (int i = 1; i < marks.Length - 1; i++)
+                    yield return new Handle(line, marks[i].Position + line.Offset, null, i);
+                foreach (var node in line.Nodes)
+                    yield return new Handle(line, node.Position + line.Offset, node, -1);
+            }
+        }
+
+        private void Drag(Handle handle, Vector3 position)
+        {
+            var place = position - handle.Line.Offset;
+            if (handle.Node != null) Scene.Move(handle.Node, place);
+            else Scene.MoveMark(handle.Line.Axis, handle.Mark, GetDistance(handle.Line.Axis, place));
+        }
+
+        // The way along an axis to the place that is nearest to a position.
+        private static float GetDistance(Axis axis, Vector3 position)
+        {
+            var (distance, nearest) = (0f, float.PositiveInfinity);
+
+            for (int i = 1; i < axis.Points.Count; i++)
+            {
+                var (from, to) = (axis.Points[i - 1], axis.Points[i]);
+                var leg = to.Position - from.Position;
+                var rate = Math.Clamp(Vector3.Dot(position - from.Position, leg) / leg.LengthSquared(), 0f, 1f);
+                var gap = Vector3.Distance(position, from.Position + leg * rate);
+                if (gap < nearest) (nearest, distance) = (gap, from.Distance + leg.Length() * rate);
+            }
+
+            return distance;
+        }
+
+        // View --------------------
+        private float FocalLength => (float)Math.Min(Bounds.Width / 11d, Bounds.Height / 7.6d) * 15f;
+
+        private void UpdateRotation() =>
+            _rotation = Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateRotationX(-_pitch);
+
+        private Vector3 ToView(Vector3 world) =>
+            Vector3.Transform(world - _target, _rotation) + Vector3.UnitZ * _distance;
+
+        // The inverse of the distance changes evenly along a line on the screen.
+        private Vector3 ToImage(Vector3 view) => new(
+            (float)Bounds.Width / 2f + view.X / view.Z * FocalLength,
+            (float)Bounds.Height / 2f - view.Y / view.Z * FocalLength,
+            1f / view.Z);
+
+        private Point ToScreen(Vector3 world)
+        {
+            var point = ToImage(ToView(world));
+            return new Point(point.X, point.Y);
+        }
+
+        // The place under the pointer on a plane through the origin. Null when the plane is seen from its side.
+        private Vector3? ToPlane(Point point, Vector3 origin, Vector3 normal)
+        {
+            Matrix4x4.Invert(_rotation, out var back);
+            var eye = _target + Vector3.Transform(-Vector3.UnitZ * _distance, back);
+            var ray = Vector3.Normalize(Vector3.Transform(new Vector3(
+                (float)(point.X - Bounds.Width / 2d) / FocalLength,
+                (float)(Bounds.Height / 2d - point.Y) / FocalLength,
+                1f), back));
+            var slope = Vector3.Dot(ray, normal);
+            var way = Vector3.Dot(origin - eye, normal) / slope;
+
+            return MathF.Abs(slope) > 0.05f && way > 0f && way < 100f ? eye + ray * way : null;
+        }
+
+        // Drawing --------------------
+        public override void Render(DrawingContext context)
+        {
+            var area = new Rect(Bounds.Size);
+            context.FillRectangle(_background, area);
+
+            if (TryDrawBars(out var image))
+                using (image) context.DrawImage(image, area);
+            foreach (var line in GetLines()) DrawLine(context, line);
+            foreach (var handle in GetHandles().OrderBy(handle => handle.Node != null)) DrawHandle(context, handle);
+        }
+
+        private bool TryDrawBars(out WriteableBitmap bitmap)
+        {
+            bitmap = null;
+            var scale = (float)((TopLevel.GetTopLevel(this)?.RenderScaling ?? 1d) * Sharpness);
+            var size = new PixelSize((int)(Bounds.Width * scale), (int)(Bounds.Height * scale));
+            if (size.Width < 1 || size.Height < 1) return false;
+
+            if (_image == null || _imageSize != size)
+                (_image, _imageSize) = (new DepthImage(size.Width, size.Height), size);
+            _image.Clear();
+            DrawFaces(_image, scale);
+            DrawSeams(_image, scale);
+            bitmap = _image.ToBitmap();
+
+            return true;
+        }
+
+        // These come from the written mesh alone.
+        private void DrawFaces(DepthImage image, float scale)
+        {
+            var light = Vector3.Normalize(new Vector3(-0.4f, 0.8f, -0.6f));
+            var positions = Scene.Mesh.Positions;
+            var views = positions.Select(ToView).ToArray();
+
+            foreach (var indices in Scene.Mesh.Indices.Values)
+                for (int i = 0; i < indices.Count; i += 3)
+                {
+                    var (a, b, c) = (indices[i], indices[i + 1], indices[i + 2]);
+                    if (!IsFacing(views[a], views[b], views[c])) continue;
+
+                    var normal = Vector3.Normalize(
+                        Vector3.Cross(positions[b] - positions[a], positions[c] - positions[a]));
+                    var shade = 0.35f + 0.65f * MathF.Max(0f, Vector3.Dot(normal, light));
+                    image.DrawTriangle(
+                        ToPixel(views[a], scale), ToPixel(views[b], scale), ToPixel(views[c], scale),
+                        GetColor(_barColor, shade));
+                }
+        }
+
+        private void DrawSeams(DepthImage image, float scale)
+        {
+            var seams = Scene.Model.Elements.SelectMany(bar => bar.Polys).SelectMany(poly => poly.Segments);
+
+            foreach (var edge in seams.SelectMany(seam => seam.Edges))
+            {
+                var (from, to) = (ToView(edge.From.Position), ToView(edge.To.Position));
+                if (from.Z > 0.1f && to.Z > 0.1f)
+                    image.DrawLine(ToPixel(from, scale), ToPixel(to, scale), Sharpness, GetColor(_seamColor, 1f));
+            }
+        }
+
+        private Vector3 ToPixel(Vector3 view, float scale) => ToImage(view) * new Vector3(scale, scale, 1f);
+
+        private static bool IsFacing(Vector3 a, Vector3 b, Vector3 c) =>
+            MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
+
+        private static int GetColor(Color color, float shade) =>
+            255 << 24 | (int)(color.R * shade) << 16 | (int)(color.G * shade) << 8 | (int)(color.B * shade);
+
+        private void DrawLine(DrawingContext context, Line line)
+        {
+            var pen = new Pen(new SolidColorBrush(line.Color), 4d, lineCap: PenLineCap.Round);
+            var points = line.Axis.Points.Select(point => ToScreen(point.Position + line.Offset)).ToArray();
+            for (int i = 1; i < points.Length; i++) context.DrawLine(pen, points[i - 1], points[i]);
+        }
+
+        private void DrawHandle(DrawingContext context, Handle handle)
+        {
+            var isNode = handle.Node != null;
+            var isHovered = _hovered != null && handle.Line.Axis == _hovered.Line.Axis
+                && handle.Node == _hovered.Node && handle.Mark == _hovered.Mark;
+            var brush = isHovered ? _hoverBrush : isNode ? Brushes.White : _markBrush;
+            var size = isNode ? 6d : 4.5d;
+
+            context.DrawEllipse(
+                brush, new Pen(new SolidColorBrush(handle.Line.Color), 2d), ToScreen(handle.Position), size, size);
+        }
+
+        // Input --------------------
+        protected override void OnPointerPressed(PointerPressedEventArgs e)
+        {
+            base.OnPointerPressed(e);
+            _isPressed = true;
+            _pointer = e.GetPosition(this);
+            _hovered = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ? FindHandle() : null;
+
+            // The handle keeps its distance to the pointer.
+            if (_hovered != null)
+                _grabbed = _hovered.Position
+                    - (ToPlane(_pointer, _hovered.Position, _hovered.Line.PlaneNormal) ?? _hovered.Position);
+            e.Pointer.Capture(this);
+        }
+
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            var moved = e.GetPosition(this) - _pointer;
+            _pointer = e.GetPosition(this);
+
+            if (!_isPressed) _hovered = FindHandle();
+            else if (_hovered == null)
+            {
+                _yaw = Math.Clamp(_yaw + (float)moved.X * 0.008f, -1.4f, 1.4f);
+                _pitch = Math.Clamp(_pitch + (float)moved.Y * 0.008f, -0.6f, 1.4f);
+                UpdateRotation();
+            }
+            else if (ToPlane(_pointer, _hovered.Position, _hovered.Line.PlaneNormal) is { } position)
+            {
+                var handle = _hovered;
+                Drag(handle, position + _grabbed);
+                Refresh();
+                _hovered = handle;
+            }
+
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerReleased(PointerReleasedEventArgs e)
+        {
+            base.OnPointerReleased(e);
+            _isPressed = false;
+            e.Pointer.Capture(null);
+            _hovered = FindHandle();
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+        {
+            base.OnPointerWheelChanged(e);
+            _distance = Math.Clamp(_distance * MathF.Pow(0.9f, (float)e.Delta.Y), 6f, 40f);
+            InvalidateVisual();
+        }
+
+        private Handle FindHandle() => GetHandles()
+            .Select(handle => (Handle: handle, Distance: Point.Distance(ToScreen(handle.Position), _pointer)))
+            .Where(each => each.Distance < 11d)
+            .OrderBy(each => each.Handle.Node == null).ThenBy(each => each.Distance)
+            .Select(each => each.Handle).FirstOrDefault();
+    }
+}
