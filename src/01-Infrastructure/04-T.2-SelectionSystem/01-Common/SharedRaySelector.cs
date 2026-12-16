@@ -4,7 +4,7 @@ using BlackThunder.UniEngine.SpatialSystem;
 
 namespace BlackThunder.UniEngine.SelectionSystem
 {
-    public sealed class SharedRaySelector<TPosition> : RaySelector<TPosition>
+    public class SharedRaySelector<TPosition> : RaySelector<TPosition>
     {
         public SpatialQuery<TPosition> Query { get; }
         public override SpatialRaycastHit<TPosition>? Hit =>
