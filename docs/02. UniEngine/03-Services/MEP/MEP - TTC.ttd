@@ -5,8 +5,438 @@
     {
       "id": "3211769462",
       "name": "페이지 1",
-      "nodes": [],
-      "lines": []
+      "nodes": [
+        {
+          "id": "0e57781392",
+          "type": "box",
+          "x": 80,
+          "y": 440,
+          "width": 150,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Vertex",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "f258ca9048",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Edges",
+              "x": 160,
+              "y": 500,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "178e608ec5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Faces",
+              "x": 160,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7075766143",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Poly",
+              "x": 90,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "e457abe7f9",
+          "type": "box",
+          "x": 80,
+          "y": 260,
+          "width": 270,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Poly",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "62559505b9",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Vertices",
+              "x": 90,
+              "y": 290,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3005f13680",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Faces",
+              "x": 270,
+              "y": 290,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "d82780811f",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Segments",
+              "x": 180,
+              "y": 290,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "56c7e3a080",
+          "type": "box",
+          "x": 80,
+          "y": 160,
+          "width": 120,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Element",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "5402ae581a",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Polys",
+              "x": 100,
+              "y": 190,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "c5b34ab10b",
+          "type": "box",
+          "x": 80,
+          "y": 40,
+          "width": 120,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Model",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "3764c9a107",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Elements",
+              "x": 100,
+              "y": 70,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "54513dadc6",
+          "type": "box",
+          "x": 250,
+          "y": 440,
+          "width": 150,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Edge",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "f5205b472f",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Vertices",
+              "x": 330,
+              "y": 500,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "2e028d8307",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Faces",
+              "x": 330,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "edf0a9db9e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Poly",
+              "x": 260,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "a4c4cf5d29",
+          "type": "box",
+          "x": 420,
+          "y": 440,
+          "width": 150,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Face",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "12a113e8fe",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Vertices",
+              "x": 500,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "d3e8f9d083",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Edges",
+              "x": 500,
+              "y": 500,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f8097caf8b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Poly",
+              "x": 430,
+              "y": 470,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "ab6c835696",
+          "type": "box",
+          "x": 280,
+          "y": 580,
+          "width": 160,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Vertices",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "0502d1056f",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "From",
+              "x": 290,
+              "y": 610,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "79f90adb1b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "To",
+              "x": 370,
+              "y": 610,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "b5f41ee821",
+          "type": "box",
+          "x": 130,
+          "y": 340,
+          "width": 170,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Segment",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "c7e6653f56",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Edges",
+              "x": 220,
+              "y": 370,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "73dc83b6e6",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Poly",
+              "x": 140,
+              "y": 370,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "1c234e4509",
+          "from": "f5205b472f",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "ab6c835696",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [360, 520],
+            [360, 580]
+          ]
+        },
+        {
+          "id": "4961d835e1",
+          "from": "d82780811f",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "b5f41ee821",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [215, 310],
+            [215, 340]
+          ]
+        }
+      ]
     }
   ]
 }
