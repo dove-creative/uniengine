@@ -57,6 +57,9 @@ namespace BlackThunder.UniEngine.Tests
 
         public double DepthOf(Point3 point) => (point - Position).Dot(Direction);
 
+        // World length that the height of the screen covers at the depth of the point.
+        public double HeightOf(Point3 point) => HeightAt(DepthOf(point));
+
         public Vector2 ToScreen(Vector3 point) => ToScreen(new Point3(point));
         public Vector2 ToScreen(Point3 point)
         {

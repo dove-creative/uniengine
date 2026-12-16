@@ -226,12 +226,14 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
                 Require(scene.VisibleSize.Y < height && Near(scene.ToScreen(_roof).Value, pointer, 0.05f),
                     "zooming keeps the roof under the pointer");
 
-                // Flying measures the height at the ground, so a perspective view reaches a high roof before the limit.
+                // A perspective view shows less of the roof than of the ground behind it, so the roof stops the zoom.
                 scene.Zoom(50f, pointer);
-                Require(isFree || isOrthographic
-                    ? Near(scene.VisibleSize.Y, scene.MinHeight, 0.01f)
-                    : scene.VisibleSize.Y > scene.MinHeight && Near(scene.View.Position, _roof, 0.05f),
-                    "the zoom stops at the closest height or at the roof");
+                var view = scene.View;
+                var depth = Vector3.Dot(_roof - view.Position, view.Direction);
+                var shown = isOrthographic ? scene.VisibleSize.Y : scene.VisibleSize.Y * depth / view.Distance;
+                Require(Near(shown, scene.MinHeight, 0.01f) && Near(scene.ToScreen(_roof).Value, pointer, 0.05f),
+                    "the zoom stops at the closest height of the roof");
+                Require(isOrthographic || view.Position.Y > _roof.Y, "the camera stays above the roof");
                 scene.SetMaxHeight(8f);
                 Require(Near(scene.VisibleSize.Y, 8f, 0.01f) && scene.MinHeight == 8f,
                     "a new limit of the city applies at once");

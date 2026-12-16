@@ -41,6 +41,17 @@ namespace BlackThunder.UniEngine.CameraSystem
 
         protected abstract float LimitPitch(float pitch);
 
+        // Stops before the camera enters what it holds: perspective comes closer to the anchor with every zoom. Nearer
+        // than the near depth, the anchor would also be cut from the view. A camera that is already closer stays.
+        protected override float LimitFactor(Vector3 anchor, float factor)
+        {
+            if (factor <= 1f || View.Projection.IsOrthographic) return factor;
+
+            var closest = MathF.Max(View.ToZoomLength(MinVisibleHeight), View.NearDepth);
+            var depth = Vector3.Dot(anchor - View.Position, View.Direction);
+            return Math.Clamp(depth / closest, 1f, factor);
+        }
+
         protected override Vector3? FindAnchor(Vector2 screenPosition)
         {
             if (Space == null || !(View.Project(screenPosition) is { } ray)) return null;

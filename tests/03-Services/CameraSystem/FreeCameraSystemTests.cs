@@ -156,6 +156,33 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        // The center is far behind what the pointer holds, and far from its own limit.
+        [Test]
+        public void PerspectiveZoomStopsBeforeTheAnchor([Values] bool limited)
+        {
+            using var world = new SpatialFixture3D();
+            var camera = Create(false, world.Space);
+            var pointer = new Vector2(150, 60);
+            var anchor = Hit(world, camera, pointer, 30);
+            if (limited) camera.SetVisibleHeightLimits(10, 300);
+
+            // Without a limit, the anchor still stays within the visible depth, which starts at 1.
+            for (int i = 0; i < 20; i++) camera.Zoom(1.5f, pointer);
+            var depth = limited ? 5 : 1;
+            Assert.That(new CameraModel3D(camera.View).DepthOf(new Point3(anchor)), Is.EqualTo(depth).Within(1e-3));
+            Assert.That(camera.VisibleSize.Y, Is.EqualTo(200f * depth / 30).Within(1e-2f));
+            AssertScreen(camera, anchor, pointer);
+
+            // A camera that is already closer stays until it goes back.
+            camera.SetVisibleHeightLimits(limited ? 12 : 4, 300);
+            var view = camera.View;
+            camera.Zoom(2, pointer);
+            Assert.That(camera.View, Is.EqualTo(view));
+            camera.Zoom(0.5f, pointer);
+            AssertScreen(camera, anchor, pointer);
+            Assert.That(camera.VisibleSize.Y, Is.EqualTo(view.VisibleSize.Y * 2).Within(1e-2f));
+        }
+
         // Rotation
         [Test]
         public void RotationKeepsThePivotInPlace([Values] bool orthographic)
@@ -319,6 +346,7 @@ namespace BlackThunder.UniEngine.Tests
             camera.Zoom(2, pointer);
             Assert.That(camera.View.Center, Is.EqualTo(center));
             camera.AnchorFilter = SpatialQueryFilter.Default;
+            Hit(world, camera, pointer, 20);
             camera.Zoom(2, pointer);
             Assert.That(camera.View.Center, Is.Not.EqualTo(center));
         }

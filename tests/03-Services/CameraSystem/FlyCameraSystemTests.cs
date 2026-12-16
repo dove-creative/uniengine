@@ -127,18 +127,25 @@ namespace BlackThunder.UniEngine.Tests
             var pointer = new Vector2(130, 70);
             var anchor = Hit(world, camera, pointer, height);
 
-            // The roof itself is 20 away from the ground along the view, so a perspective view can get this close.
+            // The anchor is nearer than the center, where perspective reaches the minimum first.
             camera.SetVisibleHeightLimits(50, 300);
             foreach (var (factor, limit) in new[] { (3f, 50f), (0.3f, 300f) })
             {
                 for (int i = 0; i < 10; i++) camera.Zoom(factor, pointer);
-                Assert.That(camera.VisibleSize.Y, Is.EqualTo(limit).Within(1e-3f));
-                AssertScreen(camera, anchor, pointer);
+                AssertLimit();
                 var limited = camera.View;
                 for (int i = 0; i < 100; i++) camera.Zoom(factor, pointer);
                 AssertVector(camera.View.Center, limited.Center);
-                Assert.That(camera.VisibleSize.Y, Is.EqualTo(limit).Within(1e-3f));
-                AssertScreen(camera, anchor, pointer);
+                AssertLimit();
+
+                void AssertLimit()
+                {
+                    var shown = factor > 1f
+                        ? new CameraModel3D(camera.View).HeightOf(new Point3(anchor)) : camera.VisibleSize.Y;
+                    Assert.That(shown, Is.EqualTo(limit).Within(1e-3));
+                    Assert.That(camera.VisibleSize.Y, Is.GreaterThan(limit - 1e-3f));
+                    AssertScreen(camera, anchor, pointer);
+                }
             }
         }
 
@@ -333,6 +340,32 @@ namespace BlackThunder.UniEngine.Tests
 
             Assert.That(fly.View.Center.Y, Is.Zero);
             Assert.That(free.View.Center.Y, Is.EqualTo(5).Within(1e-3f));
+        }
+
+        // The ground is still far away when the camera reaches a roof this high.
+        [Test, Category("SpatialSystemRapier")]
+        public void TheCameraStaysOutOfARealTower([Values] bool isFree, [Values] bool limited)
+        {
+            using var agency = new CollisionAgency3DRapier();
+            using var space = new CollisionSpace3D();
+            space.Connect(agency);
+            space.CreateBoxCollider(
+                new object(), new Vector3(20, 40, 20), new Transform3D(new Vector3(0, 20, 0), Quaternion.Identity));
+            space.Update(0.02f);
+
+            // The middle of the screen looks at the middle of the roof.
+            var roof = new Vector3(0, 40, 0);
+            var fly = Create(false, space);
+            fly.SetView(fly.View.With(center: new Vector3(0, 0, 40 * MathF.Sqrt(3)), distance: 200));
+            var camera = isFree ? new FreeCameraSystem(fly.View, space) : (CameraSystem3D)fly;
+            if (limited) camera.SetVisibleHeightLimits(10, 1000);
+            for (int i = 0; i < 100; i++) camera.Zoom(1.2f, _middle);
+            AssertScreen(camera, roof, _middle);
+
+            // Half of 90 degrees shows as much to each side as the depth, and the visible depth starts at 1.
+            var depth = limited ? 5 : 1;
+            Assert.That(Vector3.Distance(camera.View.Position, roof), Is.EqualTo(depth).Within(1e-2f));
+            Assert.That(camera.View.Position.Y, Is.EqualTo(40 + depth / 2f).Within(1e-2f));
         }
 
         // Failures --------------------

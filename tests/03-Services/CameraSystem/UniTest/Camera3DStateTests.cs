@@ -231,6 +231,14 @@ namespace BlackThunder.UniEngine.Tests
                 camera.Zoom((float)factor, screen);
                 var point = anchor ?? model.Center;
                 var shown = anchor.HasValue ? screen.Value : model.Viewport.Center;
+
+                // What a perspective view holds is never shown larger than the limit, nor cut off by the near depth.
+                if (!model.IsOrthographic && factor > 1)
+                {
+                    var closest = Math.Max(min / model.HeightOf(point), 1 / model.DepthOf(point));
+                    factor = Math.Min(factor, Math.Max(1, 1 / closest));
+                }
+
                 if (isFree)
                 {
                     // The anchor stays on the screen, and as many times the distance away as before.
