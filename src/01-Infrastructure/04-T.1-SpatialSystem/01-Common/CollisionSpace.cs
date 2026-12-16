@@ -314,14 +314,20 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return hits.AsReadOnly();
         }
 
-        // Hits at the same distance keep the order their handles were created in.
         private static int CompareHits(SpatialRaycastHit<TPosition> left, SpatialRaycastHit<TPosition> right)
         {
             var distance = left.Distance.CompareTo(right.Distance);
-            return distance != 0 ? distance : left.Collider.Order.CompareTo(right.Collider.Order);
+            return distance != 0 ? distance : CompareColliders(left.Collider, right.Collider);
         }
 
-        // Finds the colliders that contain the point, in the order their handles were created in.
+        // Colliders at the same Z keep the order their handles were created in.
+        private static int CompareColliders(ColliderHandle<TPosition> left, ColliderHandle<TPosition> right)
+        {
+            var z = left.QueryZ.CompareTo(right.QueryZ);
+            return z != 0 ? z : left.Order.CompareTo(right.Order);
+        }
+
+        // Finds the colliders that contain the point, from the smallest Z.
         public IReadOnlyList<ColliderHandle<TPosition>> OverlapPoint(
             TPosition point, SpatialQueryFilter? filter = null)
         {
@@ -332,7 +338,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             var query = filter ?? SpatialQueryFilter.Default;
             var result = new List<ColliderHandle<TPosition>>(
                 CopyColliders(_bindings.OverlapPoint(point, query), query));
-            result.Sort((left, right) => left.Order.CompareTo(right.Order));
+            result.Sort(CompareColliders);
             return result.AsReadOnly();
         }
 

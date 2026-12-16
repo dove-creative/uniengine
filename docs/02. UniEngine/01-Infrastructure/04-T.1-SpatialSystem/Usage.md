@@ -375,7 +375,7 @@ if (space.QueryManager.TryFind("sight", out var query) && query.Hits.Count > 0)
     ShowTarget(query.Hits[0].Collider.Subject, query.Hits[0].Point);
 ```
 
-점을 포함한 대상을 찾을 때는 `Pointer<P>`를 같은 방법으로 사용한다. 조건은 Position 하나이다. 화면 위치로 조회하는 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 공유 질의 절을 참고한다.
+점을 포함한 대상을 찾을 때는 `Pointer<P>`를 같은 방법으로 사용한다. 조건은 Position 하나이다. 겹친 2D 대상은 핸들의 Z가 작은 것부터 나온다. 화면 위치로 조회하는 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 공유 질의 절을 참고한다.
 
 ### 3-3. 태그로 결과 고르기
 

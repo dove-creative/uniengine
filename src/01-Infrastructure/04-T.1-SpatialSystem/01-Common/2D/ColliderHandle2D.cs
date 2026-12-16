@@ -16,9 +16,22 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 WriteValue(_pose, value);
             }
         }
+        // Only decides which of the overlapping colliders a query finds first; the smaller one is in front.
+        public float Z
+        {
+            get { ThrowIfInvalid(); return _z; }
+            set
+            {
+                RequireMutable();
+                SpatialValidation.Finite(value, nameof(value));
+                _z = value;
+            }
+        }
 
         // Internal
+        internal override float QueryZ => _z;
         private readonly ColliderValue<Transform2D> _pose;
+        private float _z;
 
 
         // Content

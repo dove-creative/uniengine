@@ -36,7 +36,7 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권, 월드 범위 요청 |
 | CollisionAgency2DUnity·CollisionAgency3DUnity | 매니저에 부착하거나 Create로 생성하는 MonoBehaviour, 인스펙터에서 진행 방식과 경계 요청 설정 |
 | `ColliderHandle<P>` | 고정 Subject, Collider Object 연결, 태그, 설정·관계 스냅샷·생성 시 콜백·해제 |
-| ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근 |
+| ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근, 2D에서 겹친 대상의 앞뒤를 정하는 Z |
 | `ISnapHandle<P>`·`SnapHandle<P>` | Collider 상속과 월드 기준점의 스냅 위치 계산 |
 | `IColliderObject<P>` | 원본 Collider 하나의 수명과 연결한 Handle, 형상별 Bindings |
 | `ICollisionSpace<P>` | 월드 범위·유효성의 읽기 계약. Agency가 연결한 Space를 보는 타입 |

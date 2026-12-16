@@ -188,6 +188,9 @@ namespace BlackThunder.UniEngine.Tests
             _space.Update(0.02f);
             _space.QueryManager.Update();
             Assert.That(mouse.Hits.Select(hit => hit.Collider), Is.EqualTo(new ColliderHandle2D[] { first, turned }));
+            turned.Z = -1f;
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits.Select(hit => hit.Collider), Is.EqualTo(new ColliderHandle2D[] { turned, first }));
             Assert.That(_space.OverlapPoint(new Vector2(0.9f, 0.9f)), Is.EqualTo(new[] { first }));
             Assert.That(_space.OverlapPoint(new Vector2(1.3f, 0f)), Is.EqualTo(new[] { turned }));
             Assert.That(_space.OverlapPoint(Vector2.Zero, new SpatialQueryFilter(1U)), Is.EqualTo(new[] { first }));

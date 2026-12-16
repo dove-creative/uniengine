@@ -55,6 +55,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Creates the object this handle owns once its space is connected.
         internal Func<IColliderObject<TPosition>> CreateObject { get; set; }
         protected override bool OwnerValid => Space.IsValid;
+        // Orders the colliders a query finds at the same distance; only 2D handles have a Z of their own.
+        internal virtual float QueryZ => 0f;
         // Built on the first read after the relations changed.
         private IReadOnlyList<CollisionInfo<TPosition>> CurrentCollisions => _collisions ??= BuildCollisions();
         private IReadOnlyList<CollisionInfo<TPosition>> _collisions = Array.Empty<CollisionInfo<TPosition>>();

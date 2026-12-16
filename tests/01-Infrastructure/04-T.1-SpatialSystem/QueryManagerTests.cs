@@ -160,6 +160,81 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void OverlappingCollidersAreFoundFromTheSmallestZ()
+        {
+            using var world = new SpatialFixture2D();
+            var manager = world.Space.QueryManager;
+            var pointer = new Pointer<Vector2>(manager, "mouse");
+            var third = world.Create(world.Bindings(new SpatialFixture2D.ColliderState()));
+            world.Overlaps.AddRange(new[] { world.First, world.Second, third });
+            world.First.Z = 5f;
+            world.Second.Z = -1.5f;
+            Assert.That(third.Z, Is.Zero);
+
+            // Layers only filter, so their bits do not change the order.
+            world.Second.Layers = 2U;
+            third.Layers = 4U;
+            world.Space.Update(0.02f);
+            manager.Update();
+            var expected = new[] { world.Second, third, world.First };
+            Assert.That(pointer.Hits.Select(hit => hit.Collider), Is.EqualTo(expected));
+            Assert.That(world.Space.OverlapPoint(Vector2.Zero), Is.EqualTo(expected));
+            pointer.Filter = new SpatialQueryFilter(1U | 2U);
+            manager.Update();
+            Assert.That(pointer.Hits.Select(hit => hit.Collider), Is.EqualTo(new[] { world.Second, world.First }));
+
+            // The next query follows a change without an update of the space; the same Z keeps the creation order.
+            world.First.Z = world.Second.Z;
+            Assert.That(pointer.Hits[0].Collider, Is.SameAs(world.Second));
+            manager.Update();
+            Assert.That(pointer.Hits.Select(hit => hit.Collider), Is.EqualTo(new[] { world.First, world.Second }));
+        }
+
+        [Test]
+        public void ZOnlyOrdersRayHitsAtTheSameDistance()
+        {
+            using var world = new SpatialFixture2D();
+            var far = world.Create(world.Bindings(new SpatialFixture2D.ColliderState()));
+            far.Z = -10f;
+            world.First.Z = 1f;
+            world.Second.Z = -1f;
+
+            // A handle without a Z of its own counts as zero.
+            var snap = new SnapHandle<Vector2>(world.Space, new object(), point => point);
+            snap.Connect(new ColliderObject2D(world.Agency, world.Bindings(new SpatialFixture2D.ColliderState())));
+            world.Hits.Add(new(far, Vector2.One, Vector2.UnitY, 5));
+            world.Hits.Add(new(world.First, Vector2.Zero, Vector2.UnitY, 0));
+            world.Hits.Add(new(snap, Vector2.Zero, Vector2.UnitY, 0));
+            world.Hits.Add(new(world.Second, Vector2.Zero, Vector2.UnitY, 0));
+            var hits = world.Space.RaycastAll(Vector2.Zero, Vector2.UnitX);
+            Assert.That(hits.Select(hit => hit.Collider),
+                Is.EqualTo(new ColliderHandle<Vector2>[] { world.Second, snap, world.First, far }));
+        }
+
+        [Test]
+        public void ZIsAFiniteValueKeptOnlyByTheHandle()
+        {
+            using var world = new SpatialFixture2D();
+            var handle = new ColliderHandle2D(world.Space, new object()) { Z = 2f };
+            Assert.Throws<ArgumentOutOfRangeException>(() => handle.Z = float.NaN);
+            Assert.Throws<ArgumentOutOfRangeException>(() => handle.Z = float.PositiveInfinity);
+            Assert.That(handle.Z, Is.EqualTo(2f));
+            handle.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => handle.Z = 1f);
+            Assert.Throws<ObjectDisposedException>(() => { _ = handle.Z; });
+
+            var pose = world.First.Pose;
+            world.First.Z = 3f;
+            world.Space.Update(0.02f);
+            Assert.That(world.First.Pose, Is.EqualTo(pose));
+
+            world.Space.SetBounds(new SpatialBounds<Vector2>(-Vector2.One, Vector2.One), SpatialBoundsMode.Physical);
+            var wall = (ColliderHandle2D)world.Agency.ColliderObjects.Select(world.Space.FindCollider)
+                .First(collider => ReferenceEquals(collider?.Subject, world.Space));
+            Assert.Throws<InvalidOperationException>(() => wall.Z = 1f);
+        }
+
+        [Test]
         public void QueryFailureAndReentrancyDoNotLeavePreviousHits()
         {
             using var world = new SpatialFixture3D();

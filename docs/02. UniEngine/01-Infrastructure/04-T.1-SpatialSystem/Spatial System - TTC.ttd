@@ -806,7 +806,7 @@
           "bold": true,
           "fontSize": 12,
           "summary": "공간의 한 점을 포함한 Collider를 찾는 질의",
-          "detail": "- 입력: 월드 좌표 Position, 2D·3D 공통\n- Hits: Handle 생성 순서\n- 화면 위치는 앱이 월드 좌표로 바꾸어 기록, 화면과 카메라는 알지 못함"
+          "detail": "- 입력: 월드 좌표 Position, 2D·3D 공통\n- Hits: 2D Handle의 Z 오름차순, 같으면 Handle 생성 순서\n- 화면 위치는 앱이 월드 좌표로 바꾸어 기록, 화면과 카메라는 알지 못함"
         },
         {
           "id": "7776bc4ee8",
@@ -872,7 +872,7 @@
             }
           ],
           "summary": "질의가 찾은 Collider 하나의 교차 결과를 담은 읽기 전용 구조체",
-          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll이 반환\n- 목록은 Distance 오름차순, 거리가 같으면 Handle 생성 순서\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
+          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll이 반환\n- 목록은 Distance 오름차순, 거리가 같으면 2D Handle의 Z 오름차순, 그다음 Handle 생성 순서\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
           "children": [
             {
               "id": "e119732ef5",

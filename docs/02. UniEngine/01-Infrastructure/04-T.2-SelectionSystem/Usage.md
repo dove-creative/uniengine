@@ -97,7 +97,7 @@ selection.Dispose();
 | 즉시 조회 | RaySelector3DUnity | RaySelector2DUnity |
 | 사각형 | 화면 위치를 받는 RectangularSelector3DUnity | 월드 위치를 받는 RectangularSelector2D |
 
-화면 좌표는 두 차원 모두 N.Vector2이며, Unity에서는 왼쪽 아래가 원점인 픽셀 좌표이다. 2D는 화면 위치가 가리키는 Z = 0 평면의 점으로 대상을 찾으며 객체의 Z 위치는 사용하지 않는다.
+화면 좌표는 두 차원 모두 N.Vector2이며, Unity에서는 왼쪽 아래가 원점인 픽셀 좌표이다. 2D는 화면 위치가 가리키는 Z = 0 평면의 점으로 대상을 찾으며 객체의 Z 위치는 사용하지 않는다. 겹친 대상의 앞뒤는 핸들의 Z로 정한다.
 
 ### 2-1. 공유 질의
 
@@ -217,7 +217,14 @@ subject는 앱의 도메인 객체이다. 이제 click은 Layers에 2U 비트가
 - **적용 시점:** 대상의 Layers·Masks 변경은 다음 `space.Update`부터 적용된다.
 - **공유 질의의 Filter:** `aim.Filter`에서 제외한 대상은 어느 선택기로도 찾을 수 없다. 용도별 제한은 선택기에 둔다.
 
-겹친 2D 대상은 거리가 모두 같으므로 먼저 만든 대상이 우선한다. 다른 우선순위가 필요하면 선택기의 Masks로 후보를 나누거나, 질의의 Hits를 앱의 기준으로 정렬한다.
+겹친 2D 대상은 거리가 모두 같으므로 핸들의 Z가 작은 대상이 우선한다. Z의 기본값은 0이며, 같으면 먼저 만든 대상이 우선한다.
+
+```csharp
+ground.Z = 10f;
+soldier.Z = 0f;
+```
+
+ground와 soldier는 ColliderHandle2D이며 겹친 곳에서는 soldier를 먼저 찾는다. Z는 다음 질의부터 적용되고 충돌에는 영향을 주지 않는다. Unity에서 그리는 위치로 앞뒤를 정했다면 `transform.position.z`를 그대로 넣는다. Layers는 순서를 바꾸지 않으므로, 종류별 우선순위가 필요하면 종류마다 Z의 범위를 나눈다.
 
 ## 3. 선택 적용
 

@@ -100,6 +100,25 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void CyclingFollowsTheZOfOverlappingTargets()
+        {
+            using var world = new SpatialFixture2D();
+            world.Overlaps.AddRange(new[] { world.First, world.Second });
+            world.Second.Z = -1f;
+            var manager = world.Space.QueryManager;
+            var click = new SharedRaySelector<Vector2>(new Pointer<Vector2>(manager, "mouse"));
+            manager.Update();
+            Assert.That(click.Select()[0], Is.SameAs(world.Second));
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
+
+            // Another order alone does not restart cycling.
+            world.First.Z = -2f;
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
+            Assert.That(click.Select()[0], Is.SameAs(world.First));
+        }
+
+        [Test]
         public void SelectorsOnlyReadTheQueryTheSpaceOwns()
         {
             using var world = new SpatialFixture2D();
