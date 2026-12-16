@@ -16,6 +16,7 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
     - 1-5. 월드 갱신
     - 1-6. 월드 범위
     - 1-7. 월드 해제
+    - 1-8. Simplex 월드
 
 2. 핸들 등록 및 삭제 방법
     - 2-1. 기본 형상 생성
@@ -132,10 +133,10 @@ Update는 바뀐 설정을 적용하고 엔진의 충돌 결과를 반영한 뒤
 
 | 진행 방식 | 기본으로 사용하는 월드 | Update의 동작 |
 | --- | --- | --- |
-| Manual | Rapier 월드, Unity 독립 월드 | Unity는 물리를 한 번 진행한다. Rapier는 시간을 진행하지 않고 충돌 판정만 갱신한다. |
+| Manual | Rapier·Simplex 월드, Unity 독립 월드 | Unity는 물리를 한 번 진행한다. Rapier와 Simplex는 시간을 진행하지 않고 충돌 판정만 갱신한다. |
 | External | Unity 매니저에 부착, 기존 Unity 물리 월드 | 물리를 진행하지 않고 외부에서 진행한 결과를 반영한다. |
 
-External에서도 설정·관계·콜백 처리를 위해 Update를 호출한다. 새 물리 단계가 없으면 마지막 접촉점으로 Stay를 전달한다. Rapier에서는 형상을 만들거나 옮긴 뒤 Update를 호출해야 질의 결과가 정확하다.
+External에서도 설정·관계·콜백 처리를 위해 Update를 호출한다. 새 물리 단계가 없으면 마지막 접촉점으로 Stay를 전달한다. Rapier에서는 형상을 만들거나 옮긴 뒤 Update를 호출해야 질의 결과가 정확하다. Simplex의 질의는 바로 정확하며 접촉만 Update를 기다린다.
 
 ### 1-6. 월드 범위
 
@@ -184,6 +185,28 @@ Unity에서는 다음 사항에 유의한다.
 - 매니저에 부착한 Agency를 코드에서 Dispose하면 설정과 함께 Disposed 상태의 컴포넌트가 매니저에 남는다. 새 연결에는 새 컴포넌트를 사용한다.
 - 기본 PhysicsScene을 공유하는 Scene 일부를 언로드해도 다른 Scene의 연결은 끝나지 않는다.
 
+### 1-8. Simplex 월드
+
+점·선분·삼각형을 찾을 때 사용한다. 메시의 점·변·면처럼 부피가 없는 형상이 이에 해당한다.
+
+```csharp
+using BlackThunder.UniEngine.Simplex;
+using BlackThunder.UniEngine.SpatialSystem;
+using BlackThunder.UniEngine.SpatialSystem.Simplex;
+
+using var agency = new CollisionAgency3DSimplex();
+using var space = new CollisionSpace3D();
+space.Connect(agency);
+
+var colliderObject = agency.CreateSimplexCollider(new Simplex3D(new Vector3(0f, 1f, 0f)));
+var handle = space.BindCollider(colliderObject, subject);
+
+colliderObject.Shape = new Simplex3D(new Vector3(0f, 2f, 0f)); // moves it
+var found = space.OverlapSphere(Vector3.Zero, 2f);             // handle, without an Update
+```
+
+`space.CreateBoxCollider` 같은 공통 형상은 만들 수 없고, 핸들의 Pose로 옮길 수도 없다. 이 밖의 제약은 [Engine Binding](04.%20Engine%20Binding.md)의 Simplex 연결을 따른다.
+
 ## 2. 핸들 등록 및 삭제 방법
 
 핸들은 월드에 등록한 Collider 하나를 나타낸다. 등록할 Collider에 따라 방법을 고른다.
@@ -193,6 +216,7 @@ Unity에서는 다음 사항에 유의한다.
 | 새 기본 형상 | `space.CreateBoxCollider` 등 |
 | 기존 Unity Collider | `agency.CreateColliderObject`로 감싼 뒤 `space.BindCollider` |
 | 새 Unity 고유 형상 | `agency.CreateUnityCollider<T>`로 만든 뒤 `space.BindCollider` |
+| 새 점·선분·삼각형 | `agency.CreateSimplexCollider`로 만든 뒤 `space.BindCollider` |
 
 ### 2-1. 기본 형상 생성
 

@@ -11,6 +11,7 @@ namespace BlackThunder.UniEngine.Mep
         // Internal
         // What the running edit may have left without a Face, with a gap, or in pieces.
         private readonly HashSet<Edge> _unused = new();
+        private readonly HashSet<Vertex> _bare = new();
         private readonly HashSet<Segment> _broken = new();
         private readonly HashSet<Poly> _loose = new();
 
@@ -30,6 +31,7 @@ namespace BlackThunder.UniEngine.Mep
         {
             poly.Add(part);
             _hasChanged = true;
+            Follow(part);
 
             return part;
         }
@@ -253,7 +255,11 @@ namespace BlackThunder.UniEngine.Mep
                 if (edge.To.EdgeList.Count == 0) Discard(edge.To);
             }
 
+            foreach (var vertex in _bare)
+                if (!vertex.IsDisposed && vertex.EdgeList.Count == 0) Discard(vertex);
+
             _unused.Clear();
+            _bare.Clear();
             RepairSegments();
 
             foreach (var poly in _loose) Divide(poly);
@@ -373,6 +379,12 @@ namespace BlackThunder.UniEngine.Mep
         // Checks the Faces as they will be after their Vertices are exchanged and some of them are removed.
         private static void ValidateFaces(IReadOnlyDictionary<Vertex, Vertex> exchanges, IReadOnlyList<Face> removed)
         {
+            if (FindFault(exchanges, removed) is { } fault) throw fault;
+        }
+
+        private static InvalidOperationException FindFault(
+            IReadOnlyDictionary<Vertex, Vertex> exchanges, IReadOnlyList<Face> removed)
+        {
             var faces = new HashSet<Face>(exchanges.Keys.SelectMany(vertex => vertex.Faces));
             faces.ExceptWith(removed);
             var sides = new HashSet<(Vertex, Vertex)>();
@@ -381,20 +393,21 @@ namespace BlackThunder.UniEngine.Mep
             {
                 var vertices = face.VertexArray
                     .Select(vertex => exchanges.TryGetValue(vertex, out var other) ? other : vertex).ToArray();
-                if (vertices.Distinct().Count() < 3)
-                    throw new InvalidOperationException("A Face uses both Vertices.");
+                if (vertices.Distinct().Count() < 3) return new InvalidOperationException("A Face uses both Vertices.");
 
                 for (int i = 0; i < 3; i++)
                 {
                     var (from, to) = (vertices[i], vertices[(i + 1) % 3]);
-                    if (!sides.Add((from, to))) throw TooManyFaces();
+                    if (!sides.Add((from, to))) return TooManyFaces();
                     if (from.TryGetEdge(to, out var edge) && edge.GetSide(from) is { } user
                         && !faces.Contains(user) && !removed.Contains(user))
                     {
-                        throw TooManyFaces();
+                        return TooManyFaces();
                     }
                 }
             }
+
+            return null;
         }
 
         private void ValidatePart(MeshPart part, string name)

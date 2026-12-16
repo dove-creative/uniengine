@@ -1,6 +1,6 @@
 # Spatial System
 
-Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity·Rapier 연결이다. Physical System의 PhysicalSpace는 후속 구현으로 남긴다.
+Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity·Rapier·Simplex 연결이다. Physical System의 PhysicalSpace는 후속 구현으로 남긴다.
 
 시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다.
 
@@ -20,7 +20,7 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | 목적 | 이미 검증된 외부 엔진을 UniEngine에 맞는 일관된 방법으로 사용하여, 소비자가 사용 중인 엔진을 몰라도 되게 한다. |
 | 구현 | 공통 핸들에 C# 대리자를 주입하고 엔진별 래퍼가 객체 생성·값 변환·알림 연결을 맡는다. |
 
-실제 공간 탐색과 충돌 판정은 외부 엔진이 수행한다. Spatial System은 독립적인 충돌 계산기나 별도의 형상 간 충돌 판정을 구현하지 않는다. Unity Agency는 PhysicsScene 단위이며 새 독립 월드 생성과 기존 물리 월드·Collider의 최초 주입을 지원한다. Rapier Agency는 자체 Rapier 월드 하나를 소유하며 Unity 없이 .NET에서 실제 엔진의 충돌 판정과 질의를 제공한다.
+실제 공간 탐색과 충돌 판정은 외부 엔진이 수행한다. Spatial System은 독립적인 충돌 계산기나 별도의 형상 간 충돌 판정을 구현하지 않는다. Unity Agency는 PhysicsScene 단위이며 새 독립 월드 생성과 기존 물리 월드·Collider의 최초 주입을 지원한다. Rapier Agency는 자체 Rapier 월드 하나를 소유하며 Unity 없이 .NET에서 실제 엔진의 충돌 판정과 질의를 제공한다. Simplex Agency는 점·선분·삼각형을 다루는 [Simplex](../02-T.1-Simplex/README.md) 월드 하나를 소유한다.
 
 ## 구성과 책임
 
@@ -44,8 +44,9 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | Unity 연결 | Collider Object와 원본 Collider 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
 | Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의. 물리 진행은 하지 않음 |
+| Simplex 연결 | 점·선분·삼각형 Collider의 생성과 질의, 통과하는 삼각형의 접촉. 3D만 지원하고 공통 형상은 만들지 않음 |
 
-공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity, Rapier 연결은 그 아래 Rapier이다. 공통 계약에는 엔진 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
+공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity, Rapier 연결은 그 아래 Rapier, Simplex 연결은 그 아래 Simplex이다. 공통 계약에는 엔진 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
 
 P는 기본 구현에서 System.Numerics.Vector2 또는 Vector3이다. 공통 관계·질의 계약은 위치 타입만 받으며 회전 타입 인자를 두지 않는다. 차원별 생성·Pose에는 기존 Transform2D·Transform3D를 사용한다. 자세는 월드 좌표, 형상 매개변수는 로컬 기준이다. 공개 각도는 도, 시간은 초이다. 자세의 기준은 [Objects](../02-O.1-Objects/README.md), 단위와 실패 처리 기준은 [수학](../../../01.%20Concepts/05.%20규칙.md#2-수학)을 따른다. Core·Services에는 의존하지 않는다.
 
@@ -62,7 +63,7 @@ Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코
 
 ## 구현 범위
 
-공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers)는 본체에 둔다. Unity 연결은 [Unity 어댑터 패키지](../../../../unity/Runtime/SpatialSystem)에, Agency 인스펙터는 같은 패키지의 [Editor](../../../../unity/Editor)에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. 어댑터 패키지의 전달 방식과 어셈블리 경계는 [Unity 연동](../../Unity%20Development.md)을 따른다.
+공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers), Simplex 연결 [02.2-SimplexWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.2-SimplexWrappers)는 본체에 둔다. Unity 연결은 [Unity 어댑터 패키지](../../../../unity/Runtime/SpatialSystem)에, Agency 인스펙터는 같은 패키지의 [Editor](../../../../unity/Editor)에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. Simplex 연결은 3D만 있으므로 나누지 않는다. 어댑터 패키지의 전달 방식과 어셈블리 경계는 [Unity 연동](../../Unity%20Development.md)을 따른다.
 
 ~~~text
 src/01-Infrastructure/04-T.1-SpatialSystem/
@@ -72,10 +73,11 @@ src/01-Infrastructure/04-T.1-SpatialSystem/
 │  ├─ SpatialEngineException.cs
 │  ├─ SpatialHandle.cs
 │  └─ SpatialValues.cs
-└─ 02.1-RapierWrappers/
-   ├─ 2D/
-   ├─ 3D/
-   └─ RapierInterop.cs
+├─ 02.1-RapierWrappers/
+│  ├─ 2D/
+│  ├─ 3D/
+│  └─ RapierInterop.cs
+└─ 02.2-SimplexWrappers/
 
 unity/Runtime/SpatialSystem/
 ├─ 2D/
@@ -97,7 +99,7 @@ PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연�
 | [Rules](02.%20Rules.md) | 월드 조작의 경계·설정 적용·알림·수명·오류 처리의 규칙 |
 | [Collision System](03.1.%20Collision%20System.md) | 공통 형상 생성·질의·알림·수명의 구조 |
 | [Physical System](03.2.%20Physical%20System.md) | 후속 구현 범위 |
-| [Engine Binding](04.%20Engine%20Binding.md) | 대리자 구성과 Unity·Rapier 연결 |
+| [Engine Binding](04.%20Engine%20Binding.md) | 대리자 구성과 Unity·Rapier·Simplex 연결 |
 | [Usage](Usage.md) | 월드 설정, 핸들 등록·삭제, 질의의 사용 예시 |
 | [ISSUES](ISSUES.md) | 미해결 항목과 범위 변경 상태 |
 | [TODO](TODO.md) | 지금은 지원하지 않고 필요해지면 만들 기능 |

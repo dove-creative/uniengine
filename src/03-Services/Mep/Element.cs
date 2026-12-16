@@ -221,11 +221,19 @@ namespace BlackThunder.UniEngine.Mep
         internal void Mark(MeshPart part)
         {
             _hasChanged = true;
+            Follow(part);
             if (part is PolyPart { Poly: { } poly }) Mark(poly);
             if (part.IsMarked) return;
 
             part.IsMarked = true;
             _marked.Add(part);
+        }
+
+        // Searches of the Model have to know. A restored Element is made outside of an edit, and followed as a whole
+        // once it turned out to be complete.
+        private void Follow(MeshPart part)
+        {
+            if (_depth > 0) Model.Follow(part);
         }
 
         // Report

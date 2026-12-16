@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using BlackThunder.UniEngine.Mep;
+using BlackThunder.UniEngine.Simplex;
 using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.MeshFixture;
 
@@ -19,7 +20,7 @@ namespace BlackThunder.UniEngine.Tests
                 "CreateGrid", "CreatePoly", "AddFace", "Refill", "Move", "RemoveFace", "RemoveEdge", "RemoveVertex",
                 "CreateSegment", "RemoveSegment", "SplitVertex", "MergeVertices", "SplitEdge", "MergeEdges",
                 "SplitSegment", "MergeSegments", "SplitPoly", "MergePolys", "SplitElement", "MergeElements", "Restore",
-                "EditTogether",
+                "Weld", "EditTogether",
             }, history => new Run().Verify(history)), seed);
 
         // The model knows only triangles and lines: lists of Vertices in order. Which Edges and Polys there are,
@@ -35,13 +36,16 @@ namespace BlackThunder.UniEngine.Tests
             private readonly HashSet<(Vertex, Vertex)> _exchanged = new();
             // Until the edit around several steps ends, Edges stay without a Face.
             private bool _isTogether;
+            private bool _isLast;
+            // Weld joins many Vertices in one call, so the states between them cannot be read from the result.
+            private bool _isWelding;
 
             // These can be done between taking Faces away and filling the gap again, which is done more often.
             private static readonly string[] _steps =
             {
                 "RemoveFace", "RemoveFace", "RemoveEdge", "RemoveVertex", "AddFace", "AddFace", "Refill", "Move",
                 "CreateSegment", "SplitVertex", "MergeVertices", "SplitEdge", "MergeEdges", "MergeEdges",
-                "SplitSegment", "MergeSegments",
+                "SplitSegment", "MergeSegments", "Weld",
             };
 
 
@@ -56,12 +60,15 @@ namespace BlackThunder.UniEngine.Tests
                         _context = $"step {step}, {history[step]}";
                         _random = new Random(step * 7919 + history[step].Sum(letter => letter));
                         _exchanged.Clear();
-                        var isLast = step == history.Length - 1;
+                        _isLast = step == history.Length - 1;
 
                         // Earlier steps were verified when they were the last ones.
-                        var (edges, polys) = isLast ? (GetEdgesByEnds(), GetPolysByVertices()) : default;
+                        var (edges, polys) = _isLast ? (GetEdgesByEnds(), GetPolysByVertices()) : default;
                         Apply(Pick(_meshes), history[step]);
-                        if (isLast) Compare(edges, polys, history[step] == "EditTogether");
+                        if (!_isLast) continue;
+
+                        Compare(edges, polys, history[step] == "EditTogether");
+                        CompareSearch();
                     }
                 }
                 finally
@@ -77,6 +84,11 @@ namespace BlackThunder.UniEngine.Tests
                 AddGrid(mesh, 2);
                 foreach (var edge in GetEdges(mesh.Element)) _pins.Add(new EdgePin(edge, 0.3f));
                 _meshes.Add(mesh);
+
+                // From now on every edit has to keep what can be searched up to date.
+                _model.FindVertices(Vector3.Zero, 0f);
+                _model.FindEdges(Vector3.Zero, 0f);
+                _model.FindFaces(Vector3.Zero, 0f);
             }
 
             // One line runs across the grid, and a closed one runs around it.
@@ -154,6 +166,7 @@ namespace BlackThunder.UniEngine.Tests
                         _meshes.Remove(other);
                         break;
                     }
+                    case "Weld": Weld(mesh); break;
                     case "Restore": Restore(mesh); break;
                     case "EditTogether": EditTogether(mesh); break;
                 }
@@ -172,6 +185,7 @@ namespace BlackThunder.UniEngine.Tests
                         var step = Pick(_steps);
                         _context += $", {step}";
                         Apply(mesh, step);
+                        if (_isLast) CompareSearch();
                     }
 
                     _isTogether = false;
@@ -421,6 +435,52 @@ namespace BlackThunder.UniEngine.Tests
                 mesh.ExchangeKept(other, vertex);
                 foreach (var line in mesh.Lines) line.Exchange(other, vertex);
                 foreach (var triangle in mesh.Triangles) triangle.Exchange(each => each == other ? vertex : each);
+            }
+
+            // The first one of the list takes in what comes later and is near, and drops the triangles between them.
+            private void Weld(Mesh mesh)
+            {
+                var (radius, isTogether) = (Pick(new[] { 0f, 0.5f, 1f, 1.5f }), _isTogether);
+                var vertices = mesh.Positions.Keys.OrderBy(_ => _random.Next()).ToArray();
+                if (_random.Next(3) > 0) vertices = vertices.Take(_random.Next(1, 6)).ToArray();
+                var count = mesh.Element.Weld(vertices, radius);
+                var expected = 0;
+                (_isTogether, _isWelding) = (true, true);
+
+                for (var before = -1; before < expected;)
+                {
+                    before = expected;
+
+                    for (int i = 0; i < vertices.Length; i++)
+                    {
+                        for (int j = i + 1; j < vertices.Length; j++)
+                            if (TryWeld(vertices[i], vertices[j])) expected++;
+                    }
+                }
+
+                _isTogether = isTogether;
+                Assert.That(count, Is.EqualTo(expected), _context);
+                Finish(mesh);
+                _isWelding = false;
+                foreach (var line in mesh.Lines)
+                    line.Segment ??= GetEdge(line.Links[0].Start, line.Links[0].End).Segment;
+
+                bool TryWeld(Vertex vertex, Vertex other)
+                {
+                    if (!mesh.Positions.TryGetValue(vertex, out var position)) return false;
+                    if (!mesh.Positions.TryGetValue(other, out var otherPosition)) return false;
+                    if (Vector3.Distance(position, otherPosition) > radius) return false;
+
+                    var rest = mesh.Triangles.Where(triangle => !triangle.Has(vertex, other));
+                    if (!CanExchange(rest, each => each == other ? vertex : each)) return false;
+
+                    mesh.RemoveTriangles(triangle => triangle.Has(vertex, other));
+                    Absorb(mesh, vertex, other);
+                    mesh.Positions.Remove(other);
+                    Repair(mesh);
+                    mesh.Positions.TryAdd(vertex, position);
+                    return true;
+                }
             }
 
             private void SplitEdge(Mesh mesh)
@@ -677,17 +737,25 @@ namespace BlackThunder.UniEngine.Tests
 
                     if (runs.Count == 0)
                     {
-                        Assert.That(line.Segment.IsDisposed, Is.True, _context);
+                        Assert.That(line.Segment?.IsDisposed ?? true, Is.True, _context);
                         mesh.Lines.Remove(line);
                         continue;
                     }
 
-                    var kept = runs.Count == 1 ? runs[0] : runs.FirstOrDefault(IsKept);
+                    // Of pieces that are equally long, the one with the first link stays, or else the next one.
+                    var kept = runs.Count == 1 ? runs[0]
+                        : _isWelding ? runs.OrderByDescending(run => run.Count)
+                            .ThenByDescending(run => run.Contains(line.Links[0])).First()
+                        : runs.FirstOrDefault(IsKept);
                     Assert.That(kept, Is.Not.Null, _context);
                     Assert.That(kept.Count, Is.EqualTo(runs.Max(run => run.Count)), _context);
                     line.Links = kept;
                     foreach (var run in runs)
-                        if (run != kept) mesh.Lines.Add(new Line(GetEdge(run[0].Start, run[0].End).Segment, run));
+                    {
+                        if (run == kept) continue;
+                        var segment = _isWelding ? null : GetEdge(run[0].Start, run[0].End).Segment;
+                        mesh.Lines.Add(new Line(segment, run));
+                    }
 
                     bool IsKept(List<(Vertex Start, Vertex End)> run) =>
                         GetEdge(run[0].Start, run[0].End).Segment == line.Segment;
@@ -776,6 +844,40 @@ namespace BlackThunder.UniEngine.Tests
                     var position = Vector3.Lerp(pin.Edge.From.Position, pin.Edge.To.Position, pin.Rate);
                     Assert.That(Vector3.Distance(pin.Transform.Position, position), Is.LessThan(1e-3f), _context);
                 }
+            }
+
+            // Going over every part has to find the same.
+            private void CompareSearch()
+            {
+                var all = _meshes.SelectMany(mesh => mesh.Positions.Values).ToList();
+                if (all.Count == 0) return;
+                var position = Pick(all) + new Vector3(_random.NextSingle(), _random.NextSingle(), 0.1f);
+                var radius = _random.NextSingle() * 2f;
+                var elements = _model.Elements;
+
+                Check(_model.FindVertices(position, radius), GetVertices, each => new Simplex3D(each.Position));
+                Check(_model.FindEdges(position, radius), GetEdges, GetLine);
+                Check(_model.FindFaces(position, radius), GetFaces, GetTriangle);
+
+                var faces = elements.SelectMany(GetFaces).ToArray();
+                var shapes = faces.Select(GetTriangle).ToArray();
+                var pairs = faces.SelectMany((face, i) => Enumerable.Range(i + 1, faces.Length - i - 1)
+                    .Where(j => shapes[i].TryCross(shapes[j], out _)).Select(j => (face, faces[j])));
+                Assert.That(_model.FindCollisions().Select(each => (each.Face, each.Other)),
+                    Is.EquivalentTo(pairs), _context);
+
+                void Check<T>(IReadOnlyList<T> found, Func<Element, T[]> getParts, Func<T, Simplex3D> getShape)
+                {
+                    var near = elements.SelectMany(getParts).Where(part => GetDistance(part) <= radius);
+                    Assert.That(found, Is.EquivalentTo(near), _context);
+                    Assert.That(found.Select(GetDistance), Is.Ordered, _context);
+
+                    float GetDistance(T part) => getShape(part).GetDistance(position);
+                }
+
+                static Simplex3D GetLine(Edge edge) => new(edge.From.Position, edge.To.Position);
+                static Simplex3D GetTriangle(Face face) =>
+                    new(face.Vertices[0].Position, face.Vertices[1].Position, face.Vertices[2].Position);
             }
 
             private void ComparePolys(Mesh mesh, Dictionary<Vertex, (Poly Poly, int Count)> before)

@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
+using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
 {
@@ -13,6 +15,7 @@ namespace BlackThunder.UniEngine.Mep
         // Internal
         internal bool IsReporting { get; private set; }
         private readonly List<Element> _elements = new();
+        private PartSpace _space;
         private bool _hasChanged;
         private int _depth;
 
@@ -37,6 +40,7 @@ namespace BlackThunder.UniEngine.Mep
 
             BeginEdit();
             _elements.Add(element);
+            _space?.Follow(element);
             MarkChanged();
             EndEdit();
 
@@ -46,8 +50,45 @@ namespace BlackThunder.UniEngine.Mep
         internal void Remove(Element element)
         {
             _elements.Remove(element);
+            _space?.Follow(element);
             MarkChanged();
         }
+
+        // Search
+        /// <summary>
+        /// Finds every Vertex no farther away than the radius, the nearest first. Searches see an edit at once, even
+        /// while it is still grouped with others.
+        /// </summary>
+        public IReadOnlyList<Vertex> FindVertices(Vector3 position, float radius) => Find<Vertex>(position, radius);
+        public IReadOnlyList<Edge> FindEdges(Vector3 position, float radius) => Find<Edge>(position, radius);
+        public IReadOnlyList<Face> FindFaces(Vector3 position, float radius) => Find<Face>(position, radius);
+
+        private T[] Find<T>(Vector3 position, float radius) where T : PolyPart
+        {
+            if (!UniMath.IsFinite(position)) throw new ArgumentOutOfRangeException(nameof(position));
+            if (!(radius >= 0f) || float.IsInfinity(radius)) throw new ArgumentOutOfRangeException(nameof(radius));
+
+            return GetSpace().Find<T>(position, radius);
+        }
+
+        /// <summary>
+        /// Finds every two Faces that pass through each other, in one Element or in two. What only touches or lies in
+        /// the same plane is left out.
+        /// </summary>
+        public IReadOnlyList<FaceCollision> FindCollisions() =>
+            FindCollisions(_elements.SelectMany(element => element.Polys).SelectMany(poly => poly.Faces), _ => true);
+
+        internal IReadOnlyList<FaceCollision> FindCollisions(IEnumerable<Face> faces, Predicate<Face> isWanted) =>
+            GetSpace().FindCollisions(faces, isWanted);
+
+        // A Model that is never searched has none.
+        private PartSpace GetSpace()
+        {
+            ThrowIfDisposed();
+            return _space ??= new PartSpace(this);
+        }
+
+        internal void Follow(MeshPart part) => _space?.Follow(part);
 
         // Edit
         internal void BeginEdit() => _depth++;
@@ -90,6 +131,7 @@ namespace BlackThunder.UniEngine.Mep
             finally { _depth--; }
 
             IsDisposed = true;
+            _space?.Dispose();
             ReleaseListeners();
         }
     }

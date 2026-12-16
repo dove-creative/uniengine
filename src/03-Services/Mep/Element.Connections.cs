@@ -108,7 +108,12 @@ namespace BlackThunder.UniEngine.Mep
         private void Absorb(Vertex vertex, Vertex other)
         {
             foreach (var face in other.Faces) MoveCorner(face, other, vertex);
-            if (vertex.TryGetEdge(other, out var between)) RemoveEdge(between);
+
+            if (vertex.TryGetEdge(other, out var between))
+            {
+                RemoveEdge(between);
+                _bare.Add(vertex);
+            }
 
             foreach (var edge in other.EdgeList.ToArray())
             {

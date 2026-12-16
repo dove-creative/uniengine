@@ -16,17 +16,22 @@ MEP는 Model에 Element를 만들고, 점·변·면을 편집하고, 다른 메�
     - 2-3. 선 나누기
     - 2-4. 떼어 내기와 붙이기
     - 2-5. 지우기와 다시 채우기
+    - 2-6. 가까운 점 합치기
 
-3. 층 연결하기
-    - 3-1. 변의 한 지점에 붙이기
-    - 3-2. 모양을 따라가기
-    - 3-3. 구조 변경을 따라가기
+3. 찾기
+    - 3-1. 반경으로 찾기
+    - 3-2. 통과하는 면 찾기
 
-4. 출력하기
-    - 4-1. UV와 음영
-    - 4-2. 메시 쓰기
+4. 층 연결하기
+    - 4-1. 변의 한 지점에 붙이기
+    - 4-2. 모양을 따라가기
+    - 4-3. 구조 변경을 따라가기
 
-5. 저장과 복원
+5. 출력하기
+    - 5-1. UV와 음영
+    - 5-2. 메시 쓰기
+
+6. 저장과 복원
 
 ## 1. 메시 만들기
 
@@ -148,11 +153,56 @@ using (wall.Edit())
 
 `CreateVertex`로 만들고 한 번도 쓰지 않은 점은 남아 있으므로 직접 지운다.
 
-## 3. 층 연결하기
+### 2-6. 가까운 점 합치기
+
+```csharp
+var count = wall.Weld(0.001f);     // every Vertex of the Element; how many are gone
+wall.Weld(window.Vertices, 0.05f); // only these
+```
+
+- 목록에서 앞선 점이 남고 위치도 그대로이다. 합친 점의 자리에서 다시 반경을 재지 않으므로, 늘어선 점들이 줄줄이 하나로 모이지 않는다.
+- 합쳐지는 두 점을 함께 쓰던 Face는 지운다. 반경이 변의 길이보다 길면 작은 Face가 사라진다.
+- 한 변에 Face가 셋이 되거나 같은 쪽에 둘이 되는 점은 합치지 않고 남긴다. 예외는 나지 않는다.
+- 변경 알림은 한 번만 보낸다.
+
+두 점만 합칠 때는 `vertex.Merge(other)`를, 다른 Poly를 이을 때는 `Poly.Merge`를 사용한다.
+
+## 3. 찾기
+
+### 3-1. 반경으로 찾기
+
+```csharp
+var place = new Vector3(1f, 1f, 0f);
+var vertices = model.FindVertices(place, 0.1f); // nearest first
+var edges = model.FindEdges(place, 0.1f);
+var faces = model.FindFaces(place, 0.1f);
+
+var others = vertices.Where(vertex => vertex.Element != wall);
+```
+
+변과 면은 가장 가까운 자리까지의 거리로 찾는다. 긴 변의 한가운데 옆에서도 그 변을 찾으며, 거리가 반경과 같은 것도 포함한다. 같은 Model의 모든 Element에서 찾으므로 필요하면 결과를 거른다.
+
+### 3-2. 통과하는 면 찾기
+
+```csharp
+foreach (var collision in model.FindCollisions())
+{
+    var (face, other) = (collision.Face, collision.Other);
+    var (from, to) = (collision.From, collision.To); // the line on which they pass through each other
+}
+
+var withOther = wall.FindCollisions(otherElement);   // Face is of wall, Other is of otherElement
+```
+
+`model.FindCollisions()`는 한 Element 안에서 통과하는 면도 찾는다. 자기 자신만 확인하려면 `wall.FindCollisions(wall)`을 사용한다. 옆의 Face와 변을 함께 쓰거나 면에 닿기만 한 것은 결과에 없다.
+
+모든 Face를 살펴보므로 끄는 동안 매번 확인하기보다 편집을 마친 뒤에 확인한다.
+
+## 4. 층 연결하기
 
 위층은 같은 Model에 자기 Element를 만들고, 붙을 Segment나 Edge를 구독한다.
 
-### 3-1. 변의 한 지점에 붙이기
+### 4-1. 변의 한 지점에 붙이기
 
 ```csharp
 internal class Lamp : IDisposable
@@ -177,7 +227,7 @@ internal class Lamp : IDisposable
 
 핀은 Edge가 움직이거나 기울 때만 알린다. Edge가 나뉘고 합쳐져도 제자리에 남으므로 따로 처리할 것이 없다. Edge가 지워지면 핀도 폐기된다.
 
-### 3-2. 모양을 따라가기
+### 4-2. 모양을 따라가기
 
 다음 띠는 선을 따라 앞으로 나온 면을 만든다. 선의 Vertex마다 벽에 붙는 점과 앞으로 나온 점을 하나씩 둔다.
 
@@ -240,7 +290,7 @@ internal class Trim : IDisposable
 
 `CreateFace`는 아직 자리를 정하지 않은 점으로도 만들 수 있으므로, 구조를 먼저 만들고 `Place`로 위치를 정한다. 선의 점이 늘거나 줄지 않는다면 `Follow`는 필요 없다.
 
-### 3-3. 구조 변경을 따라가기
+### 4-3. 구조 변경을 따라가기
 
 선의 Edge가 나뉘거나 합쳐지면 띠도 그 자리만 바꾼다.
 
@@ -289,9 +339,9 @@ internal class Trim : IDisposable
 - 띠만 먼저 없애는 경우가 있으면 `Dispose`에서 `Disconnect(this)`로 선과 Edge의 구독도 끊는다.
 - 선 옆의 면을 떼어 내면 선이 복사본으로 바뀔 수 있다. 이런 편집까지 따라가는 층은 Segment의 Replace에서 `change.Other`로 구독을 옮긴다.
 
-## 4. 출력하기
+## 5. 출력하기
 
-### 4-1. UV와 음영
+### 5-1. UV와 음영
 
 ```csharp
 wall.ProjectUV(2f); // one texture covers two units
@@ -302,7 +352,7 @@ wall.Smooth(30f);   // Faces that differ by up to 30 degrees blend into each oth
 
 둘 다 호출한 시점의 모양으로 계산하므로, 모양을 바꾸거나 면을 다시 채운 뒤에는 다시 호출한다. 변을 나누면 새 점의 UV는 양 끝 사이의 값이 된다.
 
-### 4-2. 메시 쓰기
+### 5-2. 메시 쓰기
 
 ```csharp
 var buffer = new MeshBuffer();
@@ -322,7 +372,7 @@ foreach (var (material, indices) in buffer.Indices)
 model.EventHub.Connect(this).OnUpdated(WriteMesh);
 ```
 
-## 5. 저장과 복원
+## 6. 저장과 복원
 
 편집을 끝낼 때 Element와, 도메인 객체가 쓰던 부분의 번호를 저장한다.
 
