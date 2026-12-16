@@ -38,6 +38,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(UniMath.Distance(right, left), Is.EqualTo(2d * float.MaxValue));
             Assert.That(UniMath.Distance(Vector2.Zero, new Vector2(float.Epsilon, 0f)),
                 Is.EqualTo((double)float.Epsilon));
+            Assert.That(UniMath.Distance(new Vector3(1f, 2f, 3f), new Vector3(3f, 5f, 9f)), Is.EqualTo(7d));
+            Assert.That(UniMath.Distance(new Vector3(0f, 0f, -float.MaxValue), new Vector3(0f, 0f, float.MaxValue)),
+                Is.EqualTo(2d * float.MaxValue));
         }
 
         [TestCase(-1d, -3f, -4f)]
@@ -49,6 +52,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             Assert.That(UniMath.Lerp(new Vector2(1f, 2f), new Vector2(5f, 8f), rate),
                 Is.EqualTo(new Vector2(x, y)));
+            Assert.That(UniMath.Lerp(new Vector3(0f, 1f, 2f), new Vector3(0f, 5f, 8f), rate),
+                Is.EqualTo(new Vector3(0f, x, y)));
         }
 
         [Test]

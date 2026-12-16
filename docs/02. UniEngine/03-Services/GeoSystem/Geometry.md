@@ -5,6 +5,7 @@ Geometry는 Navigation 연결을 공간 구간으로 확장하고, Location을 �
 ## 목차
 
 - 공통 계약과 Planar
+- 3차원 직선
 - 편집 데이터와 Shaper
 - Hinge와 PolySegment
 - Location
@@ -37,6 +38,22 @@ Planar.IPositioned는 `IPositioned<Vector2>`를, Planar의 노드·구간 인터
 Planar 객체는 기존과 같이 Planar 노드·구간끼리 연결한다. 공통 제네릭 계약으로 조회할 수 있다는 사실이 서로 다른 공간 구현 사이의 연결 호환성을 보장하지는 않는다.
 
 Planar.LinearSegment와 Planar.PolySegment는 각각 공통 제네릭 추상 클래스를 상속한다. Planar.LinearSegment는 더 이상 Planar.Segment의 파생형이 아니므로 두 구간을 함께 받는 소비자는 Planar.ISegment를 사용한다. Planar.Segment는 사용자 파생형을 위한 기반 클래스로 유지한다. Planar.Clip은 공통 `RouteSystem.Clip<Vector2, float>`를 상속하며 Planar.ISegment로 함께 조회한다. 기존 `ISegment<TPosition, TRotation>` 직접 구현자는 Values·Handles를 추가해야 한다. Linear·Clip·Route와 공통 Segment 기본 구현은 읽기 전용 빈 컬렉션을 제공하며 편집 시 NotSupportedException이다.
+
+## 3차원 직선
+
+Spatial.Node는 Vector3 위치를 가진 노드이고, Spatial.LinearSegment는 두 노드를 잇는 직선이다. 길이·위치·역조회와 실패 규칙은 평면 직선과 같다. 두 타입은 공통 제네릭 구현을 상속하므로 `Route<Vector3, Quaternion>`과 `SegmentPin<Vector3, Quaternion>`에 바로 쓸 수 있다.
+
+직선의 방향만으로는 그 둘레로 얼마나 돌아가 있는지 정해지지 않는다. Up이 이를 정한다.
+
+| 회전의 축 | 방향 |
+| --- | --- |
+| X | 조회하는 진행 방향 |
+| Y | 직선에 수직이면서 Up에 가장 가까운 방향 |
+| Z | X와 Y의 외적 |
+
+Up의 기본값은 +Y이다. 직선이 Up과 나란하면 +Z를, 그것과도 나란하면 +Y를 대신 쓴다. 역방향으로 조회하면 Y를 중심으로 반 바퀴 돌아가므로 X는 반대쪽을 보고 Y는 그대로이다. Up을 바꾸면 Shape를 알린다. 영벡터와 비유한 값은 거부한다.
+
+TryGetTransform은 위치와 회전을 따로 받거나 Transform3D 하나로 받는다.
 
 ## 편집 데이터와 Shaper
 

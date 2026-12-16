@@ -66,7 +66,7 @@ namespace BlackThunder.UniEngine.Mathematics
             return parallel;
         }
 
-        // Planar calculations
+        // Lines
         public static double Distance(Vector2 from, Vector2 to)
         {
             var x = (double)to.X - from.X;
@@ -74,9 +74,22 @@ namespace BlackThunder.UniEngine.Mathematics
             return Math.Sqrt(x * x + y * y);
         }
 
+        public static double Distance(Vector3 from, Vector3 to)
+        {
+            var x = (double)to.X - from.X;
+            var y = (double)to.Y - from.Y;
+            var z = (double)to.Z - from.Z;
+            return Math.Sqrt(x * x + y * y + z * z);
+        }
+
         public static Vector2 Lerp(Vector2 from, Vector2 to, double rate) =>
             new((float)(from.X + ((double)to.X - from.X) * rate),
                 (float)(from.Y + ((double)to.Y - from.Y) * rate));
+
+        public static Vector3 Lerp(Vector3 from, Vector3 to, double rate) =>
+            new((float)(from.X + ((double)to.X - from.X) * rate),
+                (float)(from.Y + ((double)to.Y - from.Y) * rate),
+                (float)(from.Z + ((double)to.Z - from.Z) * rate));
 
         public static float Rotation(Vector2 from, Vector2 to) =>
             (float)(Math.Atan2((double)to.Y - from.Y, (double)to.X - from.X) * 180d / Math.PI);

@@ -52,12 +52,12 @@ SnapTo는 기준값과의 절대 차이가 허용 오차 이하면 기준값과 
 
 IsFinite는 Vector2·Vector3·Vector4의 모든 성분이 유한한지 검사한다. 하나라도 NaN·무한대이면 false이다.
 
-Distance·Lerp·Rotation은 Vector2 양끝점을 받는다. 좌표 차이와 중간 계산에는 double을 사용하여 큰 유한 좌표의 차이나 제곱이 float 범위를 넘더라도 계산을 이어간다.
+Distance·Lerp는 Vector2·Vector3, Rotation은 Vector2 양끝점을 받는다. 좌표 차이와 중간 계산에는 double을 사용하여 큰 유한 좌표의 차이나 제곱이 float 범위를 넘더라도 계산을 이어간다.
 
 | 연산 | 결과와 기준 |
 | --- | --- |
 | Distance | 유클리드 거리를 double로 반환하며, 같은 점의 거리는 0이다. |
-| Lerp | double 비율로 보간하고 Vector2를 반환한다. 비율을 0~1로 제한하지 않으므로 외삽을 허용한다. |
+| Lerp | double 비율로 보간하고 양끝점과 같은 형식을 반환한다. 비율을 0~1로 제한하지 않으므로 외삽을 허용한다. |
 | Rotation | From→To 방향을 +X 기준의 도 단위 float 각도로 반환한다. +Y 방향은 90도이며 일반적인 동일 좌표 입력은 0도이다. 부호 있는 0을 포함한 경계는 Atan2의 규칙을 따른다. |
 
 이 세 계산은 입력을 사전 거부하거나 결과를 보정하지 않는다. 비유한 입력·비율과 반환 float 범위를 벗어난 결과에는 .NET 부동소수점 규칙을 적용한다. 호출자는 필요하면 IsFinite로 입력과 결과를 검사한다. Geometry는 이 계산 위에서 끝점·길이·조회 범위의 유효성을 관리한다.

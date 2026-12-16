@@ -46,6 +46,31 @@ if (linear.TryGetTransform(new Location(1f), out var point, out var rotation))
 
 `Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 자체 공간 계산을 추가할 때는 Segment의 TryGetTransform과 범위 TryGetLocation을 구현하거나 구간 인터페이스를 직접 구현한다. 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `ILinearSegment<TPosition, TRotation>`와 `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
 
+3차원에서도 같은 방식으로 직선을 만들고 경로로 잇는다. 경로와 Pin은 공통 제네릭 구현을 쓴다.
+
+```csharp
+using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.GeoSystem.RouteSystem;
+using Spatial = BlackThunder.GeoSystem.Geometry.Spatial;
+
+using var start = new Spatial.Node(Vector3.Zero);
+using var corner = new Spatial.Node(new Vector3(4f, 0f, 0f));
+using var end = new Spatial.Node(new Vector3(4f, 0f, 3f));
+using var first = new Spatial.LinearSegment(start, corner);
+using var second = new Spatial.LinearSegment(corner, end);
+
+using var path = new Route<Vector3, Quaternion>();
+path.ConnectNode(ConnectionSide.From, start);
+path.ConnectNode(ConnectionSide.To, end);
+using var pin = new SegmentPin<Vector3, Quaternion>(path, new Location(1f, isForward: false));
+// path.Length = 7, pin.Position = (4, 0, 2).
+
+end.Position = new Vector3(4f, 0f, 5f);
+// path.Length = 9, pin.Position = (4, 0, 4).
+```
+
 실제 좌표에서 구간 내 거리를 찾을 때는 TryGetLocation을 사용한다. 다음 예시는 길이가 10인 직선에서 From으로부터 2만큼 떨어진 좌표를 조회한다.
 
 ```csharp
