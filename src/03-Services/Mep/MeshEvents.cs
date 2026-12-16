@@ -15,8 +15,8 @@ namespace BlackThunder.UniEngine.Mep
         /// </summary>
         Merge,
         /// <summary>
-        /// A Poly beside this Edge uses the other Edge instead, because a Vertex at its end was split or merged.
-        /// Reported at once to the Edge that was replaced.
+        /// A Face beside this Edge or Segment uses the other one instead, because a Vertex was split or merged.
+        /// Reported at once to the one that was replaced.
         /// </summary>
         Replace,
     }

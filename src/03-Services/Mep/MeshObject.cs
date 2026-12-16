@@ -33,8 +33,7 @@ namespace BlackThunder.UniEngine.Mep
 
         private protected virtual void OnObserved() { }
 
-        internal void Report(MeshEvents type, MeshObject other = null) =>
-            _eventHub?.Update(new MeshChange(type, other));
+        internal void Report(MeshChange change) => _eventHub?.Update(change);
         internal void ReleaseListeners() => _eventHub?.Dispose();
 
         internal void ThrowIfDisposed()

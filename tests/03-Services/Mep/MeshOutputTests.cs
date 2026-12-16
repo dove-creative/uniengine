@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Text.Json;
@@ -39,7 +38,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(buffer.Normals.Distinct().Count(), Is.EqualTo(6));
             var (area, volume) = Measure(buffer);
             Assert.That(area, Is.EqualTo(6f).Within(1e-5f));
-            Assert.That(volume, Is.EqualTo(1f).Within(1e-5f), "every Poly faces outward");
+            Assert.That(volume, Is.EqualTo(1f).Within(1e-5f), "every Face faces outward");
         }
 
         [Test]
@@ -49,9 +48,7 @@ namespace BlackThunder.UniEngine.Tests
             _element.Smooth(89f);
             Assert.That(Write().Positions, Has.Count.EqualTo(24));
 
-            // A side that is cut in two may not pull the corners more than a whole one.
-            var side = _element.Polys[0];
-            side.Split(side.Vertices[0], side.Vertices[2]);
+            // Every side is cut in two, which may not pull the corners more than a whole one.
             _element.Smooth(90f);
             var buffer = Write();
             Assert.That(buffer.Positions, Has.Count.EqualTo(8));
@@ -82,21 +79,19 @@ namespace BlackThunder.UniEngine.Tests
         public void ASharpEdgeEndsTheBlending()
         {
             CreateCube(_element);
-            var edge = _element.Polys[0].Edges[0];
+            var edge = GetEdges(_element).First(each => each.Forward.Normal != each.Backward.Normal);
             edge.IsSmooth = true;
             var buffer = Write();
-            var blended = Vector3.Normalize(edge.Polys[0].Normal + edge.Polys[1].Normal);
+            var blended = Vector3.Normalize(edge.Forward.Normal + edge.Backward.Normal);
 
             Assert.That(buffer.Positions, Has.Count.EqualTo(22));
             for (int i = 0; i < buffer.Positions.Count; i++)
             {
                 var isOnEdge = buffer.Positions[i] == edge.From.Position || buffer.Positions[i] == edge.To.Position;
+                var isThirdSide = isOnEdge && Vector3.Dot(buffer.Normals[i], blended) < 0.1f;
                 var isBlended = Vector3.Distance(buffer.Normals[i], blended) < 1e-5f;
-                Assert.That(isBlended, Is.EqualTo(isOnEdge && !IsThirdSide(buffer.Normals[i])));
+                Assert.That(isBlended, Is.EqualTo(isOnEdge && !isThirdSide));
             }
-
-            bool IsThirdSide(Vector3 normal) =>
-                _element.Polys.Any(poly => !edge.Polys.Contains(poly) && poly.Normal == normal);
         }
 
         // Corners
@@ -106,13 +101,16 @@ namespace BlackThunder.UniEngine.Tests
             CreateGrid(_element, 2, 1);
             Assert.That(Write().Positions, Has.Count.EqualTo(6), "flat neighbors share their corners");
 
-            var poly = _element.Polys[0];
-            poly.SetUV(poly.Vertices[2], Vector2.One);
+            var face = GetFaces(_element)[0];
+            var inner = face.Edges.Single(edge => !edge.IsBorder && edge.Faces.All(GetSquare(_element, 0).Contains));
+            face.SetUV(inner.From, Vector2.One);
             var buffer = Write();
             Assert.That(buffer.Positions, Has.Count.EqualTo(7));
             Assert.That(buffer.UVs.Count(uv => uv == Vector2.One), Is.EqualTo(1));
-            Assert.That(() => poly.SetUV(_element.Polys[1].Vertices[2], Vector2.One), Throws.ArgumentException);
-            Assert.That(() => poly.SetUV(poly.Vertices[0], new Vector2(float.NaN, 0f)),
+
+            var foreign = GetVertices(_element).First(vertex => !face.Vertices.Contains(vertex));
+            Assert.That(() => face.SetUV(foreign, Vector2.One), Throws.ArgumentException);
+            Assert.That(() => face.SetUV(face.Vertices[0], new Vector2(float.NaN, 0f)),
                 Throws.InstanceOf<ArgumentOutOfRangeException>());
         }
 
@@ -120,10 +118,11 @@ namespace BlackThunder.UniEngine.Tests
         public void AModelAddsItsElementsToWhatTheBufferHolds()
         {
             CreateGrid(_element, 2, 1);
-            _element.Polys[1].Material = 4;
+            foreach (var face in GetSquare(_element, 1)) face.Material = 4;
             CreateCube(_model.CreateElement());
             var buffer = new MeshBuffer();
-            Assert.That(_model.TryWriteTo(buffer) && _element.TryWriteTo(buffer), Is.True);
+            _model.WriteTo(buffer);
+            _element.WriteTo(buffer);
 
             Assert.That(buffer.Positions, Has.Count.EqualTo(6 + 24 + 6));
             Assert.That(buffer.Indices.Keys, Is.EqualTo(new[] { 0, 4 }));
@@ -133,50 +132,21 @@ namespace BlackThunder.UniEngine.Tests
             buffer.Clear();
             Assert.That((buffer.Positions.Count, buffer.Normals.Count, buffer.UVs.Count, buffer.Indices.Count),
                 Is.EqualTo((0, 0, 0, 0)));
-            Assert.That(() => _model.TryWriteTo(null), Throws.ArgumentNullException);
+            Assert.That(() => _model.WriteTo(null), Throws.ArgumentNullException);
+            Assert.That(() => _element.WriteTo(null), Throws.ArgumentNullException);
         }
 
-        // Faces
+        // A Face without an area has no direction, and may not spoil the ones beside it.
         [Test]
-        public void AConcavePolyIsCoveredExactly()
+        public void AFlatFaceLeavesTheNormalsAlone()
         {
-            var poly = _element.CreatePoly(
-                new Vector3(0f, 0f, 0f), new Vector3(0f, 2f, 0f), new Vector3(1f, 2f, 0f),
-                new Vector3(1f, 1f, 0f), new Vector3(2f, 1f, 0f), new Vector3(2f, 0f, 0f));
-            poly.Edges[0].Split();
-            var faces = new List<Face>();
+            var grid = CreateGrid(_element, 2, 1);
+            _element.Smooth(180f);
+            grid[2, 0].Position = grid[1, 0].Position;
+            var buffer = Write();
 
-            Assert.That(poly.TryGetFaces(faces), Is.True);
-            Assert.That(faces, Has.Count.EqualTo(5));
-            Assert.That(Measure(Write()).Area, Is.EqualTo(3f).Within(1e-5f));
-        }
-
-        [Test]
-        public void AnOutlineThatGoesAroundTwiceIsCrossedToo()
-        {
-            var star = _element.CreatePoly(Enumerable.Range(0, 5).Select(i =>
-            {
-                var (sin, cos) = MathF.SinCos(MathF.Tau * i * 2f / 5f);
-                return new Vector3(sin, cos, 0f);
-            }).ToArray());
-
-            Assert.That(star.TryGetFaces(new List<Face>()), Is.False);
-            Assert.That(_element.TryWriteTo(new MeshBuffer()), Is.False);
-        }
-
-        [Test]
-        public void ACrossedPolyLeavesTheBufferAsItWas()
-        {
-            CreateGrid(_element, 1, 1);
-            var crossed = _element.CreatePoly(
-                new Vector3(5f, 0f, 0f), new Vector3(8f, 2f, 0f), new Vector3(8f, 0f, 0f), new Vector3(5f, 1f, 0f));
-            var buffer = new MeshBuffer();
-            Assert.That(_element.TryWriteTo(buffer), Is.False);
-            Assert.That(buffer.Positions.Count + buffer.Indices.Count, Is.Zero);
-
-            crossed.Vertices[1].Position = new Vector3(5f, 2f, 0f);
-            crossed.Vertices[3].Position = new Vector3(6f, -1f, 0f);
-            Assert.That(_element.TryWriteTo(buffer), Is.True);
+            Assert.That(buffer.Normals, Has.All.Matches<Vector3>(normal => normal == -Vector3.UnitZ));
+            Assert.That(Measure(buffer).Area, Is.EqualTo(1.5f).Within(1e-5f));
         }
 
         // UV
@@ -186,17 +156,17 @@ namespace BlackThunder.UniEngine.Tests
             CreateCube(_element);
             _element.ProjectUV(2f);
 
-            foreach (var poly in _element.Polys)
+            foreach (var face in GetFaces(_element))
             {
                 // As seen from its front: right is up x forward, and a floor or a ceiling has +Z as its up.
-                var up = MathF.Abs(poly.Normal.Y) > 0.5f ? Vector3.UnitZ : Vector3.UnitY;
-                var right = Vector3.Cross(up, -poly.Normal);
+                var up = MathF.Abs(face.Normal.Y) > 0.5f ? Vector3.UnitZ : Vector3.UnitY;
+                var right = Vector3.Cross(up, -face.Normal);
 
-                for (int i = 0; i < 4; i++)
+                foreach (var (vertex, uv) in face.Vertices.Zip(face.UVs))
                 {
-                    var position = poly.Vertices[i].Position;
+                    var position = vertex.Position;
                     var expected = new Vector2(Vector3.Dot(position, right), Vector3.Dot(position, up)) / 2f;
-                    Assert.That(Vector2.Distance(poly.UVs[i], expected), Is.LessThan(1e-6f), $"{poly.Normal}");
+                    Assert.That(Vector2.Distance(uv, expected), Is.LessThan(1e-6f), $"{face.Normal}");
                 }
             }
 
@@ -209,11 +179,15 @@ namespace BlackThunder.UniEngine.Tests
         public void ASavedElementComesBackTheSame([Values] bool asJson)
         {
             var grid = CreateGrid(_element, 3, 2);
-            _element.Polys[1].Dispose();
+            _element.CreateSegment(grid[0, 0], grid[1, 0], grid[2, 0]);
+            _element.CreateSegment(grid[2, 1], grid[2, 2], grid[3, 2], grid[3, 1], grid[2, 1]);
+            GetSquare(_element, 1)[0].Dispose();
             GetEdge(grid[0, 0], grid[1, 0]).Split(0.3f);
-            _element.Polys[2].Material = 5;
+            GetFaces(_element)[2].Material = 5;
+            _element.CreatePoly(Vector3.One * 5f, Vector3.One * 6f, new Vector3(7f, 5f, 5f), new Vector3(6f, 4f, 4f));
+            _element.CreateVertex(Vector3.One * 9f);
             _element.ProjectUV(1.5f);
-            GetEdge(grid[0, 1], grid[1, 1]).IsSmooth = true;
+            GetEdge(grid[0, 1], grid[0, 2]).IsSmooth = true;
             var data = _element.Save();
 
             if (asJson)
@@ -226,13 +200,14 @@ namespace BlackThunder.UniEngine.Tests
             var restored = _model.CreateElement(data);
             Assert.That(model, Has.Count.EqualTo(1));
             AssertSound(restored);
+            Assert.That(restored.Polys, Has.Count.EqualTo(3));
             Assert.That(Flatten(restored), Is.EqualTo(Flatten(_element)));
             Assert.That(Flatten(restored.Save()), Is.EqualTo(Flatten(_element.Save())));
 
             // It can be edited again like the first one.
             var changes = Record(restored.Polys[0]);
             restored.Polys[0].Edges[0].Split();
-            restored.Vertices[0].Move(Vector3.UnitX);
+            restored.Polys[0].Vertices[0].Move(Vector3.UnitX);
             Assert.That(changes, Is.Not.Empty);
             AssertSound(restored);
         }
@@ -240,25 +215,32 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void BrokenDataIsRejected()
         {
-            CreateGrid(_element, 2, 1);
-            Assert.That(_model.CreateElement(new ElementData()).Vertices, Is.Empty);
+            var grid = CreateGrid(_element, 2, 1);
+            _element.CreateSegment(grid[0, 0], grid[1, 0], grid[2, 0]);
+            _element.CreateSegment(grid[0, 1], grid[1, 1]);
+            Assert.That(_model.CreateElement(new ElementData()).Polys, Is.Empty);
             Assert.That(() => _model.CreateElement(null), Throws.ArgumentNullException);
 
             Rejects(data => data.Positions = null);
+            Rejects(data => data.SegmentVertices = null);
             Rejects(data => data.Positions[0] = new Vector3(float.NaN));
-            Rejects(data => data.PolyUVs[0] = new Vector2(float.NaN));
+            Rejects(data => data.FaceUVs[0] = new Vector2(float.NaN));
             Rejects(data => data.SmoothEdges = new bool[3]);
             Rejects(data => data.Materials = new int[1]);
             Rejects(data => data.Materials[0] = -1);
-            Rejects(data => data.PolySizes = new[] { 2, 6 });
-            Rejects(data => data.PolySizes = new[] { 4, 5 });
-            Rejects(data => data.PolyUVs = new Vector2[7]);
-            Rejects(data => data.PolyVertices[0] = 6);
+            Rejects(data => data.FaceUVs = new Vector2[7]);
+            Rejects(data => data.FaceVertices[0] = 6);
             Rejects(data => data.EdgeVertices[0] = -1);
-            Rejects(data => data.PolyVertices[0] = data.PolyVertices[1]);
+            Rejects(data => data.SegmentVertices[0] = 6);
+            Rejects(data => data.FaceVertices[0] = data.FaceVertices[1]);
             Rejects(data => data.EdgeVertices[0] = data.EdgeVertices[1]);
             Rejects(data => Array.Copy(data.EdgeVertices, 2, data.EdgeVertices, 0, 2));
-            Rejects(data => Array.Copy(data.PolyVertices, 0, data.PolyVertices, 4, 4));
+            Rejects(data => Array.Copy(data.FaceVertices, 0, data.FaceVertices, 3, 3));
+            Rejects(data => data.SegmentSizes = new[] { 3, 1 });
+            Rejects(data => data.SegmentSizes = new[] { 4, 1 });
+            Rejects(data => data.SegmentVertices[2] = data.SegmentVertices[0]);
+            Rejects(data => data.SegmentVertices[1] = 5);
+            Rejects(data => Array.Copy(data.SegmentVertices, 0, data.SegmentVertices, 3, 2));
             Rejects(data =>
             {
                 data.EdgeVertices = data.EdgeVertices.Concat(new[] { 0, 5 }).ToArray();
@@ -277,21 +259,22 @@ namespace BlackThunder.UniEngine.Tests
         private MeshBuffer Write()
         {
             var buffer = new MeshBuffer();
-            Assert.That(_element.TryWriteTo(buffer), Is.True);
+            _element.WriteTo(buffer);
             return buffer;
         }
 
         private static string Flatten(ElementData data) => string.Join("|",
             string.Join(",", data.Positions), string.Join(",", data.EdgeVertices), string.Join(",", data.SmoothEdges),
-            string.Join(",", data.PolySizes), string.Join(",", data.PolyVertices), string.Join(",", data.PolyUVs),
-            string.Join(",", data.Materials));
+            string.Join(",", data.SegmentSizes), string.Join(",", data.SegmentVertices),
+            string.Join(",", data.FaceVertices), string.Join(",", data.FaceUVs), string.Join(",", data.Materials));
 
-        private static string Flatten(Element element) => string.Join("|",
-            string.Join(",", element.Vertices.Select(vertex => vertex.Position)),
-            string.Join(",", element.Edges.Select(edge => (edge.From.Index, edge.To.Index, edge.IsSmooth))),
-            string.Join(",", element.Polys.Select(poly => string.Join("-", poly.Vertices.Select(v => v.Index))
-                + string.Join("-", poly.Edges.Select(edge => edge.Index))
-                + string.Join("-", poly.UVs) + poly.Material)));
+        private static string Flatten(Element element) => string.Join("|", element.Polys.Select(poly => string.Join(";",
+            string.Join(",", poly.Vertices.Select(vertex => vertex.Position)),
+            string.Join(",", poly.Edges.Select(edge => (edge.From.Index, edge.To.Index, edge.IsSmooth))),
+            string.Join(",", poly.Segments.Select(segment => string.Join("-", segment.Vertices.Select(v => v.Index)))),
+            string.Join(",", poly.Faces.Select(face => string.Join("-", face.Vertices.Select(v => v.Index))
+                + string.Join("-", face.Edges.Select(edge => edge.Index))
+                + string.Join("-", face.UVs) + face.Material)))));
 
         private static (float Area, float Volume) Measure(MeshBuffer buffer)
         {

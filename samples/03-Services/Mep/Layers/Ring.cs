@@ -32,20 +32,19 @@ namespace BlackThunder.UniEngine.Samples.Mep
             {
                 for (int i = 0; i < Steps; i++)
                     for (int j = 0; j < Sides; j++)
-                        _vertices[i, j] = Element.CreateVertex(_pin.Transform.Position);
+                        _vertices[i, j] = Element.CreateVertex(GetPosition(i, j));
 
                 for (int i = 0; i < Steps; i++)
                 {
                     for (int j = 0; j < Sides; j++)
                     {
                         var (nextI, nextJ) = ((i + 1) % Steps, (j + 1) % Sides);
-                        var poly = Element.CreatePoly(
+                        var faces = Element.CreateFaces(
                             _vertices[i, j], _vertices[i, nextJ], _vertices[nextI, nextJ], _vertices[nextI, j]);
-                        poly.Material = Material;
+                        foreach (var face in faces) face.Material = Material;
                     }
                 }
 
-                Place();
                 Element.Smooth(180f);
             }
 

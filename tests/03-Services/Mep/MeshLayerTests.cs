@@ -15,16 +15,20 @@ namespace BlackThunder.UniEngine.Tests
     {
         private Model _model;
         private Element _wall;
-        private Poly _window;
+        private Face[] _glass;
+        private Segment[] _sides;
 
 
+        // The square in the middle of the wall is a window, with a Segment along each of its sides.
         [SetUp]
         public void SetUp()
         {
             _model = new Model();
             _wall = _model.CreateElement();
-            CreateGrid(_wall, 3, 3);
-            _window = _wall.Polys[4];
+            var grid = CreateGrid(_wall, 3, 3);
+            var corners = new[] { grid[1, 1], grid[1, 2], grid[2, 2], grid[2, 1] };
+            _glass = GetSquare(_wall, 4);
+            _sides = corners.Select((corner, i) => _wall.CreateSegment(corner, corners[(i + 1) % 4])).ToArray();
         }
 
         [TearDown]
@@ -84,7 +88,7 @@ namespace BlackThunder.UniEngine.Tests
 
             using (_wall.Edit())
             {
-                _window.Move(new Vector3(10f, 0f, 0f));
+                _sides[1].Move(new Vector3(10f, 0f, 0f));
                 Side(1).Split();
             }
 
@@ -96,15 +100,17 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void APinMovesToTheEdgeThatCoversItsOwn()
         {
-            var corner = _window.Vertices[1];
-            var added = corner.Split(_window);
-            using var pin = new EdgePin(Side(1), 0.3f);
+            var edge = Side(1);
+            using var stays = new EdgePin(edge, 0.3f);
+            var window = _wall.Polys[0].Split(_glass);
+            var copy = window.Segments.Single(side => side.From.Position == _sides[1].From.Position).Edges[0];
+            using var pin = new EdgePin(copy, 0.3f);
             var start = pin.Transform.Position;
-            var old = pin.Edge;
-            corner.Merge(added);
+            Assert.That(stays.Edge, Is.SameAs(edge), "its own Edge is still there");
 
-            Assert.That(old.IsDisposed && !pin.IsDisposed, Is.True);
-            Assert.That(pin.Edge, Is.SameAs(Side(1)));
+            _wall.Polys[0].Merge(window);
+            Assert.That(copy.IsDisposed && !pin.IsDisposed, Is.True);
+            Assert.That(pin.Edge, Is.SameAs(edge));
             AssertNear(pin.Transform.Position, start);
         }
 
@@ -112,14 +118,13 @@ namespace BlackThunder.UniEngine.Tests
         public void APinGoesWithItsEdgeAndCanLeaveIt()
         {
             var (kept, left) = (new EdgePin(Side(1)), new EdgePin(Side(1)));
-            var disposed = 0;
-            var reports = 0;
+            var (disposed, reports) = (0, 0);
             kept.EventHub.Connect(this).OnDisposing(() => disposed++);
             left.EventHub.Updated += _ => reports++;
             left.Dispose();
             left.Dispose();
 
-            _window.Move(Vector3.UnitX);
+            _sides[1].Move(Vector3.UnitX);
             Assert.That(reports, Is.Zero);
             AssertNear(kept.Transform.Position, new Vector3(2.5f, 2f, 0f));
 
@@ -132,30 +137,30 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void SplittingOneSideLeavesTheOthersAlone()
         {
-            using var frame = new Frame(_window);
-            using var ring = new EdgePin(frame.GetRail(Side(3)));
-            using var lamp = new EdgePin(frame.GetRail(Side(1)), 0.8f);
+            using var frame = new Frame(_glass[0], _sides);
+            using var ring = new EdgePin(frame.GetRail(3));
+            using var lamp = new EdgePin(frame.GetRail(1), 0.8f);
             var (ringReports, lampStart) = (0, lamp.Transform.Position);
             ring.EventHub.Updated += _ => ringReports++;
             var railReports = Record(ring.Edge);
-            var others = new[] { 0, 2, 3 }.SelectMany(i => frame.GetParts(Side(i))).ToArray();
-            var (polys, edge) = (frame.Element.Polys.Count, Side(1));
+            var others = new[] { 0, 2, 3 }.SelectMany(frame.GetParts).ToArray();
+            var edge = Side(1);
+            Assert.That(GetFaces(frame.Element), Has.Length.EqualTo(24));
 
             var added = edge.Split();
-            Assert.That(frame.Element.Polys, Has.Count.EqualTo(polys + 3));
-            Assert.That(frame.GetParts(edge).Concat(frame.GetParts(added)).Distinct().Count(), Is.EqualTo(14));
+            Assert.That(GetFaces(frame.Element), Has.Length.EqualTo(30));
+            Assert.That(_sides[1].Edges, Has.Count.EqualTo(2));
             AssertNear(lamp.Transform.Position, lampStart);
             AssertFrame();
 
             var middle = edge.To;
             middle.Move(new Vector3(0f, 0.5f, 0f));
-            var corner = frame.GetRail(edge).GetOther(frame.GetCorner(edge.From));
-            AssertNear(corner.Position, new Vector3(1.5f, 2.5f, -0.1f));
+            AssertNear(frame.GetCorner(2).Position, new Vector3(1.5f, 2.5f, -0.1f));
             AssertFrame();
 
             middle.Move(new Vector3(0f, -0.5f, 0f));
             edge.Merge(added);
-            Assert.That(frame.Element.Polys, Has.Count.EqualTo(polys));
+            Assert.That(GetFaces(frame.Element), Has.Length.EqualTo(24));
             AssertNear(lamp.Transform.Position, lampStart);
             AssertFrame();
 
@@ -166,190 +171,214 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(others.All(part => !part.IsDisposed), Is.True, "the other bars are the same objects");
                 Assert.That(ringReports, Is.Zero, "the ring hears nothing of another side");
                 Assert.That(railReports, Is.Empty);
-                Assert.That(frame.Element.TryWriteTo(new MeshBuffer()), Is.True);
             }
         }
 
         [Test]
         public void OneEditReachesEveryLayerOnce()
         {
-            using var frame = new Frame(_window);
-            using var ring = new EdgePin(frame.GetRail(Side(3)));
+            using var frame = new Frame(_glass[0], _sides);
+            using var ring = new EdgePin(frame.GetRail(3));
             var start = ring.Transform.Position;
             var ringReports = 0;
             ring.EventHub.Updated += _ => ringReports++;
             var (element, model) = (Record(frame.Element), Record(_model));
 
             var offset = new Vector3(0.2f, 0.1f, 0f);
-            _window.Move(offset);
-
+            MoveGlass(offset);
             Assert.That((element.Count, ringReports, model.Count), Is.EqualTo((1, 1, 1)));
             AssertNear(ring.Transform.Position, start + offset);
 
-            _wall.Polys[0].Vertices[0].Move(-Vector3.UnitX);
+            GetVertices(_wall)[0].Move(-Vector3.UnitX);
             Assert.That((element.Count, ringReports, model.Count), Is.EqualTo((1, 1, 2)), "another part of the wall");
         }
 
         [Test]
         public void LayersFollowTheWindowOutOfTheWallAndBack()
         {
-            var frame = new Frame(_window);
-            var ring = new EdgePin(frame.GetRail(Side(3)));
-            var holes = _window.Vertices.ToArray();
-            var parts = Enumerable.Range(0, 4).SelectMany(i => frame.GetParts(Side(i))).ToArray();
+            var frame = new Frame(_glass[0], _sides);
+            var ring = new EdgePin(frame.GetRail(3));
+            var (rest, original) = (_wall.Polys[0], _sides.ToArray());
+            var others = new[] { 0, 2, 3 }.SelectMany(frame.GetParts).ToArray();
 
-            var part = _wall.Split(_window);
-            _window.Move(Vector3.UnitX);
-            Side(1).Split();
-            Assert.That(_window.Element, Is.SameAs(part));
+            var window = rest.Split(_glass);
+            var part = _wall.Split(window);
+            window.Move(Vector3.UnitX);
+            Assert.That(frame.Sides.All(side => side.Poly == window), Is.True);
             AssertNear(ring.Transform.Position, new Vector3(2.5f, 1f, -0.1f));
-            Assert.That(frame.Element.Polys, Has.Count.EqualTo(15));
+            var edge = frame.Sides[1].Edges[0];
+            var added = edge.Split();
+            Assert.That(GetFaces(frame.Element), Has.Length.EqualTo(30));
 
-            Side(1).Merge(Side(2));
-            _window.Move(-Vector3.UnitX);
+            edge.Merge(added);
+            window.Move(-Vector3.UnitX);
             _wall.Merge(part);
-            foreach (var hole in holes) hole.Merge(_window.Vertices.Single(v => v.Position == hole.Position));
+            rest.Merge(window);
             AssertSound(_wall);
-            Assert.That(_window.Vertices, Is.EquivalentTo(holes));
+            Assert.That(frame.Sides, Is.EqualTo(original));
 
             Side(1).Split();
-            _window.Move(Vector3.UnitY);
+            MoveGlass(Vector3.UnitY);
             AssertNear(ring.Transform.Position, new Vector3(1.5f, 2f, -0.1f));
-            Assert.That(frame.Element.Polys, Has.Count.EqualTo(15));
-            Assert.That(parts.Any(each => each.IsDisposed), Is.False);
+            Assert.That(GetFaces(frame.Element), Has.Length.EqualTo(30));
+            Assert.That(others.All(each => !each.IsDisposed), Is.True, "the other bars are the same objects");
             AssertSound(frame.Element);
 
-            _window.Dispose();
+            foreach (var side in _sides) side.Dispose();
             Assert.That(frame.Element.IsDisposed && ring.IsDisposed, Is.True);
             Assert.That(_wall.IsDisposed, Is.False);
         }
 
-        private Edge Side(int index) => _window.Edges[index];
+        private Edge Side(int index) => _sides[index].Edges[0];
+
+        private void MoveGlass(Vector3 offset)
+        {
+            using (_wall.Edit())
+            {
+                foreach (var vertex in _sides.SelectMany(side => side.Vertices).Distinct()) vertex.Move(offset);
+            }
+        }
 
         private static void AssertNear(Vector3 actual, Vector3 expected) =>
             Assert.That(Vector3.Distance(actual, expected), Is.LessThan(1e-5f), $"{actual} instead of {expected}");
 
 
-        // Four Vertices at each corner of the window and three Polys along each of its sides.
+        // Four Vertices at each corner of the window and three quads along each of its Edges. It follows the Segments
+        // around the window, and the Edges they are made of.
         private class Frame : IDisposable
         {
             // Front
             public Element Element { get; }
+            public List<Segment> Sides { get; }
 
             // Internal
             private const float Width = 0.1f;
             private const float Depth = 0.1f;
-            private readonly Poly _window;
-            private readonly Dictionary<Vertex, Vertex[]> _corners = new();
+            private readonly Face _glass;
+            // The corners in order around the window, each with the Vertices of its four rails.
+            private readonly List<(Vertex Vertex, Vertex[] Rails)> _corners = new();
 
 
             // Content
-            public Frame(Poly window)
+            public Frame(Face glass, IEnumerable<Segment> sides)
             {
-                _window = window;
-                Element = window.Element.Model.CreateElement();
+                (_glass, Sides) = (glass, sides.ToList());
+                Element = glass.Element.Model.CreateElement();
 
                 using (Element.Edit())
                 {
-                    foreach (var vertex in window.Vertices) _corners.Add(vertex, CreateCorner());
-
-                    for (int i = 0; i < window.Vertices.Count; i++)
-                    {
-                        var from = _corners[window.Vertices[i]];
-                        var to = _corners[window.Vertices[(i + 1) % window.Vertices.Count]];
-                        for (int j = 0; j < 3; j++) Element.CreatePoly(from[j], to[j], to[j + 1], from[j + 1]);
-                    }
-
+                    foreach (var vertex in GetOutline()) _corners.Add((vertex, CreateCorner()));
+                    for (int i = 0; i < _corners.Count; i++) CreateBar(i, i + 1);
                     Place();
                 }
 
-                window.EventHub.Connect(this).OnUpdated(Place).OnDisposing(Dispose);
-                foreach (var vertex in window.Vertices) Follow(vertex);
-                foreach (var edge in window.Edges) Follow(edge);
+                foreach (var side in Sides) Follow(side);
+                foreach (var edge in Sides.SelectMany(side => side.Edges)) Follow(edge);
             }
 
-            public Vertex GetCorner(Vertex vertex) => _corners[vertex][1];
-            public Edge GetRail(Edge edge) => GetEdge(_corners[edge.From][1], _corners[edge.To][1]);
+            public Vertex GetCorner(int index) => GetRails(index)[1];
+            public Edge GetRail(int bar) => GetEdge(GetRails(bar)[1], GetRails(bar + 1)[1]);
 
-            public IEnumerable<MeshPart> GetParts(Edge edge)
+            public IEnumerable<MeshPart> GetParts(int bar)
             {
-                var rails = Enumerable.Range(0, 4).Select(i => GetEdge(_corners[edge.From][i], _corners[edge.To][i]));
-                return rails.Cast<MeshPart>().Concat(rails.SelectMany(rail => rail.Polys)).Distinct();
+                var rails = GetRails(bar).Zip(GetRails(bar + 1)).Select(pair => GetEdge(pair.First, pair.Second));
+                return rails.Cast<MeshPart>().Concat(GetFaces(bar, bar + 1));
             }
 
+            private Vertex[] GetRails(int corner) => _corners[corner % _corners.Count].Rails;
+            private Face[] GetFaces(int from, int to)
+            {
+                var corners = GetRails(from).Concat(GetRails(to)).ToArray();
+                return MeshFixture.GetFaces(Element).Where(face => face.Vertices.All(corners.Contains)).ToArray();
+            }
+
+            private Vertex[] GetOutline() =>
+                Sides.SelectMany(side => side.Vertices.Take(side.Edges.Count)).ToArray();
             private Vertex[] CreateCorner() =>
                 Enumerable.Range(0, 4).Select(_ => Element.CreateVertex(Vector3.Zero)).ToArray();
 
-            // The window can get another Vertex in place of this one when the wall is taken apart or put together.
-            private void Follow(Vertex vertex) => vertex.EventHub.Connect(this).OnUpdated(change =>
+            private void CreateBar(int from, int to)
             {
-                if (change.Type == MeshEvents.Shape || !_window.Vertices.Contains(change.Other)) return;
-                var other = (Vertex)change.Other;
-                if (_corners.ContainsKey(other)) return;
+                var (start, end) = (GetRails(from), GetRails(to));
+                for (int i = 0; i < 3; i++)
+                {
+                    Element.CreateFace(start[i], end[i], end[i + 1]);
+                    Element.CreateFace(start[i], end[i + 1], start[i + 1]);
+                }
+            }
 
-                _corners.Remove(vertex, out var corner);
-                _corners.Add(other, corner);
-                vertex.EventHub.Disconnect(this);
+            private void Follow(Segment side) => side.EventHub.Connect(this).OnUpdated(change =>
+            {
+                if (change.Type == MeshEvents.Shape) Place();
+                if (change.Type != MeshEvents.Replace) return;
+
+                // The wall keeps the side and the glass gets another one when it is taken out.
+                var other = (Segment)change.Other;
+                if (other.Poly != _glass.Poly) return;
+
+                Sides[Sides.IndexOf(side)] = other;
+                side.EventHub.Disconnect(this);
+                foreach (var edge in side.Edges) edge.EventHub.Disconnect(this);
                 Follow(other);
-            });
+                foreach (var edge in other.Edges) Follow(edge);
+                if (Sides.Any(each => each.Poly != _glass.Poly)) return;
+
+                var outline = GetOutline();
+                for (int i = 0; i < outline.Length; i++) _corners[i] = (outline[i], _corners[i].Rails);
+            }).OnDisposing(Dispose);
 
             private void Follow(Edge edge) => edge.EventHub.Connect(this).OnUpdated(change =>
             {
-                if (change.Type == MeshEvents.Split) SplitBar(edge, (Edge)change.Other);
-                if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeBars((Edge)change.Other);
-                if (change.Type != MeshEvents.Replace || !_window.Edges.Contains(change.Other)) return;
-
-                edge.EventHub.Disconnect(this);
-                Follow((Edge)change.Other);
+                if (change.Type == MeshEvents.Split) SplitBar(edge.To, (Edge)change.Other);
+                else if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeBars();
             });
 
-            private void SplitBar(Edge edge, Edge added)
+            private void SplitBar(Vertex vertex, Edge added)
             {
+                var index = Array.IndexOf(GetOutline(), vertex);
+                Follow(added);
+
                 using (Element.Edit())
                 {
-                    var (from, to) = (_corners[edge.From], _corners[added.To]);
-                    var middle = Enumerable.Range(0, 4).Select(i =>
-                    {
-                        var rail = GetEdge(from[i], to[i]);
-                        rail.Split();
-                        return rail.To;
-                    }).ToArray();
+                    var (from, to) = (GetRails(index - 1), GetRails(index));
+                    var old = GetFaces(index - 1, index);
+                    var middle = from.Zip(to).Select(pair => Split(GetEdge(pair.First, pair.Second))).ToArray();
+                    _corners.Insert(index, (vertex, middle));
 
-                    for (int i = 0; i < 3; i++)
-                    {
-                        var side = middle[i].Polys.Single(poly => poly.Vertices.Contains(middle[i + 1]));
-                        side.Split(middle[i], middle[i + 1]);
-                    }
-
-                    _corners.Add(edge.To, middle);
+                    // The Edges inside the bar still run as they did before there was a corner here.
+                    foreach (var face in middle.SelectMany(each => each.Faces).Concat(old).Distinct().ToArray())
+                        face.Dispose();
+                    CreateBar(index - 1, index);
+                    CreateBar(index, index + 1);
+                    Place();
                 }
 
-                Follow(edge.To);
-                Follow(added);
+                static Vertex Split(Edge rail)
+                {
+                    rail.Split();
+                    return rail.To;
+                }
             }
 
-            private void MergeBars(Edge removed)
+            private void MergeBars()
             {
-                var vertex = removed.From.IsDisposed ? removed.From : removed.To;
-                var corner = _corners[vertex];
-                _corners.Remove(vertex);
+                var index = _corners.FindIndex(corner => corner.Vertex.IsDisposed);
+                var (from, middle, to) = (GetRails(index - 1), GetRails(index), GetRails(index + 1));
+                _corners.RemoveAt(index);
 
                 using (Element.Edit())
                 {
-                    for (int i = 0; i < 3; i++)
-                    {
-                        var polys = GetEdge(corner[i], corner[i + 1]).Polys;
-                        polys[0].Merge(polys[1]);
-                    }
-
-                    foreach (var each in corner) each.Edges[0].Merge(each.Edges[1]);
+                    for (int i = 0; i < 4; i++)
+                        GetEdge(from[i], middle[i]).Merge(GetEdge(middle[i], to[i]));
+                    Place();
                 }
             }
 
             private void Place()
             {
-                var positions = _window.Vertices.Select(vertex => vertex.Position).ToArray();
-                var (count, normal) = (positions.Length, _window.Normal);
+                var positions = GetOutline().Select(vertex => vertex.Position).ToArray();
+                var (count, normal) = (positions.Length, -Vector3.UnitZ);
+                if (count != _corners.Count) return;
 
                 using (Element.Edit())
                 {
@@ -359,12 +388,12 @@ namespace BlackThunder.UniEngine.Tests
                         var after = Vector3.Normalize(positions[(i + 1) % count] - positions[i]);
                         var (first, second) = (Vector3.Cross(normal, before), Vector3.Cross(normal, after));
                         var inward = (first + second) * (Width / (1f + Vector3.Dot(first, second)));
-                        var corner = _corners[_window.Vertices[i]];
+                        var rails = GetRails(i);
 
-                        corner[0].Position = positions[i];
-                        corner[1].Position = positions[i] + normal * Depth;
-                        corner[2].Position = positions[i] + normal * Depth + inward;
-                        corner[3].Position = positions[i] + inward;
+                        rails[0].Position = positions[i];
+                        rails[1].Position = positions[i] + normal * Depth;
+                        rails[2].Position = positions[i] + normal * Depth + inward;
+                        rails[3].Position = positions[i] + inward;
                     }
                 }
             }

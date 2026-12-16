@@ -28,7 +28,7 @@ namespace BlackThunder.UniEngine.Mep
             return element;
         }
         /// <summary>
-        /// Restores a saved Element. Its Vertices, Edges, and Polys get the same Index they had when it was saved.
+        /// Restores a saved Element. Its Polys and their parts get the same Index they had when it was saved.
         /// </summary>
         public Element CreateElement(ElementData data)
         {
@@ -58,7 +58,7 @@ namespace BlackThunder.UniEngine.Mep
 
             _hasChanged = false;
             IsReporting = true;
-            try { Report(MeshEvents.Shape); }
+            try { Report(new MeshChange(MeshEvents.Shape)); }
             finally { IsReporting = false; }
         }
 
@@ -73,9 +73,9 @@ namespace BlackThunder.UniEngine.Mep
 
         // Output
         /// <summary>
-        /// Adds every Element to a buffer. Fails without touching the buffer when a Poly cannot be split into faces.
+        /// Adds every Element to a buffer.
         /// </summary>
-        public bool TryWriteTo(MeshBuffer buffer) => MeshWriter.TryWrite(_elements, buffer);
+        public void WriteTo(MeshBuffer buffer) => MeshWriter.Write(_elements, buffer);
 
         // Lifetime
         public override void Dispose()

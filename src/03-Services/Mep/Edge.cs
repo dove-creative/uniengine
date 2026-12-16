@@ -6,17 +6,21 @@ using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    // Joins two Vertices. At most two Polys share it, and they run along it in opposite directions.
-    public class Edge : MeshPart
+    // One side of a Face. At most two Faces share it, and they run along it in opposite directions.
+    public class Edge : PolyPart
     {
         // Front
         public Vertex From { get; internal set; }
         public Vertex To { get; internal set; }
-        public IReadOnlyList<Poly> Polys => new[] { Forward, Backward }.Where(poly => poly != null).ToArray();
+        public IReadOnlyList<Face> Faces => new[] { Forward, Backward }.Where(face => face != null).ToArray();
+        /// <summary>
+        /// The line this Edge is a piece of. Null for an Edge that only fills an area, such as a diagonal.
+        /// </summary>
+        public Segment Segment { get; internal set; }
         public bool IsBorder => Forward == null || Backward == null;
         public Vector3 Center => (From.Position + To.Position) / 2f;
         /// <summary>
-        /// The direction the Polys of this Edge face together.
+        /// The direction the Faces of this Edge face together.
         /// </summary>
         public Vector3 Normal
         {
@@ -46,9 +50,9 @@ namespace BlackThunder.UniEngine.Mep
         }
 
         // Internal
-        // The Poly that runs From -> To, and the one that runs back.
-        internal Poly Forward { get; set; }
-        internal Poly Backward { get; set; }
+        // The Face that runs From -> To, and the one that runs back.
+        internal Face Forward { get; set; }
+        internal Face Backward { get; set; }
         internal bool IsUnused => Forward == null && Backward == null;
         internal override bool HasChanged =>
             IsMarked || From.IsMarked || To.IsMarked || !_reportedNormal.Is(Normal);
@@ -58,18 +62,18 @@ namespace BlackThunder.UniEngine.Mep
 
         // Content --------------------
         // Construction
-        internal Edge(Element element, Vertex from, Vertex to, bool isSmooth) : base(element)
+        internal Edge(Vertex from, Vertex to, bool isSmooth)
         {
             (From, To) = (from, to);
             _isSmooth = isSmooth;
         }
 
         // Query
-        public Poly GetOther(Poly poly)
+        public Face GetOther(Face face)
         {
-            if (poly != null && poly == Forward) return Backward;
-            if (poly != null && poly == Backward) return Forward;
-            throw new ArgumentException("The Poly does not use this Edge.", nameof(poly));
+            if (face != null && face == Forward) return Backward;
+            if (face != null && face == Backward) return Forward;
+            throw new ArgumentException("The Face does not use this Edge.", nameof(face));
         }
         public Vertex GetOther(Vertex vertex)
         {
@@ -87,6 +91,13 @@ namespace BlackThunder.UniEngine.Mep
             return length > 0f ? Math.Clamp(Vector3.Dot(position - From.Position, line) / length, 0f, 1f) : 0f;
         }
 
+        internal Face GetSide(Vertex from) => From == from ? Forward : Backward;
+        internal void SetSide(Vertex from, Face face)
+        {
+            if (From == from) Forward = face;
+            else Backward = face;
+        }
+
         // Edit
         public void Move(Vector3 offset)
         {
@@ -100,8 +111,8 @@ namespace BlackThunder.UniEngine.Mep
         }
 
         /// <summary>
-        /// Adds a Vertex on this Edge. This Edge keeps the side of From, so its new To is the added Vertex,
-        /// and the returned Edge runs from there to the old To.
+        /// Adds a Vertex on this Edge and cuts the Faces beside it there. This Edge keeps the side of From, so its
+        /// new To is the added Vertex, and the returned Edge runs from there to the old To.
         /// </summary>
         public Edge Split(float rate = 0.5f) => Element.SplitEdge(this, rate);
         /// <summary>
@@ -110,7 +121,7 @@ namespace BlackThunder.UniEngine.Mep
         public void Merge(Edge other) => Element.MergeEdges(this, other);
 
         /// <summary>
-        /// Removes every Poly that uses this Edge.
+        /// Removes every Face that uses this Edge.
         /// </summary>
         public override void Dispose()
         {
@@ -118,12 +129,6 @@ namespace BlackThunder.UniEngine.Mep
         }
 
         // Internal
-        private protected override void OnObserved()
-        {
-            _reportedNormal = Normal;
-            base.OnObserved();
-        }
-
-        internal void KeepNormal() => _reportedNormal = Normal;
+        internal override void Remember() => _reportedNormal = Normal;
     }
 }

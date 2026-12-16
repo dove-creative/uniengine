@@ -14,12 +14,15 @@ namespace BlackThunder.UniEngine.Samples.Mep
         // Front
         public const int Material = 2;
         public Element Element { get; }
+        // Whether every bar still has a length inside, where the bars beside it take some of it away.
+        public bool HasRoom => GetBars().All(bar => Vector3.Dot(
+            bar.To[2].Position - bar.From[2].Position, bar.To[1].Position - bar.From[1].Position) > 0f);
 
         // Internal
         private const float Width = 0.12f;
         private const float Depth = 0.1f;
         private const int Rails = 4;
-        private readonly Poly _window;
+        private readonly IReadOnlyList<Segment> _sides;
         // Where the bars meet at a Vertex of the window: outside on the wall and in front, then inside in front
         // and on the wall.
         private readonly Dictionary<Vertex, Vertex[]> _corners = new();
@@ -27,48 +30,45 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
         // Content --------------------
         // Construction
-        public WindowFrame(Poly window)
+        public WindowFrame(IReadOnlyList<Segment> sides)
         {
-            _window = window;
-            Element = window.Element.Model.CreateElement();
+            _sides = sides;
+            Element = sides[0].Element.Model.CreateElement();
 
             using (Element.Edit())
             {
-                foreach (var vertex in window.Vertices)
+                foreach (var vertex in GetOutline())
                 {
                     _corners.Add(vertex, Enumerable.Range(0, Rails)
                         .Select(_ => Element.CreateVertex(vertex.Position)).ToArray());
                 }
 
-                for (int i = 0; i < window.Vertices.Count; i++)
-                {
-                    var from = _corners[window.Vertices[i]];
-                    var to = _corners[window.Vertices[(i + 1) % window.Vertices.Count]];
-
-                    for (int j = 0; j < Rails - 1; j++)
-                        Element.CreatePoly(from[j], to[j], to[j + 1], from[j + 1]).Material = Material;
-                }
-
                 Place();
+                foreach (var (from, to) in GetBars().ToArray()) FillBar(from, to);
+
+                // A rail is one line along the whole side, like the side of the window it follows.
+                foreach (var side in sides)
+                    for (int i = 0; i < Rails; i++)
+                        Element.CreateSegment(side.Vertices.Select(vertex => _corners[vertex][i]).ToArray());
             }
 
             Follow();
         }
 
-        public WindowFrame(Poly window, FrameData data)
+        public WindowFrame(IReadOnlyList<Segment> sides, FrameData data)
         {
-            _window = window;
-            Element = window.Element.Model.CreateElement(data.Element);
+            _sides = sides;
+            Element = sides[0].Element.Model.CreateElement(data.Element);
 
-            foreach (var (vertex, corner) in window.Vertices.Zip(data.Corners))
-                _corners.Add(vertex, corner.Select(index => Element.Vertices[index]).ToArray());
+            foreach (var (vertex, corner) in GetOutline().Zip(data.Corners))
+                _corners.Add(vertex, corner.Select(index => Element.Polys[0].Vertices[index]).ToArray());
 
             Follow();
         }
 
         public FrameData Save() => new(
             Element.Save(),
-            _window.Vertices.Select(vertex => _corners[vertex].Select(each => each.Index).ToArray()).ToArray());
+            GetOutline().Select(vertex => _corners[vertex].Select(each => each.Index).ToArray()).ToArray());
 
         // The front outer Edge of the bar along an Edge of the window.
         public Edge GetRail(Edge edge) => GetRail(_corners[edge.From], _corners[edge.To], 1);
@@ -76,20 +76,32 @@ namespace BlackThunder.UniEngine.Samples.Mep
         // Window
         private void Follow()
         {
-            _window.EventHub.Connect(this).OnUpdated(Place).OnDisposing(Dispose);
-            foreach (var edge in _window.Edges) Follow(edge);
+            foreach (var side in _sides)
+            {
+                side.EventHub.Connect(this).OnUpdated(Place).OnDisposing(Dispose);
+                foreach (var edge in side.Edges) Follow(edge);
+            }
         }
 
         private void Follow(Edge edge) => edge.EventHub.Connect(this).OnUpdated(change =>
         {
             if (change.Type == MeshEvents.Split) SplitBar(edge, (Edge)change.Other);
-            if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeBars((Edge)change.Other);
+            if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeBars();
         });
+
+        private Vertex[] GetOutline() => _sides.SelectMany(side => side.Vertices.SkipLast(1)).ToArray();
+
+        private IEnumerable<(Vertex[] From, Vertex[] To)> GetBars()
+        {
+            var corners = GetOutline().Select(vertex => _corners[vertex]).ToArray();
+            return corners.Select((corner, i) => (corner, corners[(i + 1) % corners.Length]));
+        }
 
         private void Place()
         {
-            var positions = _window.Vertices.Select(vertex => vertex.Position).ToArray();
-            var (count, normal) = (positions.Length, _window.Normal);
+            var outline = GetOutline();
+            var positions = outline.Select(vertex => vertex.Position).ToArray();
+            var (count, normal) = (positions.Length, _sides[0].Edges[0].Normal);
 
             using (Element.Edit())
             {
@@ -101,7 +113,7 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
                     // Keeps both bars equally wide where they meet. A very sharp corner is cut short.
                     var inward = (first + second) * (Width / MathF.Max(1f + Vector3.Dot(first, second), 0.2f));
-                    var corner = _corners[_window.Vertices[i]];
+                    var corner = _corners[outline[i]];
 
                     corner[0].Position = positions[i];
                     corner[1].Position = positions[i] + normal * Depth;
@@ -114,52 +126,66 @@ namespace BlackThunder.UniEngine.Samples.Mep
         // Bars
         private void SplitBar(Edge edge, Edge added)
         {
-            var (from, to) = (_corners[edge.From], _corners[added.To]);
-            var middle = new Vertex[Rails];
+            var point = edge.To;
+            var vertices = edge.Segment.Vertices.ToList();
+            var index = vertices.IndexOf(point);
+            var (from, to) = (_corners[vertices[index - 1]], _corners[vertices[index + 1]]);
 
             using (Element.Edit())
             {
-                for (int i = 0; i < Rails; i++)
-                {
-                    // What is attached to a rail keeps its place only when the rail is split where the window was.
-                    var rail = GetRail(from, to, i);
-                    rail.Split(Math.Clamp(rail.GetRate(edge.To.Position), 0.01f, 0.99f));
-                    middle[i] = rail.To;
-                }
+                var middle = Enumerable.Range(0, Rails).Select(i => SplitRail(GetRail(from, to, i))).ToArray();
+                _corners.Add(point, middle);
 
-                for (int i = 0; i < Rails - 1; i++)
-                {
-                    var side = middle[i].Polys.Single(poly => poly.Vertices.Contains(middle[i + 1]));
-                    side.Split(middle[i], middle[i + 1]);
-                }
-
-                _corners.Add(edge.To, middle);
+                // The Faces still reach over the new corner, so both halves are filled again.
+                var corners = from.Concat(middle).Concat(to).ToArray();
+                foreach (var face in middle.SelectMany(vertex => vertex.Faces).Distinct().ToArray()) face.Dispose();
+                foreach (var face in from.SelectMany(vertex => vertex.Faces).Distinct().ToArray())
+                    if (face.Vertices.All(corners.Contains)) face.Dispose();
+                FillBar(from, middle);
+                FillBar(middle, to);
                 Place();
             }
 
             Follow(added);
+
+            // What is attached to a rail keeps its place only when the rail is split where the window was.
+            Vertex SplitRail(Edge rail)
+            {
+                rail.Split(Math.Clamp(rail.GetRate(point.Position), 0.01f, 0.99f));
+                return rail.To;
+            }
         }
 
-        private void MergeBars(Edge removed)
+        private void MergeBars()
         {
-            _corners.Remove(removed.From.IsDisposed ? removed.From : removed.To, out var corner);
+            _corners.Remove(_corners.Keys.Single(vertex => vertex.IsDisposed), out var corner);
 
             using (Element.Edit())
             {
-                for (int i = 0; i < Rails - 1; i++)
+                foreach (var vertex in corner)
                 {
-                    var sides = GetRail(corner, corner, i, i + 1).Polys;
-                    sides[0].Merge(sides[1]);
+                    var rails = vertex.Edges.Where(edge => edge.Segment != null).ToArray();
+                    rails[0].Merge(rails[1]);
                 }
 
-                foreach (var vertex in corner) vertex.Edges[0].Merge(vertex.Edges[1]);
                 Place();
             }
         }
 
-        private static Edge GetRail(Vertex[] from, Vertex[] to, int index) => GetRail(from, to, index, index);
-        private static Edge GetRail(Vertex[] from, Vertex[] to, int fromIndex, int toIndex) =>
-            from[fromIndex].TryGetEdge(to[toIndex], out var rail)
+        // A bar without room is filled as well. HasRoom tells about it afterwards.
+        private void FillBar(Vertex[] from, Vertex[] to)
+        {
+            for (int i = 0; i < Rails - 1; i++)
+            {
+                var face = Element.CreateFace(from[i], to[i], to[i + 1]);
+                var other = Element.CreateFace(from[i], to[i + 1], from[i + 1]);
+                (face.Material, other.Material) = (Material, Material);
+                face.Edges[2].IsSmooth = true;
+            }
+        }
+
+        private static Edge GetRail(Vertex[] from, Vertex[] to, int index) =>
+            from[index].TryGetEdge(to[index], out var rail)
                 ? rail
                 : throw new InvalidOperationException("The frame has no bar there.");
 

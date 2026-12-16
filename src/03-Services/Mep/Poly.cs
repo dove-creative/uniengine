@@ -1,89 +1,56 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    // A polygon with three or more Vertices, in clockwise order as seen from its front (X right, Y up, Z forward).
+    // Everything that is attached to each other. What shares a Vertex is in one Poly, so two Polys become one when
+    // they are joined, and a Poly becomes several when it comes apart.
     public class Poly : MeshPart
     {
         // Front
-        public IReadOnlyList<Vertex> Vertices => VertexArray;
+        public override Element Element => Owner;
+        public IReadOnlyList<Vertex> Vertices => _vertices;
         /// <summary>
-        /// Edges[i] joins Vertices[i] and the next Vertex.
+        /// The lines that have a meaning. Edges that only fill an area are in none of them.
         /// </summary>
-        public IReadOnlyList<Edge> Edges => EdgeArray;
+        public IReadOnlyList<Segment> Segments => _segments;
         /// <summary>
-        /// UVs[i] belongs to Vertices[i] in this Poly only, so the Polys around a Vertex can have different ones.
+        /// The sides of all Faces, with or without a Segment.
         /// </summary>
-        public IReadOnlyList<Vector2> UVs => UVArray;
-        public int Material
-        {
-            get => _material;
-            set
-            {
-                ThrowIfDisposed();
-                if (value < 0) throw new ArgumentOutOfRangeException(nameof(value));
-                if (_material == value) return;
-
-                using (Element.Edit())
-                {
-                    _material = value;
-                    Element.Mark(this);
-                }
-            }
-        }
-        public Vector3 Center =>
-            VertexArray.Aggregate(Vector3.Zero, (sum, vertex) => sum + vertex.Position) / VertexArray.Length;
-        public Vector3 Normal
-        {
-            get
-            {
-                var area = AreaVector;
-                return area.LengthSquared() > 1e-16f ? Vector3.Normalize(area) : Vector3.Zero;
-            }
-        }
+        public IReadOnlyList<Edge> Edges => _edges;
+        public IReadOnlyList<Face> Faces => _faces;
 
         // Internal
-        // The arrays are replaced and never written to, so they can be read while the Poly is edited.
-        internal Vertex[] VertexArray { get; set; } = Array.Empty<Vertex>();
-        internal Edge[] EdgeArray { get; set; } = Array.Empty<Edge>();
-        internal Vector2[] UVArray { get; set; } = Array.Empty<Vector2>();
-        internal override bool HasChanged => IsMarked || VertexArray.Any(vertex => vertex.IsMarked);
-        // Points to the front; its length is the area.
-        private Vector3 AreaVector
-        {
-            get
-            {
-                var origin = VertexArray[0].Position;
-                var sum = Vector3.Zero;
-
-                for (int i = 1; i < VertexArray.Length - 1; i++)
-                {
-                    sum += Vector3.Cross(
-                        VertexArray[i].Position - origin,
-                        VertexArray[i + 1].Position - origin);
-                }
-
-                return sum / 2f;
-            }
-        }
-        private int _material;
+        internal Element Owner { get; set; }
+        internal IEnumerable<PolyPart> Parts => _vertices.Concat<PolyPart>(_edges).Concat(_segments).Concat(_faces);
+        private readonly List<Vertex> _vertices = new();
+        private readonly List<Segment> _segments = new();
+        private readonly List<Edge> _edges = new();
+        private readonly List<Face> _faces = new();
 
 
         // Content --------------------
         // Construction
-        internal Poly(Element element, int material) : base(element) => _material = material;
+        internal Poly(Element owner) => Owner = owner;
 
-        // Query
-        /// <summary>
-        /// Splits the Poly into triangles. Fails when its outline crosses itself or has no area.
-        /// </summary>
-        public bool TryGetFaces(List<Face> faces) => Triangulator.TrySplit(this, faces);
+        // Parts
+        internal void Add(PolyPart part)
+        {
+            part.Poly = this;
+            if (part is Vertex vertex) _vertices.AddPart(vertex);
+            else if (part is Edge edge) _edges.AddPart(edge);
+            else if (part is Segment segment) _segments.AddPart(segment);
+            else _faces.AddPart((Face)part);
+        }
 
-        internal int IndexOf(Vertex vertex) => Array.IndexOf(VertexArray, vertex);
+        internal void Take(PolyPart part)
+        {
+            if (part is Vertex vertex) _vertices.TakePart(vertex);
+            else if (part is Edge edge) _edges.TakePart(edge);
+            else if (part is Segment segment) _segments.TakePart(segment);
+            else _faces.TakePart((Face)part);
+        }
 
         // Edit
         public void Move(Vector3 offset)
@@ -92,60 +59,23 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Element.Edit())
             {
-                foreach (var vertex in VertexArray) vertex.Position += offset;
+                foreach (var vertex in _vertices) vertex.Position += offset;
             }
         }
 
         /// <summary>
-        /// Cuts this Poly between two of its Vertices. This Poly keeps the side that runs on from the first
-        /// to the second, and the returned Poly gets the rest.
+        /// Takes the given Faces off and returns them as a new Poly. Only Vertices and Edges that the rest still uses
+        /// are copied.
         /// </summary>
-        public Poly Split(Vertex first, Vertex second) => Element.SplitPoly(this, first, second);
+        public Poly Split(params Face[] faces) => Element.SplitPoly(this, faces);
         /// <summary>
-        /// Removes the Edges between this Poly and the other, and takes over the rest of its outline.
+        /// Attaches another Poly by joining the Vertices that are no farther apart than the distance.
         /// </summary>
-        public void Merge(Poly other) => Element.MergePolys(this, other);
+        public void Merge(Poly other, float distance = 1e-4f) => Element.MergePolys(this, other, distance);
 
         public override void Dispose()
         {
             if (!IsDisposed) Element.Remove(this);
-        }
-
-        // UV
-        public void SetUV(Vertex vertex, Vector2 uv)
-        {
-            ThrowIfDisposed();
-            if (!UniMath.IsFinite(uv)) throw new ArgumentOutOfRangeException(nameof(uv));
-            var index = IndexOf(vertex);
-            if (index < 0) throw new ArgumentException("The Vertex is not in this Poly.", nameof(vertex));
-
-            var uvs = (Vector2[])UVArray.Clone();
-            uvs[index] = uv;
-            SetUVs(uvs);
-        }
-
-        /// <summary>
-        /// Lays the texture on a plane. Its U and V grow by one along each unit of the given directions.
-        /// </summary>
-        public void ProjectUV(Vector3 origin, Vector3 u, Vector3 v)
-        {
-            ThrowIfDisposed();
-            var uvs = VertexArray.Select(vertex => vertex.Position - origin)
-                .Select(offset => new Vector2(Vector3.Dot(offset, u), Vector3.Dot(offset, v))).ToArray();
-            if (!uvs.All(UniMath.IsFinite)) throw new ArgumentException("The plane must be finite.");
-
-            SetUVs(uvs);
-        }
-
-        private void SetUVs(Vector2[] uvs)
-        {
-            if (UVArray.SequenceEqual(uvs)) return;
-
-            using (Element.Edit())
-            {
-                UVArray = uvs;
-                Element.Mark(this);
-            }
         }
     }
 }

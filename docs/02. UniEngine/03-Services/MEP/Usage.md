@@ -7,11 +7,15 @@ MEP는 Model에 Element를 만들고, 점·변·면을 편집하고, 다른 메�
 ## 목차
 
 1. 메시 만들기
+    - 1-1. 외곽선으로 만들기
+    - 1-2. 점과 면을 직접 잇기
 
 2. 편집하기
     - 2-1. 이동과 묶기
-    - 2-2. 나누기와 합치기
-    - 2-3. 지우기
+    - 2-2. 점 추가와 제거
+    - 2-3. 선 나누기
+    - 2-4. 떼어 내기와 붙이기
+    - 2-5. 지우기와 다시 채우기
 
 3. 층 연결하기
     - 3-1. 변의 한 지점에 붙이기
@@ -26,7 +30,9 @@ MEP는 Model에 Element를 만들고, 점·변·면을 편집하고, 다른 메�
 
 ## 1. 메시 만들기
 
-꼭짓점은 앞에서 보았을 때 시계 방향으로 나열한다.
+### 1-1. 외곽선으로 만들기
+
+`CreatePoly`는 외곽선을 삼각형으로 채우고 변마다 Segment를 하나씩 만든다. 꼭짓점은 앞에서 보았을 때 시계 방향으로 나열한다.
 
 ```csharp
 using System.Numerics;
@@ -36,75 +42,115 @@ var model = new Model();
 var wall = model.CreateElement();
 var window = wall.CreatePoly(
     new Vector3(1f, 1f, 0f), new Vector3(1f, 2f, 0f), new Vector3(3f, 2f, 0f), new Vector3(3f, 1f, 0f));
+
+var top = window.Segments[1]; // from Vertices[1] to Vertices[2]
 ```
 
-이웃한 Poly는 이미 있는 Vertex로 만든다. 같은 두 점을 잇는 Edge가 있으면 자동으로 함께 쓴다.
+`Segments[i]`는 `Vertices[i]`와 다음 꼭짓점을 잇는다. 이 사각형은 Vertex 4개, Segment 4개, Edge 5개, Face 2개로 이루어진다.
+
+### 1-2. 점과 면을 직접 잇기
+
+이미 있는 Vertex로 면을 만들면 그 사이의 Edge를 함께 쓴다. `CreateFace`는 삼각형 하나를, `CreateFaces`는 외곽선을 채우는 데 필요한 만큼을 만든다.
 
 ```csharp
-var (left, right) = (window.Vertices[1], window.Vertices[2]);
-var above = wall.CreatePoly(
-    left, wall.CreateVertex(new Vector3(1f, 3f, 0f)), wall.CreateVertex(new Vector3(3f, 3f, 0f)), right);
+var left = wall.CreateVertex(new Vector3(1f, 3f, 0f));
+var right = wall.CreateVertex(new Vector3(3f, 3f, 0f));
+var above = wall.CreateFaces(top.From, left, right, top.To);
 
-var shared = window.Edges[1];      // the same object as above.Edges[3]
-var other = shared.GetOther(window); // above
+var ridge = wall.CreateSegment(left, right);
+var isAttached = left.Poly == window; // true
 ```
 
-`Edges[i]`는 `Vertices[i]`와 다음 꼭짓점을 잇는다. 위치만 같은 점은 서로 다른 점이며, 하나로 만들려면 `Merge`를 사용한다.
+- 새 점과 면은 창문과 Vertex를 함께 쓰므로 같은 Poly에 속한다.
+- `CreateFaces`는 Segment를 만들지 않는다. 의미가 있는 선은 `CreateSegment`에 이어진 Vertex를 차례로 넘겨 만든다. Edge 하나는 Segment 하나에만 속한다.
+- 위치만 같은 점은 서로 다른 점이다. 하나로 만들려면 `Merge`를 사용한다.
+- 외곽선이 꼬였거나 넓이가 없으면 `CreateFaces`는 예외를 낸다. 실패할 수 있는 자리에는 `TryCreateFaces`를 사용한다.
 
 ## 2. 편집하기
 
 ### 2-1. 이동과 묶기
 
-Vertex·Edge·Poly는 모두 `Move`로 옮긴다. Vertex는 `Position`을 직접 지정해도 된다.
+Vertex·Edge·Segment·Face·Poly는 모두 `Move`로 옮긴다. Vertex는 `Position`을 직접 지정해도 된다.
 
 ```csharp
 using (wall.Edit())
 {
-    window.Move(new Vector3(0.5f, 0f, 0f));
-    window.Material = 1;
+    top.Move(new Vector3(0f, 0.2f, 0f));
+    foreach (var face in above) face.Material = 1;
 }
 ```
 
 `Edit`로 묶으면 변경 알림을 묶음이 끝날 때 한 번만 보낸다. 묶지 않으면 호출마다 알린다.
 
-### 2-2. 나누기와 합치기
+### 2-2. 점 추가와 제거
 
 ```csharp
-var added = shared.Split(0.25f); // shared now ends at the new Vertex, and added runs on from there
-var middle = shared.To;
-middle.Move(Vector3.UnitY * 0.2f);
+var edge = top.Edges[0];
+var added = edge.Split(0.25f); // edge now ends at the new Vertex, and added runs on from there
+var point = edge.To;
+point.Move(Vector3.UnitY * 0.2f);
 
-shared.Merge(added);             // added and middle are disposed
+var count = top.Edges.Count;   // 2, and top is still the same Segment
+
+edge.Merge(added);             // added and point are disposed
 ```
 
 Edge를 나누면 호출한 Edge가 `From` 쪽을 맡는다. 비율은 `From`이 0, `To`가 1이다. 화면에서 고른 위치처럼 비율을 모르면 `edge.GetRate(position)`으로 구한다.
 
-```csharp
-var upper = above.Split(above.Vertices[0], above.Vertices[2]); // cut from corner to corner
-above.Merge(upper);
+점을 없애면 그 점에 닿아 있던 Face는 합친 변의 먼 쪽 끝으로 옮겨 간다. 이때 다음 경우에는 예외가 나고 아무것도 바뀌지 않는다.
 
-var piece = wall.Split(above);  // above moves to a new Element and stays the same object
-wall.Merge(piece);              // the seam stays open
-left.Merge(above.Vertices.Single(vertex => vertex.Position == left.Position));
+- 합친 변이 놓일 자리에 이미 Face가 있다. 꺾인 선의 양쪽에서 안쪽 변이 하나씩 지나갈 때 생길 수 있다.
+- 합친 변의 옆에 남는 Face가 없다.
+
+점을 멀리 옮긴 선에서 점을 없앨 때는 2-5처럼 주변 Face를 먼저 지우면 거부되지 않는다.
+
+### 2-3. 선 나누기
+
+Segment는 점을 추가하거나 꺾어도 하나로 남는다. 선의 의미를 나누려면 직접 나눈다.
+
+```csharp
+var rest = ridge.Edges[0].Split();      // ridge has a Vertex in the middle now
+var half = ridge.Split(rest.From);      // ridge keeps the side of From
+ridge.Merge(half);
+ridge.Edges[0].Merge(ridge.Edges[1]);
 ```
 
-- 합칠 Edge는 그 사이의 점에 다른 변이 없어야 한다. 점을 추가할 때 생긴 두 변은 언제든 다시 합칠 수 있다.
-- Element를 합쳐도 위치가 같은 점은 이어지지 않는다. 이을 점마다 `Merge`를 호출한다.
-- 점을 합치면 호출한 쪽의 위치가 남는다.
+### 2-4. 떼어 내기와 붙이기
 
-### 2-3. 지우기
+```csharp
+var roof = window.Split(above);   // a Poly of its own; the Vertices and Edges at the seam were copied
+var piece = wall.Split(roof);     // roof moves to a new Element and stays the same object
+
+wall.Merge(piece);                // back in the same Element, but not attached
+window.Merge(roof);               // joins the Vertices at the same place
+```
+
+- `Poly.Split`에 넘기는 Face는 서로 붙어 있어야 한다. 경계에 Segment가 있었으면 떼어 낸 쪽에도 같은 Segment가 생긴다.
+- `Poly.Merge`는 두 Poly에서 가까운 점을 짝지어 잇는다. 거리의 기본값은 0.0001이며 둘째 인수로 정한다.
+- 점 하나만 다룰 때는 `vertex.Split(faces)`와 `vertex.Merge(other)`를 사용한다. 합치면 호출한 쪽의 위치가 남는다.
+
+### 2-5. 지우기와 다시 채우기
 
 `Dispose`로 지운다. 그 부분만 쓰던 점과 변도 편집이 끝날 때 사라진다.
 
+점을 옮겨도 Face는 다시 나뉘지 않는다. 모양이 크게 바뀌어 Face가 뒤집힐 수 있으면 지우기와 채우기를 한 `Edit`로 묶는다. 묶음이 끝날 때까지는 점과 변이 남아 있으므로 선과 그 구독이 그대로 유지된다.
+
 ```csharp
-above.Dispose();
+using (wall.Edit())
+{
+    foreach (var face in above) face.Dispose();
+    left.Move(new Vector3(1.5f, -0.5f, 0f));
+    above = wall.CreateFaces(top.From, left, right, top.To);
+}
 ```
 
-같은 자리에 다른 Poly를 만들려면 지우기와 만들기를 한 `Edit`로 묶는다. 그러면 함께 쓰던 점과 변이 그대로 남아 새 Poly가 이어받는다. `CreateVertex`로 만들고 한 번도 쓰지 않은 점은 남아 있으므로 직접 지운다.
+새 Face의 재질과 UV는 기본값이므로 필요하면 다시 정한다. 채우지 못해도 앞에서 지운 Face는 돌아오지 않는다. 자리가 없을 수 있으면 `TryCreateFaces`로 확인하고, 실패하면 같은 `Edit` 안에서 점과 Face를 이전대로 되돌린다.
+
+`CreateVertex`로 만들고 한 번도 쓰지 않은 점은 남아 있으므로 직접 지운다.
 
 ## 3. 층 연결하기
 
-위층은 같은 Model에 자기 Element를 만들고, 붙을 Poly나 Edge를 구독한다.
+위층은 같은 Model에 자기 Element를 만들고, 붙을 Segment나 Edge를 구독한다.
 
 ### 3-1. 변의 한 지점에 붙이기
 
@@ -133,72 +179,115 @@ internal class Lamp : IDisposable
 
 ### 3-2. 모양을 따라가기
 
-다음 덮개는 창문 앞에 같은 모양의 Poly를 띄운다. 창문의 Vertex마다 자기 Vertex를 하나씩 대응시킨다.
+다음 띠는 선을 따라 앞으로 나온 면을 만든다. 선의 Vertex마다 벽에 붙는 점과 앞으로 나온 점을 하나씩 둔다.
 
 ```csharp
-internal class Cover : IDisposable
+internal class Trim : IDisposable
 {
     public Element Element { get; }
 
-    private readonly Poly _window;
-    private readonly Dictionary<Vertex, Vertex> _vertices = new();
+    private readonly Segment _line;
+    private readonly Dictionary<Vertex, (Vertex Back, Vertex Front)> _vertices = new();
+    private readonly Dictionary<Edge, Face[]> _faces = new();
 
-    public Cover(Poly window)
+    public Trim(Segment line)
     {
-        _window = window;
-        Element = window.Element.Model.CreateElement();
-        foreach (var vertex in window.Vertices) _vertices.Add(vertex, Element.CreateVertex(vertex.Position));
-        Element.CreatePoly(window.Vertices.Select(vertex => _vertices[vertex]).ToArray());
-        Place();
+        _line = line;
+        Element = line.Element.Model.CreateElement();
 
-        window.EventHub.Connect(this).OnUpdated(Place).OnDisposing(Dispose);
-        foreach (var edge in window.Edges) Follow(edge);
+        using (Element.Edit())
+        {
+            foreach (var vertex in line.Vertices) AddPair(vertex);
+            foreach (var edge in line.Edges) Fill(edge);
+            Place();
+        }
+
+        line.EventHub.Connect(this).OnUpdated(Place).OnDisposing(Dispose);
+        foreach (var edge in line.Edges) Follow(edge);
+    }
+
+    private void AddPair(Vertex vertex) =>
+        _vertices.Add(vertex, (Element.CreateVertex(vertex.Position), Element.CreateVertex(vertex.Position)));
+
+    private void Fill(Edge edge)
+    {
+        // Edges[i] joins Vertices[i] and the next one, whichever way the Edge itself runs.
+        var index = _line.Edges.ToList().IndexOf(edge);
+        var (from, to) = (_vertices[_line.Vertices[index]], _vertices[_line.Vertices[index + 1]]);
+
+        _faces[edge] = new[]
+        {
+            Element.CreateFace(from.Back, to.Back, to.Front),
+            Element.CreateFace(from.Back, to.Front, from.Front),
+        };
     }
 
     private void Place()
     {
         using (Element.Edit())
         {
-            foreach (var vertex in _window.Vertices)
-                _vertices[vertex].Position = vertex.Position + _window.Normal * 0.1f;
+            foreach (var vertex in _line.Vertices)
+            {
+                var (back, front) = _vertices[vertex];
+                back.Position = vertex.Position;
+                front.Position = vertex.Position + _line.Edges[0].Normal * 0.1f;
+            }
         }
     }
 
     public void Dispose() => Element.Dispose();
 ```
 
-창문의 꼭짓점 수가 변하지 않는다면 `Follow`는 필요 없다.
+`CreateFace`는 아직 자리를 정하지 않은 점으로도 만들 수 있으므로, 구조를 먼저 만들고 `Place`로 위치를 정한다. 선의 점이 늘거나 줄지 않는다면 `Follow`는 필요 없다.
 
 ### 3-3. 구조 변경을 따라가기
 
-창문의 변이 나뉘거나 합쳐지면 덮개도 대응하는 변만 나누고 합친다.
+선의 Edge가 나뉘거나 합쳐지면 띠도 그 자리만 바꾼다.
 
 ```csharp
     private void Follow(Edge edge) => edge.EventHub.Connect(this).OnUpdated(change =>
     {
         if (change.Type == MeshEvents.Split) SplitSide(edge, (Edge)change.Other);
-        if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeSides((Edge)change.Other);
+        if (change.Type == MeshEvents.Merge && !edge.IsDisposed) MergeSides(edge, (Edge)change.Other);
     });
 
     private void SplitSide(Edge edge, Edge added)
     {
-        _vertices[edge.From].TryGetEdge(_vertices[added.To], out var side);
-        side.Split();
-        _vertices.Add(edge.To, side.To);
+        using (Element.Edit())
+        {
+            Clear(edge);
+            AddPair(edge.To);
+            Fill(edge);
+            Fill(added);
+        }
+
         Follow(added);
     }
 
-    private void MergeSides(Edge removed)
+    private void MergeSides(Edge edge, Edge removed)
     {
-        _vertices.Remove(removed.From.IsDisposed ? removed.From : removed.To, out var vertex);
-        vertex.Edges[0].Merge(vertex.Edges[1]);
+        using (Element.Edit())
+        {
+            Clear(edge);
+            Clear(removed);
+            _vertices.Remove(_vertices.Keys.Single(vertex => vertex.IsDisposed));
+            Fill(edge);
+        }
+    }
+
+    private void Clear(Edge edge)
+    {
+        _faces.Remove(edge, out var faces);
+        foreach (var face in faces) face.Dispose();
     }
 }
 ```
 
 - Split과 Merge는 바로 전달되고, 편집이 끝나면 Shape가 이어진다. 위의 예에서 새 점의 위치는 이때 `Place`가 맞춘다.
 - Merge는 남는 쪽과 없어지는 쪽에 모두 전달되므로, 한쪽에서만 처리하려면 `IsDisposed`로 구분한다.
-- 아래층의 점을 나누거나 Element를 나누면 Poly의 점과 변이 복사본으로 바뀔 수 있다. 이런 편집까지 따라가는 층은 Vertex의 Split·Merge와 Edge의 Replace에서 `change.Other`로 구독을 옮긴다.
+- 위의 예는 자기 면을 지우고 다시 만든다. 띠의 변에 다른 층이 다시 붙는다면 [MEP 예제](../../../../samples/03-Services/Mep/README.md)의 창틀처럼 자기 Edge도 `Split`·`Merge`로 나누고 합쳐야 그 층의 구독이 유지된다.
+- 띠만 먼저 없애는 경우가 있으면 `Dispose`에서 `Disconnect(this)`로 선과 Edge의 구독도 끊는다.
+- 선 옆의 면을 떼어 내면 선이 복사본으로 바뀔 수 있다. 이런 편집까지 따라가는 층은 Segment의 Replace에서 `change.Other`로 구독을 옮긴다.
 
 ## 4. 출력하기
 
@@ -206,28 +295,26 @@ internal class Cover : IDisposable
 
 ```csharp
 wall.ProjectUV(2f); // one texture covers two units
-wall.Smooth(30f);   // Polys that differ by up to 30 degrees blend into each other
+wall.Smooth(30f);   // Faces that differ by up to 30 degrees blend into each other
 ```
 
-`ProjectUV`는 Poly가 향한 쪽에서 텍스처를 입힌다. Poly 하나를 다른 평면에 맞추려면 `poly.ProjectUV(origin, u, v)`를, 꼭짓점 하나의 UV를 정하려면 `poly.SetUV(vertex, uv)`를 사용한다. 변 하나의 음영은 `edge.IsSmooth`로 정한다.
+`ProjectUV`는 Face가 향한 쪽에서 텍스처를 입힌다. Face 하나를 다른 평면에 맞추려면 `face.ProjectUV(origin, u, v)`를, 꼭짓점 하나의 UV를 정하려면 `face.SetUV(vertex, uv)`를 사용한다. 변 하나의 음영은 `edge.IsSmooth`로 정한다.
 
-둘 다 호출한 시점의 모양으로 계산하므로, 모양을 바꾼 뒤 다시 맞추려면 다시 호출한다. 변을 나누면 새 점의 UV는 양 끝 사이의 값이 된다.
+둘 다 호출한 시점의 모양으로 계산하므로, 모양을 바꾸거나 면을 다시 채운 뒤에는 다시 호출한다. 변을 나누면 새 점의 UV는 양 끝 사이의 값이 된다.
 
 ### 4-2. 메시 쓰기
 
 ```csharp
 var buffer = new MeshBuffer();
+model.WriteTo(buffer);
 
-if (model.TryWriteTo(buffer))
+foreach (var (material, indices) in buffer.Indices)
 {
-    foreach (var (material, indices) in buffer.Indices)
-    {
-        // three indices for each triangle, into buffer.Positions, Normals, and UVs
-    }
+    // three indices for each triangle, into buffer.Positions, Normals, and UVs
 }
 ```
 
-`Element.TryWriteTo`로 Element 하나만 쓸 수도 있다. 버퍼에 이미 있는 내용 뒤에 더하므로 다시 쓰려면 `Clear`를 먼저 호출한다. 외곽선이 꼬인 Poly가 있으면 false를 반환하고 버퍼를 바꾸지 않는다.
+`Element.WriteTo`로 Element 하나만 쓸 수도 있다. 버퍼에 이미 있는 내용 뒤에 더하므로 다시 쓰려면 `Clear`를 먼저 호출한다.
 
 편집할 때마다 메시를 갱신하려면 Model의 알림을 구독한다. 여러 층이 함께 바뀌어도 한 번만 호출된다.
 
@@ -241,16 +328,16 @@ model.EventHub.Connect(this).OnUpdated(WriteMesh);
 
 ```csharp
 var data = wall.Save();
-var windowIndex = window.Index;
+var (polyIndex, topIndex) = (top.Poly.Index, top.Index);
 model.Dispose();
 
 // later
 model = new Model();
 wall = model.CreateElement(data);
-window = wall.Polys[windowIndex];
+top = wall.Polys[polyIndex].Segments[topIndex];
 ```
 
-번호는 부분을 지우면 바뀔 수 있으므로 저장할 때 함께 읽는다. 이벤트 구독은 저장되지 않으며 위층을 만들면서 다시 연결한다.
+Vertex·Edge·Segment·Face의 번호는 자기 Poly 안에서의 번호이다. 번호는 편집하면 바뀔 수 있으므로 저장할 때 함께 읽는다. 이벤트 구독은 저장되지 않으며 위층을 만들면서 다시 연결한다.
 
 ElementData는 배열만 가지므로 벡터 변환기를 등록해 JSON으로 저장할 수 있다.
 

@@ -33,14 +33,16 @@ namespace BlackThunder.UniEngine.Samples.Mep
         private bool _isClick;
         private Point _pointer;
         private Vector3 _grabbed;
-        // The part of the window that is dragged, or null to turn the view.
-        private MeshPart _dragged;
+        // The points of the window that are dragged, or null to turn the view.
+        private IReadOnlyList<Vertex> _dragged;
         private MeshPart _hovered;
         private float _hoveredRate;
 
         // Style
         private static readonly IBrush _background = new SolidColorBrush(Color.Parse("#101B2B"));
+        private static readonly IPen _segmentLine = new Pen(new SolidColorBrush(Color.Parse("#101B2B")), 2d);
         private static readonly IPen _line = new Pen(new SolidColorBrush(Color.Parse("#A0101B2B")), 1d);
+        private static readonly IPen _innerLine = new Pen(new SolidColorBrush(Color.Parse("#38101B2B")), 1d);
         private static readonly IBrush _mark = new SolidColorBrush(Color.Parse("#F5B866"));
         private static readonly IPen _markLine = new Pen(_mark, 4d);
         private static readonly IPen _pointLine = new Pen(Brushes.White, 1.5d);
@@ -150,13 +152,14 @@ namespace BlackThunder.UniEngine.Samples.Mep
             return Vector3.Dot(Vector3.Cross(second - first, third - first), first) < 0f;
         }
 
-        private bool IsFacing(Poly poly) =>
-            Vector3.Dot(Vector3.TransformNormal(poly.Normal, _rotation), ToView(poly.Center)) < 0f;
+        private bool IsFacing(Edge edge) => edge.Faces.Any(face =>
+            Vector3.Dot(Vector3.TransformNormal(face.Normal, _rotation), ToView(face.Center)) < 0f);
 
-        // Structure
+        // Structure, where Segments stand out and Edges that only fill an area are faint
         private void DrawLines(DrawingContext context, Element element)
         {
-            foreach (var edge in element.Edges.Where(edge => edge.Polys.Any(IsFacing))) Draw(context, _line, edge);
+            foreach (var edge in element.Polys.SelectMany(poly => poly.Edges).Where(IsFacing))
+                Draw(context, edge.Segment != null ? _segmentLine : edge.IsSmooth ? _innerLine : _line, edge);
         }
 
         private void DrawMarks(DrawingContext context)
@@ -165,9 +168,9 @@ namespace BlackThunder.UniEngine.Samples.Mep
             if (Tool != DemoTool.Point) return;
 
             // A filled point was added and can be removed again.
-            foreach (var vertex in Scene.Wall.Window.Vertices)
+            foreach (var vertex in Scene.Wall.GetOutline())
             {
-                var brush = vertex == _hovered ? _mark : Wall.IsAddedPoint(vertex) ? Brushes.White : _background;
+                var brush = vertex == _hovered ? _mark : Scene.Wall.IsAddedPoint(vertex) ? Brushes.White : _background;
                 context.DrawEllipse(brush, _pointLine, ToScreen(vertex.Position), 5d, 5d);
             }
         }
@@ -196,8 +199,10 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
             if (Scene.IsEditing && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
             {
-                if (Tool == DemoTool.Point && _hovered != null) _dragged = _hovered;
-                else if (IsInWindow()) _dragged = Scene.Wall.Window;
+                // A side stays one line however many points it has, so it is dragged as a whole.
+                if (Tool == DemoTool.Point && _hovered is Vertex vertex) _dragged = new[] { vertex };
+                else if (Tool == DemoTool.Point && _hovered is Edge edge) _dragged = edge.Segment.Vertices;
+                else if (IsInWindow()) _dragged = Scene.Wall.GetOutline();
             }
 
             e.Pointer.Capture(this);
@@ -245,7 +250,7 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
             if (_hovered is Edge edge && Tool == DemoTool.Ring) Scene.AddRing(edge, _hoveredRate);
             else if (_hovered is Edge side) Scene.TryAddPoint(side, _hoveredRate);
-            else if (_hovered is Vertex vertex && Wall.IsAddedPoint(vertex)) Scene.TryRemovePoint(vertex);
+            else if (_hovered is Vertex vertex && Scene.Wall.IsAddedPoint(vertex)) Scene.TryRemovePoint(vertex);
             else return;
 
             Refresh();
@@ -261,14 +266,14 @@ namespace BlackThunder.UniEngine.Samples.Mep
             if (_hovered != before) InvalidateVisual();
         }
 
-        private Vertex FindPoint() => Scene.Wall.Window.Vertices
+        private Vertex FindPoint() => Scene.Wall.GetOutline()
             .FirstOrDefault(vertex => Point.Distance(ToScreen(vertex.Position), _pointer) < 10d);
 
         private Edge FindEdge()
         {
             var edges = Tool == DemoTool.Point
-                ? Scene.Wall.Window.Edges
-                : Scene.Frame.Element.Edges.Where(edge => edge.Polys.Any(IsFacing));
+                ? Scene.Wall.Sides.SelectMany(side => side.Edges)
+                : Scene.Frame.Element.Polys[0].Segments.SelectMany(rail => rail.Edges).Where(IsFacing);
             var (found, nearest) = ((Edge)null, 8d);
 
             foreach (var edge in edges)
@@ -292,7 +297,7 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
         private bool IsInWindow()
         {
-            var positions = Scene.Wall.Window.Vertices.Select(vertex => vertex.Position).ToArray();
+            var positions = Scene.Wall.GetOutline().Select(vertex => vertex.Position).ToArray();
             var isInside = false;
 
             for (int i = 0; i < positions.Length; i++)

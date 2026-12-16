@@ -6,26 +6,19 @@ using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    // One mesh of connected Vertices, Edges, and Polys. Polys that came apart stay in one Element until it is split.
+    // One layer of a Model, such as a wall or the frame on it. It holds any number of Polys.
     public partial class Element : MeshObject
     {
         // Front
         public Model Model { get; }
-        public IReadOnlyList<Vertex> Vertices => _vertices;
-        public IReadOnlyList<Edge> Edges => _edges;
         public IReadOnlyList<Poly> Polys => _polys;
 
-        // Internal --------------------
-        // Parts
-        private readonly List<Vertex> _vertices = new();
-        private readonly List<Edge> _edges = new();
+        // Internal
         private readonly List<Poly> _polys = new();
-
-        // Edit
         private readonly List<MeshPart> _observed = new();
         private readonly List<MeshPart> _marked = new();
         private readonly List<MeshPart> _removed = new();
-        private readonly HashSet<Edge> _unused = new();
+        private readonly List<(MeshObject Target, MeshChange Change)> _reports = new();
         private bool _hasChanged;
         private bool _isReporting;
         private int _depth;
@@ -35,47 +28,146 @@ namespace BlackThunder.UniEngine.Mep
         // Construction
         internal Element(Model model) => Model = model;
 
+        /// <summary>
+        /// Creates a Vertex that is a Poly of its own until a Face uses it.
+        /// </summary>
         public Vertex CreateVertex(Vector3 position)
         {
             if (!UniMath.IsFinite(position)) throw new ArgumentOutOfRangeException(nameof(position));
 
             using (Edit())
             {
-                return Add(_vertices, new Vertex(this, position));
+                return Add(AddPoly(), new Vertex(position));
             }
         }
 
         /// <summary>
-        /// Creates a Poly on Vertices of this Element. Edges that already join them are shared.
+        /// Creates a Face on Vertices of this Element. Edges that already join them are shared. The Vertices can
+        /// still be at the same place and be moved later.
         /// </summary>
-        public Poly CreatePoly(params Vertex[] vertices)
+        public Face CreateFace(Vertex a, Vertex b, Vertex c)
         {
             using (Edit())
             {
-                ValidateOutline(vertices);
+                var outline = new[] { a, b, c };
+                ValidateOutline(outline);
+                var face = AddFaces(outline, new[] { (0, 1, 2) })[0];
+                TellReports();
 
-                var poly = Add(_polys, new Poly(this, 0));
-                Connect(poly, vertices.ToArray(), new Vector2[vertices.Length]);
-
-                return poly;
+                return face;
             }
         }
-        public Poly CreatePoly(params Vector3[] positions)
+
+        /// <summary>
+        /// Fills an outline with Faces. The Edges it adds inside are smooth and belong to no Segment.
+        /// </summary>
+        public Face[] CreateFaces(params Vertex[] outline) =>
+            TryCreateFaces(outline, out var faces) ? faces : throw CannotFill();
+
+        /// <summary>
+        /// Fills an outline with Faces. Fails without a change when the outline crosses itself or has no area.
+        /// </summary>
+        public bool TryCreateFaces(IReadOnlyList<Vertex> outline, out Face[] faces)
         {
-            if (positions == null) throw new ArgumentNullException(nameof(positions));
-            if (positions.Length < 3) throw new ArgumentException("A Poly needs three Vertices.", nameof(positions));
-            if (!positions.All(UniMath.IsFinite)) throw new ArgumentOutOfRangeException(nameof(positions));
+            using (Edit())
+            {
+                ValidateOutline(outline);
+                var positions = outline.Select(vertex => vertex.Position).ToArray();
+
+                if (!Triangulator.TrySplit(positions, IsFree, out var triangles))
+                {
+                    faces = Array.Empty<Face>();
+                    return false;
+                }
+
+                faces = AddFaces(outline, triangles);
+                TellReports();
+
+                return true;
+
+                // Two Faces will run along the Edge between these Vertices.
+                bool IsFree(int from, int to) => !outline[from].TryGetEdge(outline[to], out var edge) || edge.IsUnused;
+            }
+        }
+
+        private Face[] AddFaces(IReadOnlyList<Vertex> outline, IEnumerable<(int A, int B, int C)> triangles)
+        {
+            // The largest Poly stays, since it is the one somebody is most likely to follow.
+            var polys = outline.Select(vertex => vertex.Poly).Distinct().ToArray();
+            var kept = polys.OrderByDescending(poly => poly.Faces.Count).First();
+            foreach (var poly in polys) Join(kept, poly);
+
+            var faces = triangles
+                .Select(each => AddFace(new[] { outline[each.A], outline[each.B], outline[each.C] }, 0)).ToArray();
+            var sides = outline.Select((vertex, i) => GetEdge(vertex, outline[(i + 1) % outline.Count])).ToArray();
+            foreach (var edge in faces.SelectMany(face => face.EdgeArray).Except(sides))
+                if (edge.Segment == null) edge.IsSmooth = true;
+
+            return faces;
+        }
+
+        /// <summary>
+        /// Creates a Segment along Edges that already join the given Vertices one after another.
+        /// </summary>
+        public Segment CreateSegment(params Vertex[] vertices)
+        {
+            using (Edit())
+            {
+                if (vertices == null) throw new ArgumentNullException(nameof(vertices));
+                if (vertices.Length < 2)
+                    throw new ArgumentException("A Segment needs two Vertices.", nameof(vertices));
+                foreach (var vertex in vertices) ValidatePart(vertex, nameof(vertices));
+
+                return AddSegment(GetLinks(vertices));
+            }
+        }
+
+        private static Segment.Link[] GetLinks(Vertex[] vertices)
+        {
+            var links = new Segment.Link[vertices.Length - 1];
+
+            for (int i = 0; i < links.Length; i++)
+            {
+                if (!vertices[i].TryGetEdge(vertices[i + 1], out var edge))
+                    throw new ArgumentException("An Edge has to join the Vertices.", nameof(vertices));
+                if (edge.Segment != null || links.Take(i).Any(link => link.Edge == edge))
+                    throw new InvalidOperationException("The Edge already belongs to a Segment.");
+
+                links[i] = new Segment.Link(edge, edge.From == vertices[i]);
+            }
+
+            return links;
+        }
+
+        /// <summary>
+        /// Creates a Poly that fills an outline, with a Segment along each side. Segments[i] joins Vertices[i]
+        /// and the next Vertex.
+        /// </summary>
+        public Poly CreatePoly(params Vector3[] outline)
+        {
+            if (outline == null) throw new ArgumentNullException(nameof(outline));
+            if (outline.Length < 3) throw TooFewVertices(nameof(outline));
+            if (!outline.All(UniMath.IsFinite)) throw new ArgumentOutOfRangeException(nameof(outline));
+            if (!Triangulator.TrySplit(outline, (_, _) => true, out var triangles)) throw CannotFill();
 
             using (Edit())
             {
-                return CreatePoly(positions.Select(CreateVertex).ToArray());
+                var poly = AddPoly();
+                var vertices = outline.Select(position => Add(poly, new Vertex(position))).ToArray();
+                AddFaces(vertices, triangles);
+                for (int i = 0; i < vertices.Length; i++)
+                    CreateSegment(vertices[i], vertices[(i + 1) % vertices.Length]);
+
+                return poly;
             }
         }
 
         // Edit
         /// <summary>
         /// Groups edits until the returned scope is disposed, so that their Shape is reported once.
-        /// Vertices and Edges that no Poly uses any more are removed when the outermost scope ends.
+        /// When the outermost scope ends, Vertices and Edges that no Face uses any more are removed,
+        /// and what came apart is divided into Polys. Until then Faces can be removed, the lines between them edited,
+        /// and the gap filled again. Splitting or merging whole Polys or Elements cleans up right away.
         /// </summary>
         public IDisposable Edit()
         {
@@ -105,23 +197,31 @@ namespace BlackThunder.UniEngine.Mep
 
         private void EndEdit()
         {
-            if (_depth == 1) RemoveUnused();
-            if (_hasChanged) Model.MarkChanged();
-            _depth--;
-
             try
             {
-                if (_depth == 0 && _hasChanged) ReportShape();
+                if (_depth == 1) Settle();
             }
             finally
             {
-                Model.EndEdit();
+                if (_hasChanged) Model.MarkChanged();
+                _depth--;
+
+                try
+                {
+                    if (_depth == 0 && _hasChanged) ReportShape();
+                }
+                finally
+                {
+                    Model.EndEdit();
+                }
             }
         }
 
+        // Whatever is in a Poly is a part of its shape.
         internal void Mark(MeshPart part)
         {
             _hasChanged = true;
+            if (part is PolyPart { Poly: { } poly }) Mark(poly);
             if (part.IsMarked) return;
 
             part.IsMarked = true;
@@ -131,15 +231,37 @@ namespace BlackThunder.UniEngine.Mep
         // Report
         internal void Observe(MeshPart part) => _observed.Add(part);
 
+        // Reports wait until the edit that caused them is complete.
+        private void Note(MeshObject target, MeshEvents type, MeshObject other)
+        {
+            if (target.IsObserved) _reports.Add((target, new MeshChange(type, other)));
+        }
+        private void NoteMerge(MeshObject kept, MeshObject removed)
+        {
+            Note(kept, MeshEvents.Merge, removed);
+            Note(removed, MeshEvents.Merge, kept);
+        }
+
+        private void TellReports()
+        {
+            if (_reports.Count == 0) return;
+            var reports = _reports.ToArray();
+            _reports.Clear();
+
+            Tell(() =>
+            {
+                foreach (var (target, change) in reports) target.Report(change);
+            });
+        }
+
         private void ReportShape()
         {
-            // A part can have moved to another Element since it was marked, which then looks after it.
-            _observed.RemoveAll(part => part.IsDisposed || part.Element != this);
+            _observed.RemoveAll(part => part.IsDisposed);
             var changed = _observed.Where(part => part.HasChanged).ToArray();
             var removed = _removed.ToArray();
 
-            foreach (var edge in changed.OfType<Edge>()) edge.KeepNormal();
-            foreach (var part in _marked.Where(part => part.Element == this)) part.IsMarked = false;
+            foreach (var part in changed) part.Remember();
+            foreach (var part in _marked) part.IsMarked = false;
             _marked.Clear();
             _removed.Clear();
             _hasChanged = false;
@@ -147,8 +269,8 @@ namespace BlackThunder.UniEngine.Mep
             Tell(() =>
             {
                 foreach (var part in removed) part.ReleaseListeners();
-                foreach (var part in changed) part.Report(MeshEvents.Shape);
-                Report(MeshEvents.Shape);
+                foreach (var part in changed) part.Report(new MeshChange(MeshEvents.Shape));
+                Report(new MeshChange(MeshEvents.Shape));
             });
         }
 
@@ -160,150 +282,11 @@ namespace BlackThunder.UniEngine.Mep
             finally { _isReporting = false; }
         }
 
-        // Parts
-        private T Add<T>(List<T> list, T part) where T : MeshPart
-        {
-            part.Index = list.Count;
-            list.Add(part);
-            _hasChanged = true;
-
-            return part;
-        }
-
-        private void Take<T>(List<T> list, T part) where T : MeshPart
-        {
-            var last = list[list.Count - 1];
-            list[part.Index] = last;
-            last.Index = part.Index;
-            list.RemoveAt(list.Count - 1);
-            _hasChanged = true;
-        }
-
-        private void Discard<T>(List<T> list, T part) where T : MeshPart
-        {
-            Take(list, part);
-            part.IsDisposed = true;
-            if (part.IsObserved) _removed.Add(part);
-        }
-
-        internal void Remove(MeshPart part)
-        {
-            using (Edit())
-            {
-                var polys = part switch
-                {
-                    Vertex vertex => vertex.Polys,
-                    Edge edge => edge.Polys,
-                    _ => new[] { (Poly)part },
-                };
-
-                foreach (var poly in polys)
-                {
-                    Disconnect(poly);
-                    Discard(_polys, poly);
-                }
-
-                // A Vertex that no Poly has used yet has nothing else to take it away.
-                if (part is Vertex { EdgeList: { Count: 0 } } unused) Discard(_vertices, unused);
-            }
-        }
-
-        private void RemoveUnused()
-        {
-            foreach (var edge in _unused)
-            {
-                if (edge.IsDisposed || !edge.IsUnused) continue;
-
-                Discard(_edges, edge);
-                RemoveEnd(edge.From);
-                RemoveEnd(edge.To);
-
-                void RemoveEnd(Vertex vertex)
-                {
-                    vertex.EdgeList.Remove(edge);
-                    if (vertex.EdgeList.Count == 0) Discard(_vertices, vertex);
-                }
-            }
-
-            _unused.Clear();
-        }
-
-        // Connections
-        private void Connect(Poly poly, Vertex[] vertices, Vector2[] uvs)
-        {
-            var edges = new Edge[vertices.Length];
-
-            for (int i = 0; i < vertices.Length; i++)
-            {
-                var (from, to) = (vertices[i], vertices[(i + 1) % vertices.Length]);
-                if (!from.TryGetEdge(to, out var edge)) edge = AddEdge(from, to, false);
-
-                SetSide(edge, from, poly);
-                edges[i] = edge;
-            }
-
-            (poly.VertexArray, poly.EdgeArray, poly.UVArray) = (vertices, edges, uvs);
-            Mark(poly);
-        }
-
-        // Its Edges stay until the edit ends, so that the same edit can put another Poly on them.
-        private void Disconnect(Poly poly)
-        {
-            for (int i = 0; i < poly.EdgeArray.Length; i++)
-            {
-                SetSide(poly.EdgeArray[i], poly.VertexArray[i], null);
-                _unused.Add(poly.EdgeArray[i]);
-            }
-        }
-
-        private Edge AddEdge(Vertex from, Vertex to, bool isSmooth)
-        {
-            var edge = Add(_edges, new Edge(this, from, to, isSmooth));
-            from.EdgeList.Add(edge);
-            to.EdgeList.Add(edge);
-
-            return edge;
-        }
-
-        private static void SetSide(Edge edge, Vertex from, Poly poly)
-        {
-            if (edge.From == from) edge.Forward = poly;
-            else edge.Backward = poly;
-        }
-
-        private static bool IsTaken(Edge edge, Vertex from) =>
-            (edge.From == from ? edge.Forward : edge.Backward) != null;
-
-        private void ValidateOutline(Vertex[] vertices)
-        {
-            if (vertices == null) throw new ArgumentNullException(nameof(vertices));
-            if (vertices.Length < 3) throw new ArgumentException("A Poly needs three Vertices.", nameof(vertices));
-            foreach (var vertex in vertices) ValidatePart(vertex, nameof(vertices));
-            if (vertices.Distinct().Count() != vertices.Length)
-                throw new ArgumentException("A Poly cannot use a Vertex twice.", nameof(vertices));
-
-            for (int i = 0; i < vertices.Length; i++)
-            {
-                var (from, to) = (vertices[i], vertices[(i + 1) % vertices.Length]);
-                if (from.TryGetEdge(to, out var edge) && IsTaken(edge, from)) throw TooManyPolys();
-            }
-        }
-
-        private void ValidatePart(MeshPart part, string name)
-        {
-            if (part == null) throw new ArgumentNullException(name);
-            if (part.IsDisposed) throw new ObjectDisposedException(part.GetType().Name);
-            if (part.Element != this) throw new ArgumentException("The part must belong to the same Element.", name);
-        }
-
-        private static InvalidOperationException TooManyPolys() => new(
-            "An Edge already has a Poly on this side. Two Polys share an Edge in opposite directions.");
-
         // Output
         /// <summary>
-        /// Adds this Element to a buffer. Fails without touching the buffer when a Poly cannot be split into faces.
+        /// Adds this Element to a buffer.
         /// </summary>
-        public bool TryWriteTo(MeshBuffer buffer) => MeshWriter.TryWrite(new[] { this }, buffer);
+        public void WriteTo(MeshBuffer buffer) => MeshWriter.Write(new[] { this }, buffer);
 
         // Lifetime
         public override void Dispose()
@@ -316,10 +299,15 @@ namespace BlackThunder.UniEngine.Mep
             try
             {
                 IsDisposed = true;
-                foreach (var part in _vertices.Cast<MeshPart>().Concat(_edges).Concat(_polys)) part.IsDisposed = true;
-                Model.Remove(this);
 
-                foreach (var part in _observed.Where(part => part.Element == this).ToArray()) part.ReleaseListeners();
+                foreach (var poly in _polys)
+                {
+                    poly.IsDisposed = true;
+                    foreach (var part in poly.Parts) part.IsDisposed = true;
+                }
+
+                Model.Remove(this);
+                foreach (var part in _observed.ToArray()) part.ReleaseListeners();
                 ReleaseListeners();
             }
             finally

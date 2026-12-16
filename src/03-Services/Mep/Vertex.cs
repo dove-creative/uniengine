@@ -6,7 +6,7 @@ using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    public class Vertex : MeshPart
+    public class Vertex : PolyPart
     {
         // Front
         public Vector3 Position
@@ -26,24 +26,23 @@ namespace BlackThunder.UniEngine.Mep
             }
         }
         public IReadOnlyList<Edge> Edges => EdgeList;
-        public IReadOnlyList<Poly> Polys => EdgeList.SelectMany(edge => edge.Polys).Distinct().ToArray();
+        public IReadOnlyList<Face> Faces => EdgeList.SelectMany(edge => edge.Faces).Distinct().ToArray();
 
         // Internal
         internal List<Edge> EdgeList { get; } = new();
-        internal override bool HasChanged => IsMarked;
         private Vector3 _position;
 
 
         // Content --------------------
         // Construction
-        internal Vertex(Element element, Vector3 position) : base(element) => _position = position;
+        internal Vertex(Vector3 position) => _position = position;
 
         // Query
         public bool TryGetEdge(Vertex other, out Edge edge)
         {
             foreach (var candidate in EdgeList)
             {
-                if (candidate.From != other && candidate.To != other) continue;
+                if (other == this || (candidate.From != other && candidate.To != other)) continue;
                 edge = candidate;
                 return true;
             }
@@ -56,16 +55,16 @@ namespace BlackThunder.UniEngine.Mep
         public void Move(Vector3 offset) => Position += offset;
 
         /// <summary>
-        /// Takes the given Polys off this Vertex and gives them a new one at the same position.
+        /// Takes the given Faces off this Vertex and gives them a new one at the same position.
         /// </summary>
-        public Vertex Split(params Poly[] polys) => Element.SplitVertex(this, polys);
+        public Vertex Split(params Face[] faces) => Element.SplitVertex(this, faces);
         /// <summary>
         /// Joins another Vertex to this one, which keeps its position. Edges that come to lie on each other are joined.
         /// </summary>
         public void Merge(Vertex other) => Element.MergeVertices(this, other);
 
         /// <summary>
-        /// Removes every Poly that uses this Vertex.
+        /// Removes every Face that uses this Vertex.
         /// </summary>
         public override void Dispose()
         {

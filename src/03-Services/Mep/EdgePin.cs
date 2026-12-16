@@ -59,7 +59,7 @@ namespace BlackThunder.UniEngine.Mep
         private void Follow(MeshChange change)
         {
             if (change.Type == MeshEvents.Shape) (_from, _to) = (Edge.From, Edge.To);
-            else if (change.Type != MeshEvents.Replace || Edge.IsDisposed) Reattach((Edge)change.Other);
+            else Reattach((Edge)change.Other);
 
             var transform = GetTransform();
             if (transform.Is(Transform)) return;
@@ -68,6 +68,7 @@ namespace BlackThunder.UniEngine.Mep
             _eventHub.Update(new MeshChange(MeshEvents.Shape));
         }
 
+        // Stays where it is when both Edges have its place, such as on the side of a gap that keeps the Edge.
         private void Reattach(Edge other)
         {
             var position = Vector3.Lerp(_from.Position, _to.Position, Rate);
@@ -86,7 +87,7 @@ namespace BlackThunder.UniEngine.Mep
             var position = Vector3.Lerp(start, end, Rate);
             if (start == end) return new Transform3D(position, Transform.Rotation);
 
-            // An Edge whose Polys face opposite ways has no direction of its own, so the last one is kept.
+            // An Edge whose Faces face opposite ways has no direction of its own, so the last one is kept.
             var along = Vector3.Normalize(end - start);
             var outward = Edge.Normal - along * Vector3.Dot(Edge.Normal, along);
             if (outward.LengthSquared() < 1e-12f) return new Transform3D(position, Transform.Rotation);

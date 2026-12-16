@@ -1,12 +1,12 @@
 namespace BlackThunder.UniEngine.Mep
 {
-    // A Vertex, Edge, or Poly. It can move to another Element and stays the same object there.
+    // A Poly or something in one. It can move to another Element and stays the same object there.
     public abstract class MeshPart : MeshObject
     {
         // Front
-        public Element Element { get; internal set; }
+        public abstract Element Element { get; }
         /// <summary>
-        /// The place in the list of the Element. It is kept by Save, and can change when a part is removed.
+        /// The place in the list this part belongs to. It is kept by Save, and can change with any edit.
         /// </summary>
         public int Index { get; internal set; }
 
@@ -14,12 +14,17 @@ namespace BlackThunder.UniEngine.Mep
         // The part itself was changed in the running edit.
         internal bool IsMarked { get; set; }
         // The part looks different, because of itself or of what it is made of.
-        internal abstract bool HasChanged { get; }
+        internal virtual bool HasChanged => IsMarked;
 
 
         // Content
-        internal MeshPart(Element element) => Element = element;
+        private protected override void OnObserved()
+        {
+            Remember();
+            Element.Observe(this);
+        }
 
-        private protected override void OnObserved() => Element.Observe(this);
+        // Keeps what later edits are compared with.
+        internal virtual void Remember() { }
     }
 }

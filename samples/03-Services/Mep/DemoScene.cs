@@ -42,9 +42,9 @@ namespace BlackThunder.UniEngine.Samples.Mep
         {
             _model = new Model();
             Wall = new Wall(_model, Width, Height, 0.3f, 0.8f);
-            Frame = new WindowFrame(Wall.Window);
+            Frame = new WindowFrame(Wall.Sides);
             Watch();
-            AddRing(Frame.GetRail(Wall.Window.Edges[3]), 0.5f);
+            AddRing(Frame.GetRail(Wall.Sides[3].Edges[0]), 0.5f);
         }
 
         private void Load(SceneData data)
@@ -54,9 +54,10 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
             _model = new Model();
             Wall = new Wall(_model, data.Wall);
-            Frame = new WindowFrame(Wall.Window, data.Frame);
+            Frame = new WindowFrame(Wall.Sides, data.Frame);
             Watch();
-            foreach (var ring in data.Rings) Attach(new Ring(Frame.Element.Edges[ring.Edge], ring.Rate));
+            foreach (var ring in data.Rings)
+                Attach(new Ring(Frame.Element.Polys[0].Edges[ring.Edge], ring.Rate));
             TryWrite();
         }
 
@@ -91,44 +92,33 @@ namespace BlackThunder.UniEngine.Samples.Mep
             TryWrite();
         }
 
-        public bool TryAddPoint(Edge edge, float rate) => TryEdit(() => Wall.AddPoint(edge, rate));
-        public bool TryRemovePoint(Vertex vertex) => TryEdit(() => Wall.RemovePoint(vertex));
+        public bool TryAddPoint(Edge edge, float rate) => TryEdit(() => Wall.TryAddPoint(edge, rate));
+        public bool TryRemovePoint(Vertex vertex) => TryEdit(() => Wall.TryRemovePoint(vertex));
 
-        // Returns how far the window, or a side or a point of it, has really moved.
-        public Vector3 Move(MeshPart part, Vector3 offset)
+        // Returns how far the points of the window have really moved.
+        public Vector3 Move(IReadOnlyList<Vertex> vertices, Vector3 offset)
         {
-            var vertices = part switch
-            {
-                Vertex vertex => new[] { vertex },
-                Edge edge => new[] { edge.From, edge.To },
-                _ => ((Poly)part).Vertices.ToArray(),
-            };
             var positions = vertices.Select(vertex => vertex.Position).ToArray();
             var limit = new Vector3(Width - Border, Height - Border, 0f);
             offset = Vector3.Max(offset, new Vector3(Border, Border, 0f) - positions.Aggregate(Vector3.Min));
             offset = Vector3.Min(offset, limit - positions.Aggregate(Vector3.Max));
 
             ClearReports();
-            Place(offset);
+            var restore = Wall.RememberFront();
+            if (!Wall.TryPlace(vertices, positions.Select(position => position + offset).ToArray()))
+                return Vector3.Zero;
             if (TryWrite()) return offset;
 
-            Place(Vector3.Zero);
+            restore();
             return Vector3.Zero;
-
-            void Place(Vector3 distance)
-            {
-                using (Wall.Element.Edit())
-                    for (int i = 0; i < vertices.Length; i++) vertices[i].Position = positions[i] + distance;
-            }
         }
 
         // Goes back to the state before when the wall or the frame has no room for the edit.
-        private bool TryEdit(Action edit)
+        private bool TryEdit(Func<bool> edit)
         {
             var before = Save();
             ClearReports();
-            edit();
-            if (TryWrite()) return true;
+            if (edit() && TryWrite()) return true;
 
             Load(before);
             return false;
@@ -136,11 +126,10 @@ namespace BlackThunder.UniEngine.Samples.Mep
 
         private bool TryWrite()
         {
-            // A window that was turned over faces into the wall.
-            var mesh = new MeshBuffer();
-            if (Wall.Window.Normal.Z >= 0f || !_model.TryWriteTo(mesh)) return false;
+            if (!Frame.HasRoom) return false;
 
-            Mesh = mesh;
+            Mesh = new MeshBuffer();
+            _model.WriteTo(Mesh);
             return true;
         }
 

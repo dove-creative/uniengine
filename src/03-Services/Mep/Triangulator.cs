@@ -5,31 +5,38 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    // Cuts ears off a polygon until one triangle is left, so concave Polys are split correctly.
+    // Cuts ears off an outline until one triangle is left, so concave outlines are filled correctly.
     internal static class Triangulator
     {
         private const float Tolerance = 1e-7f;
 
 
-        public static bool TrySplit(Poly poly, List<Face> faces)
+        // Two triangles will share a side inside the outline, so a side is used only when it is free.
+        public static bool TrySplit(
+            IReadOnlyList<Vector3> outline, Func<int, int, bool> isFree, out List<(int A, int B, int C)> triangles)
         {
-            var normal = poly.Normal;
-            var rest = poly.Vertices.ToList();
+            triangles = new List<(int, int, int)>();
+            var normal = GetNormal();
+            var rest = Enumerable.Range(0, outline.Count).ToList();
             if (normal == Vector3.Zero || IsCrossed()) return false;
-
-            var start = faces.Count;
 
             while (rest.Count > 3)
             {
                 // A corner on a straight line is cut only when nothing else is left.
-                if (TryCut(Tolerance) || TryCut(-Tolerance)) continue;
-
-                faces.RemoveRange(start, faces.Count - start);
-                return false;
+                if (!TryCut(Tolerance, triangles) && !TryCut(-Tolerance, triangles)) return false;
             }
 
-            faces.Add(new Face(rest[0], rest[1], rest[2]));
+            triangles.Add((rest[0], rest[1], rest[2]));
             return true;
+
+            Vector3 GetNormal()
+            {
+                var sum = Vector3.Zero;
+                for (int i = 1; i < outline.Count - 1; i++)
+                    sum += Vector3.Cross(outline[i] - outline[0], outline[i + 1] - outline[0]);
+
+                return sum.LengthSquared() > 1e-16f ? Vector3.Normalize(sum) : Vector3.Zero;
+            }
 
             bool IsCrossed()
             {
@@ -40,7 +47,7 @@ namespace BlackThunder.UniEngine.Mep
                     // The last side and the first one are neighbors, which can only touch.
                     for (int j = i + 2; j < (i == 0 ? count - 1 : count); j++)
                     {
-                        var (a, b, c, d) = (rest[i], rest[i + 1], rest[j], rest[(j + 1) % count]);
+                        var (a, b, c, d) = (i, i + 1, j, (j + 1) % count);
                         if (IsBetween(a, b, c, d) && IsBetween(c, d, a, b)) return true;
                     }
                 }
@@ -49,35 +56,43 @@ namespace BlackThunder.UniEngine.Mep
             }
 
             // Whether the line through a and b passes between the other two.
-            bool IsBetween(Vertex a, Vertex b, Vertex c, Vertex d)
+            bool IsBetween(int a, int b, int c, int d)
             {
                 var (first, second) = (Turn(a, b, c), Turn(a, b, d));
                 return MathF.Min(first, second) < -Tolerance && MathF.Max(first, second) > Tolerance;
             }
 
-            bool TryCut(float minimum)
+            // The shortest cut is the best one, since thin triangles turn over early when a point is moved.
+            bool TryCut(float minimum, List<(int, int, int)> result)
             {
+                var (found, shortest) = (-1, float.PositiveInfinity);
+
                 for (int i = 0; i < rest.Count; i++)
                 {
-                    var a = rest[(i + rest.Count - 1) % rest.Count];
-                    var b = rest[i];
-                    var c = rest[(i + 1) % rest.Count];
-                    if (Turn(a, b, c) <= minimum) continue;
+                    var (a, b, c) = GetCorner(i);
+                    var length = Vector3.DistanceSquared(outline[a], outline[c]);
+                    if (length >= shortest || Turn(a, b, c) <= minimum || !isFree(a, c)) continue;
                     if (rest.Any(p => p != a && p != b && p != c && IsInside(p, a, b, c))) continue;
 
-                    faces.Add(new Face(a, b, c));
-                    rest.RemoveAt(i);
-                    return true;
+                    (found, shortest) = (i, length);
                 }
 
-                return false;
+                if (found < 0) return false;
+
+                result.Add(GetCorner(found));
+                rest.RemoveAt(found);
+
+                return true;
             }
 
-            bool IsInside(Vertex p, Vertex a, Vertex b, Vertex c) =>
+            (int, int, int) GetCorner(int i) =>
+                (rest[(i + rest.Count - 1) % rest.Count], rest[i], rest[(i + 1) % rest.Count]);
+
+            bool IsInside(int p, int a, int b, int c) =>
                 Turn(a, b, p) > -Tolerance && Turn(b, c, p) > -Tolerance && Turn(c, a, p) > -Tolerance;
 
-            float Turn(Vertex a, Vertex b, Vertex c) =>
-                Vector3.Dot(Vector3.Cross(b.Position - a.Position, c.Position - b.Position), normal);
+            float Turn(int a, int b, int c) =>
+                Vector3.Dot(Vector3.Cross(outline[b] - outline[a], outline[c] - outline[b]), normal);
         }
     }
 }

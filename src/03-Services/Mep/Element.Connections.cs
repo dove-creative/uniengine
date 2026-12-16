@@ -10,50 +10,43 @@ namespace BlackThunder.UniEngine.Mep
     // An edit that is not possible throws before it changes anything.
     public partial class Element
     {
+        // Content --------------------
         // Vertex
-        internal Vertex SplitVertex(Vertex vertex, Poly[] polys)
+        internal Vertex SplitVertex(Vertex vertex, Face[] faces)
         {
             vertex.ThrowIfDisposed();
-            if (polys == null) throw new ArgumentNullException(nameof(polys));
+            if (faces == null) throw new ArgumentNullException(nameof(faces));
 
             using (Edit())
             {
-                RemoveUnused();
                 ValidatePart(vertex, nameof(vertex));
-                var taken = new HashSet<Poly>(polys);
-                var all = vertex.Polys;
+                var taken = new HashSet<Face>(faces);
+                var all = vertex.Faces;
                 if (taken.Count == 0 || !taken.All(all.Contains))
-                    throw new ArgumentException("Every Poly must use the Vertex.", nameof(polys));
+                    throw new ArgumentException("Every Face must use the Vertex.", nameof(faces));
                 if (taken.Count == all.Count)
-                    throw new ArgumentException("One Poly has to stay on the Vertex.", nameof(polys));
+                    throw new ArgumentException("One Face has to stay on the Vertex.", nameof(faces));
 
-                var copies = new List<(Edge Edge, Edge Copy)>();
-                var added = Separate(vertex, taken, copies);
-                Tell(() =>
-                {
-                    vertex.Report(MeshEvents.Split, added);
-                    foreach (var (edge, copy) in copies) edge.Report(MeshEvents.Replace, copy);
-                });
+                var added = Separate(vertex, taken, out var copies);
+                CopySegments(copies);
+                FinishStep();
 
                 return added;
             }
         }
 
-        // Gives the Polys a Vertex of their own. An Edge between them and the rest is left to the rest.
-        private Vertex Separate(Vertex vertex, HashSet<Poly> polys, List<(Edge, Edge)> copies)
+        // Gives the Faces a Vertex of their own. An Edge between them and the rest is left to the rest.
+        private Vertex Separate(Vertex vertex, HashSet<Face> faces, out List<(Edge Edge, Edge Copy)> copies)
         {
-            var added = Add(_vertices, new Vertex(this, vertex.Position));
-
-            foreach (var poly in vertex.Polys.Where(polys.Contains))
-            {
-                poly.VertexArray = Replace(poly.VertexArray, vertex, added);
-                Mark(poly);
-            }
+            var added = Add(vertex.Poly, new Vertex(vertex.Position));
+            copies = new List<(Edge, Edge)>();
+            foreach (var face in vertex.Faces.Where(faces.Contains)) MoveCorner(face, vertex, added);
 
             foreach (var edge in vertex.EdgeList.ToArray())
             {
-                var users = edge.Polys;
-                var taken = users.Where(polys.Contains).ToArray();
+                var users = edge.Faces;
+                var taken = users.Where(faces.Contains).ToArray();
+                if (edge.Segment != null) _broken.Add(edge.Segment);
                 if (taken.Length == 0) continue;
 
                 if (taken.Length == users.Count)
@@ -71,9 +64,27 @@ namespace BlackThunder.UniEngine.Mep
                 else (copy.Backward, edge.Backward) = (taken[0], null);
                 taken[0].EdgeArray = Replace(taken[0].EdgeArray, edge, copy);
                 copies.Add((edge, copy));
+                Note(edge, MeshEvents.Replace, copy);
             }
 
+            _loose.Add(vertex.Poly);
+            Note(vertex, MeshEvents.Split, added);
+
             return added;
+        }
+
+        // Both sides of the gap get a line when there was one.
+        private void CopySegments(List<(Edge Edge, Edge Copy)> copies)
+        {
+            var copyOf = copies.ToDictionary(pair => pair.Edge, pair => pair.Copy);
+            var segments = copyOf.Keys.Select(edge => edge.Segment).Where(segment => segment != null).Distinct();
+
+            foreach (var segment in segments.ToArray())
+            {
+                var links = segment.Links.Where(link => copyOf.ContainsKey(link.Edge))
+                    .Select(link => new Segment.Link(copyOf[link.Edge], link.IsForward));
+                foreach (var run in GetRuns(links)) Note(segment, MeshEvents.Replace, AddSegment(run));
+            }
         }
 
         internal void MergeVertices(Vertex vertex, Vertex other)
@@ -82,58 +93,32 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Edit())
             {
-                RemoveUnused();
                 ValidatePart(vertex, nameof(vertex));
                 ValidatePart(other, nameof(other));
                 if (vertex == other)
                     throw new ArgumentException("A Vertex cannot be merged with itself.", nameof(other));
-                if (other.Polys.Any(poly => poly.IndexOf(vertex) >= 0))
-                    throw new InvalidOperationException("A Poly uses both Vertices.");
+                ValidateFaces(new Dictionary<Vertex, Vertex> { [other] = vertex }, Array.Empty<Face>());
 
-                // Edges that end at the same third Vertex come to lie on each other and have to become one.
-                var pairs = new List<(Edge Kept, Edge Removed)>();
-
-                foreach (var edge in other.EdgeList)
-                {
-                    if (!vertex.TryGetEdge(edge.GetOther(other), out var kept)) continue;
-                    var isSameWay = (edge.From == other) == (kept.From == vertex);
-                    var (forward, backward) = isSameWay
-                        ? (edge.Forward, edge.Backward)
-                        : (edge.Backward, edge.Forward);
-                    if ((forward != null && kept.Forward != null) || (backward != null && kept.Backward != null))
-                        throw TooManyPolys();
-
-                    pairs.Add((kept, edge));
-                }
-
-                foreach (var poly in other.Polys)
-                {
-                    poly.VertexArray = Replace(poly.VertexArray, other, vertex);
-                    Mark(poly);
-                }
-
-                foreach (var (kept, removed) in pairs)
-                {
-                    foreach (var poly in removed.Polys)
-                    {
-                        poly.EdgeArray = Replace(poly.EdgeArray, removed, kept);
-                        SetSide(kept, poly.VertexArray[Array.IndexOf(poly.EdgeArray, kept)], poly);
-                    }
-
-                    removed.GetOther(other).EdgeList.Remove(removed);
-                    other.EdgeList.Remove(removed);
-                    Discard(_edges, removed);
-                }
-
-                foreach (var edge in other.EdgeList.ToArray()) MoveEnd(edge, other, vertex);
-                Discard(_vertices, other);
-
-                Tell(() =>
-                {
-                    ReportMerge(vertex, other);
-                    foreach (var (kept, removed) in pairs) removed.Report(MeshEvents.Replace, kept);
-                });
+                Join(vertex.Poly, other.Poly);
+                Absorb(vertex, other);
+                FinishStep();
             }
+        }
+
+        private void Absorb(Vertex vertex, Vertex other)
+        {
+            foreach (var face in other.Faces) MoveCorner(face, other, vertex);
+            if (vertex.TryGetEdge(other, out var between)) RemoveEdge(between);
+
+            foreach (var edge in other.EdgeList.ToArray())
+            {
+                var isDouble = vertex.TryGetEdge(edge.GetOther(other), out var kept);
+                MoveEnd(edge, other, vertex);
+                if (isDouble) Unite(kept, edge, true);
+            }
+
+            Discard(other);
+            NoteMerge(vertex, other);
         }
 
         // Edge
@@ -144,35 +129,48 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Edit())
             {
-                RemoveUnused();
                 ValidatePart(edge, nameof(edge));
                 var (from, to) = (edge.From, edge.To);
-                var middle = Add(_vertices, new Vertex(this, Vector3.Lerp(from.Position, to.Position, rate)));
+                var faces = edge.Faces;
+                if (faces.Select(GetApex).Distinct().Count() < faces.Count)
+                    throw new InvalidOperationException("Both Faces of the Edge use the same three Vertices.");
 
-                edge.To = middle;
-                to.EdgeList.Remove(edge);
-                middle.EdgeList.Add(edge);
+                var middle = Add(edge.Poly, new Vertex(Vector3.Lerp(from.Position, to.Position, rate)));
+                MoveEnd(edge, to, middle);
                 var added = AddEdge(middle, to, edge.IsSmooth);
-                (added.Forward, added.Backward) = (edge.Forward, edge.Backward);
-                Mark(edge);
+                if (edge.Segment != null) AddLink(edge.Segment);
+                foreach (var face in faces) Cut(face);
+                if (added.IsUnused) _unused.Add(added);
 
-                foreach (var poly in edge.Polys)
-                {
-                    var index = Array.IndexOf(poly.EdgeArray, edge);
-                    var isForward = poly.VertexArray[index] == from;
-                    var (first, second) = isForward ? (edge, added) : (added, edge);
-                    var (start, end) = (poly.UVArray[index], poly.UVArray[(index + 1) % poly.UVArray.Length]);
-
-                    poly.VertexArray = Insert(poly.VertexArray, index + 1, middle);
-                    poly.UVArray = Insert(
-                        poly.UVArray, index + 1, Vector2.Lerp(start, end, isForward ? rate : 1f - rate));
-                    poly.EdgeArray = Insert(Replace(poly.EdgeArray, edge, first), index + 1, second);
-                    Mark(poly);
-                }
-
-                Tell(() => edge.Report(MeshEvents.Split, added));
+                Note(edge, MeshEvents.Split, added);
+                FinishStep();
 
                 return added;
+
+                Vertex GetApex(Face face) => face.VertexArray.First(vertex => vertex != from && vertex != to);
+
+                void AddLink(Segment segment) => SetLinks(segment, segment.Links.SelectMany(link =>
+                    link.Edge != edge ? new[] { link }
+                    : link.IsForward ? new[] { link, new Segment.Link(added, true) }
+                    : new[] { new Segment.Link(added, false), link }).ToArray());
+
+                // The Face keeps the side of the Edge it already knows.
+                void Cut(Face face)
+                {
+                    var apex = GetApex(face);
+                    var uv = Vector2.Lerp(GetUV(from), GetUV(to), rate);
+                    AddEdge(middle, apex, true);
+                    var other = Add(face.Poly, new Face(face.VertexArray, face.Material));
+                    var (vertices, uvs) = (face.VertexArray, face.UVArray);
+
+                    Connect(other, Replace(vertices, from, middle), ExchangeUV(from));
+                    Connect(face, Replace(vertices, to, middle), ExchangeUV(to));
+                    Note(face, MeshEvents.Split, other);
+
+                    Vector2 GetUV(Vertex vertex) => face.UVArray[face.IndexOf(vertex)];
+                    Vector2[] ExchangeUV(Vertex vertex) =>
+                        uvs.Select((each, i) => vertices[i] == vertex ? uv : each).ToArray();
+                }
             }
         }
 
@@ -182,7 +180,6 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Edit())
             {
-                RemoveUnused();
                 ValidatePart(edge, nameof(edge));
                 ValidatePart(other, nameof(other));
                 if (edge == other) throw new ArgumentException("An Edge cannot be merged with itself.", nameof(other));
@@ -190,123 +187,199 @@ namespace BlackThunder.UniEngine.Mep
                 var middle = other.From == edge.From || other.From == edge.To ? other.From : other.To;
                 if (middle != edge.From && middle != edge.To)
                     throw new ArgumentException("The Edges must share a Vertex.", nameof(other));
-                if (middle.EdgeList.Count != 2)
-                    throw new InvalidOperationException("Another Edge uses the Vertex between the Edges.");
 
-                var polys = edge.Polys;
-                var end = other.GetOther(middle);
-                if (polys.Any(poly => poly.VertexArray.Length == 3))
-                    throw new InvalidOperationException("A Poly needs three Vertices.");
-                if (edge.GetOther(middle).TryGetEdge(end, out _))
-                    throw new InvalidOperationException("Another Edge already joins these Vertices.");
+                // The Faces on the other Edge lose their area. An Edge that already reaches over to the far end is
+                // replaced by this one, and brings its own Faces along.
+                var (start, end) = (edge.GetOther(middle), other.GetOther(middle));
+                var gone = other.Faces;
+                var beside = start.TryGetEdge(end, out var across) ? edge.Faces.Concat(across.Faces) : edge.Faces;
+                if (!edge.IsUnused && beside.All(gone.Contains))
+                    throw new InvalidOperationException("No Face would be left beside the Edge.");
+                ValidateFaces(new Dictionary<Vertex, Vertex> { [middle] = end }, gone);
 
-                foreach (var poly in polys)
+                foreach (var face in gone)
                 {
-                    poly.UVArray = RemoveAt(poly.UVArray, poly.IndexOf(middle));
-                    poly.VertexArray = RemoveAt(poly.VertexArray, poly.IndexOf(middle));
-                    poly.EdgeArray = RemoveAt(poly.EdgeArray, Array.IndexOf(poly.EdgeArray, other));
-                    Mark(poly);
+                    var side = face.GetOtherEdge(middle, other);
+                    if (side == edge) continue;
+
+                    if (side.GetOther(face) is { } next && !gone.Contains(next)) NoteMerge(next, face);
+                    CarryUV(face, side);
                 }
 
-                MoveEnd(edge, middle, end);
-                end.EdgeList.Remove(other);
-                Discard(_edges, other);
-                Discard(_vertices, middle);
+                foreach (var face in gone) RemoveFace(face);
+                RemoveEdge(other);
+                foreach (var face in middle.Faces) MoveCorner(face, middle, end);
 
-                // The outline of a Poly can start at either of its ends, so the Edges may be one place off.
-                foreach (var poly in polys) Align(poly);
-                Tell(() => ReportMerge(edge, other));
+                foreach (var each in middle.EdgeList.ToArray())
+                {
+                    var isDouble = end.TryGetEdge(each.GetOther(middle), out var kept);
+                    MoveEnd(each, middle, end);
+                    if (isDouble && each == edge) Unite(edge, kept, true);
+                    else if (isDouble) Unite(kept, each, false);
+                }
+
+                Discard(middle);
+                NoteMerge(edge, other);
+                FinishStep();
+
+                // The Faces around the Vertex follow it to the end, where the removed Face knows the right UV.
+                void CarryUV(Face face, Edge side)
+                {
+                    var (before, after) = (GetUV(face, middle), GetUV(face, end));
+
+                    while (side != edge && side != other)
+                    {
+                        face = side.GetOther(face);
+                        if (face == null || gone.Contains(face) || GetUV(face, middle) != before) return;
+
+                        var corner = face.IndexOf(middle);
+                        face.UVArray = face.UVArray.Select((uv, i) => i == corner ? after : uv).ToArray();
+                        side = face.GetOtherEdge(middle, side);
+                    }
+                }
+
+                static Vector2 GetUV(Face face, Vertex vertex) => face.UVArray[face.IndexOf(vertex)];
+            }
+        }
+
+        // Segment
+        internal Segment SplitSegment(Segment segment, Vertex vertex)
+        {
+            segment.ThrowIfDisposed();
+
+            using (Edit())
+            {
+                ValidatePart(segment, nameof(segment));
+                ValidatePart(vertex, nameof(vertex));
+                var links = segment.Links;
+                var count = Array.FindIndex(links, link => link.End == vertex) + 1;
+                if (count == 0 || count == links.Length)
+                    throw new ArgumentException("The Vertex must be between the ends.", nameof(vertex));
+
+                var added = AddSegment(links.Skip(count).ToArray());
+                SetLinks(segment, links.Take(count).ToArray());
+                Note(segment, MeshEvents.Split, added);
+                FinishStep();
+
+                return added;
+            }
+        }
+
+        internal void MergeSegments(Segment segment, Segment other)
+        {
+            segment.ThrowIfDisposed();
+
+            using (Edit())
+            {
+                ValidatePart(segment, nameof(segment));
+                ValidatePart(other, nameof(other));
+                if (segment == other)
+                    throw new ArgumentException("A Segment cannot be merged with itself.", nameof(other));
+
+                var (own, added) = (segment.Links, other.Links);
+                var turned = added.Reverse().Select(link => new Segment.Link(link.Edge, !link.IsForward));
+                var links = segment.To == other.From ? own.Concat(added)
+                    : segment.To == other.To ? own.Concat(turned)
+                    : segment.From == other.To ? added.Concat(own)
+                    : segment.From == other.From ? turned.Concat(own)
+                    : throw new ArgumentException("The Segments must have an end in common.", nameof(other));
+
+                SetLinks(segment, links.ToArray());
+                Discard(other);
+                NoteMerge(segment, other);
+                FinishStep();
             }
         }
 
         // Poly
-        internal Poly SplitPoly(Poly poly, Vertex first, Vertex second)
+        internal Poly SplitPoly(Poly poly, Face[] faces)
         {
             poly.ThrowIfDisposed();
+            if (faces == null) throw new ArgumentNullException(nameof(faces));
 
             using (Edit())
             {
-                RemoveUnused();
+                Settle();
                 ValidatePart(poly, nameof(poly));
-                ValidatePart(first, nameof(first));
-                ValidatePart(second, nameof(second));
+                foreach (var face in faces) ValidatePart(face, nameof(faces));
+                var taken = new HashSet<Face>(faces);
+                if (taken.Count == 0 || taken.Count == poly.Faces.Count || taken.Any(face => face.Poly != poly))
+                    throw new ArgumentException("Some Faces of the Poly have to come off and some have to stay.",
+                        nameof(faces));
+                if (!IsAttached())
+                    throw new ArgumentException("The Faces have to be attached to each other.", nameof(faces));
 
-                var (start, end, count) = (poly.IndexOf(first), poly.IndexOf(second), poly.VertexArray.Length);
-                if (start < 0 || end < 0) throw new ArgumentException("The Poly must use both Vertices.");
-                var length = (end - start + count) % count;
-                if (length < 2 || length > count - 2)
-                    throw new ArgumentException("A Poly is cut between two Vertices that are not neighbors.");
-                if (first.TryGetEdge(second, out _))
-                    throw new InvalidOperationException("Another Edge already joins these Vertices.");
+                var copies = new List<(Edge, Edge)>();
+                var seam = taken.SelectMany(face => face.VertexArray).Distinct()
+                    .Where(vertex => !vertex.Faces.All(taken.Contains)).ToArray();
 
-                var (kept, rest) = (Run(start, length + 1), Run(end, count - length + 1));
-                var added = Add(_polys, new Poly(this, poly.Material));
-                Disconnect(poly);
-                Connect(poly, kept.Vertices, kept.UVs);
-                Connect(added, rest.Vertices, rest.UVs);
-                Tell(() => poly.Report(MeshEvents.Split, added));
+                foreach (var vertex in seam)
+                {
+                    Separate(vertex, taken, out var added);
+                    copies.AddRange(added);
+                }
 
-                return added;
+                CopySegments(copies);
+                RepairSegments();
+                var result = MoveToNewPoly(GetAttached(faces[0].VertexArray[0]));
+                Mark(poly);
+                Settle();
 
-                (Vertex[] Vertices, Vector2[] UVs) Run(int from, int size) => (
-                    Enumerable.Range(from, size).Select(i => poly.VertexArray[i % count]).ToArray(),
-                    Enumerable.Range(from, size).Select(i => poly.UVArray[i % count]).ToArray());
+                return result;
+
+                bool IsAttached()
+                {
+                    var rest = new HashSet<Face>(taken);
+                    var next = new Stack<Face>();
+                    next.Push(faces[0]);
+                    rest.Remove(faces[0]);
+
+                    while (next.Count > 0)
+                    {
+                        foreach (var face in next.Pop().VertexArray.SelectMany(vertex => vertex.Faces))
+                            if (rest.Remove(face)) next.Push(face);
+                    }
+
+                    return rest.Count == 0;
+                }
             }
         }
 
-        internal void MergePolys(Poly poly, Poly other)
+        internal void MergePolys(Poly poly, Poly other, float distance)
         {
             poly.ThrowIfDisposed();
+            if (!(distance >= 0f)) throw new ArgumentOutOfRangeException(nameof(distance));
 
             using (Edit())
             {
-                RemoveUnused();
+                Settle();
                 ValidatePart(poly, nameof(poly));
                 ValidatePart(other, nameof(other));
                 if (poly == other) throw new ArgumentException("A Poly cannot be merged with itself.", nameof(other));
 
-                var edges = poly.EdgeArray;
-                var count = edges.Length;
-                var shared = edges.Count(edge => edge.GetOther(poly) == other);
-                if (shared == 0) throw new ArgumentException("The Polys must share an Edge.", nameof(other));
+                var pairs = new Dictionary<Vertex, Vertex>();
 
-                // The shared Edges have to follow each other, or the outline would fall apart.
-                var start = Enumerable.Range(0, count).FirstOrDefault(i => IsShared(i) && !IsShared(i + count - 1));
-                var isRun = Enumerable.Range(start, shared).All(IsShared);
-
-                var (from, to) = (At(poly, start), At(poly, start + shared));
-                var own = Enumerable.Range(start + shared, count - shared + 1).Select(i => Corner(poly, i));
-                var otherCount = other.VertexArray.Length;
-                var added = Enumerable.Range(other.IndexOf(from) + 1, Math.Max(otherCount - shared - 1, 0))
-                    .Select(i => Corner(other, i));
-                var outline = own.Concat(added).ToArray();
-
-                if (!isRun || outline.Length < 3
-                    || outline.Select(corner => corner.Vertex).Distinct().Count() != outline.Length)
+                foreach (var vertex in other.Vertices)
                 {
-                    throw new InvalidOperationException("The Polys do not make one outline without a hole.");
+                    var nearest = poly.Vertices.OrderBy(GetDistance).First();
+                    if (GetDistance(nearest) <= distance) pairs.Add(vertex, nearest);
+
+                    float GetDistance(Vertex each) => Vector3.Distance(each.Position, vertex.Position);
                 }
 
-                Disconnect(poly);
-                Disconnect(other);
-                Discard(_polys, other);
-                Connect(
-                    poly,
-                    outline.Select(corner => corner.Vertex).ToArray(),
-                    outline.Select(corner => corner.UV).ToArray());
-                RemoveUnused();
-                Tell(() => ReportMerge(poly, other));
+                if (pairs.Count == 0)
+                    throw new InvalidOperationException("The Polys have no Vertices at the same place.");
+                ValidateFaces(pairs, Array.Empty<Face>());
 
-                bool IsShared(int i) => edges[i % count].GetOther(poly) == other;
-                static Vertex At(Poly poly, int i) => poly.VertexArray[i % poly.VertexArray.Length];
-                static (Vertex Vertex, Vector2 UV) Corner(Poly poly, int i) =>
-                    (At(poly, i), poly.UVArray[i % poly.UVArray.Length]);
+                Join(poly, other);
+                foreach (var (removed, kept) in pairs) Absorb(kept, removed);
+                Settle();
             }
         }
 
         // Element
         /// <summary>
-        /// Moves the given Polys to a new Element. Only Vertices and Edges that the rest still uses are copied.
+        /// Moves the given Polys to a new Element.
         /// </summary>
         public Element Split(params Poly[] polys)
         {
@@ -314,29 +387,18 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Edit())
             {
-                RemoveUnused();
+                Settle();
                 foreach (var poly in polys) ValidatePart(poly, nameof(polys));
-                var taken = new HashSet<Poly>(polys);
-                if (taken.Count == 0 || taken.Count == _polys.Count)
+                var taken = polys.Distinct().ToArray();
+                if (taken.Length == 0 || taken.Length == _polys.Count)
                     throw new ArgumentException("Some Polys have to move and some have to stay.", nameof(polys));
 
-                var seam = taken.SelectMany(poly => poly.VertexArray).Distinct()
-                    .Where(vertex => !vertex.Polys.All(taken.Contains)).ToArray();
-                var edges = new List<(Edge Edge, Edge Copy)>();
-                var vertices = seam.Select(vertex => (Vertex: vertex, Copy: Separate(vertex, taken, edges))).ToArray();
                 var added = Model.CreateElement();
 
                 using (added.Edit())
                 {
                     added.Receive(this, taken);
-
-                    // Listeners of the moved parts are told from here, so both Elements have to stay as they are.
-                    Tell(() => added.Tell(() =>
-                    {
-                        foreach (var (vertex, copy) in vertices) vertex.Report(MeshEvents.Split, copy);
-                        foreach (var (edge, copy) in edges) edge.Report(MeshEvents.Replace, copy);
-                        Report(MeshEvents.Split, added);
-                    }));
+                    Tell(() => Report(new MeshChange(MeshEvents.Split, added)));
                 }
 
                 return added;
@@ -344,7 +406,7 @@ namespace BlackThunder.UniEngine.Mep
         }
 
         /// <summary>
-        /// Takes over every part of another Element. Vertices at the same position stay apart until they are merged.
+        /// Takes over every Poly of another Element. They stay apart until they are merged themselves.
         /// </summary>
         public void Merge(Element other)
         {
@@ -357,70 +419,36 @@ namespace BlackThunder.UniEngine.Mep
 
             using (Edit())
             {
-                Receive(other, other._polys);
-                foreach (var vertex in other._vertices.ToArray()) Receive(other, other._vertices, _vertices, vertex);
+                Receive(other, other._polys.ToArray());
 
-                Tell(() => ReportMerge(this, other));
+                Tell(() =>
+                {
+                    Report(new MeshChange(MeshEvents.Merge, other));
+                    other.Report(new MeshChange(MeshEvents.Merge, this));
+                });
+
                 other.Dispose();
             }
         }
 
-        private void Receive(Element source, IEnumerable<Poly> polys)
+        private void Receive(Element source, Poly[] polys)
         {
-            var moved = polys.ToArray();
-            foreach (var edge in moved.SelectMany(poly => poly.EdgeArray).Distinct().ToArray())
-                Receive(source, source._edges, _edges, edge);
-            foreach (var vertex in moved.SelectMany(poly => poly.VertexArray).Distinct().ToArray())
-                Receive(source, source._vertices, _vertices, vertex);
-            foreach (var poly in moved) Receive(source, source._polys, _polys, poly);
+            foreach (var poly in polys)
+            {
+                source._polys.TakePart(poly);
+                poly.Owner = this;
+                _polys.AddPart(poly);
+            }
+
+            Give(source._observed, _observed);
+            Give(source._marked, _marked);
+            (_hasChanged, source._hasChanged) = (true, true);
+
+            void Give(List<MeshPart> from, List<MeshPart> to)
+            {
+                to.AddRange(from.Where(part => part.Element == this));
+                from.RemoveAll(part => part.Element == this);
+            }
         }
-
-        private void Receive<T>(Element source, List<T> from, List<T> to, T part) where T : MeshPart
-        {
-            source.Take(from, part);
-            part.Element = this;
-            Add(to, part);
-            if (part.IsObserved) Observe(part);
-            if (part.IsMarked) _marked.Add(part);
-        }
-
-        // Internal
-        private static void ReportMerge(MeshObject kept, MeshObject removed)
-        {
-            kept.Report(MeshEvents.Merge, removed);
-            removed.Report(MeshEvents.Merge, kept);
-        }
-
-        private void MoveEnd(Edge edge, Vertex from, Vertex to)
-        {
-            if (edge.From == from) edge.From = to;
-            else edge.To = to;
-            from.EdgeList.Remove(edge);
-            to.EdgeList.Add(edge);
-            Mark(edge);
-        }
-
-        private static void Align(Poly poly)
-        {
-            var (from, to) = (poly.VertexArray[0], poly.VertexArray[1]);
-            var first = Array.FindIndex(poly.EdgeArray, edge =>
-                (edge.From == from && edge.To == to) || (edge.From == to && edge.To == from));
-            if (first > 0) poly.EdgeArray = poly.EdgeArray.Skip(first).Concat(poly.EdgeArray.Take(first)).ToArray();
-        }
-
-        private static T[] Replace<T>(T[] source, T from, T to) where T : class =>
-            source.Select(item => item == from ? to : item).ToArray();
-
-        private static T[] Insert<T>(T[] source, int index, T item)
-        {
-            var result = new T[source.Length + 1];
-            Array.Copy(source, result, index);
-            result[index] = item;
-            Array.Copy(source, index, result, index + 1, source.Length - index);
-
-            return result;
-        }
-
-        private static T[] RemoveAt<T>(T[] source, int index) => source.Where((_, i) => i != index).ToArray();
     }
 }
