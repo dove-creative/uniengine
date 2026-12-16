@@ -16,6 +16,6 @@
 
 ## 관련 문서
 
-- [Bootstrapper 모듈](../../../docs/02.%20UniEngine/02-Core/04-Bootstrapper/README.md)
-- [Bootstrapper 사용 예제](../../../docs/02.%20UniEngine/02-Core/04-Bootstrapper/Usage.md)
+- [Bootstrapper 모듈](../../../docs/02.%20UniEngine/02-Core/04-Bootstrapper/01.%20Overview.md)
+- [Bootstrapper 사용 예제](../../../docs/02.%20UniEngine/02-Core/04-Bootstrapper/03.%20Usage.md)
 - [예시 목록](../../README.md)

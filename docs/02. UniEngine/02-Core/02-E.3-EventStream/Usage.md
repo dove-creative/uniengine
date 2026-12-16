@@ -11,7 +11,7 @@ using BlackThunder.UniEngine.Core;
 EventStream.ResetMain();
 var elapsed = 0f;
 using var update = EventStream.Main.ForOrder(TickPhase.Update).Subscribe(deltaTime => elapsed += deltaTime);
-using var render = EventStream.Main.ForOrder(TickPhase.Render).Subscribe(_ => Console.WriteLine(elapsed));
+using var render = EventStream.Main.ForOrder(TickPhase.Rendering).Subscribe(_ => Console.WriteLine(elapsed));
 
 EventStream.Main.OnNext(0.016f);
 EventStream.Main.Dispose();
@@ -21,10 +21,10 @@ using var restarted = EventStream.Main.Subscribe(deltaTime => Console.WriteLine(
 EventStream.Main.OnNext(0.02f);
 EventStream.Main.Dispose();
 
-enum TickPhase { Update, Render }
+enum TickPhase { Update, Rendering }
 ```
 
-Update가 경과 시간을 누적한 뒤 Render가 읽는다. ForOrder에는 순서를 나타내는 enum을 전달한다. 재시작 뒤에는 새로 등록한 restarted만 값을 받는다. 이전 update·render 핸들과 경로는 새 Main으로 연결되지 않는다. ResetMain은 구독 콜백 안에서 호출하지 않고 이벤트 전파가 끝난 호스트 루프 경계에서 호출한다.
+Update가 경과 시간을 누적한 뒤 Rendering이 읽는다. ForOrder에는 순서를 나타내는 enum을 전달한다. 재시작 뒤에는 새로 등록한 restarted만 값을 받는다. 이전 update·render 핸들과 경로는 새 Main으로 연결되지 않는다. ResetMain은 구독 콜백 안에서 호출하지 않고 이벤트 전파가 끝난 호스트 루프 경계에서 호출한다.
 
 ## 구독과 필터
 
