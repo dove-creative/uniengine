@@ -107,7 +107,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         }
 
         public CollisionAgencyBindings3D CreateBindings() => new(
-            IsValid, RaycastAll, OverlapBox, OverlapSphere, OverlapCapsule,
+            IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapSphere, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
             CreateWorldBindings(), Release);
 
@@ -409,6 +409,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
 
             return result;
         }
+
+        // Unity has no point query in 3D; a sphere without a radius finds what contains its center.
+        private IReadOnlyList<IColliderObject3D> OverlapPoint(N.Vector3 point, SpatialQueryFilter filter) =>
+            OverlapSphere(point, 0f, filter);
 
         private IReadOnlyList<IColliderObject3D> OverlapBox(
             Transform3D pose,

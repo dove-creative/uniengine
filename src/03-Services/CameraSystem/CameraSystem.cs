@@ -55,9 +55,6 @@ namespace BlackThunder.UniEngine.CameraSystem
             Update();
         }
 
-        // Can be given to a Pointer, so that focus and selection use the view being controlled.
-        public ScreenProjection<TPosition>? Project(Vector2 screenPosition) => View.Project(screenPosition);
-
         // Controls
         public void Move(Vector2 amount)
         {

@@ -27,9 +27,6 @@ namespace BlackThunder.UniEngine.CameraSystem
             Viewport = viewport;
         }
 
-        // Returns null outside the viewport.
-        public abstract ScreenProjection<TPosition>? Project(Vector2 screenPosition);
-
         internal abstract CameraView<TPosition> WithCenter(TPosition center);
         internal abstract CameraView<TPosition> WithViewport(Viewport viewport);
         internal abstract CameraView<TPosition> WithZoomLength(float length);

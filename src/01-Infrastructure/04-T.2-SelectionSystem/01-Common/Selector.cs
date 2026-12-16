@@ -101,24 +101,4 @@ namespace BlackThunder.UniEngine.SelectionSystem
         protected override void OnSelected(ColliderHandle handle) =>
             Hit = handle != null && _hits.TryGetValue(handle, out var hit) ? hit : null;
     }
-
-    public abstract class RectangularSelector : Selector, IRectangularSelector
-    {
-        public Vector2 Start
-        {
-            get => _start;
-            set => _start = ValidatePoint(value, nameof(Start));
-        }
-        public Vector2 End
-        {
-            get => _end;
-            set => _end = ValidatePoint(value, nameof(End));
-        }
-        private Vector2 _start;
-        private Vector2 _end;
-
-
-        public override IReadOnlyList<ColliderHandle> Select() => Distinct(FindCandidates());
-        protected abstract IEnumerable<ColliderHandle> FindCandidates();
-    }
 }

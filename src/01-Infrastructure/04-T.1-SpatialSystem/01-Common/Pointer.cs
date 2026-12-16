@@ -1,50 +1,39 @@
-using System;
 using System.Collections.Generic;
-using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem
 {
+    // Finds the colliders that contain a point of the space.
     public class Pointer<TPosition> : SpatialQuery<TPosition>
     {
-        public Vector2 ScreenPosition
+        public TPosition Position
         {
-            get => _screenPosition;
+            get => _position;
             set
             {
-                SpatialValidation.Vector(value, nameof(ScreenPosition));
-                Change(ref _screenPosition, value);
+                SpatialVector<TPosition>.Validate(value, nameof(Position));
+                Change(ref _position, value);
             }
         }
-        internal override object QueryIdentity => (base.QueryIdentity, _projection);
-        private Vector2 _screenPosition;
-        private ScreenProjection<TPosition>? _projection;
-        private Func<Vector2, ScreenProjection<TPosition>?> _project;
+        private TPosition _position;
 
 
-        public Pointer(QueryManager<TPosition> manager, string name,
-            Func<Vector2, ScreenProjection<TPosition>?> project, SpatialQueryFilter? filter = null)
-            : base(manager, filter)
+        public Pointer(QueryManager<TPosition> manager, string name, TPosition position = default,
+            SpatialQueryFilter? filter = null) : base(manager, filter)
         {
-            _project = SpatialValidation.Required(project, nameof(project));
+            Position = position;
             manager.Add(name, this);
         }
 
+        // Nothing is hit on a surface, so a hit has no normal and no distance.
         internal override IReadOnlyList<SpatialRaycastHit<TPosition>> Query(CollisionSpace<TPosition> space)
         {
-            var projection = _project(ScreenPosition);
+            var position = Position;
+            var colliders = space.OverlapPoint(position, Filter);
+            var hits = new List<SpatialRaycastHit<TPosition>>(colliders.Count);
+            foreach (var collider in colliders)
+                hits.Add(new SpatialRaycastHit<TPosition>(collider, position, default, 0f));
 
-            // The projection callback may have disposed or disabled this query.
-            if (IsDisposed || !Enabled) return Array.Empty<SpatialRaycastHit<TPosition>>();
-
-            _projection = projection;
-            return projection.HasValue
-                ? space.QueryScreen(projection.Value, Filter) : Array.Empty<SpatialRaycastHit<TPosition>>();
-        }
-
-        internal override void OnDispose()
-        {
-            _project = null;
-            _projection = null;
+            return hits.AsReadOnly();
         }
     }
 }

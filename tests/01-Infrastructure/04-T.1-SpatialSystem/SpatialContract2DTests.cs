@@ -169,8 +169,6 @@ namespace BlackThunder.UniEngine.Tests
             fixture.Overlaps.Add(other.First);
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapCircle(Vector2.Zero, 1f));
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapPoint(Vector2.Zero));
-            Assert.Throws<InvalidOperationException>(
-                () => fixture.Space.QueryScreen(ScreenProjection.Point(Vector2.Zero)));
             fixture.Notify(new CollisionNotification<Vector2>(new CollisionPair<Vector2>(fixture.First, other.First),
                 false,
                 true ? CollisionPhase.Enter : CollisionPhase.Exit, 1));

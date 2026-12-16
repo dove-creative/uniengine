@@ -335,7 +335,7 @@ Unity에서 원본 Collider만 외부에서 파괴하면 다음 접근이나 Upd
 | 목적 | 방법 |
 | --- | --- |
 | 필요할 때 한 번 찾기 | Space의 Raycast·RaycastAll·Overlap 계열 |
-| 같은 질의의 결과를 여러 곳에서 매 틱 읽기 | `Ray<P>`, 화면 위치는 `Pointer<P>` |
+| 같은 질의의 결과를 여러 곳에서 매 틱 읽기 | 광선은 `Ray<P>`, 점은 `Pointer<P>` |
 | 핸들과 지금 충돌 중인 상대 읽기 | 핸들의 Collisions |
 
 ### 3-1. 일회성 질의와 필터
@@ -373,7 +373,7 @@ if (space.QueryManager.TryFind("sight", out var query) && query.Hits.Count > 0)
     ShowTarget(query.Hits[0].Collider.Subject, query.Hits[0].Point);
 ```
 
-화면 좌표에서 시작하는 질의는 `Pointer<P>`를 사용하며, Unity 카메라로 투영할 때는 `UnityScreenProjection`의 함수를 전달한다. 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 공유 Pointer 절을 참고한다.
+점을 포함한 대상을 찾을 때는 `Pointer<P>`를 같은 방법으로 사용한다. 조건은 Position 하나이다. 화면 위치로 조회하는 예제는 [Selection System 사용법](../04-T.2-SelectionSystem/Usage.md)의 공유 질의 절을 참고한다.
 
 ### 3-3. 태그로 결과 고르기
 

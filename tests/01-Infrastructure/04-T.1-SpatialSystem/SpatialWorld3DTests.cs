@@ -85,6 +85,7 @@ namespace BlackThunder.UniEngine.Tests
             Expect("direction", () => fixture.Space.CreateCapsuleCollider(new object(), 1f, 2f, invalidDirection));
             Expect("value", () => capsule.Direction = invalidDirection);
             Expect("direction", () => fixture.Space.RaycastAll(Vector3.Zero, Vector3.Zero));
+            Expect("point", () => fixture.Space.OverlapPoint(new Vector3(float.NaN, 0f, 0f)));
             Assert.Throws<ArgumentNullException>(() => fixture.Space.CreateBoxCollider(null, Vector3.One));
         }
 
@@ -96,6 +97,7 @@ namespace BlackThunder.UniEngine.Tests
             var foreign = new ColliderObject3D(other.Agency, other.Bindings(state));
             using var agency = new CollisionAgency3D(new CollisionAgencyBindings3D(
                 () => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector3>>(),
+                (_, _) => Array.Empty<IColliderObject3D>(),
                 (_, _, _) => Array.Empty<IColliderObject3D>(),
                 (_, _, _) => Array.Empty<IColliderObject3D>(),
                 (_, _, _, _) => Array.Empty<IColliderObject3D>(),

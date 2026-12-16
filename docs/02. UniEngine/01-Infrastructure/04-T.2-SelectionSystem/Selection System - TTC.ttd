@@ -515,7 +515,7 @@
             {
               "row": 0,
               "column": 0,
-              "text": "IRectangular Selector",
+              "text": "Rectangular Selector 2D",
               "bold": true,
               "fontSize": 12
             },
@@ -526,8 +526,8 @@
               "fill": "none"
             }
           ],
-          "summary": "화면의 사각형 영역에 걸친 대상을 모두 찾는 선택기",
-          "detail": "- `RectangularSelector`: 영역과 결과 정리를 제공하는 추상 기반\n- 공유 질의를 사용하지 않고 Select를 호출할 때 조회",
+          "summary": "월드의 사각형과 겹치는 2D 대상을 모두 찾는 선택기",
+          "detail": "- 연결한 엔진에 관계없이 공용, 카메라를 사용하지 않음\n- 생성할 때 받은 Collision Space 2D를 Select를 호출할 때 조회, 공유 질의는 사용하지 않음\n- 바운드가 아닌 실제 형상으로 판정, 일부라도 겹치면 선택\n- X·Y축에 나란한 사각형만 다룸",
           "children": [
             {
               "id": "27b8f46d0c",
@@ -539,7 +539,7 @@
               "width": 50,
               "height": 20,
               "fontSize": 12,
-              "summary": "사각형의 한쪽 모서리인 화면 위치"
+              "summary": "사각형의 한쪽 모서리인 월드 위치"
             },
             {
               "id": "ed503a91c8",
@@ -551,62 +551,23 @@
               "width": 50,
               "height": 20,
               "fontSize": 12,
-              "summary": "Start와 마주 보는 모서리인 화면 위치",
+              "summary": "Start와 마주 보는 모서리인 월드 위치",
               "detail": "- Start와 End의 방향이 바뀌어도 같은 영역"
             }
           ]
         },
         {
-          "id": "gtwkT89HoXcNJGSf5aNm-23",
-          "type": "box",
-          "text": "IRectangular Selector 2D",
-          "x": 920,
-          "y": 480,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "2D 공간을 조회하는 사각형 선택기 계약",
-          "detail": "- Space: 조회할 `CollisionSpace<Vector2>`"
-        },
-        {
-          "id": "gtwkT89HoXcNJGSf5aNm-32",
-          "type": "box",
-          "text": "IRectangular Selector 3D",
-          "x": 920,
-          "y": 510,
-          "width": 160,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "3D 공간을 조회하는 사각형 선택기 계약",
-          "detail": "- Space: 조회할 `CollisionSpace<Vector3>`"
-        },
-        {
-          "id": "7OauyKrz1rPNMj_aApxE-2",
-          "type": "box",
-          "text": "Unity Rectangular Selector 2D",
-          "x": 1120,
-          "y": 480,
-          "width": 180,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "`RectangularSelector2DUnity`: 2D Collider의 바운드를 화면에 투영해 사각형과 비교하는 선택기",
-          "detail": "- `RectangularSelector` 상속\n- 일부라도 겹치면 선택, 다른 객체에 가려진 대상도 포함\n- 바운드는 Z = 0 평면에 놓인 것으로 투영"
-        },
-        {
           "id": "7OauyKrz1rPNMj_aApxE-4",
           "type": "box",
           "text": "Unity Rectangular Selector 3D",
-          "x": 1120,
-          "y": 510,
+          "x": 700,
+          "y": 430,
           "width": 180,
           "height": 20,
           "bold": true,
           "fontSize": 12,
           "summary": "`RectangularSelector3DUnity`: 3D Collider의 바운드를 화면에 투영해 사각형과 비교하는 선택기",
-          "detail": "- `RectangularSelector` 상속\n- 일부라도 겹치면 선택, 다른 객체에 가려진 대상도 포함"
+          "detail": "- Start·End: 사각형의 모서리인 화면 위치\n- Select를 호출할 때마다 조회\n- 일부라도 겹치면 선택, 다른 객체에 가려진 대상도 포함"
         }
       ],
       "lines": [
@@ -845,58 +806,8 @@
           ]
         },
         {
-          "id": "ALi6qBuxzZn0TDYp_gKv-9",
-          "from": "ALi6qBuxzZn0TDYp_gKv-4",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "gtwkT89HoXcNJGSf5aNm-23",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [860, 490],
-            [920, 490]
-          ]
-        },
-        {
-          "id": "ALi6qBuxzZn0TDYp_gKv-8",
-          "from": "ALi6qBuxzZn0TDYp_gKv-4",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "gtwkT89HoXcNJGSf5aNm-32",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [860, 490],
-            [890, 490],
-            [890, 520],
-            [920, 520]
-          ]
-        },
-        {
-          "id": "7OauyKrz1rPNMj_aApxE-6",
-          "from": "gtwkT89HoXcNJGSf5aNm-23",
-          "fromCell": [0, 0],
-          "fromSide": "right",
-          "to": "7OauyKrz1rPNMj_aApxE-2",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [1080, 490],
-            [1120, 490]
-          ]
-        },
-        {
           "id": "7OauyKrz1rPNMj_aApxE-8",
-          "from": "gtwkT89HoXcNJGSf5aNm-32",
+          "from": "gtwkT89HoXcNJGSf5aNm-3",
           "fromCell": [0, 0],
           "fromSide": "right",
           "to": "7OauyKrz1rPNMj_aApxE-4",
@@ -906,8 +817,10 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [1080, 520],
-            [1120, 520]
+            [640, 190],
+            [670, 190],
+            [670, 440],
+            [700, 440]
           ]
         }
       ]

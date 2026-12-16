@@ -272,9 +272,9 @@ namespace BlackThunder.UniEngine.Tests
             world.Overlaps.AddRange(new[] { world.First, world.Second });
             var camera = Create(world.Space);
             var manager = world.Space.QueryManager;
-            var pointer = new Pointer<Vector2>(manager, "mouse", camera.Project) { ScreenPosition = _middle };
+            var pointer = new Pointer<Vector2>(manager, "mouse");
             var click = new SharedRaySelector<Vector2>(pointer);
-            manager.Update();
+            Point();
             AssertPoint(world.LastPoint, new Vector2(50, 50));
             Assert.That(click.Select()[0], Is.SameAs(world.First));
 
@@ -282,10 +282,10 @@ namespace BlackThunder.UniEngine.Tests
             var view = camera.View;
             camera.SetView(new CameraView2D(view.Center, view.Height, view.Viewport));
             Assert.That(camera.View, Is.Not.SameAs(view));
-            manager.Update();
+            Point();
             Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
             camera.Move(new Vector2(5, 0));
-            manager.Update();
+            Point();
             AssertPoint(world.LastPoint, new Vector2(55, 50));
             Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
 
@@ -294,9 +294,13 @@ namespace BlackThunder.UniEngine.Tests
             camera.Drag(Vector2.Zero);
             camera.Zoom(2, _middle);
             Assert.That(world.QueryCount, Is.EqualTo(queries), "2D anchors do not query the space.");
-            pointer.ScreenPosition = new Vector2(-1, 0);
-            manager.Update();
-            Assert.That(click.Select(), Is.Empty);
+            Assert.That(camera.Project(new Vector2(-1, 0)), Is.Null);
+
+            void Point()
+            {
+                pointer.Position = camera.Project(_middle).Value;
+                manager.Update();
+            }
         }
 
         // Failures --------------------
@@ -372,7 +376,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         private static Vector2 PointAt(MapCameraSystem camera, Vector2 screenPosition) =>
-            camera.Project(screenPosition).Value.Origin;
+            camera.Project(screenPosition).Value;
 
         private static void AssertPoint(Vector2 actual, Vector2 expected) =>
             Assert.That(Vector2.Distance(actual, expected), Is.LessThan(1e-4f), $"{actual} instead of {expected}");

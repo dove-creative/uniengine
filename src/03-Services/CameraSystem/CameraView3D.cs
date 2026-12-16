@@ -95,14 +95,14 @@ namespace BlackThunder.UniEngine.CameraSystem
             Projection.IsOrthographic ? visibleHeight : visibleHeight / _spread;
 
         // Screen
-        // The ray covers the visible depth only. The view is its identity, as in 2D.
-        public override ScreenProjection<Vector3>? Project(Vector2 screenPosition)
+        // Finds the world ray behind the screen position, or null outside the viewport. The ray covers the visible
+        // depth only.
+        public (Vector3 Origin, Vector3 Direction, float MaxDistance)? Project(Vector2 screenPosition)
         {
             if (!Viewport.Contains(screenPosition)) return null;
 
             var (origin, step) = ToRay(screenPosition);
-            return ScreenProjection.Ray(
-                origin + step * NearDepth, step, (FarDepth - NearDepth) * step.Length(), this);
+            return (origin + step * NearDepth, Vector3.Normalize(step), (FarDepth - NearDepth) * step.Length());
         }
 
         // Every step goes one unit deeper. Also works outside the viewport, where a drag may continue.

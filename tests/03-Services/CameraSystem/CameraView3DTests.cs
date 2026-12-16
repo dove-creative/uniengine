@@ -58,7 +58,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(model.DepthOf(new Point3(end)), Is.EqualTo(100).Within(1e-3));
                 AssertScreen(model.ToScreen(ray.Origin), screen);
                 AssertScreen(model.ToScreen(end), screen);
-                Assert.That(ray.ViewIdentity, Is.EqualTo(view));
+                Assert.That(ray.Direction.Length(), Is.EqualTo(1).Within(1e-5));
                 if (orthographic) AssertVector(ray.Direction, view.Direction);
             }
 

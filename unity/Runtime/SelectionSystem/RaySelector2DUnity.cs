@@ -32,10 +32,9 @@ namespace BlackThunder.UniEngine.SelectionSystem.Unity
         protected override IEnumerable<SpatialRaycastHit<Vector2>> FindHits()
         {
             if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
-            var projection = UnityScreenProjection.Point(Camera, ScreenPosition);
-            if (!projection.HasValue) yield break;
-            foreach (var hit in Space.QueryScreen(projection.Value))
-                if (Allows(hit.Collider)) yield return hit;
+            if (!(UnityScreenProjection.Point(Camera, ScreenPosition) is { } point)) yield break;
+            foreach (var collider in Space.OverlapPoint(point))
+                if (Allows(collider)) yield return new SpatialRaycastHit<Vector2>(collider, point, Vector2.Zero, 0f);
         }
     }
 }

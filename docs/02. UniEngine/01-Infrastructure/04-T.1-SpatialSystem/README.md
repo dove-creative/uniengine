@@ -26,10 +26,11 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 
 | 구성 | 현재 책임 |
 | --- | --- |
-| `CollisionSpace<P>` | Agency 연결, 월드 범위와 물리 경계, 공통 Handle 관리, Update, 관계 갱신, Ray 질의 |
+| `CollisionSpace<P>` | Agency 연결, 월드 범위와 물리 경계, 공통 Handle 관리, Update, 관계 갱신, Ray·점 질의 |
 | `QueryManager<P>` | 해당 공간의 공유 질의를 이름별로 소유, 이름으로 찾기, 명시적 일괄 갱신 |
 | `SpatialQuery<P>` | 공유 질의의 공통 타입. 사용 여부, 필터, 거리순 결과 |
-| `Ray<P>`·`Pointer<P>` | 공간 안의 광선 질의와 화면 위치의 질의. Unity 카메라의 투영은 UnityScreenProjection이 제공 |
+| `Ray<P>`·`Pointer<P>` | 월드 좌표로 지정한 광선의 질의와 점의 질의 |
+| UnityScreenProjection | Unity 카메라의 화면 위치를 질의에 쓸 월드 광선이나 점으로 변환 |
 | `SpatialBounds<P>` | 월드 범위의 최솟값·최댓값·중심·크기, 점의 포함 판정과 위치 제한 |
 | CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap |
 | `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권, 월드 범위 요청 |

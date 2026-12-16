@@ -91,8 +91,6 @@ namespace BlackThunder.UniEngine.Tests
             Expect("value", () => capsule.Direction = invalidDirection);
             Expect("direction", () => fixture.Space.RaycastAll(Vector2.Zero, Vector2.Zero));
             Expect("point", () => fixture.Space.OverlapPoint(new Vector2(float.NaN, 0f)));
-            Expect("point", () => ScreenProjection.Point(new Vector2(float.NaN, 0f)));
-            Expect("direction", () => ScreenProjection.Ray(Vector3.Zero, Vector3.Zero));
             Assert.Throws<ArgumentNullException>(() => fixture.Space.CreateBoxCollider(null, Vector2.One));
         }
 

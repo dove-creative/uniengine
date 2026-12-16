@@ -324,16 +324,16 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void APointerFollowsTheControlledView()
+        public void ARayFollowsTheControlledView()
         {
             using var world = new SpatialFixture3D();
             var camera = Create(false, world.Space);
             Hit(world, camera, _middle, 50);
             world.Hits.Add(new SpatialRaycastHit<Vector3>(world.Second, Vector3.Zero, Vector3.UnitY, 100));
             var manager = world.Space.QueryManager;
-            var pointer = new Pointer<Vector3>(manager, "mouse", camera.Project) { ScreenPosition = _middle };
-            var click = new SharedRaySelector<Vector3>(pointer);
-            manager.Update();
+            var ray = new Ray<Vector3>(manager, "mouse", Vector3.Zero, Vector3.UnitZ);
+            var click = new SharedRaySelector<Vector3>(ray);
+            Aim();
             AssertVector(world.LastDirection, camera.View.Direction);
             Assert.That(click.Select()[0], Is.SameAs(world.First));
 
@@ -341,12 +341,18 @@ namespace BlackThunder.UniEngine.Tests
             var view = camera.View;
             camera.SetView(view.With(center: view.Center));
             Assert.That(camera.View, Is.Not.SameAs(view));
-            manager.Update();
+            Aim();
             Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
             camera.Rotate(30, 10);
-            manager.Update();
+            Aim();
             AssertVector(world.LastDirection, camera.View.Direction);
             Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
+
+            void Aim()
+            {
+                (ray.Origin, ray.Direction, ray.MaxDistance) = camera.Project(_middle).Value;
+                manager.Update();
+            }
         }
 
         // Failures --------------------

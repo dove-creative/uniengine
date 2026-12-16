@@ -9,7 +9,7 @@ namespace BlackThunder.UniEngine.SelectionSystem
         public SpatialQuery<TPosition> Query { get; }
         public override SpatialRaycastHit<TPosition>? Hit =>
             ReferenceEquals(_selectedHits, Query.Hits) && base.Hit is { } hit && Allows(hit.Collider) ? hit : null;
-        protected override object QueryIdentity => (base.QueryIdentity, Query.QueryIdentity);
+        protected override object QueryIdentity => (base.QueryIdentity, Query.Revision);
         private IReadOnlyList<SpatialRaycastHit<TPosition>> _selectedHits;
 
 

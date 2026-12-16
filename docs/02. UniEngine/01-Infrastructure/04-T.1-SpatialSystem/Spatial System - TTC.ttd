@@ -47,7 +47,7 @@
             }
           ],
           "summary": "Agency 하나와 연결해 Handle 등록, 엔진 알림의 Handle 대응, Update, 공간 질의를 담당하는 공간",
-          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, 외부에서 한 번 연결\n- 연결 전: 질의는 빈 결과, 미리 만든 형상은 연결할 때 원본 생성, 설정은 연결 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제\n- 해제할 때: Agency에 연결이 끝났음을 알림, Agency는 해제하지 않음",
+          "detail": "- CollisionSpace2D·3D: 차원별 형상 생성과 형상 Overlap 추가\n- `Update(deltaTime)`: 예약된 설정 적용 → Agency 진행 → 접촉 알림과 콜백 처리\n- Agency 없이 생성, 외부에서 한 번 연결\n- 연결 전: 질의는 빈 결과, 미리 만든 형상은 연결할 때 원본 생성, 설정은 연결 뒤 다음 Update에 적용\n- Agency가 사라지면: 기존 관계 종료(Exit)와 연결 끊김 알림, 재연결 불가\n- 수명: Agency와 연동하지 않음, 각자 만든 쪽이 해제\n- 해제할 때: Agency에 연결이 끝났음을 알림, Agency는 해제하지 않음",
           "children": [
             {
               "id": "mAHGPU9PSEYAX-20xO8I-7",
@@ -739,7 +739,7 @@
             }
           ],
           "summary": "Space가 만들어 보관하는 공유 질의 관리자",
-          "detail": "- 질의의 유일한 소유자, 다른 객체는 빌려서 읽기만 함\n- 등록: 질의를 생성할 때 자동, 별도의 등록·해제 없음\n- Space를 해제하면 질의도 함께 해제\n- 즉시 질의인 Raycast·RaycastAll·QueryScreen은 Queries와 무관",
+          "detail": "- 질의의 유일한 소유자, 다른 객체는 빌려서 읽기만 함\n- 등록: 질의를 생성할 때 자동, 별도의 등록·해제 없음\n- Space를 해제하면 질의도 함께 해제\n- 즉시 질의인 Raycast·RaycastAll·Overlap은 Queries와 무관",
           "children": [
             {
               "id": "c2332b7b8d",
@@ -805,8 +805,8 @@
           "height": 20,
           "bold": true,
           "fontSize": 12,
-          "summary": "화면 위치 ScreenPosition을 투영 함수로 공간의 점이나 광선으로 바꾸어 하는 질의",
-          "detail": "- 투영 함수는 생성할 때 전달\n- 2D: 화면 위치가 가리키는 점을 포함한 대상\n- 3D: 화면 위치에서 시작한 광선과 교차한 대상\n- 화면 밖이면 질의를 생략하고 결과를 비움"
+          "summary": "공간의 한 점을 포함한 Collider를 찾는 질의",
+          "detail": "- 입력: 월드 좌표 Position, 2D·3D 공통\n- Hits: Handle 생성 순서\n- 화면 위치는 앱이 월드 좌표로 바꾸어 기록, 화면과 카메라는 알지 못함"
         },
         {
           "id": "7776bc4ee8",
@@ -872,7 +872,7 @@
             }
           ],
           "summary": "질의가 찾은 Collider 하나의 교차 결과를 담은 읽기 전용 구조체",
-          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll·QueryScreen이 반환\n- 목록은 Distance 오름차순, 거리가 같으면 Handle 생성 순서\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
+          "detail": "- Ray·Pointer의 Hits와 Space의 즉시 질의 Raycast·RaycastAll이 반환\n- 목록은 Distance 오름차순, 거리가 같으면 Handle 생성 순서\n- 연결된 유효 Handle 중 필터를 통과한 것만 포함, 물리 경계는 제외\n- Collisions에 넣지 않음, 시간 진행과 관계 갱신 없음\n- 엔진 쪽 결과 `AgencyRaycastHit<P>`의 Collider Object를 Space가 Handle로 바꾸어 생성",
           "children": [
             {
               "id": "e119732ef5",
@@ -898,7 +898,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "광선과 Collider 표면이 만난 월드 위치",
-              "detail": "- 2D Pointer: 질의한 점"
+              "detail": "- Pointer: 질의한 점"
             },
             {
               "id": "9ee66d706e",
@@ -911,7 +911,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "교차 지점에서 Collider 표면의 법선",
-              "detail": "- 2D Pointer: 영벡터"
+              "detail": "- Pointer: 영벡터"
             },
             {
               "id": "c902739a96",
@@ -924,7 +924,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "광선 시작점에서 교차 지점까지의 거리(float), 0 이상",
-              "detail": "- 2D Pointer: 항상 0"
+              "detail": "- Pointer: 항상 0"
             }
           ]
         },
@@ -1316,8 +1316,8 @@
                   "fontSize": 12
                 }
               ],
-              "summary": "Unity Camera로 화면 위치를 투영하는 정적 함수 모음",
-              "detail": "- `ScreenProjection<P>` 반환, 화면 밖이면 결과 없음\n- 카메라를 없애기 전에 이 함수를 쓰는 질의의 해제나 Enabled 해제 필요",
+              "summary": "Unity Camera의 화면 위치를 월드 값으로 바꾸는 정적 함수 모음",
+              "detail": "- 화면 밖이면 결과 없음\n- 앱이 결과를 질의의 조건에 기록, 공간의 질의는 카메라를 참조하지 않음",
               "children": [
                 {
                   "id": "e47a90b35d",
@@ -1342,7 +1342,8 @@
                   "width": 70,
                   "height": 20,
                   "fontSize": 12,
-                  "summary": "3D: 카메라가 보는 깊이 범위의 광선"
+                  "summary": "3D: 카메라가 보는 깊이 범위의 광선",
+                  "detail": "- 시작점·방향·최대 거리"
                 }
               ]
             }
@@ -1358,19 +1359,6 @@
           "height": 34,
           "bold": true,
           "fontSize": 18
-        },
-        {
-          "id": "5b1f0c7a92",
-          "type": "box",
-          "text": "Screen Projection<P>",
-          "x": 280,
-          "y": 1110,
-          "width": 180,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "summary": "화면 위치가 공간에서 가리키는 점이나 광선을 담은 읽기 전용 구조체",
-          "detail": "- 2D: 점, 3D: 시작점·방향·최대 거리가 있는 광선\n- 투영 함수가 반환하고 Agency의 화면 질의가 입력으로 사용"
         },
         {
           "id": "2879283a4f",

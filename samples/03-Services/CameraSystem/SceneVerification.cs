@@ -184,7 +184,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
                 for (int i = 0; i < 3; i++)
                 {
                     var position = new Vector2(450f, 300f) + new Vector2(210f, -140f) * i;
-                    var ray = scene.Camera.Project(position).Value;
+                    var ray = scene.View.Project(position).Value;
                     Require(Near(scene.ToScreen(ray.Origin + ray.Direction * 60f).Value, position, 0.05f),
                         "a point on the ray of a position appears at that position");
                 }
@@ -359,7 +359,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
         // Checks
         private static Vector2 PointAt(MapDemoScene scene, Vector2 position) =>
-            scene.Map.Project(position).Value.Origin;
+            scene.Map.Project(position).Value;
 
         private static Vector2 LowerLeft(MapDemoScene scene) => scene.Map.View.Center - scene.Map.VisibleSize / 2f;
         private static Vector2 UpperRight(MapDemoScene scene) => scene.Map.View.Center + scene.Map.VisibleSize / 2f;

@@ -297,17 +297,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return ResolveHits(_bindings.RaycastAll(origin, normalized, maxDistance, query), query);
         }
 
-        // Finds what a screen position covers: colliders along the ray in 3D, colliders at the point in 2D.
-        public IReadOnlyList<SpatialRaycastHit<TPosition>> QueryScreen(
-            ScreenProjection<TPosition> projection, SpatialQueryFilter? filter = null)
-        {
-            ThrowIfInvalid();
-            if (_bindings == null) return Array.Empty<SpatialRaycastHit<TPosition>>();
-
-            var query = filter ?? SpatialQueryFilter.Default;
-            return ResolveHits(_bindings.QueryScreen(projection, query), query);
-        }
-
         private IReadOnlyList<SpatialRaycastHit<TPosition>> ResolveHits(
             IReadOnlyList<AgencyRaycastHit<TPosition>> source, SpatialQueryFilter filter)
         {
@@ -325,11 +314,26 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return hits.AsReadOnly();
         }
 
-        // Hits at the same distance, as all hits of a point are, keep the order their handles were created in.
+        // Hits at the same distance keep the order their handles were created in.
         private static int CompareHits(SpatialRaycastHit<TPosition> left, SpatialRaycastHit<TPosition> right)
         {
             var distance = left.Distance.CompareTo(right.Distance);
             return distance != 0 ? distance : left.Collider.Order.CompareTo(right.Collider.Order);
+        }
+
+        // Finds the colliders that contain the point, in the order their handles were created in.
+        public IReadOnlyList<ColliderHandle<TPosition>> OverlapPoint(
+            TPosition point, SpatialQueryFilter? filter = null)
+        {
+            ThrowIfInvalid();
+            SpatialVector<TPosition>.Validate(point, nameof(point));
+            if (_bindings == null) return NoColliders;
+
+            var query = filter ?? SpatialQueryFilter.Default;
+            var result = new List<ColliderHandle<TPosition>>(
+                CopyColliders(_bindings.OverlapPoint(point, query), query));
+            result.Sort((left, right) => left.Order.CompareTo(right.Order));
+            return result.AsReadOnly();
         }
 
         private ColliderHandle<TPosition> Resolve(IColliderObject<TPosition> colliderObject, SpatialQueryFilter filter)

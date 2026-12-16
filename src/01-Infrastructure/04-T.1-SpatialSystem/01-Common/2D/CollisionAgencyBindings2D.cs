@@ -8,8 +8,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
     public class CollisionAgencyBindings2D : CollisionAgencyBindings<Vector2>
     {
         public CollisionAgencyWorldBindings2D World { get; }
-        public Func<Vector2, SpatialQueryFilter,
-            IReadOnlyList<IColliderObject<Vector2>>> OverlapPoint { get; }
         public Func<Transform2D, Vector2, SpatialQueryFilter,
             IReadOnlyList<IColliderObject<Vector2>>> OverlapBox { get; }
         public Func<Vector2, float, SpatialQueryFilter,
@@ -37,26 +35,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Func<Action<AgencyCollisionNotification<Vector2>>, Action> subscribe,
             CollisionAgencyWorldBindings2D world,
             Action release = null)
-            : base(isValid, raycastAll, subscribe, SpatialValidation.Required(world, nameof(world)).Update, release)
+            : base(isValid, raycastAll, overlapPoint, subscribe,
+                SpatialValidation.Required(world, nameof(world)).Update, release)
         {
             World = SpatialValidation.Required(world, nameof(world));
-            OverlapPoint = SpatialValidation.Required(overlapPoint, nameof(overlapPoint));
             OverlapBox = SpatialValidation.Required(overlapBox, nameof(overlapBox));
             OverlapCircle = SpatialValidation.Required(overlapCircle, nameof(overlapCircle));
             OverlapCapsule = SpatialValidation.Required(overlapCapsule, nameof(overlapCapsule));
-        }
-
-        internal override IReadOnlyList<AgencyRaycastHit<Vector2>> QueryScreen(
-            ScreenProjection<Vector2> projection, SpatialQueryFilter filter)
-        {
-            var point = projection.Origin;
-            var found = OverlapPoint(point, filter)
-                ?? throw new InvalidOperationException("The agency returned no overlap collection.");
-            var hits = new List<AgencyRaycastHit<Vector2>>(found.Count);
-            foreach (var collider in found)
-                hits.Add(new AgencyRaycastHit<Vector2>(collider, point, Vector2.Zero, 0f));
-
-            return hits;
         }
 
         internal override IColliderObject<Vector2> CreateBoundaryBox(Vector2 center, Vector2 size) =>

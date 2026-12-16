@@ -56,7 +56,7 @@ namespace BlackThunder.UniEngine.Tests
             using var another = new SpatialFixture2D();
             var manager = world.Space.QueryManager;
             var ray = new Ray<Vector2>(manager, "aim", Vector2.Zero, Vector2.UnitX);
-            var pointer = new Pointer<Vector2>(manager, "mouse", _ => null);
+            var pointer = new Pointer<Vector2>(manager, "mouse");
             Assert.That(manager.Queries.Keys, Is.EquivalentTo(new[] { "aim", "mouse" }));
             Assert.That(manager.Queries["aim"], Is.SameAs(ray));
             Assert.That(manager.Queries["mouse"], Is.SameAs(pointer));
@@ -65,7 +65,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(found.Manager, Is.SameAs(manager));
             Assert.That(manager.TryFind("Aim", out _), Is.False);
 
-            Assert.Throws<InvalidOperationException>(() => new Pointer<Vector2>(manager, "aim", _ => null));
+            Assert.Throws<InvalidOperationException>(() => new Pointer<Vector2>(manager, "aim"));
             Assert.That(manager.Queries.Count, Is.EqualTo(2));
             var elsewhere = new Ray<Vector2>(another.Space.QueryManager, "aim", Vector2.Zero, Vector2.UnitX);
             Assert.That(another.Space.QueryManager.Queries["aim"], Is.SameAs(elsewhere));
@@ -88,11 +88,14 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentException>(() => new Ray<Vector2>(manager, " ", Vector2.Zero, Vector2.UnitX));
             Assert.Throws<ArgumentOutOfRangeException>(
                 () => new Ray<Vector2>(manager, "aim", Vector2.Zero, Vector2.Zero));
-            Assert.Throws<ArgumentNullException>(() => new Pointer<Vector2>(manager, "aim", null));
+            Assert.Throws<ArgumentNullException>(() => new Pointer<Vector2>(null, "aim"));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => new Pointer<Vector2>(manager, "aim", new Vector2(float.NaN, 0)));
             Assert.That(manager.Queries, Is.Empty);
 
-            var pointer = new Pointer<Vector2>(manager, "aim", _ => null);
-            Assert.Throws<ArgumentOutOfRangeException>(() => pointer.ScreenPosition = new Vector2(float.NaN, 0));
+            var pointer = new Pointer<Vector2>(manager, "aim", Vector2.One);
+            Assert.Throws<ArgumentOutOfRangeException>(() => pointer.Position = new Vector2(float.NaN, 0));
+            Assert.That(pointer.Position, Is.EqualTo(Vector2.One));
         }
 
         [Test]
@@ -123,13 +126,11 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void PointerIn2DFindsCollidersAtThePointInCreationOrder()
+        public void PointerFindsCollidersAtThePointInCreationOrder()
         {
             using var world = new SpatialFixture2D();
             var manager = world.Space.QueryManager;
-            var pointer = new Pointer<Vector2>(manager, "mouse",
-                position => position.X < 0 ? null : ScreenProjection.Point(position * 2f));
-            pointer.ScreenPosition = new Vector2(1, 2);
+            var pointer = new Pointer<Vector2>(manager, "mouse", new Vector2(2, 4));
 
             // More hits than the small arrays that an unstable sort happens to keep in order.
             var handles = new List<ColliderHandle2D> { world.First, world.Second };
@@ -140,47 +141,43 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(world.LastPoint, Is.EqualTo(new Vector2(2, 4)));
             Assert.That(pointer.Hits.Select(hit => hit.Collider), Is.EqualTo(handles));
             Assert.That(pointer.Hits.All(hit => hit.Point == new Vector2(2, 4) && hit.Distance == 0f), Is.True);
+            Assert.That(world.Space.OverlapPoint(Vector2.One), Is.EqualTo(handles));
 
-            var selector = new ScreenSelector(world.Space, ScreenProjection.Point(Vector2.One));
-            Assert.That(selector.Select()[0], Is.SameAs(handles[0]));
-            Assert.That(selector.SelectNext()[0], Is.SameAs(handles[1]));
+            // Results belong to the position they were found at.
+            var snapshot = pointer.Hits;
+            Assert.Throws<NotSupportedException>(() => ((IList<SpatialRaycastHit<Vector2>>)snapshot).Clear());
+            pointer.Position = new Vector2(2, 4);
+            Assert.That(pointer.Hits, Is.SameAs(snapshot));
+            pointer.Position = Vector2.Zero;
+            Assert.That(pointer.Hits, Is.Empty);
+            Assert.That(snapshot.Count, Is.EqualTo(handles.Count));
 
             var queries = world.QueryCount;
-            pointer.ScreenPosition = -Vector2.One;
+            pointer.Enabled = false;
             manager.Update();
             Assert.That(pointer.Hits, Is.Empty);
             Assert.That(world.QueryCount, Is.EqualTo(queries));
         }
 
-        private class ScreenSelector : SelectionSystem.RaySelector<Vector2>
-        {
-            private readonly CollisionSpace2D _space;
-            private readonly ScreenProjection<Vector2> _projection;
-
-
-            public ScreenSelector(CollisionSpace2D space, ScreenProjection<Vector2> projection) =>
-                (_space, _projection) = (space, projection);
-
-            protected override IEnumerable<SpatialRaycastHit<Vector2>> FindHits() => _space.QueryScreen(_projection);
-        }
-
         [Test]
-        public void ProjectionFailureAndReentrancyDoNotLeavePreviousHits()
+        public void QueryFailureAndReentrancyDoNotLeavePreviousHits()
         {
             using var world = new SpatialFixture3D();
             var manager = world.Space.QueryManager;
             world.Hits.Add(new(world.First, Vector3.One, Vector3.UnitY, 5));
+            world.Overlaps.Add(world.First);
             Action callback = null;
+            var running = 0;
             var other = new Ray<Vector3>(manager, "other", Vector3.Zero, Vector3.UnitZ);
-            var pointer = new Pointer<Vector3>(manager, "mouse", _ =>
-            {
-                callback?.Invoke();
-                return ScreenProjection.Ray(Vector3.Zero, Vector3.UnitZ);
-            });
+            var pointer = new Pointer<Vector3>(manager, "mouse");
+
+            // The pointer runs second, so the callback interrupts an update that already has a result.
+            world.OnQuery = () => { if (++running % 2 == 0) callback?.Invoke(); };
             manager.Update();
             Assert.That(pointer.Hits.Count, Is.EqualTo(1));
             callback = manager.Update;
             Assert.Throws<InvalidOperationException>(manager.Update);
+            Assert.That(running, Is.EqualTo(4));
             Assert.That(pointer.Hits, Is.Empty);
             Assert.That(other.Hits, Is.Empty);
             callback = () => world.Space.Update(0.02f);
@@ -210,6 +207,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(other.Hits.Count, Is.EqualTo(1));
             Assert.That(pointer.Hits, Is.Empty);
             Assert.That(added.Hits, Is.Empty);
+            callback = null;
             manager.Update();
             Assert.That(added.Hits.Count, Is.EqualTo(1));
         }

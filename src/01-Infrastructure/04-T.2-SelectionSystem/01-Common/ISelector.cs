@@ -30,20 +30,4 @@ namespace BlackThunder.UniEngine.SelectionSystem
     {
         CollisionSpace<Vector3> Space { get; }
     }
-
-    public interface IRectangularSelector : ISelector
-    {
-        Vector2 Start { get; set; }
-        Vector2 End { get; set; }
-    }
-
-    public interface IRectangularSelector2D : IRectangularSelector
-    {
-        CollisionSpace<Vector2> Space { get; }
-    }
-
-    public interface IRectangularSelector3D : IRectangularSelector
-    {
-        CollisionSpace<Vector3> Space { get; }
-    }
 }

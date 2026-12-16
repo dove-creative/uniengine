@@ -21,7 +21,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             set => Change(ref _filter, value);
         }
 
-        internal virtual object QueryIdentity => _revision;
+        // Tells a selector whether the conditions are still the ones it selected with.
+        internal long Revision => _revision;
         private bool _enabled = true;
         private SpatialQueryFilter _filter;
         private long _revision;
@@ -58,7 +59,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         internal abstract IReadOnlyList<SpatialRaycastHit<TPosition>> Query(CollisionSpace<TPosition> space);
-        internal virtual void OnDispose() { }
 
         public void Dispose()
         {
@@ -66,7 +66,6 @@ namespace BlackThunder.UniEngine.SpatialSystem
             IsDisposed = true;
             Manager.Remove(this);
             Invalidate();
-            OnDispose();
         }
     }
 

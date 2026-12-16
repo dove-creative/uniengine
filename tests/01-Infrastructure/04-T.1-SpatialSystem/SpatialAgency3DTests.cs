@@ -40,7 +40,8 @@ namespace BlackThunder.UniEngine.Tests
             {
                 Agency = new(new CollisionAgencyBindings3D(
                     () => Alive, (_, _, _, _) => Hits,
-                    (_, _, _) => ColliderObjects, (_, _, _) => ColliderObjects, (_, _, _, _) => ColliderObjects,
+                    (_, _) => ColliderObjects, (_, _, _) => ColliderObjects, (_, _, _) => ColliderObjects,
+                    (_, _, _, _) => ColliderObjects,
                     callback => { Notify = callback; return () => { Notify = null; Disconnects++; }; },
                     new CollisionAgencyWorldBindings3D(
                         _ => { Advances++; OnAdvance?.Invoke(); },

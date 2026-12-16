@@ -114,7 +114,8 @@ namespace BlackThunder.UniEngine.Tests
         public void GenericSpaceWithoutBoxBindingsRetainsItsLogicalBounds()
         {
             var bindings = new CollisionAgencyBindings<Vector2>(() => true,
-                (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(), _ => () => { }, _ => { });
+                (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                (_, _) => Array.Empty<IColliderObject<Vector2>>(), _ => () => { }, _ => { });
             using var agency = new CollisionAgency<Vector2>(bindings);
             using var space = new CollisionSpace<Vector2>();
             space.Connect(agency);

@@ -46,32 +46,57 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ProjectionChangesRestartCyclingAndOutsidePositionsClearResults()
+        public void ChangedRaysRestartCyclingAndDisabledOnesClearResults()
         {
             using var world = new SpatialFixture3D();
             world.Hits.Add(new(world.First, Vector3.Zero, Vector3.UnitY, 1));
             world.Hits.Add(new(world.Second, Vector3.One, Vector3.UnitY, 2));
-            var view = 1;
             var manager = world.Space.QueryManager;
-            var ray = new Pointer<Vector3>(manager, "mouse", p => p.X < 0 ? null :
-                ScreenProjection.Ray(Vector3.Zero, Vector3.UnitZ, 10, view));
+            var ray = new Ray<Vector3>(manager, "mouse", Vector3.Zero, Vector3.UnitZ, 10);
             var click = new SharedRaySelector<Vector3>(ray);
             manager.Update();
             Assert.That(click.Select()[0], Is.SameAs(world.First));
             manager.Update();
             Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
             click.Select();
-            view++;
-            manager.Update();
-            Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
-            ray.ScreenPosition = Vector2.One;
+            ray.Origin = Vector3.UnitX;
             Assert.That(click.Hit, Is.Null);
             manager.Update();
             Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
-            ray.ScreenPosition = -Vector2.One;
+
+            // Writing the same values every tick keeps the order.
+            ray.Origin = Vector3.UnitX;
+            ray.Direction = Vector3.UnitZ;
+            ray.Enabled = true;
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
+            ray.Enabled = false;
             manager.Update();
             Assert.That(click.Select(), Is.Empty);
-            Assert.That(world.QueryCount, Is.EqualTo(4));
+            ray.Enabled = true;
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
+            Assert.That(world.QueryCount, Is.EqualTo(5));
+        }
+
+        [Test]
+        public void AnotherPositionOfAPointerRestartsCycling()
+        {
+            using var world = new SpatialFixture3D();
+            world.Overlaps.AddRange(new[] { world.Second, world.First });
+            var manager = world.Space.QueryManager;
+            var pointer = new Pointer<Vector3>(manager, "mouse", Vector3.One);
+            var click = new SharedRaySelector<Vector3>(pointer);
+            manager.Update();
+            Assert.That(world.LastPoint, Is.EqualTo(Vector3.One));
+            Assert.That(click.Select()[0], Is.SameAs(world.First));
+            pointer.Position = Vector3.One;
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.Second));
+            pointer.Position = Vector3.Zero;
+            Assert.That(click.Hit, Is.Null);
+            manager.Update();
+            Assert.That(click.SelectNext()[0], Is.SameAs(world.First));
         }
 
         [Test]
@@ -81,7 +106,7 @@ namespace BlackThunder.UniEngine.Tests
             using var selection = new Selection();
             Assert.Throws<ArgumentNullException>(() => new SharedRaySelector<Vector2>(null));
             var manager = world.Space.QueryManager;
-            var pointer = new Pointer<Vector2>(manager, "mouse", p => ScreenProjection.Point(p));
+            var pointer = new Pointer<Vector2>(manager, "mouse");
             world.Overlaps.Add(world.First);
 
             // Another consumer needs only the name to select from the same query.

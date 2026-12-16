@@ -7,10 +7,23 @@ using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SelectionSystem.Unity
 {
-    public class RectangularSelector3DUnity : RectangularSelector, IRectangularSelector3D
+    // Finds every collider whose bounds overlap the rectangle between two opposite corners on the screen.
+    public class RectangularSelector3DUnity : Selector
     {
         public CollisionSpace<Vector3> Space { get; }
         public U.Camera Camera { get; }
+        public Vector2 Start
+        {
+            get => _start;
+            set => _start = ValidatePoint(value, nameof(Start));
+        }
+        public Vector2 End
+        {
+            get => _end;
+            set => _end = ValidatePoint(value, nameof(End));
+        }
+        private Vector2 _start;
+        private Vector2 _end;
 
 
         public RectangularSelector3DUnity(CollisionSpace<Vector3> space, U.Camera camera)
@@ -21,7 +34,9 @@ namespace BlackThunder.UniEngine.SelectionSystem.Unity
             Camera = camera ? camera : throw new ArgumentNullException(nameof(camera));
         }
 
-        protected override IEnumerable<ColliderHandle> FindCandidates()
+        public override IReadOnlyList<ColliderHandle> Select() => Distinct(FindCandidates());
+
+        private IEnumerable<ColliderHandle> FindCandidates()
         {
             if (!Space.IsValid) throw new ObjectDisposedException(nameof(Space));
             UnityScreenProjection.RequireCamera(Camera);

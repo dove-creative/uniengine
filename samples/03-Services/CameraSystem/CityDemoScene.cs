@@ -178,10 +178,10 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
 
         protected override Vector3? FindPoint(Vector2 position)
         {
-            if (!(Camera.Project(position) is { } ray)) return null;
+            if (!(View.Project(position) is { } ray)) return null;
 
-            var hits = Space.QueryScreen(ray, Current.AnchorFilter);
-            return hits.Count == 0 ? null : hits[0].Point;
+            return Space.Raycast(ray.Origin, ray.Direction, out var hit, ray.MaxDistance, Current.AnchorFilter)
+                ? hit.Point : null;
         }
 
         // Settings

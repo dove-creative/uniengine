@@ -15,6 +15,8 @@ namespace BlackThunder.UniEngine.CameraSystem
         public MapCameraSystem(CameraView2D view, CollisionSpace<Vector2> space = null) : base(view, space) =>
             SetView(view);
 
+        public Vector2? Project(Vector2 screenPosition) => View.Project(screenPosition);
+
         protected override Vector2 GetMovement(Vector2 amount) => amount;
 
         // A 2D screen position always means one point of the plane, whether or not a collider is there.

@@ -24,9 +24,9 @@ namespace BlackThunder.UniEngine.CameraSystem
             SpatialValidation.Vector(VisibleSize, nameof(height));
         }
 
-        // The view is the identity of the projection, so selectors restart cycling only when the view changes.
-        public override ScreenProjection<Vector2>? Project(Vector2 screenPosition) =>
-            Viewport.Contains(screenPosition) ? ScreenProjection.Point(ToWorld(screenPosition), this) : null;
+        // Finds the world point shown at the screen position, or null outside the viewport.
+        public Vector2? Project(Vector2 screenPosition) =>
+            Viewport.Contains(screenPosition) ? ToWorld(screenPosition) : null;
 
         // Also works outside the viewport, where a drag may continue.
         internal Vector2 ToWorld(Vector2 screenPosition) =>

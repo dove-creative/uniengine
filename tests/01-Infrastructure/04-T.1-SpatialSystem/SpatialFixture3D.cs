@@ -44,11 +44,13 @@ namespace BlackThunder.UniEngine.Tests
         public List<ColliderHandle3D> Overlaps = new();
         public Action<CollisionNotification<Vector3>> Notify;
         public Vector3 LastDirection;
+        public Vector3 LastPoint;
         public SpatialQueryFilter LastFilter;
         public int QueryCount;
         public int UpdateCount;
         public float ElapsedTime;
         public Action<float> OnUpdate;
+        public Action OnQuery;
         private long _nextRelationship;
         private readonly Dictionary<ColliderHandle<Vector3>, IColliderObject<Vector3>> _objects = new();
         private readonly Dictionary<bool, long> _nativeRelationships = new();
@@ -62,11 +64,13 @@ namespace BlackThunder.UniEngine.Tests
                 (origin, direction, distance, filter) =>
                 {
                     QueryCount++;
+                    OnQuery?.Invoke();
                     LastDirection = direction;
                     LastFilter = filter;
                     return Hits.ConvertAll(hit => new AgencyRaycastHit<Vector3>(
                         hit.Collider.ColliderObject, hit.Point, hit.Normal, hit.Distance));
                 },
+                (point, filter) => { LastPoint = point; return Capture(filter); },
                 (pose, size, filter) => Capture(filter),
                 (center, radius, filter) => Capture(filter),
                 (first, second, radius, filter) => Capture(filter),
@@ -168,6 +172,7 @@ namespace BlackThunder.UniEngine.Tests
         private IReadOnlyList<IColliderObject<Vector3>> Capture(SpatialQueryFilter filter)
         {
             QueryCount++;
+            OnQuery?.Invoke();
             LastFilter = filter;
             return Overlaps.ConvertAll(handle => handle.ColliderObject);
         }

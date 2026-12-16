@@ -22,10 +22,10 @@ namespace BlackThunder.UniEngine.Tests
             protected override IEnumerable<ColliderHandle> FindCandidates() => Candidates;
         }
 
-        private class TestRectangle : RectangularSelector
+        private class TestArea : Selector
         {
             public List<ColliderHandle> Candidates { get; } = new();
-            protected override IEnumerable<ColliderHandle> FindCandidates() => Candidates;
+            public override IReadOnlyList<ColliderHandle> Select() => Distinct(Candidates);
         }
 
         private class EqualHandle : ColliderHandle3D
@@ -78,16 +78,16 @@ namespace BlackThunder.UniEngine.Tests
             var walls = _world.Agency.ColliderObjects.Where(c => _world.Space.FindCollider(c)?.Subject == _world.Space).ToArray();
             Assert.That(walls.Length, Is.EqualTo(6));
             var ray = new TestRay();
-            var rectangle = new TestRectangle();
+            var area = new TestArea();
             using var selection = new Selection();
             ray.Candidates.AddRange(walls.Select(_world.Space.FindCollider));
             Assert.That(ray.Select(), Is.Empty);
             ray.Candidates.Add(_world.First);
-            rectangle.Candidates.AddRange(ray.Candidates);
+            area.Candidates.AddRange(ray.Candidates);
             selection.Select(ray.Candidates);
             Assert.That(ray.Select(), Is.EqualTo(new[] { _world.First }));
             Assert.That(ray.SelectNext(), Is.EqualTo(new[] { _world.First }));
-            Assert.That(rectangle.Select(), Is.EqualTo(new[] { _world.First }));
+            Assert.That(area.Select(), Is.EqualTo(new[] { _world.First }));
             Assert.That(selection.Selections, Is.EqualTo(new[] { _world.First }));
         }
 
@@ -322,17 +322,17 @@ namespace BlackThunder.UniEngine.Tests
             using var system = new Selection();
             var ray = new TestRay();
             ray.Candidates.AddRange(new[] { first, second });
-            var rectangle = new TestRectangle();
-            rectangle.Candidates.Add(third);
+            var area = new TestArea();
+            area.Candidates.Add(third);
             var hub = new SelectionHub(ray, system);
             hub.Select();
 
-            hub.Selector = rectangle;
+            hub.Selector = area;
             Assert.That(system.Selections, Is.EqualTo(new[] { first }));
             hub.Select(SelectType.Additional);
             Assert.That(system.Selections, Is.EqualTo(new[] { first, third }));
             Assert.Throws<ArgumentNullException>(() => hub.Selector = null);
-            Assert.That(hub.Selector, Is.SameAs(rectangle));
+            Assert.That(hub.Selector, Is.SameAs(area));
 
             // The ray selector continues its own sequence after the other selector was used.
             hub.Selector = ray;

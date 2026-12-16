@@ -26,6 +26,7 @@ namespace BlackThunder.UniEngine.Tests
 
         private static CollisionAgencyBindings<Vector2> Bindings(Action subscribe, Action unsubscribe) =>
             new(() => true, (_, _, _, _) => Array.Empty<AgencyRaycastHit<Vector2>>(),
+                (_, _) => Array.Empty<IColliderObject<Vector2>>(),
                 _ => { subscribe(); return unsubscribe; }, _ => { });
 
         [Test]
@@ -108,14 +109,16 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ScreenPointsNeed2DBindingsOnceTheSpaceIsConnected()
+        public void AnUnconnectedSpaceFindsNothing()
         {
-            using var agency = new RequestingAgency(Bindings(() => { }, () => { }));
-            using var space = new CollisionSpace<Vector2>();
-            var point = ScreenProjection.Point(Vector2.Zero);
-            Assert.That(space.QueryScreen(point), Is.Empty);
-            space.Connect(agency);
-            Assert.Throws<NotSupportedException>(() => space.QueryScreen(point));
+            using var space = new CollisionSpace<Vector3>();
+            var pointer = new Pointer<Vector3>(space.QueryManager, "point");
+            space.QueryManager.Update();
+            Assert.That(pointer.Hits, Is.Empty);
+            Assert.That(space.OverlapPoint(Vector3.Zero), Is.Empty);
+            Assert.Throws<ArgumentOutOfRangeException>(() => space.OverlapPoint(new Vector3(float.NaN)));
+            space.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => space.OverlapPoint(Vector3.Zero));
         }
 
         [Test]
@@ -130,8 +133,10 @@ namespace BlackThunder.UniEngine.Tests
         {
             Action<AgencyCollisionNotification<TPosition>> notify = null;
             var hits = new List<AgencyRaycastHit<TPosition>>();
+            var overlaps = new List<IColliderObject<TPosition>>();
             var bindings = new CollisionAgencyBindings<TPosition>(() => true,
                 (_, _, _, _) => hits,
+                (_, _) => overlaps,
                 callback => { notify = callback; return () => notify = null; }, _ => { });
             using var collisionAgency = new CollisionAgency<TPosition>(bindings);
             ICollisionAgency<TPosition> agency = collisionAgency;
@@ -159,6 +164,16 @@ namespace BlackThunder.UniEngine.Tests
             var hit = space.RaycastAll(position, normal)[0];
             Assert.That(hit.Collider, Is.SameAs(snap));
             Assert.That(((ISnapHandle<TPosition>)hit.Collider).GetDesiredPoint(hit.Point), Is.EqualTo(desired));
+
+            // A point means the same in both dimensions: what contains it, with no surface and no distance.
+            overlaps.AddRange(new[] { otherObject, colliderObject });
+            Assert.That(space.OverlapPoint(position), Is.EqualTo(new[] { snap, other }));
+            var pointer = new Pointer<TPosition>(space.QueryManager, "point", position);
+            space.QueryManager.Update();
+            Assert.That(pointer.Hits.Count, Is.EqualTo(2));
+            hit = pointer.Hits[0];
+            Assert.That(hit.Collider, Is.SameAs(snap));
+            Assert.That((hit.Point, hit.Normal, hit.Distance), Is.EqualTo((position, default(TPosition), 0f)));
             Assert.That(snap.Collisions, Is.Empty);
             Assert.That(other.Collisions, Is.Empty);
             Assert.That(agency.ColliderObjects, Is.EquivalentTo(new[] { colliderObject, otherObject }));

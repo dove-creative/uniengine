@@ -218,6 +218,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             float maxDistance, uint solid, [Out] RayHit[] buffer, UIntPtr capacity);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r3IntersectPoint(IntPtr world, IntPtr options, Vector point,
+            [Out] ColliderHandle[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern UIntPtr r3IntersectShape(IntPtr world, IntPtr options, Pose pose, IntPtr shape,
             [Out] ColliderHandle[] buffer, UIntPtr capacity);
     }

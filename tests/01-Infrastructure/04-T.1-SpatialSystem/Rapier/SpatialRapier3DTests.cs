@@ -130,12 +130,11 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void FixedPointerTracksMotionAndOmitsPhysicalWalls()
+        public void AFixedRayTracksMotionAndOmitsPhysicalWalls()
         {
             _space.SetBounds(new SpatialBounds<Vector3>(new(-10), new(10)), SpatialBoundsMode.Physical);
             var box = Box("target", 4);
-            var ray = new Pointer<Vector3>(_space.QueryManager, "mouse",
-                p => ScreenProjection.Ray(new Vector3(p.X, 5, p.Y), -Vector3.UnitY, 20));
+            var ray = new Ray<Vector3>(_space.QueryManager, "mouse", new Vector3(0, 5, 0), -Vector3.UnitY, 20);
             _space.Update(0.02f);
             _space.QueryManager.Update();
             Assert.That(ray.Hits, Is.Empty);
@@ -148,6 +147,47 @@ namespace BlackThunder.UniEngine.Tests
             _space.Update(0.02f);
             _space.QueryManager.Update();
             Assert.That(ray.Hits, Is.Empty);
+        }
+
+        [Test]
+        public void PointQueriesAndPointersCoverTheShapeAndOmitPhysicalWalls()
+        {
+            _space.SetBounds(new SpatialBounds<Vector3>(new(-10f), new(10f)), SpatialBoundsMode.Physical);
+            var turn = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 4f);
+            var first = _space.CreateBoxCollider(new object(), Vector3.One * 2f, Pose(0f));
+            var turned = _space.CreateBoxCollider(
+                new object(), Vector3.One * 2f, Pose(0f, rotation: turn), layers: 2U);
+            var ball = _space.CreateSphereCollider(new object(), 1f, Pose(5f));
+            var capsule = _space.CreateCapsuleCollider(new object(), 0.5f, 4f, pose: Pose(-5f));
+            turned.IsTrigger = true;
+            var mouse = new Pointer<Vector3>(_space.QueryManager, "mouse");
+            _space.Update(0.02f);
+            _space.QueryManager.Update();
+
+            // The inside of a shape belongs to it, not only its surface.
+            Assert.That(mouse.Hits.Select(hit => hit.Collider), Is.EqualTo(new ColliderHandle3D[] { first, turned }));
+            Assert.That(mouse.Hits.All(hit => hit.Distance == 0f && hit.Normal == Vector3.Zero), Is.True);
+            Assert.That(_space.OverlapPoint(new Vector3(0.9f, 0.9f, 0.9f)), Is.EqualTo(new[] { first }));
+            Assert.That(_space.OverlapPoint(new Vector3(1.3f, 0f, 0f)), Is.EqualTo(new[] { turned }));
+            Assert.That(_space.OverlapPoint(new Vector3(0f, 1.01f, 0f)), Is.Empty);
+            Assert.That(_space.OverlapPoint(Vector3.Zero, new SpatialQueryFilter(1U)), Is.EqualTo(new[] { first }));
+            Assert.That(_space.OverlapPoint(Vector3.Zero, new SpatialQueryFilter(2U, false)), Is.Empty);
+            Assert.That(_space.OverlapPoint(new Vector3(5.6f, 0.6f, 0f)), Is.EqualTo(new[] { ball }));
+            Assert.That(_space.OverlapPoint(new Vector3(5.8f, 0.8f, 0f)), Is.Empty);
+            Assert.That(_space.OverlapPoint(new Vector3(-5f, 1.9f, 0f)), Is.EqualTo(new[] { capsule }));
+            Assert.That(_space.OverlapPoint(new Vector3(-5.4f, 1.9f, 0f)), Is.Empty);
+
+            mouse.Position = new Vector3(1.3f, 0f, 0f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits.Single().Collider, Is.SameAs(turned));
+            Assert.That(mouse.Hits[0].Point, Is.EqualTo(new Vector3(1.3f, 0f, 0f)));
+            turned.Pose = Pose(0f, 5f);
+            _space.Update(0.02f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits, Is.Empty);
+            mouse.Position = new Vector3(10.01f, 0f, 0f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits, Is.Empty);
         }
 
         [Test]

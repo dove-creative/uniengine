@@ -17,6 +17,9 @@ namespace BlackThunder.UniEngine.CameraSystem
         // Content
         protected CameraSystem3D(CameraView3D view, CollisionSpace<Vector3> space) : base(view, space) { }
 
+        public (Vector3 Origin, Vector3 Direction, float MaxDistance)? Project(Vector2 screenPosition) =>
+            View.Project(screenPosition);
+
         // Turns around the center by degrees: to the right by the yaw and down by the pitch.
         public void Rotate(float yaw, float pitch) => RotateAround(View.Center, yaw, pitch);
 
@@ -42,8 +45,8 @@ namespace BlackThunder.UniEngine.CameraSystem
         {
             if (Space == null || !(View.Project(screenPosition) is { } ray)) return null;
 
-            var hits = Space.QueryScreen(ray, AnchorFilter);
-            return hits.Count == 0 ? null : hits[0].Point;
+            return Space.Raycast(ray.Origin, ray.Direction, out var hit, ray.MaxDistance, AnchorFilter)
+                ? hit.Point : null;
         }
     }
 }

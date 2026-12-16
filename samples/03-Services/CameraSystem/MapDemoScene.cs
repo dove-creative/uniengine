@@ -86,7 +86,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
         }
 
         // Every position of the screen is a point of the plane.
-        protected override Vector2? FindPoint(Vector2 position) => Map.Project(position)?.Origin;
+        protected override Vector2? FindPoint(Vector2 position) => Map.Project(position);
 
         private bool IsOnMinimap(Vector2 position) => Minimap.View.Viewport.Contains(position);
 
@@ -97,7 +97,7 @@ namespace BlackThunder.UniEngine.Samples.CameraSystem
             var last = viewport.Position + viewport.Size - Vector2.One;
             if (!(Minimap.Project(Vector2.Clamp(position, viewport.Position, last)) is { } point)) return;
 
-            Map.SetView(new CameraView2D(point.Origin, Map.View.Height, Map.View.Viewport));
+            Map.SetView(new CameraView2D(point, Map.View.Height, Map.View.Viewport));
             NotifyChanged();
         }
 

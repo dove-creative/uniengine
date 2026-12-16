@@ -122,6 +122,39 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var handle in all) Assert.That(handle.Space, Is.SameAs(_space));
         }
 
+        [Test]
+        public void PointQueriesFindEveryShapeThatContainsThePoint()
+        {
+            var box = _space.CreateBoxCollider(new object(), N.Vector3.One * 2f);
+            var ball = _space.CreateSphereCollider(new object(), 1f, Pose(5f));
+            var capsule = _space.CreateCapsuleCollider(new object(), 0.5f, 4f, pose: Pose(10f));
+            var trigger = _space.CreateBoxCollider(new object(), N.Vector3.One * 4f, layers: 1U << 8);
+            trigger.IsTrigger = true;
+            var mouse = new Pointer<N.Vector3>(_space.QueryManager, "mouse");
+            _space.Update(0.02f);
+            _space.QueryManager.Update();
+
+            // The inside of a shape belongs to it, not only its surface.
+            Assert.That(mouse.Hits.Count, Is.EqualTo(2));
+            Assert.That(mouse.Hits[0].Collider, Is.SameAs(box));
+            Assert.That(mouse.Hits[1].Collider, Is.SameAs(trigger));
+            Assert.That(mouse.Hits[1].Distance, Is.Zero);
+            Assert.That(_space.OverlapPoint(new N.Vector3(0.9f, 0.9f, 0.9f)), Is.EqualTo(new[] { box, trigger }));
+            Assert.That(_space.OverlapPoint(new N.Vector3(1.5f, 0f, 0f)), Is.EqualTo(new[] { trigger }));
+            Assert.That(_space.OverlapPoint(N.Vector3.Zero, new SpatialQueryFilter(uint.MaxValue, false)),
+                Is.EqualTo(new[] { box }));
+            Assert.That(_space.OverlapPoint(N.Vector3.Zero, new SpatialQueryFilter(1U << 8)),
+                Is.EqualTo(new[] { trigger }));
+            Assert.That(_space.OverlapPoint(new N.Vector3(5.6f, 0.6f, 0f)), Is.EqualTo(new[] { ball }));
+            Assert.That(_space.OverlapPoint(new N.Vector3(5.8f, 0.8f, 0f)), Is.Empty);
+            Assert.That(_space.OverlapPoint(new N.Vector3(10f, 1.9f, 0f)), Is.EqualTo(new[] { capsule }));
+            Assert.That(_space.OverlapPoint(new N.Vector3(10.4f, 1.9f, 0f)), Is.Empty);
+
+            mouse.Position = new N.Vector3(2.1f, 0f, 0f);
+            _space.QueryManager.Update();
+            Assert.That(mouse.Hits, Is.Empty);
+        }
+
         [UnityTest]
         public IEnumerator EventsAreDeliveredByTheSelectedWorldUpdate()
         {

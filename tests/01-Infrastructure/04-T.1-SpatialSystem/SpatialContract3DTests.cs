@@ -167,6 +167,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => fixture.Space.RaycastAll(Vector3.Zero, Vector3.Zero));
             fixture.Overlaps.Add(other.First);
             Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapSphere(Vector3.Zero, 1f));
+            Assert.Throws<InvalidOperationException>(() => fixture.Space.OverlapPoint(Vector3.Zero));
             fixture.Notify(new CollisionNotification<Vector3>(new CollisionPair<Vector3>(fixture.First, other.First),
                 false,
                 true ? CollisionPhase.Enter : CollisionPhase.Exit, 1));

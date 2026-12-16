@@ -24,6 +24,72 @@ namespace BlackThunder.UniEngine.Tests
         private CollisionSpace2D _space2D;
         private CollisionSpace3D _space3D;
 
+        // Does what an app does every tick: follows the camera and asks the space for a point in 2D or a ray in 3D.
+        private class Mouse<TPosition>
+        {
+            public SpatialQuery<TPosition> Query { get; }
+            public N.Vector2 ScreenPosition;
+            private readonly U.Camera _camera;
+
+
+            public Mouse(CollisionSpace<TPosition> space, U.Camera camera, N.Vector2 screenPosition)
+            {
+                var manager = (object)space.QueryManager;
+                var query = manager is QueryManager<N.Vector2> flat
+                    ? new Pointer<N.Vector2>(flat, "mouse")
+                    : (object)new Ray<N.Vector3>((QueryManager<N.Vector3>)manager, "mouse", default, N.Vector3.UnitZ);
+                Query = (SpatialQuery<TPosition>)query;
+                _camera = camera;
+                ScreenPosition = screenPosition;
+            }
+
+            public void Update()
+            {
+                object query = Query;
+                if (query is Pointer<N.Vector2> pointer)
+                {
+                    var point = UnityScreenProjection.Point(_camera, ScreenPosition);
+                    pointer.Enabled = point.HasValue;
+                    if (point.HasValue) pointer.Position = point.Value;
+                }
+                else if (query is Ray<N.Vector3> ray)
+                {
+                    var projection = UnityScreenProjection.Ray(_camera, ScreenPosition);
+                    ray.Enabled = projection.HasValue;
+                    if (projection.HasValue) (ray.Origin, ray.Direction, ray.MaxDistance) = projection.Value;
+                }
+
+                Query.Manager.Update();
+            }
+        }
+
+        // Drags a rectangle on the screen. In 2D the app turns its corners into world points, as it does for a click.
+        private class Marquee
+        {
+            public N.Vector2 Start;
+            public N.Vector2 End;
+            public Selector Selector { get; }
+            private readonly U.Camera _camera;
+
+
+            public Marquee(Selector selector, U.Camera camera) => (Selector, _camera) = (selector, camera);
+
+            public IReadOnlyList<ColliderHandle> Select()
+            {
+                if (Selector is RectangularSelector2D flat)
+                    (flat.Start, flat.End) = (World(Start), World(End));
+                else
+                {
+                    var solid = (RectangularSelector3DUnity)Selector;
+                    (solid.Start, solid.End) = (Start, End);
+                }
+
+                return Selector.Select();
+            }
+
+            private N.Vector2 World(N.Vector2 position) => UnityScreenProjection.Point(_camera, position).Value;
+        }
+
         private class Target
         {
             public ColliderHandle Collider;
@@ -115,14 +181,16 @@ namespace BlackThunder.UniEngine.Tests
             else ((RaySelector3DUnity)ray).ScreenPosition = point;
         }
 
-        private IRectangularSelector Rectangle(bool twoD)
+        private Marquee Rectangle(bool twoD)
         {
-            IRectangularSelector rect = twoD ? new RectangularSelector2DUnity(_space2D, _camera)
-                : new RectangularSelector3DUnity(_space3D, _camera);
+            var selector = twoD ? new RectangularSelector2D(_space2D)
+                : (Selector)new RectangularSelector3DUnity(_space3D, _camera);
             var point = Point(U.Vector3.zero);
-            rect.Start = point - new N.Vector2(10f, 10f);
-            rect.End = point + new N.Vector2(10f, 10f);
-            return rect;
+            return new Marquee(selector, _camera)
+            {
+                Start = point - new N.Vector2(10f, 10f),
+                End = point + new N.Vector2(10f, 10f),
+            };
         }
 
         private N.Vector2 Point(U.Vector3 world)
@@ -131,98 +199,93 @@ namespace BlackThunder.UniEngine.Tests
             return new N.Vector2(value.x, value.y);
         }
 
-        // The generic cases leave the choice of the projection to their dimension.
-        private Pointer<TPosition> CreatePointer<TPosition>(QueryManager<TPosition> manager, U.Vector3 world)
-        {
-            Func<N.Vector2, ScreenProjection<N.Vector2>?> point =
-                position => UnityScreenProjection.Point(_camera, position);
-            Func<N.Vector2, ScreenProjection<N.Vector3>?> ray =
-                position => UnityScreenProjection.Ray(_camera, position);
-            var project = typeof(TPosition) == typeof(N.Vector2) ? (object)point : ray;
-            return new Pointer<TPosition>(manager, "mouse", (Func<N.Vector2, ScreenProjection<TPosition>?>)project)
-            {
-                ScreenPosition = Point(world),
-            };
-        }
+        private Mouse<TPosition> CreateMouse<TPosition>(CollisionSpace<TPosition> space, U.Vector3 world) =>
+            new(space, _camera, Point(world));
 
         [TestCase(false), TestCase(true)]
-        public void UnityPointerLivesUntilItsSpaceIsDisposed(bool twoD)
+        public void AQueryOfTheCameraLivesUntilItsSpaceIsDisposed(bool twoD)
         {
             var target = Create(twoD);
-            if (twoD) VerifyPointerLifetime(_space2D, target);
-            else VerifyPointerLifetime(_space3D, target);
+            if (twoD) VerifyQueryLifetime(_space2D, target);
+            else VerifyQueryLifetime(_space3D, target);
         }
 
-        private void VerifyPointerLifetime<TPosition>(CollisionSpace<TPosition> space, Target target)
+        private void VerifyQueryLifetime<TPosition>(CollisionSpace<TPosition> space, Target target)
         {
             var manager = space.QueryManager;
-            var pointer = CreatePointer(manager, U.Vector3.zero);
+            var mouse = CreateMouse(space, U.Vector3.zero);
             Assert.That(manager.TryFind("mouse", out var query), Is.True);
-            Assert.That(query, Is.SameAs(pointer));
+            Assert.That(query, Is.SameAs(mouse.Query));
             var selector = new SharedRaySelector<TPosition>(query);
             using (var selection = new SelectionSystem.SelectionSystem())
             {
-                manager.Update();
+                mouse.Update();
                 selection.Select(selector.Select());
                 Assert.That(selection.Selections, Is.EqualTo(new[] { target.Collider }));
             }
-            Assert.That(pointer.IsDisposed, Is.False);
+            Assert.That(query.IsDisposed, Is.False);
             space.Dispose();
-            Assert.That(pointer.IsDisposed, Is.True);
+            Assert.That(query.IsDisposed, Is.True);
             Assert.That(manager.Queries, Is.Empty);
             Assert.That(selector.Hit, Is.Null);
         }
 
         [TestCase(false), TestCase(true)]
-        public void SharedPointerTracksMovingTargetsAndPreservesIndependentCycles(bool twoD)
+        public void ASharedQueryTracksMovingTargetsAndPreservesIndependentCycles(bool twoD)
         {
             var near = Create(twoD, 0f, 4f);
             var far = Create(twoD, 3f);
-            if (twoD) VerifySharedPointer(_space2D, near, far);
+            if (twoD) VerifySharedQuery(_space2D, near, far);
             else
             {
                 Create(twoD, 100f);
                 Create(twoD, -20f);
-                VerifySharedPointer(_space3D, near, far);
+                VerifySharedQuery(_space3D, near, far);
             }
         }
 
         // In 2D both targets share the point, so the one created first comes first as the nearest does in 3D.
-        private void VerifySharedPointer<TPosition>(CollisionSpace<TPosition> space, Target near, Target far)
+        private void VerifySharedQuery<TPosition>(CollisionSpace<TPosition> space, Target near, Target far)
         {
-            var manager = space.QueryManager;
-            var ray = CreatePointer(manager, U.Vector3.zero);
-            var click = new SharedRaySelector<TPosition>(ray);
-            var focus = new SharedRaySelector<TPosition>(ray);
-            manager.Update();
-            Assert.That(ray.Hits.Count, Is.EqualTo(1));
+            var mouse = CreateMouse(space, U.Vector3.zero);
+            var query = mouse.Query;
+            var click = new SharedRaySelector<TPosition>(query);
+            var focus = new SharedRaySelector<TPosition>(query);
+            mouse.Update();
+            Assert.That(query.Hits.Count, Is.EqualTo(1));
             Assert.That(focus.Select()[0], Is.SameAs(far.Collider));
             near.Source.transform.position = U.Vector3.zero;
             U.Physics.SyncTransforms();
             U.Physics2D.SyncTransforms();
             Assert.That(click.Select()[0], Is.SameAs(far.Collider));
-            manager.Update();
-            Assert.That(ray.Hits.Count, Is.EqualTo(2));
+            mouse.Update();
+            Assert.That(query.Hits.Count, Is.EqualTo(2));
             if (typeof(TPosition) == typeof(N.Vector3))
-                Assert.That(ray.Hits[0].Distance, Is.LessThan(ray.Hits[1].Distance));
-            else Assert.That(ray.Hits[0].Distance, Is.EqualTo(ray.Hits[1].Distance));
+                Assert.That(query.Hits[0].Distance, Is.LessThan(query.Hits[1].Distance));
+            else Assert.That(query.Hits[0].Distance, Is.EqualTo(query.Hits[1].Distance));
             Assert.That(click.Select()[0], Is.SameAs(near.Collider));
-            manager.Update();
+            mouse.Update();
             Assert.That(focus.Select()[0], Is.SameAs(near.Collider));
             Assert.That(click.SelectNext()[0], Is.SameAs(far.Collider));
             click.Select();
-            _camera.orthographicSize = 4f;
-            manager.Update();
+
+            // A camera that moves under a resting pointer shows another place.
+            _camera.transform.position += U.Vector3.right * 0.5f;
+            mouse.Update();
+            Assert.That(query.Hits.Count, Is.EqualTo(2));
             Assert.That(click.SelectNext()[0], Is.SameAs(near.Collider));
-            ray.ScreenPosition = -N.Vector2.One;
-            manager.Update();
-            Assert.That(ray.Hits, Is.Empty);
-            ray.ScreenPosition = Point(U.Vector3.zero);
-            manager.Update();
-            Assert.That(ray.Hits.Count, Is.EqualTo(2));
+            mouse.ScreenPosition = -N.Vector2.One;
+            mouse.Update();
+            Assert.That(query.Hits, Is.Empty);
+            mouse.ScreenPosition = Point(U.Vector3.zero);
+            mouse.Update();
+            Assert.That(query.Hits.Count, Is.EqualTo(2));
+
+            // Only the conversion needs the camera; the query stays in the space with its last condition.
             U.Object.DestroyImmediate(_camera.gameObject);
-            Assert.Throws<ObjectDisposedException>(manager.Update);
-            Assert.That(focus.Select(), Is.Empty);
+            Assert.Throws<ObjectDisposedException>(mouse.Update);
+            space.QueryManager.Update();
+            Assert.That(focus.Select()[0], Is.SameAs(near.Collider));
         }
 
         [TestCase(false), TestCase(true)]
@@ -248,19 +311,20 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(ray.Select(), Is.Empty);
             Assert.That(rectangle.Select(), Is.Empty);
 
-            if (twoD) VerifyNoPointerHit(_space2D, world);
-            else VerifyNoPointerHit(_space3D, world);
+            if (twoD) VerifyNoHit(_space2D, world);
+            else VerifyNoHit(_space3D, world);
 
             var target = Create(twoD, z: 3f, x: twoD ? 1.5f : 0f);
             Assert.That(ray.Select(), Is.EqualTo(new[] { target.Collider }));
             Assert.That(rectangle.Select(), Is.EqualTo(new[] { target.Collider }));
         }
 
-        private void VerifyNoPointerHit<TPosition>(CollisionSpace<TPosition> space, U.Vector3 world)
+        private void VerifyNoHit<TPosition>(CollisionSpace<TPosition> space, U.Vector3 world)
         {
-            var pointer = CreatePointer(space.QueryManager, world);
-            space.QueryManager.Update();
-            Assert.That(pointer.Hits, Is.Empty);
+            var mouse = CreateMouse(space, world);
+            mouse.Update();
+            Assert.That(mouse.Query.Enabled, Is.True);
+            Assert.That(mouse.Query.Hits, Is.Empty);
         }
 
         [Test]
@@ -268,36 +332,36 @@ namespace BlackThunder.UniEngine.Tests
         {
             _camera.orthographic = false;
             var target = Create(true, 8f, 3f);
-            var pointer = CreatePointer(_space2D.QueryManager, new U.Vector3(3.9f, 0f, 0f));
+            var mouse = CreateMouse(_space2D, new U.Vector3(3.9f, 0f, 0f));
             var rectangle = Rectangle(true);
 
             void Verify(bool found)
             {
-                _space2D.QueryManager.Update();
-                rectangle.Start = pointer.ScreenPosition - N.Vector2.One;
-                rectangle.End = pointer.ScreenPosition + N.Vector2.One;
-                Assert.That(pointer.Hits.Count, Is.EqualTo(found ? 1 : 0));
+                mouse.Update();
+                rectangle.Start = mouse.ScreenPosition - N.Vector2.One;
+                rectangle.End = mouse.ScreenPosition + N.Vector2.One;
+                Assert.That(mouse.Query.Hits.Count, Is.EqualTo(found ? 1 : 0));
                 Assert.That(rectangle.Select(), Is.EqualTo(found ? new[] { target.Collider } : new ColliderHandle[0]));
             }
 
             // Clicking and dragging agree on the place the collider has in the space.
             Verify(true);
-            Assert.That(pointer.Hits[0].Point.X, Is.EqualTo(3.9f).Within(0.001f));
+            Assert.That(mouse.Query.Hits[0].Point.X, Is.EqualTo(3.9f).Within(0.001f));
 
             // The place where the camera draws an object at that depth is empty in the space.
-            pointer.ScreenPosition = Point(new U.Vector3(3f, 0f, 8f));
+            mouse.ScreenPosition = Point(new U.Vector3(3f, 0f, 8f));
             Verify(false);
         }
 
         [Test]
-        public void PointersIn2DFindNothingWhenTheCameraDoesNotSeeThePlane()
+        public void ScreenPositionsIn2DFindNothingWhenTheCameraDoesNotSeeThePlane()
         {
             Create(true);
-            var pointer = CreatePointer(_space2D.QueryManager, U.Vector3.zero);
+            var mouse = CreateMouse(_space2D, U.Vector3.zero);
             int Count()
             {
-                _space2D.QueryManager.Update();
-                return pointer.Hits.Count;
+                mouse.Update();
+                return mouse.Query.Hits.Count;
             }
 
             Assert.That(Count(), Is.EqualTo(1));
@@ -344,8 +408,8 @@ namespace BlackThunder.UniEngine.Tests
             ray.Masks = 1U << 1;
             Assert.That(ray.Select(), Is.Empty);
             var rect = Rectangle(twoD);
-            rect.Layers = 1U << 4;
-            rect.Masks = 1U << 2;
+            rect.Selector.Layers = 1U << 4;
+            rect.Selector.Masks = 1U << 2;
             Assert.That(rect.Select(), Is.EqualTo(new[] { second.Collider }));
         }
 
@@ -422,7 +486,7 @@ namespace BlackThunder.UniEngine.Tests
             Create(twoD, x: 8f);
             var rect = Rectangle(twoD);
             Assert.That(rect.Select(), Is.EquivalentTo(new[] { first.Collider, second.Collider, third.Collider }));
-            Assert.That(rect, Is.Not.InstanceOf<IRaySelector>());
+            Assert.That(rect.Selector, Is.Not.InstanceOf<IRaySelector>());
             // Only a thin strip of the first box overlaps; its center lies outside the rectangle.
             rect.Start = Point(new U.Vector3(0.8f, -0.2f, 0f));
             rect.End = Point(new U.Vector3(1.5f, 0.2f, 0f));
@@ -467,6 +531,28 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void RectanglesIn2DFollowTheShapeAndNeedNoArea()
+        {
+            var turned = _space2D.CreateBoxCollider(new object(), N.Vector2.One * 2f,
+                new Transform2D(N.Vector2.Zero, 45f));
+            var other = _space2D.CreateBoxCollider(new object(), N.Vector2.One,
+                new Transform2D(new N.Vector2(4f, 0f), 0f));
+            U.Physics2D.SyncTransforms();
+            var rectangle = new RectangularSelector2D(_space2D)
+            {
+                Start = new N.Vector2(1.1f, 1.1f), End = new N.Vector2(1.3f, 1.3f),
+            };
+            Assert.That(rectangle.Select(), Is.Empty);
+            rectangle.Start = N.Vector2.One * 0.5f;
+            Assert.That(rectangle.Select(), Is.EqualTo(new[] { turned }));
+            rectangle.Start = new N.Vector2(-3f, 0f);
+            rectangle.End = new N.Vector2(5f, 0f);
+            Assert.That(rectangle.Select(), Is.EquivalentTo(new[] { turned, other }));
+            rectangle.Start = rectangle.End = new N.Vector2(4f, 0f);
+            Assert.That(rectangle.Select(), Is.EqualTo(new[] { other }));
+        }
+
+        [Test]
         public void PerspectiveBoundsCrossingNearPlaneRemainSelectable()
         {
             _camera.orthographic = false;
@@ -508,14 +594,18 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCase(false), TestCase(true)]
-        public void DestroyedCameraRejectsSelection(bool twoD)
+        public void DestroyedCameraRejectsSelectionOnTheScreen(bool twoD)
         {
-            Create(twoD);
+            var target = Create(twoD);
             var ray = Ray(twoD);
             var rectangle = Rectangle(twoD);
+            rectangle.Select();
             U.Object.DestroyImmediate(_camera.gameObject);
             Assert.Throws<ObjectDisposedException>(() => ray.Select());
-            Assert.Throws<ObjectDisposedException>(() => rectangle.Select());
+
+            // The 2D rectangle is already in the space, so it needs the camera no more.
+            if (twoD) Assert.That(rectangle.Selector.Select(), Is.EqualTo(new[] { target.Collider }));
+            else Assert.Throws<ObjectDisposedException>(() => rectangle.Select());
         }
 
         [Test]

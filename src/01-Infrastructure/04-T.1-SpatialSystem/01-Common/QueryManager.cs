@@ -24,7 +24,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             IsUpdating = true;
             try
             {
-                // A projection callback may create or dispose queries.
+                // A callback raised by the engine may create or dispose queries.
                 _snapshot ??= _queries.Values.ToArray();
                 foreach (var query in _snapshot)
                     if (!query.IsDisposed && query.Enabled) query.Refresh();

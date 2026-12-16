@@ -4,17 +4,17 @@ using U = UnityEngine;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Unity
 {
-    // Turns a screen position into what a Unity camera shows there, or null where it shows nothing.
+    // Turns a screen position into the world ray or point a Unity camera shows there, or null where it shows nothing.
     public static class UnityScreenProjection
     {
-        public static ScreenProjection<N.Vector3>? Ray(U.Camera camera, N.Vector2 position) =>
+        public static (N.Vector3 Origin, N.Vector3 Direction, float MaxDistance)? Ray(
+            U.Camera camera, N.Vector2 position) =>
             TryCast(camera, position, out var ray, out var distance)
-                ? ScreenProjection.Ray(UnityBindingUtility.Common(ray.origin),
-                    UnityBindingUtility.Common(ray.direction), distance, Identity(camera))
+                ? (UnityBindingUtility.Common(ray.origin), UnityBindingUtility.Common(ray.direction), distance)
                 : null;
 
         // A 2D space has no depth, so the camera ray only tells which point of the Z = 0 plane is on the screen.
-        public static ScreenProjection<N.Vector2>? Point(U.Camera camera, N.Vector2 position)
+        public static N.Vector2? Point(U.Camera camera, N.Vector2 position)
         {
             if (!TryCast(camera, position, out var ray, out var distance) || ray.direction.z == 0f) return null;
 
@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             if (crossing < 0f || crossing > distance) return null;
 
             var point = ray.GetPoint(crossing);
-            return ScreenProjection.Point(new N.Vector2(point.x, point.y), Identity(camera));
+            return new N.Vector2(point.x, point.y);
         }
 
         internal static void RequireCamera(U.Camera camera)

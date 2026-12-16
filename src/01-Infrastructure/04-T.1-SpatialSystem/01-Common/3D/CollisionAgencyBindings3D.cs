@@ -19,6 +19,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public CollisionAgencyBindings3D(
             Func<bool> isValid,
             Func<Vector3, Vector3, float, SpatialQueryFilter, IReadOnlyList<AgencyRaycastHit<Vector3>>> raycastAll,
+            Func<Vector3, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>> overlapPoint,
             Func<Transform3D, Vector3, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>> overlapBox,
             Func<Vector3, float, SpatialQueryFilter, IReadOnlyList<IColliderObject<Vector3>>> overlapSphere,
             Func<Vector3, Vector3, float, SpatialQueryFilter,
@@ -26,7 +27,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Func<Action<AgencyCollisionNotification<Vector3>>, Action> subscribe,
             CollisionAgencyWorldBindings3D world,
             Action release = null)
-            : base(isValid, raycastAll, subscribe, SpatialValidation.Required(world, nameof(world)).Update, release)
+            : base(isValid, raycastAll, overlapPoint, subscribe,
+                SpatialValidation.Required(world, nameof(world)).Update, release)
         {
             World = SpatialValidation.Required(world, nameof(world));
             OverlapBox = SpatialValidation.Required(overlapBox, nameof(overlapBox));
