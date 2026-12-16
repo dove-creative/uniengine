@@ -4,6 +4,8 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
 
 별도 설명이 없으면 예제의 agency와 space는 서로 연결한 Agency와 Space이고, subject는 애플리케이션의 도메인 객체이다. 2D와 3D는 차원별 타입만 다르고 사용 방법은 같다.
 
+도형을 옮기며 충돌 알림, 필터, 월드 범위와 질의의 결과를 직접 확인하려면 [Spatial System 시각화 예제](../../../../samples/01-Infrastructure/04-T.1-SpatialSystem/README.md)를 실행한다.
+
 ## 목차
 
 1. 월드 설정 방법

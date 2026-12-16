@@ -4,6 +4,8 @@ Selection System은 선택 집합을 만들고, 선택기로 대상을 찾고, �
 
 별도 설명이 없으면 예제의 space는 Agency에 연결한 CollisionSpace3D, camera는 Unity 카메라, N은 System.Numerics의 별칭이다. 각 절의 예제는 앞 절에서 만든 객체를 이어서 사용한다.
 
+포커스, 클릭·드래그 선택과 겹친 대상의 순환을 직접 확인하려면 [Selection System 시각화 예제](../../../../samples/01-Infrastructure/04-T.2-SelectionSystem/README.md)를 실행한다.
+
 ## 목차
 
 1. 선택 집합
