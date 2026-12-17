@@ -28,6 +28,7 @@ function Get-Sources([string]$path) {
 $sources = @(Get-Sources "$module/04-T.1-SpatialSystem")
 $sources += @(Get-Sources "$module/04-T.2-SelectionSystem")
 $sources += @(Get-Sources "$module/01-T.1-Math")
+$sources += @(Get-Sources "$module/02-T.1-Simplex")
 $sources += @(Get-Item -LiteralPath (Join-Path $root "$module/02-O.1-Objects/Transform2D.cs"))
 $sources += @(Get-Item -LiteralPath (Join-Path $root "$module/02-O.1-Objects/Transform3D.cs"))
 $sources += @(Get-Item -LiteralPath (Join-Path $root "$module/03-M.2-ExceptionHandler/ExceptionHandler.cs"))

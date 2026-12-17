@@ -88,7 +88,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private void Initialize(UnitySpaceContext3D context, U.GameObject ownedHost)
         {
             var runtime = new UnityAgencyRuntime<Vector3>(this, context.CreateBindings(), context.SimulationMode,
-                () => { context.Prune(); context.ApplyDirtyFilters(); }, ownedHost,
+                context.Prune, ownedHost,
                 () => UnityAgencyRuntime<Vector3>.InitialRequest(_boundsMode, UnityBindingUtility.Common(_min),
                     UnityBindingUtility.Common(_max)));
             context.Attach(this);

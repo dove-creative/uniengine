@@ -95,7 +95,7 @@ Selection System에는 자체 갱신이 없다. Spatial System이 갱신한 공�
 
 ## 필터와 조회 영역
 
-Selector의 Layers 기본값은 1U, Masks 기본값은 uint.MaxValue이다. Collider에 적용된 논리 비트 집합과 아래 양방향 조건으로 비교한다.
+Selector의 Layers 기본값은 1U, Masks 기본값은 uint.MaxValue이다. Collider에 적용된 Layers·Masks와 아래 양방향 조건으로 비교한다.
 
 ```csharp
 (selector.Layers & collider.Masks) != 0 && (collider.Layers & selector.Masks) != 0
@@ -103,7 +103,7 @@ Selector의 Layers 기본값은 1U, Masks 기본값은 uint.MaxValue이다. Coll
 
 Collider의 Layers·Masks 예약값은 Spatial.Update에서 반영된 뒤 검색에 사용한다. Selector 필터는 다음 검색부터 사용한다. 검색은 공간의 시간을 진행하지 않는다.
 
-Unity Selector는 주입된 공간에 연결된 유효하고 활성인 Collider만 검색한다. 다른 PhysicsScene과 미연결 원본은 결과에 포함하지 않는다. Unity 게임 오브젝트의 Layer 대신 Spatial의 논리 Layers·Masks로 선택 대상을 제한한다.
+Unity Selector는 주입된 공간에 연결된 유효하고 활성인 Collider만 검색한다. 다른 PhysicsScene과 미연결 원본은 결과에 포함하지 않는다. 선택 대상은 Spatial의 Layers·Masks로 제한한다. Unity에서는 GameObject의 레이어가 곧 Layers이다.
 
 Unity Selector의 화면 좌표는 픽셀 좌표이며 왼쪽 아래가 원점이다. 카메라의 pixelRect와 near·far 범위를 사용한다. 3D는 화면 위치에서 시작한 광선과 교차한 대상을, 2D는 화면 위치가 가리키는 Z = 0 평면의 점을 포함한 대상을 찾는다.
 

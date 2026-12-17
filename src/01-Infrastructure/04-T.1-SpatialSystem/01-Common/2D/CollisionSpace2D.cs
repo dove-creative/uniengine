@@ -64,10 +64,10 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         protected override ColliderHandle<Vector2> CreateWall() =>
-            new BoxCollider2D(this, this, null, uint.MaxValue, uint.MaxValue);
+            new BoxCollider2D(this, this);
 
         protected override ColliderHandle<Vector2> CreateHandle(ColliderBindings bindings, object subject,
-            ColliderCallbacks<Vector2> callbacks, uint layers, uint masks) =>
+            ColliderCallbacks<Vector2> callbacks, uint? layers, uint masks) =>
             bindings switch
             {
                 BoxColliderBindings2D _ => new BoxCollider2D(this, subject, callbacks, layers, masks),

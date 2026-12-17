@@ -86,7 +86,7 @@ namespace BlackThunder.UniEngine.Tests
             box.Layers = 1U << 8;
             box.Enabled = false;
             _space.Update(0.02f);
-            Assert.That(source.gameObject.layer, Is.Zero);
+            Assert.That(source.gameObject.layer, Is.EqualTo(8));
             Assert.That(source.enabled, Is.False);
             Assert.That(source.size, Is.EqualTo(U.Vector3.one * 2f));
             Assert.That(source.gameObject.scene, Is.EqualTo(SceneOf(_space)));

@@ -18,14 +18,14 @@ namespace BlackThunder.UniEngine.Tests
             fixture.First.Pose = pose;
             fixture.First.Enabled = false;
             fixture.First.IsTrigger = true;
-            fixture.First.Layers = 9;
+            fixture.First.Layers = 8U;
             Assert.That(fixture.FirstState.Enabled.Value, Is.True);
             Assert.That(fixture.FirstState.Trigger.Value, Is.False);
             fixture.Space.Update(0.01f);
             Assert.That(fixture.FirstState.Pose.Value, Is.EqualTo(pose));
             Assert.That(fixture.FirstState.Enabled.Value, Is.False);
             Assert.That(fixture.FirstState.Trigger.Value, Is.True);
-            Assert.That(fixture.FirstState.Layers.Value, Is.EqualTo(9));
+            Assert.That(fixture.FirstState.Layers.Value, Is.EqualTo(8U));
             fixture.FirstState.Enabled.Value = true;
             Assert.That(fixture.First.Enabled, Is.True);
         }

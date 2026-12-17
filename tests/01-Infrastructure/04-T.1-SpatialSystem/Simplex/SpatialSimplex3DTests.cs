@@ -189,14 +189,15 @@ namespace BlackThunder.UniEngine.Tests
         public void Contact_FollowsLayersAndMasks()
         {
             var floor = Bind("floor", Floor);
-            Bind("wall", Wall);
+            var wall = Bind("wall", Wall);
+            wall.Masks = 1U;
             floor.Masks = 2U;
             Update();
             Assert.That(_log, Is.Empty);
 
             floor.Masks = 1U;
             Update();
-            floor.Layers = 0U;
+            floor.Layers = 2U;
             Update();
 
             Assert.That(_log, Is.EqualTo(new[]

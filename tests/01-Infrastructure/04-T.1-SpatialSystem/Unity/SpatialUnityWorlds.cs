@@ -53,13 +53,13 @@ namespace BlackThunder.UniEngine.Tests
         // The created object stays registered with the agency after its handle is disposed.
         public static ColliderHandle<N.Vector3> BindSource(this CollisionSpace3D space, U.Collider source,
             object subject, SpatialOwnership ownership = SpatialOwnership.Owned,
-            ColliderCallbacks<N.Vector3> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) =>
+            ColliderCallbacks<N.Vector3> callbacks = null, uint? layers = null, uint masks = uint.MaxValue) =>
             space.BindCollider(space.UnityAgency().CreateColliderObject(source, ownership), subject, callbacks,
                 layers, masks);
 
         public static ColliderHandle<N.Vector2> BindSource(this CollisionSpace2D space, U.Collider2D source,
             object subject, SpatialOwnership ownership = SpatialOwnership.Owned,
-            ColliderCallbacks<N.Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) =>
+            ColliderCallbacks<N.Vector2> callbacks = null, uint? layers = null, uint masks = uint.MaxValue) =>
             space.BindCollider(space.UnityAgency().CreateColliderObject(source, ownership), subject, callbacks,
                 layers, masks);
 

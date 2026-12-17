@@ -323,8 +323,8 @@
               "width": 60,
               "height": 20,
               "fontSize": 12,
-              "summary": "자신이 속한 레이어의 uint 비트 집합, 기본값 1U",
-              "detail": "- 변경은 다음 Update에 적용, getter는 마지막 예약값 반환\n- 충돌 조건: `(A.Layers & B.Masks) != 0 && (B.Layers & A.Masks) != 0`"
+              "summary": "자신이 속한 레이어의 uint 비트, 기본값 1U",
+              "detail": "- 비트 하나만 허용, 물리 경계는 모든 레이어에 속함\n- 원본에 자체 레이어가 있으면 생략 시 그 값을 사용\n- 변경은 다음 Update에 적용, getter는 마지막 예약값 반환\n- 충돌 조건: `(A.Layers & B.Masks) != 0 && (B.Layers & A.Masks) != 0`"
             },
             {
               "id": "_VOCu6nhwM-YB9AFULTT-29",
@@ -350,7 +350,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "충돌을 허용할 상대 레이어의 uint 비트 집합, 기본값 uint.MaxValue",
-              "detail": "- 변경은 다음 Update에 적용\n- 공간 질의는 Masks와 무관하게 논리 Layers로만 필터링"
+              "detail": "- 변경은 다음 Update에 적용\n- 공간 질의는 Masks와 무관하게 Layers로만 필터링"
             },
             {
               "id": "AONyDHHUg33yx3mY4rtX-1",
@@ -1103,7 +1103,7 @@
               "width": 60,
               "height": 20,
               "fontSize": 12,
-              "summary": "자신이 속한 레이어의 uint 비트 집합, 읽기 전용"
+              "summary": "자신이 속한 레이어의 uint 비트, 읽기 전용"
             },
             {
               "id": "9c05d3ea27",

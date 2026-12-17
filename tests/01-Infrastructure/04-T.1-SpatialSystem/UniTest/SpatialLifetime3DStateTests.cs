@@ -181,10 +181,10 @@ namespace BlackThunder.UniEngine.Tests
                         case "Write":
                             if (FirstUsable())
                             {
-                                fixture.First.Layers = 7;
-                                Assert.That(fixture.First.Layers, Is.EqualTo(7));
+                                fixture.First.Layers = 8U;
+                                Assert.That(fixture.First.Layers, Is.EqualTo(8U));
                             }
-                            else Assert.Throws<ObjectDisposedException>(() => fixture.First.Layers = 7);
+                            else Assert.Throws<ObjectDisposedException>(() => fixture.First.Layers = 8U);
                             break;
                         case "DisposeCollider":
                             fixture.First.Dispose();

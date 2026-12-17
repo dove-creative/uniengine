@@ -61,6 +61,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
             if (value < 0 || value > 31) throw new ArgumentOutOfRangeException(name);
         }
 
+        // A collider belongs to one layer, as engines such as Unity keep one layer for each object.
+        public static void SingleLayer(uint value, string name)
+        {
+            if (value == 0U || (value & (value - 1U)) != 0U)
+                throw new ArgumentOutOfRangeException(name, "A collider has exactly one layer.");
+        }
+
         public static void Distance(float value, string name)
         {
             if (float.IsNaN(value) || value < 0f)

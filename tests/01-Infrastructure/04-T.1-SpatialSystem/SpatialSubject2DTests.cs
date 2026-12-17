@@ -142,15 +142,15 @@ namespace BlackThunder.UniEngine.Tests
             var enters = 0;
             var exits = 0;
             var self = Create(fixture, new object(), new ColliderCallbacks<Vector2>(
-                collisionEnter: _ => enters++, collisionExit: _ => exits++), 1U | 8U, 2U | 4U);
+                collisionEnter: _ => enters++, collisionExit: _ => exits++), 1U, 2U | 4U);
             var subject = new object();
             var a = Create(fixture, subject, layers: 2U, masks: 1U);
-            var b = Create(fixture, subject, layers: 4U, masks: 8U);
+            var b = Create(fixture, subject, layers: 4U, masks: 1U | 8U);
             Send(fixture, self, a, CollisionPhase.Enter, 1,
                 points: new[] { new ContactPoint<Vector2>(Vector2.Zero, Vector2.UnitX, 0) });
             Send(fixture, self, b, CollisionPhase.Enter, 2);
             fixture.Space.Update(0.02f);
-            var view = self.Filtered(1U, uint.MaxValue);
+            var view = self.Filtered(uint.MaxValue, 2U);
             var snapshot = view.Collisions;
             Assert.That(snapshot.Single().Contacts.Single().Handle, Is.SameAs(a));
             Assert.That(snapshot.Single().ContactPoints.Count, Is.EqualTo(1));
@@ -175,6 +175,64 @@ namespace BlackThunder.UniEngine.Tests
             self.Dispose();
             Assert.That(view.IsValid, Is.False);
             Assert.Throws<ObjectDisposedException>(() => _ = view.Collisions);
+        }
+
+        [Test]
+        public void ColliderKeepsExactlyOneLayer()
+        {
+            using var fixture = new SpatialFixture2D();
+            foreach (var layers in new[] { 0U, 3U, uint.MaxValue })
+            {
+                Assert.Throws<ArgumentOutOfRangeException>(
+                    () => fixture.Space.CreateCircleCollider(new object(), 1f, layers: layers));
+                Assert.Throws<ArgumentOutOfRangeException>(() => fixture.First.Layers = layers);
+            }
+
+            Assert.That(fixture.First.Layers, Is.EqualTo(1U), "A rejected value must leave the layer alone.");
+            fixture.First.Layers = 1U << 31;
+            fixture.Space.Update(0.02f);
+            Assert.That(fixture.First.Layers, Is.EqualTo(1U << 31));
+            Assert.That(fixture.FirstState.Layers.Value, Is.EqualTo(1U << 31));
+        }
+
+        [Test]
+        public void LayerKeptByTheObjectIsReadUnlessOneIsGiven()
+        {
+            using var fixture = new SpatialFixture2D();
+            var state = new SpatialFixture2D.ColliderState();
+            state.Layers.Value = 1U << 4;
+            var handle = fixture.Space.BindCollider(new LayeredObject(fixture, state), new object(), masks: 2U);
+            Assert.That(handle.Layers, Is.EqualTo(1U << 4));
+            fixture.Space.Update(0.02f);
+            Assert.That(state.Layers.Value, Is.EqualTo(1U << 4));
+
+            state.Layers.Value = 1U << 5;
+            handle.Masks = 4U;
+            fixture.Space.Update(0.02f);
+            Assert.That((state.Layers.Value, handle.Layers), Is.EqualTo((1U << 5, 1U << 5)),
+                "Changing only the masks must not write an older layer.");
+
+            handle.Layers = 1U << 6;
+            fixture.Space.Update(0.02f);
+            Assert.That((state.Layers.Value, handle.Layers), Is.EqualTo((1U << 6, 1U << 6)));
+
+            var given = new SpatialFixture2D.ColliderState();
+            given.Layers.Value = 1U << 4;
+            var other = fixture.Space.BindCollider(new LayeredObject(fixture, given), new object(), layers: 1U << 8);
+            Assert.That(other.Layers, Is.EqualTo(1U << 8));
+            fixture.Space.Update(0.02f);
+            Assert.That(given.Layers.Value, Is.EqualTo(1U << 8));
+        }
+
+        // Stands for an engine object that has a layer of its own, such as a Unity GameObject.
+        private class LayeredObject : ColliderObject2D, IColliderObject<Vector2>
+        {
+            public uint? Layers => _state.Layers.Value;
+            private readonly SpatialFixture2D.ColliderState _state;
+
+
+            public LayeredObject(SpatialFixture2D fixture, SpatialFixture2D.ColliderState state)
+                : base(fixture.Agency, fixture.Bindings(state)) => _state = state;
         }
 
         [Test]

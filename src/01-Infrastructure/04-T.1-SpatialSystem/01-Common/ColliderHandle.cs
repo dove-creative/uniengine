@@ -12,7 +12,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public abstract uint Masks { get; set; }
 
         // Internal
-        internal bool IsBoundary { get; set; }
+        internal bool IsBoundary { get; private protected set; }
         private readonly List<Func<Action>> _connections = new();
         private IReadOnlyList<string> _tags = Array.Empty<string>();
 

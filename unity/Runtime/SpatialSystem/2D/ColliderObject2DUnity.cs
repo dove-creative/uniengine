@@ -13,6 +13,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         public IColliderHandle<Vector2> Handle { get; private set; }
         ICollisionAgency<Vector2> IColliderObject<Vector2>.Agency => Agency;
         ColliderBindings IColliderObject<Vector2>.Bindings => Bindings;
+        // Unity keeps one layer for each GameObject; null once the source is gone.
+        public uint? Layers => Reference?.Value is U.Collider2D source && source
+            ? UnityBindingUtility.Layers(source.gameObject) : (uint?)null;
         public bool IsValid => _lifetime != null && _lifetime.IsValid;
         public bool IsDisposed => _lifetime == null || _lifetime.IsDisposed;
         public event Action Disposed
@@ -48,14 +51,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             if (_connectedOnce) throw new InvalidOperationException("A collider object can be connected only once.");
             _connectedOnce = true;
             Handle = handle;
-            _context.MarkFilterDirty(Reference);
         }
 
         public void Disconnect()
         {
             if (Handle == null) return;
             Handle = null;
-            if (!IsDisposed) _context.DisconnectFilters(Reference);
+            if (!IsDisposed) _context.RestoreFilter(Reference);
         }
 
         private void RequireValid()
@@ -64,8 +66,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         }
         public void Dispose() => _lifetime?.Dispose();
         private void OnDestroy() => Dispose();
-        private void OnEnable() { if (_context != null && !IsDisposed) _context.MarkFilterDirty(Reference); }
-        private void OnDisable() { if (_context != null && !IsDisposed) _context.MarkFilterDirty(Reference); }
         private void OnTriggerEnter2D(U.Collider2D other) => Trigger(other, true);
         private void OnTriggerExit2D(U.Collider2D other) => Trigger(other, false);
         private void Trigger(U.Collider2D other, bool entering)

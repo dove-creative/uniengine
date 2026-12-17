@@ -168,7 +168,7 @@ Agency와 Space는 만든 쪽이 각각 해제한다. 한쪽을 해제해도 다
 | Space | 소속 핸들과 공유 질의 | Agency |
 | Agency | Collider Object 전체, Owned인 물리 월드 | Space와 핸들. 연결이 끊긴 상태로 남는다. |
 
-Agency를 해제해도 Borrowed 원본은 유지하며, 시스템이 바꾼 쌍별 차단과 계측 설정을 복구한다.
+Agency를 해제해도 Borrowed 원본은 유지하며, 시스템이 바꾼 레이어 override와 계측 설정을 복구한다. GameObject의 레이어는 되돌리지 않는다.
 
 Agency가 먼저 사라지면 Space는 Disconnected를 받는다.
 
@@ -237,7 +237,7 @@ Update에서 sensor와 wall이 겹친 것을 발견하여 'Entered wall'을 출�
 
 - **Subject:** 필수이며 생성 후 바꿀 수 없다. 여러 핸들에 같은 Subject를 주면 상대는 이들을 하나의 대상으로 관찰한다.
 - **콜백:** 생성할 때 한 번 전달한다. Subject가 같아도 핸들마다 따로 호출한다.
-- **Layers·Masks:** 레이어 번호가 아닌 uint 비트 집합이다. 양쪽의 Layers와 상대 Masks가 모두 겹쳐야 충돌한다.
+- **Layers·Masks:** 레이어 번호가 아닌 uint 비트이다. Layers는 이 형상이 무엇인지 나타내며 비트 하나만 지정한다. Masks는 무엇과 부딪히는지 나타내며 `2U | 4U`처럼 여러 비트를 지정할 수 있다. 양쪽의 Layers와 상대 Masks가 모두 겹쳐야 충돌한다.
 - **설정 변경:** Enabled·IsTrigger·Layers·Masks 변경은 다음 Update에 적용한다.
 
 핸들을 옮길 때는 Pose를 바꾼다. Unity 독립 월드의 물체는 화면 객체와 분리되어 있으므로 조립부가 자세를 전달한다.
@@ -268,6 +268,7 @@ agency는 CollisionAgency3DUnity, existingCollider는 그 물리 월드에 있�
 
 - 기존 원본의 기본 소유권은 Owned이므로 원본을 유지하려면 Borrowed를 지정한다.
 - 같은 원본을 중복 연결할 수 없다.
+- `layers`를 생략하면 원본 GameObject의 레이어를 핸들의 Layers로 쓴다. 지정하면 GameObject의 레이어가 바뀐다.
 - 핸들의 실제 타입은 원본의 형상을 따른다. existingCollider가 BoxCollider이면 handle은 BoxCollider3D이다.
 - `handle.ColliderObject`는 연결한 colliderObject와 같은 객체이다. Agency가 관리하는 전체 목록은 `agency.ColliderObjects`에서 확인한다.
 - 여러 Collider를 같은 Subject에 연결해도 [Engine Binding](04.%20Engine%20Binding.md)의 Trigger 식별 제한은 그대로 적용된다.

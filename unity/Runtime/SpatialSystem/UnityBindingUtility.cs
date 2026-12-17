@@ -91,6 +91,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
             }
         }
 
+        public static uint Layers(U.GameObject host) => 1U << host.layer;
+
+        // Takes the single bit a collider handle accepts and finds the number of the layer it stands for.
+        public static void SetLayer(U.GameObject host, uint layers)
+        {
+            var layer = 0;
+            while (layers >> layer != 1U) layer++;
+            if (host.layer != layer) host.layer = layer;
+        }
+
         public static T Engine<T>(Func<T> action)
         {
             try { return action(); }

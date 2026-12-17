@@ -119,7 +119,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Colliders
         public ColliderHandle<TPosition> BindCollider(IColliderObject<TPosition> colliderObject, object subject,
-            ColliderCallbacks<TPosition> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<TPosition> callbacks = null, uint? layers = null, uint masks = uint.MaxValue)
         {
             ThrowIfInvalid();
             SpatialValidation.Required(colliderObject, nameof(colliderObject));
@@ -143,7 +143,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Creates the handle type that matches the shape the bindings provide.
         protected virtual ColliderHandle<TPosition> CreateHandle(ColliderBindings bindings, object subject,
-            ColliderCallbacks<TPosition> callbacks, uint layers, uint masks) =>
+            ColliderCallbacks<TPosition> callbacks, uint? layers, uint masks) =>
             new(this, subject, callbacks, layers, masks);
 
         public ColliderHandle<TPosition> FindCollider(IColliderObject<TPosition> colliderObject)

@@ -10,6 +10,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
         bool IsDisposed { get; }
         event Action Disposed;
 
+        // The layer the engine keeps on its own object; null when only the handle keeps one.
+        uint? Layers => null;
+
         // The connected handle; null before the connection and after it ended.
         IColliderHandle<TPosition> Handle { get; }
         void Connect(IColliderHandle<TPosition> handle);

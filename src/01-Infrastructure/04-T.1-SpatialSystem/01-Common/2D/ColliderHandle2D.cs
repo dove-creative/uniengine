@@ -39,7 +39,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             CollisionSpace<Vector2> space,
             object subject,
             ColliderCallbacks<Vector2> callbacks = null,
-            uint layers = 1U,
+            uint? layers = null,
             uint masks = uint.MaxValue)
             : base(space, subject, callbacks, layers, masks) => _pose = AddValue<Transform2D>();
 

@@ -13,7 +13,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public override uint Layers
         {
             get { ThrowIfInvalid(); return _pendingLayers ?? AppliedLayers; }
-            set { RequireMutable(); _pendingLayers = value; _filterRequest++; }
+            set
+            {
+                RequireMutable();
+                SpatialValidation.SingleLayer(value, nameof(value));
+                _pendingLayers = value;
+                _filterRequest++;
+            }
         }
         public override uint Masks
         {
@@ -83,17 +89,21 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private long _frozenEnabledRequest;
         private long _frozenTriggerRequest;
         private ColliderBindings _bindings;
+        // A layer kept by the engine object is the one in use, whoever changed it.
+        private uint ObjectLayers => IsBoundary ? AppliedLayers : ColliderObject?.Layers ?? AppliedLayers;
 
 
         // Content --------------------
         // Construction
         public ColliderHandle(CollisionSpace<TPosition> space, object subject,
-            ColliderCallbacks<TPosition> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<TPosition> callbacks = null, uint? layers = null, uint masks = uint.MaxValue)
             : base(Validate(space, subject), null, callbacks?.Disposed)
         {
+            if (layers.HasValue) SpatialValidation.SingleLayer(layers.Value, nameof(layers));
             Space = space;
             Subject = subject;
-            AppliedLayers = layers;
+            AppliedLayers = layers ?? 1U;
+            _pendingLayers = layers;
             AppliedMasks = masks;
             _callbacks = callbacks;
             space.Register(this);
@@ -105,6 +115,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialValidation.Required(subject, nameof(subject));
             if (!space.IsValid) throw new ObjectDisposedException(nameof(space));
             return () => true;
+        }
+
+        // Makes this the handle of a wall, which meets every layer.
+        internal void MakeBoundary()
+        {
+            IsBoundary = true;
+            AppliedLayers = uint.MaxValue;
         }
 
         // Connection
@@ -138,6 +155,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             _ownsObject = owned;
             ColliderObject = colliderObject;
             _bindings = bindings;
+            if (!_pendingLayers.HasValue) AppliedLayers = ObjectLayers;
             Bind(bindings);
             Space.MapCollider(colliderObject, this);
             colliderObject.Disposed += DisconnectObject;
@@ -282,7 +300,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 foreach (var value in _values) value.Apply();
                 if (_initialFilter || _nextLayers.HasValue || _nextMasks.HasValue)
                 {
-                    AppliedLayers = _nextLayers ?? AppliedLayers;
+                    AppliedLayers = _nextLayers ?? ObjectLayers;
                     AppliedMasks = _nextMasks ?? AppliedMasks;
                     bindings.SetFilter(AppliedLayers, AppliedMasks);
                     _initialFilter = false;
@@ -321,6 +339,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 _prepared = true;
                 Active = active;
                 AppliedTrigger = trigger;
+                AppliedLayers = ObjectLayers;
             });
         }
 

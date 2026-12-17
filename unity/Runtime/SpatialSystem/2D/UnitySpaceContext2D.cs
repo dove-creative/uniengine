@@ -247,14 +247,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         {
             var source = (U.Collider2D)reference.Value;
             ValidateTrigger(source);
-            ObserveFilterState(reference);
             var inactive = !source.enabled || !source.gameObject.activeInHierarchy
                 || (source.attachedRigidbody && !source.attachedRigidbody.simulated);
             _ended.Clear();
             foreach (var relation in reference.Relations.Keys)
             {
                 var other = relation.Other.Value as U.Collider2D;
-                if (inactive || !other || relation.Trigger != (source.isTrigger || other.isTrigger))
+                if (inactive || !other || relation.Trigger != (source.isTrigger || other.isTrigger)
+                    || !Allows(reference, relation.Other))
                     _ended.Add(relation);
             }
             foreach (var (other, trigger) in _ended) reference.EndRelation(other, trigger);
@@ -273,7 +273,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
         private void ReleaseCollider(UnityObjectReference reference)
         {
             var source = reference.Value as U.Collider2D;
-            RestoreFilters(reference);
+            RestoreFilter(reference);
             reference.EndRelations();
             if (_colliderSources.TryGetValue(reference.Id, out var current) && ReferenceEquals(current, reference))
             {
@@ -390,9 +390,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Unity
                         Prepare);
             }
         }
-
-        // Restores the pair blocks the logical filter added while the object was connected.
-        public void DisconnectFilters(UnityObjectReference reference) => RestoreFilters(reference);
 
         private IReadOnlyList<AgencyRaycastHit<Vector2>> RaycastAll(
             N.Vector2 origin, N.Vector2 direction, float distance, SpatialQueryFilter filter)

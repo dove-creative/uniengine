@@ -110,7 +110,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 var wallCenter = SpatialVector<TPosition>.FromVector3(position);
                 var wallSize = SpatialVector<TPosition>.FromVector3(dimensions);
                 var wall = CreateWall();
-                wall.IsBoundary = true;
+                wall.MakeBoundary();
 
                 walls.Add(wall);
                 wall.CreateObject = () => _bindings.CreateBoundaryBox(wallCenter, wallSize);
@@ -118,9 +118,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             }
         }
 
-        // Creates the handle of one wall; the space is its subject and every layer meets it.
-        protected virtual ColliderHandle<TPosition> CreateWall() =>
-            new(this, this, null, uint.MaxValue, uint.MaxValue);
+        // Creates the handle of one wall; the space is its subject.
+        protected virtual ColliderHandle<TPosition> CreateWall() => new(this, this);
 
         private static void ReleaseWalls(List<ColliderHandle<TPosition>> walls)
         {

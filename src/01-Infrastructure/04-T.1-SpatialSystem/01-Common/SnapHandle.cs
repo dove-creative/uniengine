@@ -17,7 +17,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             object subject,
             Func<TPosition, TPosition> getDesiredPoint,
             ColliderCallbacks<TPosition> callbacks = null,
-            uint layers = 1U,
+            uint? layers = null,
             uint masks = uint.MaxValue)
             : base(space, Validate(subject, getDesiredPoint), callbacks, layers, masks) =>
             _getDesiredPoint = getDesiredPoint;
