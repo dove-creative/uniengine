@@ -12,18 +12,8 @@ namespace BlackThunder.UniEngine.Landscaping
             if (!UniMath.IsFinite(point)) throw new ArgumentOutOfRangeException(nameof(point));
         }
 
-        public double Distance(Vector3 first, Vector3 second)
-        {
-            var x = (double)second.X - first.X;
-            var y = (double)second.Y - first.Y;
-            var z = (double)second.Z - first.Z;
-            return Math.Sqrt(x * x + y * y + z * z);
-        }
-
-        public Vector3 Lerp(Vector3 first, Vector3 second, double amount) => new(
-            (float)(first.X + ((double)second.X - first.X) * amount),
-            (float)(first.Y + ((double)second.Y - first.Y) * amount),
-            (float)(first.Z + ((double)second.Z - first.Z) * amount));
+        public double Distance(Vector3 first, Vector3 second) => UniMath.Distance(first, second);
+        public Vector3 Lerp(Vector3 first, Vector3 second, double amount) => UniMath.Lerp(first, second, amount);
 
         public bool TryCreatePolygon(IReadOnlyList<Vector3> points, out LandscapePolygon<Vector3> polygon)
         {
