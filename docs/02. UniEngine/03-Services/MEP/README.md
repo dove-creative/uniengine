@@ -133,6 +133,11 @@ Model·Element·Poly·Segment·Edge·Face·Vertex는 각각 자기 변경을 알
 
 폐기는 EventHub의 폐기 알림으로 받는다. 여러 편집을 `Edit`로 묶으면 묶음이 끝날 때 Shape를 한 번만 알린다.
 
+| 묶음 | 한 번으로 모으는 알림 |
+| --- | --- |
+| Element의 `Edit` | 그 Element와 그 안의 부분, Model의 Shape |
+| Model의 `Edit` | Model의 Shape. 묶는 동안 Element를 만들거나 폐기할 수 있고, Element는 자기 편집이 끝날 때마다 바로 알린다. |
+
 Face에는 나누거나 합치는 메서드가 없지만 변의 편집에 따라 알림을 받는다. 변에 점을 추가하면 그 변에 닿은 Face가 Split을, 점을 없애면 사라지는 Face와 그 옆의 Face가 Merge를 받는다.
 
 Edge와 Segment는 자기 점이 움직였을 때뿐 아니라 옆의 Face가 기울어 자기 방향이 달라졌을 때도 Shape를 알린다. 달라진 것이 없으면 알리지 않는다.
@@ -149,7 +154,7 @@ Edge와 Segment는 자기 점이 움직였을 때뿐 아니라 옆의 Face가 �
 - 창문의 위쪽 변에 점을 추가하면 창틀은 그 변을 따르던 막대만 나눈다. 아래쪽 Edge에 달린 고리는 알림을 받지 않는다.
 - 창문을 지우면 창틀과 고리도 차례로 사라진다.
 - 변경은 아래층에서 위층으로만 흐른다. 알림을 보내는 중인 Element는 편집할 수 없다.
-- 편집 한 번에 여러 층이 바뀌어도 Model은 Shape를 한 번만 알린다.
+- 편집 한 번에 여러 층이 바뀌어도 Model은 Shape를 한 번만 알린다. 서로 따르지 않는 Element 여러 개를 함께 바꿀 때는 Model의 `Edit`로 묶는다.
 
 EdgePin은 Edge의 한 위치를 따라가는 좌표이다. 자기 Edge가 나뉘면 핀이 있던 쪽 Edge로 옮겨 제자리에 남고, 합쳐지면 남는 Edge로 옮긴다. 고리나 조명처럼 한 지점에 붙는 객체는 EdgePin만 구독하면 된다.
 

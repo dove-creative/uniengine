@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.UniEngine.Mep
@@ -91,6 +92,18 @@ namespace BlackThunder.UniEngine.Mep
         internal void Follow(MeshPart part) => _space?.Follow(part);
 
         // Edit
+        /// <summary>
+        /// Groups edits of any number of Elements until the returned scope is disposed, so that the Model reports them
+        /// once. Elements can also be created and disposed in between. Each Element still reports its own changes as
+        /// soon as its edit ends.
+        /// </summary>
+        public IDisposable Edit()
+        {
+            ThrowIfBusy();
+            BeginEdit();
+            return new Handle(EndEdit);
+        }
+
         internal void BeginEdit() => _depth++;
 
         internal void EndEdit()

@@ -87,6 +87,17 @@ using (wall.Edit())
 
 `Edit`로 묶으면 변경 알림을 묶음이 끝날 때 한 번만 보낸다. 묶지 않으면 호출마다 알린다.
 
+Element 여러 개를 함께 바꾸거나 만들고 없앨 때는 Model의 `Edit`로 묶는다. Model만 한 번 알리고, Element는 각자 바로 알린다.
+
+```csharp
+using (model.Edit())
+{
+    top.Move(new Vector3(0f, -0.2f, 0f));
+    var panel = model.CreateElement();
+    panel.CreatePoly(new Vector3(0f, 0f, 1f), new Vector3(0f, 1f, 1f), new Vector3(1f, 0f, 1f));
+}
+```
+
 ### 2-2. 점 추가와 제거
 
 ```csharp

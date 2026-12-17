@@ -442,6 +442,41 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void TheModelReportsAnyNumberOfElementsOnce()
+        {
+            var poly = _element.CreatePoly(Vector3.Zero, Vector3.UnitY, Vector3.UnitX);
+            var (element, model) = (Record(_element), Record(_model));
+            Element added;
+
+            using (_model.Edit())
+            {
+                poly.Move(Vector3.UnitX);
+                poly.Move(Vector3.UnitX);
+                added = _model.CreateElement();
+                added.CreatePoly(Vector3.Zero, Vector3.UnitY, Vector3.UnitX);
+
+                using (_model.Edit()) _model.CreateElement(added.Save());
+                Assert.That(() => _model.Dispose(), Throws.InvalidOperationException);
+                Assert.That((element.Count, model.Count), Is.EqualTo((2, 0)), "only the Model waits");
+            }
+
+            AssertChanges(model, (MeshEvents.Shape, null));
+
+            // No Element has to stay.
+            var edit = _model.Edit();
+            foreach (var each in _model.Elements.ToArray()) each.Dispose();
+            Assert.That(model, Has.Count.EqualTo(1));
+            edit.Dispose();
+            edit.Dispose();
+            Assert.That((_model.Elements.Count, model.Count), Is.EqualTo((0, 2)));
+
+            using (_model.Edit()) _model.CreateElement();
+            Assert.That(model, Has.Count.EqualTo(2), "nothing has changed");
+            _model.Dispose();
+            Assert.That(() => _model.Edit(), Throws.InstanceOf<ObjectDisposedException>());
+        }
+
+        [Test]
         public void AnEditThatChangesNothingIsSilent()
         {
             var grid = CreateGrid(_element, 1, 1);
@@ -496,13 +531,14 @@ namespace BlackThunder.UniEngine.Tests
             {
                 errors.Add(Assert.Catch(() => follower.Move(Vector3.One)));
                 errors.Add(Assert.Catch(() => _model.CreateElement()));
+                errors.Add(Assert.Catch(() => _model.Edit()));
                 errors.Add(Assert.Catch(() => follower.Element.Dispose()));
                 errors.Add(Assert.Catch(() => _model.Dispose()));
             };
 
             poly.Move(Vector3.UnitY);
 
-            Assert.That(errors, Has.Count.EqualTo(6));
+            Assert.That(errors, Has.Count.EqualTo(7));
             Assert.That(errors, Has.All.InstanceOf<InvalidOperationException>());
             Assert.That(follower.Vertices[0].Position, Is.EqualTo(Vector3.UnitX));
             Assert.That(poly.Vertices[0].Position, Is.EqualTo(Vector3.UnitY));
