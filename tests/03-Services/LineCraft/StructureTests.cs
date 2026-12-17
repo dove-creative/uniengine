@@ -412,6 +412,141 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void TheNextUpdateUndoesAnEditOfABar(
+            [Values(
+                "Weld", "MoveVertex", "SplitVertex", "MergeVertices", "SplitEdge", "TurnDiagonal", "Smooth",
+                "AddVertex", "AddFace", "RemoveVertex", "RemoveFace", "RemoveSegment")] string edit,
+            [Values] bool isOpen)
+        {
+            var end = new Node(new Vector3(6f, 0f, 0f));
+            using var across = CreateAxis(new Node(), end);
+            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            (across.Marks, across.Section) = (Marks.Cells(3), Section.Rectangle(0.2f, 0.1f));
+            (up.Marks, up.Section) = (across.Marks, across.Section);
+            using var window = new Structure(new Model(), across, up);
+            var (bars, bar) = (window.Model.Elements.ToArray(), window.GetBars(across)[1]);
+            var others = bars.Where(each => each != bar).ToArray();
+            var vertices = others.SelectMany(GetVertices).ToArray();
+            var reports = 0;
+
+            // The structure can also change while the edit is still open.
+            using (isOpen ? bar.Edit() : null)
+            {
+                EditBar(bar, edit);
+                window.Model.EventHub.Connect(this).OnUpdated(() => reports++);
+                end.Position = new Vector3(7f, 0f, 0f);
+            }
+
+            CheckBars(window);
+            Assert.That(window.Model.Elements, Is.EqualTo(bars));
+            Assert.That(others.SelectMany(GetVertices), Is.EqualTo(vertices));
+
+            // From now on the bar is only moved, like the others.
+            vertices = GetVertices(bar);
+            end.Position = new Vector3(8f, 0f, 0f);
+            CheckBars(window);
+            Assert.That(GetVertices(bar), Is.EqualTo(vertices));
+            Assert.That(reports, Is.EqualTo(2));
+
+            across.Marks = Marks.Cells(4);
+            CheckBars(window);
+        }
+
+        private static void EditBar(Element bar, string edit)
+        {
+            var (vertex, face) = (GetVertices(bar)[0], GetFaces(bar)[0]);
+
+            if (edit == "Weld") bar.Weld(0.11f);
+            if (edit == "MoveVertex") vertex.Move(Vector3.One);
+            if (edit == "SplitVertex") vertex.Split(vertex.Faces[0]);
+            if (edit == "MergeVertices")
+                vertex.Merge(GetVertices(bar).MaxBy(each => Vector3.Distance(each.Position, vertex.Position)));
+            if (edit == "SplitEdge") face.Edges[0].Split();
+            if (edit == "TurnDiagonal") TurnDiagonal(face.Edges.Single(edge => edge.IsSmooth));
+            if (edit == "Smooth") bar.Smooth(180f);
+            if (edit == "AddVertex") bar.CreateVertex(Vector3.One);
+            if (edit == "AddFace") bar.CreatePoly(Vector3.Zero, Vector3.UnitY, Vector3.UnitX);
+            if (edit == "RemoveVertex") vertex.Dispose();
+            if (edit == "RemoveFace") face.Dispose();
+            if (edit == "RemoveSegment") bar.Polys[0].Segments[0].Dispose();
+
+            // As many parts as before, and only the Edge between the two Faces is another one.
+            void TurnDiagonal(Edge diagonal)
+            {
+                var (from, to) = (diagonal.From, diagonal.To);
+                var sides = diagonal.Faces.Select(side => side.Vertices.Single(each => each != from && each != to))
+                    .ToArray();
+
+                using (bar.Edit())
+                {
+                    diagonal.Dispose();
+                    bar.CreateFace(sides[0], from, sides[1]);
+                    bar.CreateFace(sides[1], to, sides[0]);
+                }
+            }
+        }
+
+        [Test]
+        public void PolysThatWereTakenOffABarAreMadeAgain([Values] bool isReplaced)
+        {
+            var end = new Node(new Vector3(4f, 0f, 3f));
+            using var axis = CreateAxis(new Node(), new Node(new Vector3(4f, 0f, 0f)), end);
+            (axis.Section, axis.Corner) = (_rail, Corner.Block());
+            using var beam = new Structure(new Model(), axis);
+            var bar = beam.GetBars(axis)[0];
+
+            var taken = bar.Split(bar.Polys[2]);
+            var mesh = Describe(taken);
+            // The bar looks complete with a copy in that place, but the structure does not know the copy.
+            if (isReplaced) bar.Merge(beam.Model.CreateElement(taken.Save()));
+            end.Position = new Vector3(4f, 0f, 5f);
+
+            CheckBars(beam);
+            // It does not belong to the structure any more.
+            Assert.That(Describe(taken), Is.EqualTo(mesh));
+        }
+
+        [Test]
+        public void ABarCanBeFilledTwiceDuringAnEdit()
+        {
+            var end = new Node(new Vector3(6f, 0f, 0f));
+            using var axis = CreateAxis(new Node(), end);
+            axis.Section = _rail;
+            using var beam = new Structure(new Model(), axis);
+            var bar = beam.GetBars(axis)[0];
+
+            using (bar.Edit())
+            {
+                bar.CreateVertex(Vector3.One);
+                end.Position = new Vector3(7f, 0f, 0f);
+                axis.Section = _beam;
+            }
+
+            CheckBars(beam);
+        }
+
+        // Whatever happened to the bars, they look like those of a structure that is made now.
+        private static void CheckBars(Structure structure)
+        {
+            using var model = new Model();
+            var expected = new Structure(model, structure.Axes.ToArray());
+
+            foreach (var axis in structure.Axes)
+            {
+                Assert.That(structure.GetBars(axis).Count, Is.EqualTo(expected.GetBars(axis).Count));
+
+                foreach (var (bar, other) in structure.GetBars(axis).Zip(expected.GetBars(axis)))
+                {
+                    Assert.That(Describe(bar), Is.EqualTo(Describe(other)));
+                    Assert.That(CountParts(bar), Is.EqualTo(CountParts(other)));
+                }
+            }
+
+            static (int Polys, int Vertices, int Segments) CountParts(Element bar) =>
+                (bar.Polys.Count, GetVertices(bar).Length, bar.Polys.Sum(poly => poly.Segments.Count));
+        }
+
+        [Test]
         public void StructuresCanShareAxesAndAModel()
         {
             var model = new Model();

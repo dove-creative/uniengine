@@ -5,7 +5,8 @@ using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.LineCraft
 {
-    // The mesh of one bar. It is filled again only when the number of its points is different.
+    // The mesh of one bar. It is filled again only when the number of its points is different, or when somebody else
+    // changed more of it than positions.
     internal class Bar
     {
         // Front
@@ -14,6 +15,9 @@ namespace BlackThunder.LineCraft
         // Internal
         private readonly List<Vertex[][]> _vertices = new();
         private IReadOnlyList<BarPart> _parts = Array.Empty<BarPart>();
+        // How the mesh was filled, apart from positions.
+        private (Face Face, Vertex[] Corners)[] _faces = Array.Empty<(Face, Vertex[])>();
+        private (Edge Edge, bool IsSmooth, Segment Segment)[] _edges = Array.Empty<(Edge, bool, Segment)>();
 
 
         // Content --------------------
@@ -28,13 +32,25 @@ namespace BlackThunder.LineCraft
                 var hasLayout = parts.Count == _parts.Count
                     && parts.Zip(_parts, (part, other) => part.HasLayoutOf(other)).All(isSame => isSame);
 
-                if (hasLayout) Move(parts);
+                if (hasLayout && IsIntact()) Move(parts);
                 else Fill(parts);
 
                 _parts = parts;
-                foreach (var face in Element.Polys.SelectMany(poly => poly.Faces)) face.Material = material;
+                foreach (var face in GetFaces()) face.Material = material;
             }
         }
+
+        // Whether nobody else changed more than positions. A Vertex that was added alone is a Poly without an Edge, and
+        // Faces between the same Vertices have the same Edges.
+        private bool IsIntact() =>
+            Element.Polys.All(poly => poly.Edges.Count > 0)
+            && Element.Polys.Sum(poly => poly.Faces.Count) == _faces.Length
+            && _faces.All(each => !each.Face.IsDisposed
+                && each.Face.Element == Element
+                && each.Face.Vertices.SequenceEqual(each.Corners))
+            && _edges.All(each => each.Edge.IsSmooth == each.IsSmooth && each.Edge.Segment == each.Segment);
+
+        private IEnumerable<Face> GetFaces() => Element.Polys.SelectMany(poly => poly.Faces);
 
         private void Move(IReadOnlyList<BarPart> parts)
         {
@@ -46,7 +62,8 @@ namespace BlackThunder.LineCraft
 
         private void Fill(IReadOnlyList<BarPart> parts)
         {
-            foreach (var poly in Element.Polys.ToArray()) poly.Dispose();
+            // A Poly that lost its last Vertex is still there until the edit ends.
+            foreach (var poly in Element.Polys.Where(poly => poly.Vertices.Count > 0).ToArray()) poly.Dispose();
             _vertices.Clear();
 
             foreach (var part in parts)
@@ -59,6 +76,10 @@ namespace BlackThunder.LineCraft
                 FillEnd(rings[rings.Length - 1], part.Triangles);
                 MarkLines(rings);
             }
+
+            _faces = GetFaces().Select(face => (face, face.Vertices.ToArray())).ToArray();
+            _edges = _faces.SelectMany(each => each.Face.Edges).Distinct()
+                .Select(edge => (edge, edge.IsSmooth, edge.Segment)).ToArray();
         }
 
         // Faces
