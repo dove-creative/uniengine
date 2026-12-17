@@ -138,6 +138,15 @@ using (var area = landscaper.Poly(1.5))
 }
 ```
 
+구역의 외곽선을 이미 알고 있으면 Start와 편집 없이 Place에 꼭짓점을 모두 전달한다. 꼭짓점마다 미리보기를 계산하지 않으므로 훨씬 빠르며, 같은 시드라면 결과는 하나씩 확정했을 때와 같다.
+
+```csharp
+using (var area = landscaper.Poly(1.5))
+{
+    area.Place(new[] { new Vector3(10, 0, 10), new Vector3(16, 0, 10), new Vector3(16, 0, 16) });
+}
+```
+
 임시 꼭짓점은 배치에 포함되지 않으므로, 마지막 꼭짓점도 Decide로 확정한 뒤에 Place를 호출한다. Place가 false를 반환하면 작업은 편집 상태로 남아 꼭짓점을 고칠 수 있다.
 
 ## 3. 밀도 검사의 대상 정하기

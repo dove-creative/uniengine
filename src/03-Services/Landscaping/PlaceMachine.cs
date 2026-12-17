@@ -41,6 +41,13 @@ namespace BlackThunder.UniEngine.Landscaping
             Refresh();
         }
 
+        // Starts without a preview, for a task whose whole input is already known.
+        protected void StartWithoutPreview()
+        {
+            RequireState(PlaceState.Created);
+            State = PlaceState.Editing;
+        }
+
         public bool Place()
         {
             RequireEditing();

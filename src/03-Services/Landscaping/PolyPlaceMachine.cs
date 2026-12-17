@@ -71,8 +71,7 @@ namespace BlackThunder.UniEngine.Landscaping
         {
             RequireEditing();
             if (!HasPreview) return;
-            if (_points.Count == 0 || Geometry.Distance(_points[_points.Count - 1], PreviewPoint) > 0)
-                _points.Add(PreviewPoint);
+            AddPoint(PreviewPoint);
             HasPreview = false;
             Refresh();
         }
@@ -82,6 +81,23 @@ namespace BlackThunder.UniEngine.Landscaping
             RequireEditing();
             if (_points.Count != 0) _points.RemoveAt(_points.Count - 1);
             Refresh();
+        }
+
+        // Starts and places a whole outline, looking for room only once instead of at every corner.
+        // The props are the same as after deciding the corners one by one, and so is a task that could not be placed.
+        public bool Place(IReadOnlyList<P> outline)
+        {
+            if (outline == null) throw new ArgumentNullException(nameof(outline));
+            foreach (var point in outline) Geometry.Validate(point);
+
+            StartWithoutPreview();
+            foreach (var point in outline) AddPoint(point);
+            return Place();
+        }
+
+        private void AddPoint(P point)
+        {
+            if (_points.Count == 0 || Geometry.Distance(_points[_points.Count - 1], point) > 0) _points.Add(point);
         }
 
         // Preview

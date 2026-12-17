@@ -304,6 +304,120 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        private static readonly Vector2[] Meadow =
+        {
+            new(0, 0), new(6, -1), new(6, -1), new(11, 3), new(7, 5), new(9, 10), new(2, 9), new(0, 0),
+        };
+
+        // Repeated corners and a last corner on the first one are part of the outline.
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(2, false)]
+        [TestCase(0, true)]
+        public void AWholeOutlineGivesTheSamePropsAsItsCorners(int seed, bool givenTags)
+        {
+            var tags = givenTags ? new[] { "decor" } : null;
+
+            using var existing = _world.Bind(new object(), new Vector2(4, 4), new[] { "decor", "grass" }, radius: 1);
+            using var whole = new Landscaper<Vector2>(
+                new[] { _factory }, _placer, seed: seed, spatial: _world.Query).Poly(1, tags);
+            Assert.That(whole.Place(Meadow), Is.True);
+
+            using var world = new LandscapeTestSpace();
+            using var same = world.Bind(new object(), new Vector2(4, 4), new[] { "decor", "grass" }, radius: 1);
+            var placer = new Placer();
+            using var stepped = new Landscaper<Vector2>(
+                new[] { new Factory(world) }, placer, seed: seed, spatial: world.Query).Poly(1, tags);
+            stepped.Start(Meadow[0]);
+            foreach (var corner in Meadow.Skip(1)) { stepped.AddPreview(corner); stepped.Decide(); }
+            Assert.That(stepped.Place(), Is.True);
+
+            Assert.That(_placer.Placed, Is.Not.Empty);
+            Assert.That(
+                _placer.Placed.Select(p => (p.Appearance, p.Position)),
+                Is.EqualTo(placer.Placed.Select(p => (p.Appearance, p.Position))));
+            Assert.That(whole.Points, Is.EqualTo(stepped.Points));
+            Assert.That(
+                (whole.State, whole.CandidateCount, whole.RejectedCount),
+                Is.EqualTo((stepped.State, stepped.CandidateCount, stepped.RejectedCount)));
+        }
+
+        [Test]
+        public void AWholeOutlineIsCalculatedOnce()
+        {
+            using var machine = _landscaper.Poly(1, new[] { "decor" });
+            Assert.That(machine.Place(Meadow), Is.True);
+
+            Assert.That(machine.RejectedCount, Is.GreaterThan(0));
+            Assert.That(_world.QueryCount, Is.LessThanOrEqualTo(machine.CandidateCount));
+            Assert.That(_factory.Created, Is.EqualTo(_placer.Placed));
+            Assert.That(_factory.Created.All(p => p.Disposals == 0), Is.True);
+        }
+
+        [Test]
+        public void AnOutlineThatCannotBePlacedStaysEditable()
+        {
+            using var machine = _landscaper.Poly(1);
+            Assert.That(machine.Place(new Vector2[] { new(0, 0), new(5, 5), new(5, 0), new(0, 5) }), Is.False);
+            Assert.That(machine.State, Is.EqualTo(PlaceState.Editing));
+            Assert.That(machine.Points.Count, Is.EqualTo(4));
+            Assert.That((_factory.Created.Count, _world.QueryCount, machine.CandidateCount), Is.EqualTo((0, 0, 0)));
+
+            machine.RemoveLastPoint();
+            Assert.That(machine.PreviewProps, Is.Not.Empty);
+            Assert.That(machine.Place(), Is.True);
+            Assert.That(_placer.Placed, Is.Not.Empty);
+        }
+
+        [Test]
+        public void AnEmptyOutlineStaysEditable()
+        {
+            using var machine = _landscaper.Poly(1);
+            Assert.That(machine.Place(Array.Empty<Vector2>()), Is.False);
+            foreach (var corner in Meadow) { machine.AddPreview(corner); machine.Decide(); }
+            Assert.That(machine.Place(), Is.True);
+        }
+
+        [Test]
+        public void AnInvalidOutlineLeavesTheTaskUnstarted()
+        {
+            using var machine = _landscaper.Poly(1);
+            Assert.Throws<ArgumentNullException>(() => machine.Place(null));
+            Assert.Throws<ArgumentOutOfRangeException>(
+                () => machine.Place(new[] { Vector2.Zero, Vector2.One, new Vector2(float.NaN, 0) }));
+            Assert.That(machine.State, Is.EqualTo(PlaceState.Created));
+            Assert.That(machine.Points, Is.Empty);
+            Assert.That(machine.Place(Meadow), Is.True);
+        }
+
+        [Test]
+        public void AWholeOutlineIsOnlyForANewTask()
+        {
+            using var started = Square(size: 5);
+            var props = started.PreviewProps.ToArray();
+            Assert.Throws<InvalidOperationException>(() => started.Place(Meadow));
+            Assert.That(started.Points.Count, Is.EqualTo(4));
+            Assert.That(started.PreviewProps, Is.EqualTo(props));
+
+            Assert.That(started.Place(), Is.True);
+            Assert.Throws<InvalidOperationException>(() => started.Place(Meadow));
+            started.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => started.Place(Meadow));
+        }
+
+        [Test]
+        public void FailureWhilePlacingAWholeOutlineCancelsAndReleasesAllCandidates()
+        {
+            // The default tags make every prop before the space is asked.
+            using var machine = _landscaper.Poly(1);
+            _world.FailQuery = true;
+            Assert.Throws<InvalidOperationException>(() => machine.Place(Meadow));
+            Assert.That(machine.State, Is.EqualTo(PlaceState.Cancelled));
+            Assert.That(_factory.Created, Is.Not.Empty);
+            Assert.That(_factory.Created.All(p => p.Disposals == 1), Is.True);
+            Assert.That(_placer.Placed, Is.Empty);
+        }
+
         // Measures in single precision, where these points are 1 apart although their rings are not next to each other.
         private class RoundedGeometry : ILandscapeGeometry<Vector2>
         {
