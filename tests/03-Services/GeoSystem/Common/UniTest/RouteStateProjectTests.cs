@@ -129,7 +129,7 @@ namespace BlackThunder.UniEngine.Tests
                 });
                 yield return Checked("Block", state =>
                 {
-                    state.Scene.Edges[1].TraversalOptions = TraversalOptions.None;
+                    state.Scene.Edges[1].TraversalOptions = TraversalOptions.Blocked;
                     state.Blocked = true;
                 });
                 yield return Checked("Unblock", state =>

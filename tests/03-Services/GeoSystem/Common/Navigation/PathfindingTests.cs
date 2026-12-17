@@ -41,7 +41,7 @@ namespace BlackThunder.UniEngine.Tests
             var search = CreateSearch(algorithm);
             foreach (var options in new[]
             {
-                TraversalOptions.None,
+                TraversalOptions.Blocked,
                 TraversalOptions.Forward,
                 TraversalOptions.Backward,
                 TraversalOptions.Both,
@@ -264,7 +264,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(path.Arrows.Count, Is.EqualTo(2));
             Assert.Throws<NotSupportedException>(() => ((IList<Arrow<int>>)path.Arrows).Clear());
             Assert.Throws<NotSupportedException>(() => ((IList<Arrow>)((Path)path).Arrows).Clear());
-            first.TraversalOptions = TraversalOptions.None;
+            first.TraversalOptions = TraversalOptions.Blocked;
             first.ClearNodes();
             second.Dispose();
             Assert.That(path.From, Is.SameAs(graph.Nodes[0]));

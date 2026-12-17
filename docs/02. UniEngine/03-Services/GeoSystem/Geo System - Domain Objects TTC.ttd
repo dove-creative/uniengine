@@ -1466,7 +1466,7 @@
             {
               "row": 1,
               "column": 0,
-              "text": "None\nForward\nBackward\nBoth = Forward | Backward",
+              "text": "Blocked\nForward\nBackward\nBoth = Forward | Backward",
               "align": "left",
               "verticalAlign": "top",
               "fontSize": 12,

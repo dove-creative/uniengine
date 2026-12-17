@@ -221,7 +221,7 @@ namespace BlackThunder.UniEngine.Tests
                 case 0: candidate = null; break;
                 case 1: candidate = new Path(graph.Nodes[1], Array.Empty<Arrow>()); break;
                 case 2: candidate = new Path(graph.Nodes[0], Array.Empty<Arrow>()); break;
-                case 3: graph.Edges[2].TraversalOptions = TraversalOptions.None; break;
+                case 3: graph.Edges[2].TraversalOptions = TraversalOptions.Blocked; break;
                 case 4: graph.Edges[2].DisconnectNode(ConnectionSide.To); break;
                 case 5: graph.Edges[2].Dispose(); break;
             }
@@ -239,20 +239,20 @@ namespace BlackThunder.UniEngine.Tests
             using var graph = new Graph();
             graph.Edges[0].TraversalOptions = TraversalOptions.Forward;
             graph.Edges[1].TraversalOptions = TraversalOptions.Backward;
-            using var route = new PlanarRoute { TraversalOptions = TraversalOptions.None };
+            using var route = new PlanarRoute { TraversalOptions = TraversalOptions.Blocked };
             route.ConnectNode(ConnectionSide.To, graph.Nodes[2]);
             Assert.That(route.TryConnectNode(ConnectionSide.From, graph.Nodes[0]), Is.True);
             Assert.That(route.TryConnectNode(ConnectionSide.From, graph.Nodes[1]), Is.True);
             var view = route.Views.Single();
             var updates = 0;
             route.EventHub.Connect(new object()).OnUpdated(_ => updates++);
-            graph.Edges[1].TraversalOptions = TraversalOptions.None;
+            graph.Edges[1].TraversalOptions = TraversalOptions.Blocked;
             Assert.That(route.Views.Single(), Is.SameAs(view));
             Assert.That(updates, Is.Zero);
             Assert.That(route.TryGetPosition(new Location(0.5f), out _), Is.True);
             Assert.That(route.TryConnectNode(ConnectionSide.From, graph.Nodes[0]), Is.False);
             Assert.That(route.From, Is.SameAs(graph.Nodes[1]));
-            Assert.That(route.TraversalOptions, Is.EqualTo(TraversalOptions.None));
+            Assert.That(route.TraversalOptions, Is.EqualTo(TraversalOptions.Blocked));
         }
 
         [Test]

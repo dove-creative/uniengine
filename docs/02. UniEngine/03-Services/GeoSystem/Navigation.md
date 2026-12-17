@@ -24,7 +24,7 @@ IReadOnlyNavSegment는 TraversalOptions를 조회하고 INavSegment는 이를 �
 
 | TraversalOptions | 값 | 이동 방향 |
 | --- | --- | --- |
-| None | 0 | 통행 금지 |
+| Blocked | 0 | 통행 금지 |
 | Forward | 1 | From → To |
 | Backward | 2 | To → From |
 | Both | 3 | Forward 또는 Backward |

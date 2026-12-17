@@ -140,7 +140,7 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var dependent in dependents)
                 dependent.EventHub.Connect(new object()).OnUpdated(_ => dependentUpdates++);
 
-            source.TraversalOptions = TraversalOptions.None;
+            source.TraversalOptions = TraversalOptions.Blocked;
             Assert.That(dependentUpdates, Is.Zero);
             Assert.That(clip.TraversalOptions, Is.EqualTo(TraversalOptions.Forward));
             Assert.That(route.TraversalOptions, Is.EqualTo(TraversalOptions.Backward));
@@ -155,10 +155,10 @@ namespace BlackThunder.UniEngine.Tests
             var search = new AStarPathfinder<Vector2>(Vector2.Distance);
             Assert.That(search.TryPathfind(first, new[] { last }, out var path), Is.True);
             Assert.That(path.Arrows.Single().Segment, Is.SameAs(clip));
-            clip.TraversalOptions = TraversalOptions.None;
+            clip.TraversalOptions = TraversalOptions.Blocked;
             Assert.That(search.TryPathfind(first, new[] { last }, out _), Is.False);
             Assert.That(clip.TryGetPosition(new Location(1f), out _), Is.True);
-            route.TraversalOptions = TraversalOptions.None;
+            route.TraversalOptions = TraversalOptions.Blocked;
             Assert.That(route.TryGetTransform(new Location(1f), out _), Is.True);
 
             clip.TraversalOptions = TraversalOptions.Forward;
@@ -167,7 +167,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(clip.TraversalOptions, Is.EqualTo(TraversalOptions.Forward));
             source.DisconnectNode(ConnectionSide.To);
             source.ConnectNode(ConnectionSide.To, to);
-            Assert.That(source.TraversalOptions, Is.EqualTo(TraversalOptions.None));
+            Assert.That(source.TraversalOptions, Is.EqualTo(TraversalOptions.Blocked));
             Assert.That(clip.IsValid, Is.True);
         }
 
