@@ -28,7 +28,7 @@ namespace BlackThunder.LineCraft
         public DslRule(string text, IReadOnlyDictionary<string, Rule> blueprints = null)
         {
             Text = text ?? throw new ArgumentNullException(nameof(text));
-            _meshes = Parser.Read(text);
+            _meshes = RuleParser.Read(text);
             _blueprints = blueprints ?? new Dictionary<string, Rule>();
         }
 

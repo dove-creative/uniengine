@@ -811,7 +811,7 @@ namespace BlackThunder.UniEngine.Tests
 
             Assert.Throws<ArgumentNullException>(() => new Structure(null, rule, lines[0]));
             Assert.Throws<ArgumentNullException>(() => new Structure(model, null, lines[0]));
-            Assert.Throws<ArgumentNullException>(() => new Structure(model, rule, null));
+            Assert.Throws<ArgumentNullException>(() => new Structure(model, rule, (Line[])null));
             Assert.Throws<ArgumentException>(() => new Structure(model, rule));
             Assert.Throws<ArgumentException>(() => new Structure(model, rule, lines[0], lines[0]));
             Assert.Throws<ArgumentException>(() => new Structure(model, rule, lines[0], null));

@@ -3,7 +3,7 @@ using System;
 namespace BlackThunder.LineCraft
 {
     /// <summary>
-    /// Says what is wrong with the text of a DslRule, and where.
+    /// Says what is wrong with the text of a DslRule or of DslLines, and where.
     /// </summary>
     public class DslException : Exception
     {

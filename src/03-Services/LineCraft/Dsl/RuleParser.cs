@@ -5,19 +5,11 @@ using System.Numerics;
 
 namespace BlackThunder.LineCraft
 {
-    // Reads the sentences of a text one after another, and stops at the first mistake.
-    internal class Parser
+    // Reads the text of a DslRule.
+    internal class RuleParser : SentenceReader
     {
-        // Internal --------------------
-        // Text
-        private Token Next => _tokens[_position];
-        private readonly IReadOnlyList<Token> _tokens;
-        private int _position;
-
-        // Names
-        private static readonly string[] _reservedNames = { "baseline", "baselines", "blueprints" };
+        // Internal
         private static readonly string[] _signs = { "=", "!=", "<", "<=", ">", ">=" };
-        private readonly Dictionary<string, object> _named = new();
         private readonly List<MeshPlan> _meshes = new();
 
         private class ModelName
@@ -43,17 +35,17 @@ namespace BlackThunder.LineCraft
 
         // Content --------------------
         // Text
-        private Parser(string text) => _tokens = Token.Read(text);
+        private RuleParser(string text) : base(text) { }
 
         public static IReadOnlyList<MeshPlan> Read(string text)
         {
-            var parser = new Parser(text);
-            while (parser.Next.Kind != TokenKind.End) parser.ReadSentence();
+            var parser = new RuleParser(text);
+            parser.ReadSentences();
 
             return parser._meshes;
         }
 
-        private void ReadSentence()
+        protected override void ReadSentence()
         {
             if (TryTake("DEFINE")) ReadDefine();
             else if (TryTake("SHAPE")) ReadShape();
@@ -294,7 +286,7 @@ namespace BlackThunder.LineCraft
                     $"Expected {(divisor == null ? "BETWEEN, % or " : "")}a comparison such as =, not {sign}.");
             }
 
-            _position++;
+            Take();
             return new IndexCondition(divisor, sign.Value, TakeIndex());
         }
 
@@ -339,7 +331,7 @@ namespace BlackThunder.LineCraft
         // Either the points of a line or a mesh, which can get a name here, or the name that they got before.
         private PointSet ReadPoints()
         {
-            var known = Next.Kind == TokenKind.Name && _named.TryGetValue(Next.Value, out var value) ? value : null;
+            var known = FindNamed();
             if (known is PointSet) return TakeNamed<PointSet>();
 
             var points = known is MeshPlan
@@ -353,8 +345,6 @@ namespace BlackThunder.LineCraft
         }
 
         // Names --------------------
-        private void Add(Token name, object value) => _named.Add(name.Value, value);
-
         private bool TryTakeAlias(out Token name)
         {
             var hasName = TryTake("AS") || Next.Kind == TokenKind.Name;
@@ -363,30 +353,7 @@ namespace BlackThunder.LineCraft
             return hasName;
         }
 
-        private Token TakeNewName()
-        {
-            var token = Next;
-            if (token.Kind != TokenKind.Name) throw token.Fail($"Expected a new name, not {token}.");
-            if (_reservedNames.Contains(token.Value)) throw token.Fail($"{token} cannot be a new name.");
-            if (_named.ContainsKey(token.Value)) throw token.Fail($"Something has the name {token} already.");
-            _position++;
-
-            return token;
-        }
-
-        private T TakeNamed<T>() where T : class
-        {
-            var token = Next;
-            var expected = Describe(typeof(T));
-            if (token.Kind != TokenKind.Name) throw token.Fail($"Expected the name of {expected}, not {token}.");
-            if (!_named.TryGetValue(token.Value, out var value)) throw token.Fail($"Nothing has the name {token}.");
-            if (value is not T named) throw token.Fail($"{token} is {Describe(value.GetType())}, not {expected}.");
-            _position++;
-
-            return named;
-        }
-
-        private string Describe(Type type) =>
+        protected override string Describe(Type type) =>
             type == typeof(Section) ? "a section"
             : type == typeof(ModelName) ? "a model"
             : type == typeof(LineName) ? "a line"
@@ -394,39 +361,12 @@ namespace BlackThunder.LineCraft
             : type == typeof(MeshPlan) ? "a mesh"
             : "a group of points";
 
-        // Words --------------------
-        private bool TryTake(string value)
-        {
-            var isNext = Next.Is(value);
-            if (isNext) _position++;
-
-            return isNext;
-        }
-
-        private void Take(string value)
-        {
-            if (!TryTake(value)) throw Next.Fail($"Expected '{value}', not {Next}.");
-        }
-
-        private bool TryTakeName(string name)
-        {
-            var isNext = Next.Kind == TokenKind.Name && Next.Value == name;
-            if (isNext) _position++;
-
-            return isNext;
-        }
-
-        private void TakeName(string name)
-        {
-            if (!TryTakeName(name)) throw Next.Fail($"Expected '{name}', not {Next}.");
-        }
-
         private string TakeText(string expected)
         {
             var token = Next;
             if (token.Kind != TokenKind.Text) throw token.Fail($"Expected {expected} in quotes, not {token}.");
             if (string.IsNullOrWhiteSpace(token.Value)) throw token.Fail("There is nothing between the quotes.");
-            _position++;
+            Take();
 
             return token.Value;
         }
@@ -441,7 +381,7 @@ namespace BlackThunder.LineCraft
             return key;
         }
 
-        // Numbers --------------------
+        // The place of a point on the paper that a section is drawn on.
         private Vector2 TakePosition()
         {
             Take("(");
@@ -451,23 +391,6 @@ namespace BlackThunder.LineCraft
             Take(")");
 
             return new Vector2(x, y);
-        }
-
-        private float TakeNumber()
-        {
-            if (!Next.TryGetNumber(out var number)) throw Next.Fail($"Expected a number, not {Next}.");
-            _position++;
-
-            return number;
-        }
-
-        private int TakeWholeNumber()
-        {
-            if (!Next.TryGetWholeNumber(out var number))
-                throw Next.Fail($"Expected a whole number that is not negative, not {Next}.");
-            _position++;
-
-            return number;
         }
     }
 }

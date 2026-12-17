@@ -28,7 +28,7 @@ namespace BlackThunder.LineCraft
         private static readonly HashSet<string> _keywords = new()
         {
             "DEFINE", "SHAPE", "DIVIDE", "PLACE", "FILL", "AS", "AT", "FROM", "WHERE", "DROP", "IS", "NOT", "AND",
-            "BETWEEN", "EACH", "WHOLE",
+            "BETWEEN", "EACH", "WHOLE", "LINE", "SPLIT", "POINT", "ON", "INTO",
         };
         private static readonly string[] _symbols =
         {

@@ -1,6 +1,6 @@
 # LineCraft 사용법
 
-선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule을 글로 쓰는 문법은 [Rule DSL](02.%20Rule%20DSL.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
+선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule과 선을 글로 쓰는 문법은 [Rule DSL](02.%20Rule%20DSL.md)과 [Line DSL](03.%20Line%20DSL.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
 
 아래 코드는 다음 네임스페이스를 사용한다.
 
@@ -222,6 +222,41 @@ catch (DslException exception)
     Console.WriteLine(exception.Message);                        // Line 5, column 20: There is no blueprint 'roof'.
     if (glazed.Blueprint.Rule != previous) glazed.Blueprint.Rule = previous;
 }
+```
+
+## 글로 선 만들기
+
+DslLines는 글을 읽어 노드와 직선, 선을 한 번에 만든다. Structure에 그대로 넘기면 글에 적은 선이 모두 이름과 함께 축이 된다.
+
+```csharp
+var frame = new DslLines(@"
+    DEFINE corner AS (0, 0, -5)
+
+    LINE horizontal AS [corner, (7, 0, -5)]
+    LINE vertical   AS [corner, (0, 3, -5)]
+
+    SPLIT horizontal INTO 7
+    POINT ON vertical AT 0.5 FROM last");
+var lattice = new Structure(model, new DslRule(text, panes), frame);    // the same Rule on other lines
+```
+
+만든 뒤에는 다른 선과 같다. Nodes에는 노드가 LINE에 쓴 순서로 들어 있고, 선은 이름으로 찾는다.
+
+```csharp
+frame.Nodes[1].Position = new Vector3(9f, 0f, -5f);              // the end of horizontal
+frame["vertical"].AddPoint(new Location(1f));
+```
+
+한 글에 적은 선을 여러 구조물에 나누어 쓰려면 이름으로 찾아 넘긴다.
+
+```csharp
+var sill = new Structure(model, new BeamRule(Section.Rectangle(0.2f, 0.1f)), frame["horizontal"]);
+```
+
+글에 잘못이 있으면 DslRule처럼 DslException이 발생하고, 아무것도 만들어지지 않는다. 폐기하면 노드와 직선, 선이 함께 없어지고 이 선을 축으로 쓰던 구조물도 끝난다.
+
+```csharp
+frame.Dispose();                                                 // lattice and sill end as well
 ```
 
 ## 모델 놓기

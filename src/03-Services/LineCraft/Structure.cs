@@ -55,11 +55,17 @@ namespace BlackThunder.LineCraft
         /// Gives every axis a name, by which the Rule can find it.
         /// </summary>
         public Structure(Model model, Rule rule, (string Name, Line Line) axis, params (string Name, Line Line)[] others)
+            : this(model, rule, others.Prepend(axis).ToArray()) { }
+
+        /// <summary>
+        /// Takes all of the axes with their names at once, such as those of DslLines.
+        /// </summary>
+        public Structure(Model model, Rule rule, IReadOnlyList<(string Name, Line Line)> axes)
             : this(
                 model,
                 rule,
-                others.Prepend(axis).Select(each => each.Line).ToArray(),
-                others.Prepend(axis).Select(each => each.Name).ToArray()) { }
+                axes?.Select(axis => axis.Line).ToArray(),
+                axes?.Select(axis => axis.Name).ToArray()) { }
 
         private Structure(Model model, Rule rule, Line[] axes, string[] names)
         {
