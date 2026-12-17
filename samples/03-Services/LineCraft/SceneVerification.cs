@@ -1,7 +1,6 @@
 using System;
 using System.Linq;
 using System.Numerics;
-using BlackThunder.LineCraft;
 
 namespace BlackThunder.UniEngine.Samples.LineCraft
 {
@@ -14,8 +13,9 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         {
             _count = 0;
             VerifyStart();
-            VerifyMarks();
-            VerifyPolicies();
+            VerifyPoints();
+            VerifyNodes();
+            VerifyRules();
             VerifyBeam();
             Console.WriteLine($"LineCraft sample verification passed ({_count} checks).");
         }
@@ -23,43 +23,63 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static void VerifyStart()
         {
             using var scene = new DemoScene();
-            Require(scene.Window.GetBars(scene.Up).Count == 8, "a post stands at each mark and end across");
-            Require(scene.Window.GetBars(scene.Across).Count == 3, "a rail lies at each mark and end upward");
-            Require(scene.BeamStructure.GetBars(scene.Beam).Count == 1, "the beam is one long bar");
+            Require(scene.GetBars(scene.Up).Length == 8, "a post stands at each point across");
+            Require(scene.GetBars(scene.Across).Length == 3, "a rail lies at each point upward");
+            Require(scene.BeamStructure.Blueprint.Shapes.Count == 1, "the beam is one long bar");
             Require(scene.Mesh.Indices.Values.Sum(indices => indices.Count) > 0, "there is something to see");
         }
 
-        private static void VerifyMarks()
+        private static void VerifyPoints()
         {
             using var scene = new DemoScene();
-            scene.MoveMark(scene.Across, 3, 3.4f);
-            Require(scene.Policy == MarkPolicy.Fixed, "a mark that was dragged has its own place");
+            var bars = scene.Model.Elements.ToArray();
+            var point = DemoScene.GetPoints(scene.Across)[2];
+
+            scene.Move(point, 3.4f);
+            Require(MathF.Abs(point.Distance - 3.4f) < 1e-4f, "a point goes where it is dragged to");
             // One post moves, and the three rails have their seam somewhere else.
             Require(scene.ChangedBars == 1 + 3, "the other posts stay as they are");
+            scene.Move(point, 100f);
+            Require(point.IsActive && point.Distance < scene.Across.Length, "a point stays on its line");
+            Require(scene.Model.Elements.SequenceEqual(bars), "a point keeps its post when it passes others");
 
-            scene.MoveMark(scene.Across, 3, 100f);
-            var marks = DemoScene.GetMarks(scene.Across);
-            Require(marks[3] < marks[4], "a mark stays between its neighbours");
+            scene.AddPoint(scene.Across, 0.5f);
+            Require(scene.GetBars(scene.Up).Length == 9, "a new point gets a post");
+            Require(scene.ChangedBars == 1 + 3, "the posts that were there stay as they are");
+            scene.Remove(point);
+            Require(scene.GetBars(scene.Up).Length == 8, "a post goes with its point");
         }
 
-        private static void VerifyPolicies()
+        private static void VerifyNodes()
         {
-            foreach (var (policy, posts) in new[]
-                { (MarkPolicy.Cells, 8), (MarkPolicy.Spacing, 11), (MarkPolicy.Fixed, 8) })
-            {
-                using var scene = new DemoScene();
-                scene.SetPolicy(policy);
-                Require(scene.Window.GetBars(scene.Up).Count == 8, "a policy starts with the same cells");
+            using var scene = new DemoScene();
+            var bars = scene.Model.Elements.ToArray();
 
-                scene.Move(scene.WindowNodes[1], new Vector3(10f, 0f, 0f));
-                Require(scene.Window.GetBars(scene.Up).Count == posts, $"{policy} has {posts} posts on a longer axis");
-            }
+            scene.Move(scene.WindowNodes[1], new Vector3(10f, 0f, 0f));
+            scene.Move(scene.WindowNodes[0], new Vector3(1f, -1f, 0f));
+            Require(scene.Model.Elements.SequenceEqual(bars), "every bar stays when the lines move");
+            Require(scene.ChangedBars == 8 + 3, "the window follows the Node that its lines share");
+        }
+
+        private static void VerifyRules()
+        {
+            using var scene = new DemoScene();
+            scene.SetFrame(true);
+            Require(
+                (scene.GetBars(scene.Up).Length, scene.GetBars(scene.Across).Length) == (8, 3),
+                "another Rule has the same points");
+
+            scene.AddPoint(scene.Up, 1f);
+            Require(scene.GetBars(scene.Across).Length == 4, "a Rule of one's own hears of new points as well");
+            Require(
+                scene.GetBars(scene.Across).Select(bar => bar.Section).Distinct().Count() == 2,
+                "only the frame is thick");
         }
 
         private static void VerifyBeam()
         {
             using var scene = new DemoScene();
-            var beam = scene.BeamStructure.GetBars(scene.Beam)[0];
+            var beam = scene.BeamStructure.Blueprint.Shapes[0].Element;
             Require(beam.Polys.Count == 3, "a block divides the beam");
 
             scene.SetBlock(false);

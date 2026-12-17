@@ -34,22 +34,26 @@ namespace BlackThunder.LineCraft
         // Internal
         private readonly List<BarPart> _parts = new();
         private readonly Section _section;
-        private readonly Corner _corner;
         private List<Vector3[]> _rings = new();
 
 
         // Content --------------------
         // Construction
-        // The bar goes on behind both ends of the points by the given lengths. Outward is for its first leg.
+        // The bar goes on behind both ends of the points by the given lengths. Up is for its first leg.
         public BarShape(
-            IReadOnlyList<AxisPoint> points, Section section, Corner corner, Vector3 outward, float start, float end)
+            IReadOnlyList<Point> points,
+            Section section,
+            Func<Point, Corner> getCorner,
+            Vector3 up,
+            float start,
+            float end)
         {
-            (_section, _corner) = (section, corner);
+            _section = section;
 
             var stops = Enumerable.Range(0, points.Count)
                 .Where(i => i == 0 || i == points.Count - 1 || points[i].IsCorner).ToArray();
-            var frame = new Frame(GetAlong(0), outward);
-            var low = -start;
+            var frame = Frame.Upright(GetAlong(0), up);
+            var (low, isOpen) = (-start, true);
 
             for (int i = 0; i < stops.Length - 1; i++)
             {
@@ -60,23 +64,24 @@ namespace BlackThunder.LineCraft
 
                 if (i == stops.Length - 2)
                 {
-                    AddLeg(frame, from.Position, low, length + end, marks, i == 0 || corner.IsBlock, true);
+                    AddLeg(frame, from.Position, low, length + end, marks, isOpen, true);
                     ClosePart();
                     break;
                 }
 
+                var corner = getCorner(to);
                 var bend = new Bend(frame, GetAlong(i + 1));
-                var reach = GetReach(bend);
-                AddLeg(frame, from.Position, low, length - reach, marks, i == 0 || corner.IsBlock, corner.IsBlock);
+                var reach = GetReach(bend, corner);
+                AddLeg(frame, from.Position, low, length - reach, marks, isOpen, corner.IsBlock);
 
                 if (corner.IsBlock)
                 {
                     ClosePart();
-                    AddBlock(bend, to.Position, reach);
+                    AddBlock(bend, to.Position, reach, corner.Margin);
                 }
                 else _rings.Add(section.Outline.Select(point => to.Position + bend.ToTip(point)).ToArray());
 
-                (frame, low) = (bend.After, reach);
+                (frame, low, isOpen) = (bend.After, reach, corner.IsBlock);
             }
 
             Vector3 GetAlong(int leg) =>
@@ -90,11 +95,11 @@ namespace BlackThunder.LineCraft
             Frame frame, Vector3 start, float low, float high, IEnumerable<float> marks, bool hasFirst, bool hasLast)
         {
             // Two blocks can leave no room for a bar between them.
-            if (hasFirst && hasLast && high - low < Axis.MinGap) return;
+            if (hasFirst && hasLast && high - low < LinePath.MinGap) return;
 
             if (hasFirst) AddRing(low);
             foreach (var mark in marks)
-                if (mark > low + Axis.MinGap && mark < high - Axis.MinGap) AddRing(mark);
+                if (mark > low + LinePath.MinGap && mark < high - LinePath.MinGap) AddRing(mark);
             if (hasLast) AddRing(high);
 
             void AddRing(float distance) => _rings.Add(
@@ -109,21 +114,21 @@ namespace BlackThunder.LineCraft
 
         // Corners
         // How far a corner takes the place of the straight bar.
-        private float GetReach(Bend bend)
+        private float GetReach(Bend bend, Corner corner)
         {
             var (low, high) = bend.GetInwardRange(_section);
-            if (!_corner.IsBlock) return Math.Max(Math.Abs(low), Math.Abs(high)) * bend.Reach;
+            if (!corner.IsBlock) return Math.Max(Math.Abs(low), Math.Abs(high)) * bend.Reach;
 
-            return Math.Max((high + _corner.Margin) * bend.Reach, (high - low) / 2f + _corner.Margin);
+            return Math.Max((high + corner.Margin) * bend.Reach, (high - low) / 2f + corner.Margin);
         }
 
         // Seen along the axis of the turn, the block has the shape that both bars would have there.
-        private void AddBlock(Bend bend, Vector3 center, float reach)
+        private void AddBlock(Bend bend, Vector3 center, float reach, float margin)
         {
             var (low, high) = bend.GetInwardRange(_section);
             var (bottom, top) = bend.Before.GetRange(_section, bend.Axis);
-            (low, high) = (low - _corner.Margin, high + _corner.Margin);
-            (bottom, top) = (bottom - _corner.Margin, top + _corner.Margin);
+            (low, high) = (low - margin, high + margin);
+            (bottom, top) = (bottom - margin, top + margin);
             var before = center - bend.Before.Along * reach;
             var after = center + bend.After.Along * reach;
 
@@ -139,7 +144,7 @@ namespace BlackThunder.LineCraft
             var triangles = new[] { (0, 1, 4), (0, 4, 5), (1, 2, 3), (1, 3, 4) };
 
             // From a right angle on, both bars meet inside of the turn and these three corners are one.
-            if (reach - high * bend.Reach < Axis.MinGap)
+            if (reach - high * bend.Reach < LinePath.MinGap)
             {
                 outline = new[] { outline[0], outline[1], outline[2], outline[4] };
                 triangles = new[] { (0, 1, 3), (1, 2, 3) };
@@ -214,6 +219,13 @@ namespace BlackThunder.LineCraft
             Along = along;
             X = Vector3.Normalize(outward - along * Vector3.Dot(outward, along));
             Y = Vector3.Cross(along, X);
+        }
+
+        // With the top as near to up as possible. A bar that goes there itself faces the front.
+        public static Frame Upright(Vector3 along, Vector3 up)
+        {
+            var outward = Vector3.Cross(up, along);
+            return new Frame(along, outward.LengthSquared() > 1e-6f ? outward : -Vector3.UnitZ);
         }
 
         public Vector3 To(Vector2 point) => X * point.X + Y * point.Y;

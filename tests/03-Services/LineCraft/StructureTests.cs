@@ -17,26 +17,29 @@ namespace BlackThunder.UniEngine.Tests
     {
         private static readonly Section _post = Section.Rectangle(0.05f, 0.1f);
         private static readonly Section _rail = Section.Rectangle(0.03f, 0.08f);
+        private static readonly Section _beam = new(
+            new Vector2(-0.15f, -0.2f), new Vector2(0.15f, -0.2f), new Vector2(0.15f, -0.14f),
+            new Vector2(-0.05f, -0.14f),
+            new Vector2(-0.05f, 0.14f), new Vector2(0.15f, 0.14f), new Vector2(0.15f, 0.2f), new Vector2(-0.15f, 0.2f));
 
 
         // Content --------------------
-        // Bars
+        // Grids
         [Test]
-        public void TwoAxesMakeAGrid()
+        public void TwoLinesMakeAGrid()
         {
-            using var across = CreateAxis(Vector3.Zero, new Vector3(7f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Marks, across.Section) = (Marks.Cells(7), _rail);
-            (up.Marks, up.Section) = (Marks.At(new Location(0.5f, isForward: false)), _post);
+            using var across = CreateLine(Vector3.Zero, new Vector3(7f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            across.Divide(7);
+            up.AddPoint(new Location(0.5f, isForward: false));
 
             var model = new Model();
-            using var window = new Structure(model, across, up);
-
-            var (rails, posts) = (window.GetBars(across), window.GetBars(up));
-            Assert.That((rails.Count, posts.Count, model.Elements.Count), Is.EqualTo((3, 8, 11)));
+            using var window = CreateGrid(model, (across, _rail), (up, _post));
+            var (rails, posts) = (window.GetMeshes(across), window.GetMeshes(up));
+            Assert.That((rails.Length, posts.Length, model.Elements.Count), Is.EqualTo((3, 8, 11)));
 
             // Both go on to the outer side of the bars that they end on.
-            for (int i = 0; i < posts.Count; i++)
+            for (int i = 0; i < posts.Length; i++)
             {
                 var (min, max) = GetBounds(posts[i]);
                 CheckNear(min, new Vector3(i - 0.05f, -0.04f, -0.025f));
@@ -56,38 +59,38 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void OneAxisMakesOneBarWithASeamAtEachMark()
+        public void OneLineMakesOneBarWithASeamAtEachPoint()
         {
-            using var axis = CreateAxis(new Vector3(1f, 2f, 3f), new Vector3(5f, 2f, 3f));
-            (axis.Marks, axis.Section) = (Marks.Cells(4), _rail);
-            using var beam = new Structure(new Model(), axis);
+            using var line = CreateLine(new Vector3(1f, 2f, 3f), new Vector3(5f, 2f, 3f));
+            line.Divide(4);
+            using var beam = new Structure(new Model(), new BeamRule(_rail), line);
 
-            var bar = beam.GetBars(axis).Single();
+            var bar = beam.Blueprint.Shapes.Single().Element;
             CheckSolid(bar);
             Assert.That(GetVertices(bar).Select(vertex => MathF.Round(vertex.Position.X, 4)).Distinct(),
                 Is.EquivalentTo(new[] { 1f, 2f, 3f, 4f, 5f }));
             Assert.That(bar.Polys.Count, Is.EqualTo(1));
             // A line along each corner of the section, and the four sides of every ring.
             Assert.That(bar.Polys[0].Segments.Count, Is.EqualTo(4 + 5 * 4));
+
+            using var grid = CreateGrid(new Model(), (line, _rail));
+            CheckLikeNew(beam, grid);
         }
 
         [Test]
-        public void ThreeAxesMakeABarForEachCombination()
+        public void ThreeLinesMakeABarForEachCombination()
         {
-            using var across = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            using var back = CreateAxis(Vector3.Zero, new Vector3(0f, 0f, 2f));
-            (across.Marks, across.Section) = (Marks.Cells(2), _rail);
-            (up.Marks, up.Section) = (Marks.Cells(3), _rail);
-            back.Section = _rail;
-            using var frame = new Structure(new Model(), across, up, back);
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f)).AddPoints(2f);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f)).AddPoints(1f, 2f);
+            using var back = CreateLine(Vector3.Zero, new Vector3(0f, 0f, 2f));
+            using var frame = CreateGrid(new Model(), (across, _rail), (up, _rail), (back, _rail));
 
             // 3 places across, 4 up and 2 back.
-            Assert.That(frame.GetBars(across).Count, Is.EqualTo(4 * 2));
-            Assert.That(frame.GetBars(up).Count, Is.EqualTo(3 * 2));
-            Assert.That(frame.GetBars(back).Count, Is.EqualTo(3 * 4));
+            Assert.That(frame.GetBars(across).Length, Is.EqualTo(4 * 2));
+            Assert.That(frame.GetBars(up).Length, Is.EqualTo(3 * 2));
+            Assert.That(frame.GetBars(back).Length, Is.EqualTo(3 * 4));
 
-            var starts = frame.GetBars(back).Select(bar => GetBounds(bar))
+            var starts = frame.GetMeshes(back).Select(GetBounds)
                 .Select(each => (each.Min + each.Max) / 2f)
                 .Select(middle => (MathF.Round(middle.X, 3), MathF.Round(middle.Y, 3)));
             Assert.That(starts, Is.EqualTo(
@@ -96,49 +99,60 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void AxesWithoutASectionOnlyGivePlaces()
+        public void LinesWithoutBarsOnlyGivePlaces()
         {
-            using var across = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Marks, up.Section) = (Marks.Cells(4), _post);
-            using var fence = new Structure(new Model(), across, up);
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            across.Divide(4);
+            using var fence = CreateGrid(new Model(), (across, null), (up, _post));
 
-            Assert.That((fence.GetBars(across).Count, fence.GetBars(up).Count), Is.EqualTo((0, 5)));
+            Assert.That((fence.GetBars(across).Length, fence.GetBars(up).Length), Is.EqualTo((0, 5)));
             // Without a rail there is nothing to reach out to.
-            Assert.That(GetBounds(fence.GetBars(up)[0]).Max.Y, Is.EqualTo(3f).Within(1e-5f));
-
-            across.Section = _rail;
-            Assert.That(fence.GetBars(across).Count, Is.EqualTo(2));
-            Assert.That(GetBounds(fence.GetBars(up)[0]).Max.Y, Is.EqualTo(3.04f).Within(1e-5f));
-
-            across.Section = null;
-            Assert.That(fence.Model.Elements.Count, Is.EqualTo(5));
+            Assert.That(GetBounds(fence.GetMeshes(up)[0]).Max.Y, Is.EqualTo(3f).Within(1e-5f));
         }
 
         [Test]
-        public void OtherAxesCountFromTheirStart()
+        public void OtherLinesCountFromTheirStart()
         {
-            using var across = CreateAxis(new Vector3(1f, 1f, 1f), new Vector3(3f, 1f, 1f));
-            using var up = CreateAxis(new Vector3(50f, 60f, 70f), new Vector3(50f, 62f, 70f));
-            (across.Section, up.Section) = (_rail, _rail);
-            using var window = new Structure(new Model(), across, up);
+            using var across = CreateLine(new Vector3(1f, 1f, 1f), new Vector3(3f, 1f, 1f));
+            using var up = CreateLine(new Vector3(50f, 60f, 70f), new Vector3(50f, 62f, 70f));
+            using var window = CreateGrid(new Model(), (across, _rail), (up, _rail));
 
             var bounds = window.Model.Elements.Select(GetBounds).ToArray();
             CheckNear(bounds.Select(each => each.Min).Aggregate(Vector3.Min), new Vector3(0.96f, 0.96f, 0.985f));
             CheckNear(bounds.Select(each => each.Max).Aggregate(Vector3.Max), new Vector3(3.04f, 3.04f, 1.015f));
         }
 
+        [Test]
+        public void BarsStandOnCornersOnlyWhenTheyAreWanted()
+        {
+            using var along = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 4f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            var post = new BeamRule(_post);
+            using var fence = new Structure(new Model(), new GridRule(null, post), along, up);
+            Assert.That(fence.Model.Elements.Count, Is.EqualTo(2));
+
+            // A point that somebody added there is wanted.
+            var point = along.AddPoint(new Location(4f));
+            Assert.That(fence.Model.Elements.Count, Is.EqualTo(3));
+            point.Dispose();
+            Assert.That(fence.Model.Elements.Count, Is.EqualTo(2));
+
+            fence.Blueprint.Rule = new GridRule(true, null, post);
+            Assert.That(fence.Model.Elements.Count, Is.EqualTo(3));
+        }
+
         // Directions --------------------
         // An uneven section shows where its X and Y point to.
+        private static readonly Section _uneven = new(
+            Vector2.Zero, new Vector2(0.3f, 0f), new Vector2(0.3f, 0.1f), new Vector2(0f, 0.1f));
+
         [Test]
-        public void SectionsFaceTheFrontOnEveryAxis()
+        public void SectionsFaceTheFrontOnEveryLine()
         {
-            var section = new Section(
-                Vector2.Zero, new Vector2(0.3f, 0f), new Vector2(0.3f, 0.1f), new Vector2(0f, 0.1f));
-            using var across = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Section, up.Section) = (section, section);
-            using var window = new Structure(new Model(), across, up);
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            using var window = CreateGrid(new Model(), (across, _uneven), (up, _uneven));
 
             // Seen from the front, where X goes right and Y up, the front is at -Z.
             foreach (var bar in window.Model.Elements)
@@ -147,32 +161,39 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(GetBounds(bar).Max.Z, Is.EqualTo(0f).Within(1e-5f));
             }
 
-            Assert.That(GetBounds(window.GetBars(across)[0]).Max.Y, Is.EqualTo(0.1f).Within(1e-5f));
-            Assert.That(GetBounds(window.GetBars(up)[0]).Min.X, Is.EqualTo(-0.1f).Within(1e-5f));
+            Assert.That(GetBounds(window.GetMeshes(across)[0]).Max.Y, Is.EqualTo(0.1f).Within(1e-5f));
+            Assert.That(GetBounds(window.GetMeshes(up)[0]).Min.X, Is.EqualTo(-0.1f).Within(1e-5f));
         }
 
         [Test]
-        public void ASingleBarStandsUpright()
+        public void ASingleBarHasItsTopWhereTheSegmentHasIt()
         {
-            using var axis = CreateAxis(Vector3.Zero, new Vector3(0f, 0f, 5f));
-            axis.Section = new Section(
-                Vector2.Zero, new Vector2(0.3f, 0f), new Vector2(0.3f, 0.1f), new Vector2(0f, 0.1f));
-            using var beam = new Structure(new Model(), axis);
+            using var line = CreateLine(Vector3.Zero, new Vector3(0f, 0f, 5f));
+            using var beam = new Structure(new Model(), new BeamRule(_uneven), line);
+            CheckBounds(Vector3.Zero, new Vector3(0.3f, 0.1f, 5f));
 
-            var (min, max) = GetBounds(beam.GetBars(axis)[0]);
-            CheckNear(min, Vector3.Zero);
-            CheckNear(max, new Vector3(0.3f, 0.1f, 5f));
+            ((LinearSegment)line.Segment).Up = -Vector3.UnitY;
+            CheckBounds(new Vector3(-0.3f, -0.1f, 0f), new Vector3(0f, 0f, 5f));
+            ((LinearSegment)line.Segment).Up = Vector3.UnitX;
+            CheckBounds(new Vector3(0f, -0.3f, 0f), new Vector3(0.1f, 0f, 5f));
+
+            void CheckBounds(Vector3 min, Vector3 max)
+            {
+                var bounds = GetBounds(beam.Model.Elements[0]);
+                CheckNear(bounds.Min, min);
+                CheckNear(bounds.Max, max);
+            }
         }
 
         [Test]
-        public void PostsTurnWithABentAxis()
+        public void PostsTurnWithABentLine()
         {
-            using var along = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 4f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (along.Marks, up.Section) = (Marks.Cells(4), Section.Rectangle(0.2f, 0.1f));
-            using var fence = new Structure(new Model(), along, up);
+            using var along = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 4f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            along.Divide(4);
+            using var fence = CreateGrid(new Model(), (along, null), (up, Section.Rectangle(0.2f, 0.1f)));
 
-            var sizes = fence.GetBars(up).Select(bar => GetBounds(bar).Max - GetBounds(bar).Min).ToArray();
+            var sizes = fence.GetMeshes(up).Select(bar => GetBounds(bar).Max - GetBounds(bar).Min).ToArray();
             CheckNear(sizes[1], new Vector3(0.1f, 3f, 0.2f));
             CheckNear(sizes[3], new Vector3(0.2f, 3f, 0.1f));
             // The one on the corner looks halfway between.
@@ -180,11 +201,6 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Corners --------------------
-        private static readonly Section _beam = new(
-            new Vector2(-0.15f, -0.2f), new Vector2(0.15f, -0.2f), new Vector2(0.15f, -0.14f),
-            new Vector2(-0.05f, -0.14f),
-            new Vector2(-0.05f, 0.14f), new Vector2(0.15f, 0.14f), new Vector2(0.15f, 0.2f), new Vector2(-0.15f, 0.2f));
-
         private static IEnumerable<Vector3[]> GetBentLines()
         {
             yield return new[] { Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f) };
@@ -197,15 +213,15 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCaseSource(nameof(GetBentLines))]
-        public void MiteredBarsKeepTheirWidth(Vector3[] line)
+        public void MiteredBarsKeepTheirWidth(Vector3[] points)
         {
-            using var axis = CreateAxis(line);
-            (axis.Marks, axis.Section) = (Marks.Cells(5), _beam);
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis).Single();
+            using var line = CreateLine(points);
+            line.Divide(5);
+            using var beam = new Structure(new Model(), new BeamRule(_beam), line);
+            var bar = beam.Model.Elements.Single();
             CheckSolid(bar);
 
-            // Along each leg, every line of the bar is as far away from the axis as the corner of the section.
+            // Along each leg, every line of the bar is as far away from the path as the corner of the section.
             var distances = _beam.Outline.Select(point => point.Length()).ToArray();
             var rails = bar.Polys[0].Segments.Where(segment => segment.Edges.Count > 1).ToArray();
             Assert.That(rails.Length, Is.EqualTo(_beam.Outline.Count));
@@ -213,32 +229,32 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var edge in rails.SelectMany(rail => rail.Edges))
             {
                 var direction = Vector3.Normalize(edge.To.Position - edge.From.Position);
-                var leg = Enumerable.Range(1, line.Length - 1).Single(i =>
-                    Vector3.Cross(direction, Vector3.Normalize(line[i] - line[i - 1])).Length() < 1e-3f);
-                var distance = Vector3.Cross(edge.From.Position - line[leg], direction).Length();
+                var leg = Enumerable.Range(1, points.Length - 1).Single(i =>
+                    Vector3.Cross(direction, Vector3.Normalize(points[i] - points[i - 1])).Length() < 1e-3f);
+                var distance = Vector3.Cross(edge.From.Position - points[leg], direction).Length();
 
                 Assert.That(distances.Min(each => MathF.Abs(each - distance)), Is.LessThan(1e-3f));
             }
         }
 
         [TestCaseSource(nameof(GetBentLines))]
-        public void MiteredBarsAreAsLargeAsTheirAxis(Vector3[] line)
+        public void MiteredBarsAreAsLargeAsTheirLine(Vector3[] points)
         {
-            using var axis = CreateAxis(line);
-            (axis.Marks, axis.Section) = (Marks.Cells(5), Section.Rectangle(0.3f, 0.2f));
-            using var beam = new Structure(new Model(), axis);
+            using var line = CreateLine(points);
+            line.Divide(5);
+            using var beam = new Structure(new Model(), new BeamRule(Section.Rectangle(0.3f, 0.2f)), line);
 
             // What an even section has too much outside of a corner, it lacks inside.
-            Assert.That(GetVolume(beam.GetBars(axis)[0]), Is.EqualTo(0.06f * axis.Length).Within(0.1f).Percent);
+            Assert.That(GetVolume(beam.Model.Elements[0]), Is.EqualTo(0.06f * line.Length).Within(0.1f).Percent);
         }
 
         [Test]
         public void ABlockOfASquareCornerIsABox()
         {
-            using var axis = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f));
-            (axis.Section, axis.Corner) = (Section.Rectangle(0.3f, 0.4f), Corner.Block(0.05f));
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis).Single();
+            using var line = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f));
+            var rule = new BeamRule(Section.Rectangle(0.3f, 0.4f), Corner.Block(0.05f));
+            using var beam = new Structure(new Model(), rule, line);
+            var bar = beam.Model.Elements.Single();
             CheckSolid(bar);
 
             // The first bar, the block and the second bar do not touch each other.
@@ -252,163 +268,269 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCaseSource(nameof(GetBentLines))]
-        public void BlocksFillTheirCorners(Vector3[] line)
+        public void BlocksFillTheirCorners(Vector3[] points)
         {
-            using var axis = CreateAxis(line);
-            (axis.Marks, axis.Section, axis.Corner) = (Marks.Cells(5), Section.Rectangle(0.3f, 0.2f), Corner.Block());
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis).Single();
+            using var line = CreateLine(points);
+            line.Divide(5);
+            var rule = new BeamRule(Section.Rectangle(0.3f, 0.2f), Corner.Block());
+            using var beam = new Structure(new Model(), rule, line);
+            var bar = beam.Model.Elements.Single();
 
             CheckSolid(bar);
-            Assert.That(bar.Polys.Count, Is.EqualTo(2 * line.Length - 3));
+            Assert.That(bar.Polys.Count, Is.EqualTo(2 * points.Length - 3));
             // A bar of the same width fits exactly, unless the turn lies askew to the section.
-            var isPlanar = line.All(point => point.Y == 0f);
-            if (isPlanar) Assert.That(GetVolume(bar), Is.EqualTo(0.06f * axis.Length).Within(0.1f).Percent);
+            var isPlanar = points.All(point => point.Y == 0f);
+            if (isPlanar) Assert.That(GetVolume(bar), Is.EqualTo(0.06f * line.Length).Within(0.1f).Percent);
             else Assert.That(GetVolume(bar), Is.GreaterThan(0f));
+        }
+
+        [Test]
+        public void EachCornerCanBeDifferent()
+        {
+            var nodes = new[] { new Vector3(0f), new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f), new Vector3(8f, 0f, 3f) }
+                .Select(point => new Node(point)).ToArray();
+            using var line = CreateLine(nodes);
+            using var beam = new Structure(new Model(), new BeamRule(Section.Rectangle(0.3f, 0.2f)), line);
+            var shape = beam.Blueprint.Shapes[0];
+            var (first, second) = (line.Points[1], line.Points[2]);
+            var reports = 0;
+            beam.Model.EventHub.Connect(this).OnUpdated(() => reports++);
+
+            shape.SetCorner(second, Corner.Block());
+            CheckSolid(shape.Element);
+            Assert.That((shape.Element.Polys.Count, reports), Is.EqualTo((3, 1)));
+            // One Poly goes around the first corner, and another one is only the last leg.
+            CheckNear(GetSizes()[2], new Vector3(4.15f, 0.2f, 3f));
+            CheckNear(GetSizes()[1], new Vector3(3.85f, 0.2f, 0.3f));
+            Assert.That(GetVolume(shape.Element), Is.EqualTo(0.06f * line.Length).Within(0.1f).Percent);
+
+            shape.Corner = Corner.Block(0.1f);
+            Assert.That(shape.Element.Polys.Count, Is.EqualTo(5));
+            shape.SetCorner(first, Corner.Mitered);
+            Assert.That(shape.Element.Polys.Count, Is.EqualTo(3));
+            // The block with its own setting has no margin.
+            Assert.That(GetHeights(), Is.All.EqualTo(0.2f));
+
+            // The setting waits until the line has the corner again.
+            nodes[1].Position = new Vector3(4f, 0f, 3f);
+            nodes[0].Position = new Vector3(0f, 0f, 3f);
+            nodes[0].Position = Vector3.Zero;
+            nodes[1].Position = new Vector3(4f, 0f, 0f);
+            Assert.That(shape.Element.Polys.Count, Is.EqualTo(3));
+
+            shape.SetCorner(second, null);
+            Assert.That(GetHeights(), Is.EquivalentTo(new[] { 0.2f, 0.4f, 0.2f }));
+            shape.SetCorner(first, null);
+            Assert.That(shape.Element.Polys.Count, Is.EqualTo(5));
+            Assert.Throws<ArgumentNullException>(() => shape.SetCorner(null, Corner.Mitered));
+            Assert.Throws<ArgumentException>(() =>
+                shape.SetCorner(CreateLine(Vector3.Zero, Vector3.One).Points[0], Corner.Mitered));
+
+            float[] GetHeights() => GetSizes().Select(size => MathF.Round(size.Y, 4)).ToArray();
+
+            Vector3[] GetSizes() => shape.Element.Polys
+                .Select(poly => poly.Vertices.Select(vertex => vertex.Position).ToArray())
+                .Select(points => points.Aggregate(Vector3.Max) - points.Aggregate(Vector3.Min))
+                .OrderBy(size => size.X).ToArray();
         }
 
         [Test]
         public void BlocksWithoutRoomBetweenThemHaveNoBar()
         {
-            using var axis = CreateAxis(
+            using var line = CreateLine(
                 Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 0.2f), new Vector3(8f, 0f, 0.2f));
-            (axis.Section, axis.Corner) = (Section.Rectangle(0.3f, 0.3f), Corner.Block());
-            using var beam = new Structure(new Model(), axis);
+            var rule = new BeamRule(Section.Rectangle(0.3f, 0.3f), Corner.Block());
+            using var beam = new Structure(new Model(), rule, line);
 
-            CheckSolid(beam.GetBars(axis)[0]);
-            Assert.That(beam.GetBars(axis)[0].Polys.Count, Is.EqualTo(4));
+            CheckSolid(beam.Model.Elements[0]);
+            Assert.That(beam.Model.Elements[0].Polys.Count, Is.EqualTo(4));
         }
 
         [Test]
         public void SharpTurnsStayFinite()
         {
             var end = new Node(new Vector3(0f, 0f, 1f));
-            using var axis = CreateAxis(new Node(), new Node(new Vector3(4f, 0f, 0f)), end);
-            (axis.Marks, axis.Section) = (Marks.Cells(6), Section.Rectangle(0.3f, 0.2f));
-            using var beam = new Structure(new Model(), axis);
+            using var line = CreateLine(new Node(), new Node(new Vector3(4f, 0f, 0f)), end);
+            line.Divide(6);
+            using var beam = new Structure(new Model(), new BeamRule(Section.Rectangle(0.3f, 0.2f)), line);
+            var shape = beam.Blueprint.Shapes[0];
 
             foreach (var corner in new[] { Corner.Mitered, Corner.Block(0.1f) })
                 foreach (var depth in new[] { 0.1f, 0.001f, 0f })
                 {
-                    (axis.Corner, end.Position) = (corner, new Vector3(0f, 0f, depth));
-                    CheckSolid(beam.GetBars(axis)[0]);
-                    Assert.That(GetBounds(beam.GetBars(axis)[0]).Max.Length(), Is.LessThan(20f));
+                    (shape.Corner, end.Position) = (corner, new Vector3(0f, 0f, depth));
+                    CheckSolid(shape.Element);
+                    Assert.That(GetBounds(shape.Element).Max.Length(), Is.LessThan(20f));
                 }
         }
 
         // Changes --------------------
         [Test]
-        public void OnlyTheBarsOnAMarkFollowIt()
+        public void OnlyTheBarsOnAPointFollowIt()
         {
-            using var across = CreateAxis(Vector3.Zero, new Vector3(7f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Marks, up.Section) = (Marks.At(new Location(2f), new Location(5f)), _post);
-            using var fence = new Structure(new Model(), across, up);
-            var posts = fence.GetBars(up);
+            using var across = CreateLine(Vector3.Zero, new Vector3(7f, 0f, 0f)).AddPoints(2f, 5f);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            using var fence = CreateGrid(new Model(), (across, null), (up, _post));
+            var posts = fence.GetMeshes(up);
             var changed = new List<int>();
-            for (int i = 0; i < posts.Count; i++)
+            for (int i = 0; i < posts.Length; i++)
             {
                 var index = i;
                 posts[i].EventHub.Connect(this).OnUpdated(() => changed.Add(index));
             }
 
-            across.Marks = Marks.At(new Location(3f), new Location(5f));
+            ((ActualPoint)across.Points[1]).Location = new Location(3f);
             Assert.That(changed, Is.EqualTo(new[] { 1 }));
-            Assert.That(fence.GetBars(up), Is.EqualTo(posts));
+            Assert.That(fence.GetMeshes(up), Is.EqualTo(posts));
             Assert.That(GetBounds(posts[1]).Min.X, Is.EqualTo(2.95f).Within(1e-5f));
         }
 
         [Test]
-        public void BarsStayAsLongAsThereAreEnoughMarks()
+        public void BarsStayAsLongAsTheirPoints()
         {
-            var end = new Node(new Vector3(4f, 0f, 0f));
-            using var across = CreateAxis(new Node(), end);
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Marks, across.Section, up.Section) = (Marks.Spacing(1f), _rail, _post);
-            using var fence = new Structure(new Model(), across, up);
-            var (rails, posts) = (fence.GetBars(across), fence.GetBars(up));
+            var end = new Node(new Vector3(6f, 0f, 0f));
+            using var across = CreateLine(new Node(), end).AddPoints(1f, 2f, 3f, 4f, 5f);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            using var fence = CreateGrid(new Model(), (across, _rail), (up, _post));
+            var (rails, posts) = (fence.GetMeshes(across), fence.GetMeshes(up));
             var vertex = GetVertices(posts[0])[0];
 
-            end.Position = new Vector3(6f, 0f, 0f);
-            Assert.That(fence.GetBars(up).Count, Is.EqualTo(7));
-            Assert.That(fence.GetBars(up).Take(5), Is.EqualTo(posts));
-            Assert.That(fence.GetBars(across), Is.EqualTo(rails));
+            // One of the points becomes the end.
+            end.Position = new Vector3(3f, 0f, 0f);
+            Assert.That(fence.GetMeshes(up), Is.EqualTo(posts.Take(4)));
+            Assert.That(posts.Select(post => post.IsDisposed), Is.EqualTo(new[] { false, false, false, false, true, true, true }));
+            Assert.That(fence.GetMeshes(across), Is.EqualTo(rails));
             Assert.That(vertex.IsDisposed, Is.False);
 
-            end.Position = new Vector3(2f, 0f, 0f);
-            Assert.That(fence.GetBars(up), Is.EqualTo(posts.Take(3)));
-            Assert.That(posts.Select(post => post.IsDisposed), Is.EqualTo(new[] { false, false, false, true, true }));
+            end.Position = new Vector3(4.5f, 0f, 0f);
+            Assert.That(fence.GetMeshes(up).Length, Is.EqualTo(6));
+            Assert.That(fence.GetMeshes(up).Take(4), Is.EqualTo(posts.Take(4)));
         }
 
         [Test]
-        public void TheModelReportsEachMoveOnce()
+        public void TheModelReportsEachChangeOnce()
         {
             var corner = new Node();
             var (right, top) = (new Node(new Vector3(4f, 0f, 0f)), new Node(new Vector3(0f, 3f, 0f)));
-            using var across = CreateAxis(corner, right);
-            using var up = CreateAxis(corner, top);
-            (across.Marks, across.Section, up.Section) = (Marks.Spacing(1f), _rail, _post);
+            using var across = CreateLine(corner, right);
+            using var up = CreateLine(corner, top);
+            across.Divide(4);
             var model = new Model();
-            using var window = new Structure(model, across, up);
+            using var window = CreateGrid(model, (across, _rail), (up, _post));
             var reports = 0;
             model.EventHub.Connect(this).OnUpdated(() => reports++);
 
-            // This Node belongs to both axes.
+            // This Node belongs to both lines.
             corner.Position = new Vector3(0.5f, 0.2f, 0f);
             Assert.That(reports, Is.EqualTo(1));
 
-            right.Position = new Vector3(9f, 0f, 0f);
+            var point = up.AddPoint(new Location(1f));
             Assert.That(reports, Is.EqualTo(2));
-            right.Position = new Vector3(3f, 0f, 0f);
+            point.Location = new Location(2f);
             Assert.That(reports, Is.EqualTo(3));
+            point.Dispose();
+            Assert.That(reports, Is.EqualTo(4));
+
+            using (window.Edit())
+            {
+                foreach (var rail in window.GetBars(across)) (rail.Section, rail.Material) = (_beam, 2);
+                right.Position = new Vector3(9f, 0f, 0f);
+                across.AddPoints(3f);
+                Assert.That(reports, Is.EqualTo(4));
+            }
+
+            Assert.That(reports, Is.EqualTo(5));
+            window.Dispose();
+            Assert.That(reports, Is.EqualTo(6));
+            Assert.DoesNotThrow(() => right.Position = Vector3.One);
+            Assert.That(reports, Is.EqualTo(6));
         }
 
         [Test]
-        public void BarsComeBackWhenTheAxisHasALengthAgain()
+        public void TheModelReportsOnceWhenNoBarStays()
         {
-            var end = new Node();
-            using var across = CreateAxis(new Node(), end);
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Section, up.Section) = (_rail, _post);
-            using var window = new Structure(new Model(), across, up);
-            Assert.That(window.Model.Elements, Is.Empty);
-
-            end.Position = new Vector3(2f, 0f, 0f);
-            Assert.That(window.Model.Elements.Count, Is.EqualTo(4));
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            across.Divide(4);
+            var end = (Node)across.Segment.To;
+            var model = new Model();
+            using var fence = CreateGrid(model, (across, null), (up, _post));
+            var reports = 0;
+            model.EventHub.Connect(this).OnUpdated(() => reports++);
 
             end.Position = Vector3.Zero;
-            Assert.That(window.Model.Elements, Is.Empty);
+            Assert.That((model.Elements.Count, reports), Is.EqualTo((0, 1)));
+            end.Position = new Vector3(4f, 0f, 0f);
+            Assert.That((model.Elements.Count, reports), Is.EqualTo((5, 2)));
+            fence.Blueprint.Rule = new GridRule(null, null);
+            Assert.That((model.Elements.Count, reports), Is.EqualTo((0, 3)));
         }
 
         [Test]
-        public void StyleChangesKeepTheBars()
+        public void AMeshCanTellSomebodyWhoMovesALine()
         {
-            using var axis = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f));
-            axis.Section = _rail;
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis)[0];
+            using var line = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var other = CreateLine(Vector3.UnitY, new Vector3(4f, 1f, 0f));
+            using var beams = new Structure(new Model(), new BeamRule(_rail), line, other);
+            var (mesh, follower) = (beams.Blueprint.Shapes[0].Element, beams.Blueprint.Shapes[1].Element);
+            mesh.EventHub.Connect(this).OnUpdated(() =>
+                ((Node)other.Segment.To).Position = new Vector3(line.Length, 1f, 0f));
 
-            axis.Material = 3;
+            ((Node)line.Segment.To).Position = new Vector3(6f, 0f, 0f);
+            Assert.That(GetBounds(mesh).Max.X, Is.EqualTo(6f));
+            Assert.That(GetBounds(follower).Max.X, Is.EqualTo(6f));
+        }
+
+        [Test]
+        public void BarsComeBackWhenTheLineHasALengthAgain()
+        {
+            var end = new Node();
+            using var across = CreateLine(new Node(), end);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            using var window = CreateGrid(new Model(), (across, _rail), (up, _post));
+            var rails = window.GetMeshes(across);
+            Assert.That(window.Model.Elements.SelectMany(element => element.Polys), Is.Empty);
+
+            // The rails have been there without a mesh, but there was no place for a post.
+            end.Position = new Vector3(2f, 0f, 0f);
+            Assert.That(window.GetMeshes(across), Is.EqualTo(rails));
+            Assert.That(window.Model.Elements.Count(element => element.Polys.Count > 0), Is.EqualTo(4));
+
+            end.Position = Vector3.Zero;
+            Assert.That(window.Model.Elements.SelectMany(element => element.Polys), Is.Empty);
+        }
+
+        [Test]
+        public void SettingsKeepTheMesh()
+        {
+            using var line = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 3f));
+            using var beam = new Structure(new Model(), new BeamRule(_rail), line);
+            var shape = beam.Blueprint.Shapes[0];
+            var bar = shape.Element;
+
+            shape.Material = 3;
             Assert.That(GetFaces(bar).Select(face => face.Material), Is.All.EqualTo(3));
-            axis.Corner = Corner.Block();
+            shape.Corner = Corner.Block();
             Assert.That(bar.Polys.Count, Is.EqualTo(3));
-            axis.Section = _beam;
+            shape.Section = _beam;
             Assert.That(GetFaces(bar).Select(face => face.Material), Is.All.EqualTo(3));
+            (shape.StartReach, shape.EndReach) = (1f, 2f);
+            Assert.That((GetBounds(bar).Min.X, GetBounds(bar).Max.Z), Is.EqualTo((-1f, 5f)));
 
-            Assert.That(beam.GetBars(axis), Is.EqualTo(new[] { bar }));
+            Assert.That(shape.Element, Is.SameAs(bar));
             CheckSolid(bar);
         }
 
         [Test]
-        public void ABarThatWasRemovedIsMadeAgain()
+        public void AMeshThatWasRemovedIsMadeAgain()
         {
-            using var axis = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f));
-            axis.Section = _rail;
-            using var beam = new Structure(new Model(), axis);
+            using var line = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var beam = new Structure(new Model(), new BeamRule(_rail), line);
 
-            beam.GetBars(axis)[0].Dispose();
-            axis.Marks = Marks.Cells(2);
-            CheckSolid(beam.GetBars(axis).Single());
+            beam.Model.Elements[0].Dispose();
+            line.Divide(2);
+            CheckSolid(beam.Model.Elements.Single());
+            Assert.That(beam.Blueprint.Shapes[0].Element, Is.SameAs(beam.Model.Elements[0]));
         }
 
         [Test]
@@ -419,12 +541,13 @@ namespace BlackThunder.UniEngine.Tests
             [Values] bool isOpen)
         {
             var end = new Node(new Vector3(6f, 0f, 0f));
-            using var across = CreateAxis(new Node(), end);
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Marks, across.Section) = (Marks.Cells(3), Section.Rectangle(0.2f, 0.1f));
-            (up.Marks, up.Section) = (across.Marks, across.Section);
-            using var window = new Structure(new Model(), across, up);
-            var (bars, bar) = (window.Model.Elements.ToArray(), window.GetBars(across)[1]);
+            using var across = CreateLine(new Node(), end);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            across.Divide(3);
+            up.Divide(3);
+            var section = Section.Rectangle(0.2f, 0.1f);
+            using var window = CreateGrid(new Model(), (across, section), (up, section));
+            var (bars, bar) = (window.Model.Elements.ToArray(), window.GetMeshes(across)[1]);
             var others = bars.Where(each => each != bar).ToArray();
             var vertices = others.SelectMany(GetVertices).ToArray();
             var reports = 0;
@@ -437,19 +560,25 @@ namespace BlackThunder.UniEngine.Tests
                 end.Position = new Vector3(7f, 0f, 0f);
             }
 
-            CheckBars(window);
+            CheckBars();
             Assert.That(window.Model.Elements, Is.EqualTo(bars));
             Assert.That(others.SelectMany(GetVertices), Is.EqualTo(vertices));
 
             // From now on the bar is only moved, like the others.
             vertices = GetVertices(bar);
             end.Position = new Vector3(8f, 0f, 0f);
-            CheckBars(window);
+            CheckBars();
             Assert.That(GetVertices(bar), Is.EqualTo(vertices));
             Assert.That(reports, Is.EqualTo(2));
 
-            across.Marks = Marks.Cells(4);
-            CheckBars(window);
+            across.AddPoints(1f);
+            CheckBars();
+
+            void CheckBars()
+            {
+                using var model = new Model();
+                CheckLikeNew(window, CreateGrid(model, (across, section), (up, section)));
+            }
         }
 
         private static void EditBar(Element bar, string edit)
@@ -490,10 +619,10 @@ namespace BlackThunder.UniEngine.Tests
         public void PolysThatWereTakenOffABarAreMadeAgain([Values] bool isReplaced)
         {
             var end = new Node(new Vector3(4f, 0f, 3f));
-            using var axis = CreateAxis(new Node(), new Node(new Vector3(4f, 0f, 0f)), end);
-            (axis.Section, axis.Corner) = (_rail, Corner.Block());
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis)[0];
+            using var line = CreateLine(new Node(), new Node(new Vector3(4f, 0f, 0f)), end);
+            var rule = new BeamRule(_rail, Corner.Block());
+            using var beam = new Structure(new Model(), rule, line);
+            var bar = beam.Blueprint.Shapes[0].Element;
 
             var taken = bar.Split(bar.Polys[2]);
             var mesh = Describe(taken);
@@ -501,64 +630,42 @@ namespace BlackThunder.UniEngine.Tests
             if (isReplaced) bar.Merge(beam.Model.CreateElement(taken.Save()));
             end.Position = new Vector3(4f, 0f, 5f);
 
-            CheckBars(beam);
-            // It does not belong to the structure any more.
+            // What was taken does not belong to the structure any more.
             Assert.That(Describe(taken), Is.EqualTo(mesh));
+            taken.Dispose();
+            CheckLikeNew(beam, new Structure(new Model(), rule, line));
         }
 
         [Test]
         public void ABarCanBeFilledTwiceDuringAnEdit()
         {
             var end = new Node(new Vector3(6f, 0f, 0f));
-            using var axis = CreateAxis(new Node(), end);
-            axis.Section = _rail;
-            using var beam = new Structure(new Model(), axis);
-            var bar = beam.GetBars(axis)[0];
+            using var line = CreateLine(new Node(), end);
+            using var beam = new Structure(new Model(), new BeamRule(_rail), line);
+            var shape = beam.Blueprint.Shapes[0];
 
-            using (bar.Edit())
+            using (shape.Element.Edit())
             {
-                bar.CreateVertex(Vector3.One);
+                shape.Element.CreateVertex(Vector3.One);
                 end.Position = new Vector3(7f, 0f, 0f);
-                axis.Section = _beam;
+                shape.Section = _beam;
             }
 
-            CheckBars(beam);
-        }
-
-        // Whatever happened to the bars, they look like those of a structure that is made now.
-        private static void CheckBars(Structure structure)
-        {
-            using var model = new Model();
-            var expected = new Structure(model, structure.Axes.ToArray());
-
-            foreach (var axis in structure.Axes)
-            {
-                Assert.That(structure.GetBars(axis).Count, Is.EqualTo(expected.GetBars(axis).Count));
-
-                foreach (var (bar, other) in structure.GetBars(axis).Zip(expected.GetBars(axis)))
-                {
-                    Assert.That(Describe(bar), Is.EqualTo(Describe(other)));
-                    Assert.That(CountParts(bar), Is.EqualTo(CountParts(other)));
-                }
-            }
-
-            static (int Polys, int Vertices, int Segments) CountParts(Element bar) =>
-                (bar.Polys.Count, GetVertices(bar).Length, bar.Polys.Sum(poly => poly.Segments.Count));
+            CheckLikeNew(beam, new Structure(new Model(), new BeamRule(_beam), line));
         }
 
         [Test]
-        public void StructuresCanShareAxesAndAModel()
+        public void StructuresCanShareLinesAndAModel()
         {
             var model = new Model();
-            using var across = CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f));
-            using var up = CreateAxis(Vector3.Zero, new Vector3(0f, 3f, 0f));
-            (across.Section, up.Section) = (_rail, _post);
-            using var window = new Structure(model, across, up);
-            var beam = new Structure(model, across);
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            using var window = CreateGrid(model, (across, _rail), (up, _post));
+            var beam = new Structure(model, new BeamRule(_beam), across);
             Assert.That(model.Elements.Count, Is.EqualTo(5));
 
             beam.Dispose();
-            across.Marks = Marks.Cells(2);
+            across.Divide(2);
             Assert.That(model.Elements.Count, Is.EqualTo(5));
         }
 
@@ -566,37 +673,36 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void StructuresEndWithAnythingTheyFollow()
         {
-            foreach (var target in new[] { "Structure", "Axis", "Path", "Node", "Model" })
+            foreach (var target in new[] { "Structure", "Line", "Segment", "Node", "Model" })
             {
                 var end = new Node(new Vector3(0f, 3f, 0f));
-                var path = new LinearSegment(new Node(), end);
-                var (across, up) = (CreateAxis(Vector3.Zero, new Vector3(4f, 0f, 0f)), new Axis(path));
-                (across.Section, up.Section) = (_rail, _post);
+                var segment = new LinearSegment(new Node(), end);
+                var (across, up) = (CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f)), new Line(segment));
                 var model = new Model();
-                var window = new Structure(model, across, up);
+                var window = CreateGrid(model, (across, _rail), (up, _post));
                 var bars = model.Elements.ToArray();
 
                 if (target == "Structure") window.Dispose();
-                if (target == "Axis") up.Dispose();
-                if (target == "Path") path.Dispose();
+                if (target == "Line") up.Dispose();
+                if (target == "Segment") segment.Dispose();
                 if (target == "Node") end.Dispose();
                 if (target == "Model") model.Dispose();
 
                 if (target == "Node")
                 {
-                    // A Node only leaves the path, which can get another one.
-                    Assert.That(window.IsDisposed || path.IsDisposed, Is.False);
-                    Assert.That(model.Elements.Count, Is.Zero);
-                    path.ConnectNode(ConnectionSide.To, new Node(new Vector3(0f, 2f, 0f)));
-                    Assert.That(model.Elements.Count, Is.EqualTo(4));
+                    // A Node only leaves the segment, which can get another one.
+                    Assert.That(window.IsDisposed || segment.IsDisposed, Is.False);
+                    Assert.That(model.Elements.SelectMany(element => element.Polys), Is.Empty);
+                    segment.ConnectNode(ConnectionSide.To, new Node(new Vector3(0f, 2f, 0f)));
+                    Assert.That(model.Elements.Count(element => element.Polys.Count > 0), Is.EqualTo(4));
                     continue;
                 }
 
-                Assert.That(window.IsDisposed, Is.True, target);
+                Assert.That(window.IsDisposed && window.Blueprint.IsDisposed, Is.True, target);
                 Assert.That(bars.Select(bar => bar.IsDisposed), Is.All.True, target);
                 Assert.That(model.Elements, Is.Empty, target);
                 Assert.That(across.IsDisposed, Is.False, target);
-                Assert.DoesNotThrow(() => across.Marks = Marks.Cells(2), target);
+                Assert.DoesNotThrow(() => across.Divide(2), target);
                 Assert.That(model.Elements, Is.Empty, target);
             }
         }
@@ -604,22 +710,44 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void InvalidStructuresAreRejected()
         {
-            var model = new Model();
-            var axes = Enumerable.Range(1, 4).Select(i => CreateAxis(Vector3.Zero, Vector3.UnitX * i)).ToArray();
+            var (model, rule) = (new Model(), new BeamRule(_rail));
+            var lines = Enumerable.Range(1, 4).Select(i => CreateLine(Vector3.Zero, Vector3.UnitX * i)).ToArray();
 
-            Assert.Throws<ArgumentNullException>(() => new Structure(null, axes[0]));
-            Assert.Throws<ArgumentNullException>(() => new Structure(model, null));
-            Assert.Throws<ArgumentException>(() => new Structure(model));
-            Assert.Throws<ArgumentException>(() => new Structure(model, axes));
-            Assert.Throws<ArgumentException>(() => new Structure(model, axes[0], axes[0]));
-            Assert.Throws<ArgumentException>(() => new Structure(model, axes[0], null));
+            Assert.Throws<ArgumentNullException>(() => new Structure(null, rule, lines[0]));
+            Assert.Throws<ArgumentNullException>(() => new Structure(model, null, lines[0]));
+            Assert.Throws<ArgumentNullException>(() => new Structure(model, rule, null));
+            Assert.Throws<ArgumentException>(() => new Structure(model, rule));
+            Assert.Throws<ArgumentException>(() => new Structure(model, rule, lines[0], lines[0]));
+            Assert.Throws<ArgumentException>(() => new Structure(model, rule, lines[0], null));
+            Assert.Throws<ArgumentException>(() => new Structure(model, new GridRule(rule), lines[0], lines[1]));
+            Assert.Throws<ArgumentException>(() => new GridRule(rule, rule, rule, rule));
+            Assert.Throws<ArgumentException>(() => new GridRule());
+            Assert.Throws<ArgumentNullException>(() => new BeamRule(null));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new BeamRule(_rail, material: -1));
+            Assert.That(model.Elements, Is.Empty);
 
-            using var structure = new Structure(model, axes[0]);
-            Assert.Throws<ArgumentException>(() => structure.GetBars(axes[1]));
-            axes[1].Dispose();
-            Assert.Throws<ArgumentException>(() => new Structure(model, axes[0], axes[1]));
+            using var structure = new Structure(model, rule, lines);
+            Assert.That(model.Elements.Count, Is.EqualTo(4));
+            var shape = structure.Blueprint.Shapes[0];
+            Assert.Throws<ArgumentNullException>(() => shape.Section = null);
+            Assert.Throws<ArgumentNullException>(() => shape.Corner = null);
+            Assert.Throws<ArgumentOutOfRangeException>(() => shape.Material = -1);
+            Assert.Throws<ArgumentOutOfRangeException>(() => shape.EndReach = -1f);
+            Assert.Throws<ArgumentOutOfRangeException>(() => shape.StartReach = float.NaN);
+            Assert.Throws<ArgumentOutOfRangeException>(() => Corner.Block(-0.1f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => Corner.Block(float.NaN));
+            shape.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => shape.Material = 1);
+
+            lines[1].Dispose();
+            Assert.Throws<ArgumentException>(() => new Structure(model, rule, lines[0], lines[1]));
             model.Dispose();
-            Assert.Throws<ObjectDisposedException>(() => new Structure(model, axes[0]));
+            Assert.Throws<ObjectDisposedException>(() => new Structure(model, rule, lines[0]));
         }
+
+        private static Structure CreateGrid(Model model, params (Line Line, Section Section)[] lines) => new(
+            model,
+            new GridRule(lines.Select(each => each.Section == null ? null : new BeamRule(each.Section)).ToArray()),
+            lines.Select(each => each.Line).ToArray());
     }
 }

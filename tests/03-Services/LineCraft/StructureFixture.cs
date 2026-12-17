@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Spatial;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.RouteSystem;
@@ -13,20 +15,49 @@ namespace BlackThunder.UniEngine.Tests
     internal static class StructureFixture
     {
         // Lines --------------------
-        public static Axis CreateAxis(Vector3 from, Vector3 to) => new(new LinearSegment(new Node(from), new Node(to)));
+        public static Line CreateLine(Vector3 from, Vector3 to, Line parent = null) =>
+            new(new LinearSegment(new Node(from), new Node(to)), parent);
 
         // A route through new Nodes, with a straight segment between each two of them.
-        public static Axis CreateAxis(params Vector3[] points) =>
-            CreateAxis(points.Select(point => new Node(point)).ToArray());
+        public static Line CreateLine(params Vector3[] points) =>
+            CreateLine(points.Select(point => new Node(point)).ToArray());
 
-        public static Axis CreateAxis(params Node[] nodes)
+        public static Line CreateLine(params Node[] nodes)
         {
+            if (nodes.Length == 2) return new Line(new LinearSegment(nodes[0], nodes[1]));
+
             var route = new Route<Vector3, Quaternion>();
             for (int i = 1; i < nodes.Length; i++)
                 route.Append(new SegmentView(new LinearSegment(nodes[i - 1], nodes[i]), true));
 
-            return new Axis(route);
+            return new Line(route);
         }
+
+        public static Line AddPoints(this Line line, params float[] distances)
+        {
+            foreach (var distance in distances) line.AddPoint(new Location(distance));
+            return line;
+        }
+
+        public static float[] GetDistances(Line line) => line.Points.Select(point => point.Distance).ToArray();
+
+        // Rules --------------------
+        // A Rule that is written where it is used.
+        public class CodeRule : Rule
+        {
+            private readonly Action<Blueprint> _build;
+
+            public CodeRule(Action<Blueprint> build) => _build = build;
+
+            protected internal override void Build(Blueprint blueprint) => _build(blueprint);
+        }
+
+        // The bars of a GridRule along one of its lines.
+        public static Shape[] GetBars(this Structure structure, Line axis) => structure.Blueprint.Children
+            .Where(child => child.BaseLines[0].Parent == axis).SelectMany(child => child.Shapes).ToArray();
+
+        public static Element[] GetMeshes(this Structure structure, Line axis) =>
+            structure.GetBars(axis).Select(bar => bar.Element).ToArray();
 
         // Meshes --------------------
         public static Vertex[] GetVertices(Element element) =>
@@ -64,17 +95,33 @@ namespace BlackThunder.UniEngine.Tests
                     .Select((vertex, i) =>
                         $"{vertex.Position:R} {face.Edges[i].IsSmooth} {face.Edges[i].Segment != null}")
                     .ToArray();
-                var first = Enumerable.Range(0, 3).OrderBy(i => corners[i], System.StringComparer.Ordinal).First();
+                var first = Enumerable.Range(0, 3).OrderBy(i => corners[i], StringComparer.Ordinal).First();
                 var rotated = Enumerable.Range(0, 3).Select(i => corners[(first + i) % 3]);
 
                 return $"{face.Material}: {string.Join(", ", rotated)}";
             })
-            .OrderBy(line => line, System.StringComparer.Ordinal).ToArray();
+            .OrderBy(line => line, StringComparer.Ordinal).ToArray();
 
         public static void CheckNear(Vector3 actual, Vector3 expected, float tolerance = 1e-4f) =>
             Assert.That(Vector3.Distance(actual, expected), Is.LessThan(tolerance), $"{actual} is not {expected}");
 
-        public static IEnumerable<float> GetMarks(Axis axis) =>
-            axis.Points.Where(point => point.IsMark).Select(point => point.Distance);
+        // However the bars got to their state, they look like those of a structure that is made there.
+        public static void CheckLikeNew(Structure structure, Structure expected)
+        {
+            var (meshes, others) = (Sort(structure), Sort(expected));
+            Assert.That(meshes.Length, Is.EqualTo(others.Length));
+
+            foreach (var (mesh, other) in meshes.Zip(others))
+            {
+                Assert.That(Describe(mesh), Is.EqualTo(Describe(other)));
+                Assert.That(CountParts(mesh), Is.EqualTo(CountParts(other)));
+            }
+
+            static Element[] Sort(Structure structure) => structure.Model.Elements
+                .OrderBy(element => string.Join("|", Describe(element)), StringComparer.Ordinal).ToArray();
+
+            static (int Polys, int Vertices, int Segments) CountParts(Element mesh) =>
+                (mesh.Polys.Count, GetVertices(mesh).Length, mesh.Polys.Sum(poly => poly.Segments.Count));
+        }
     }
 }

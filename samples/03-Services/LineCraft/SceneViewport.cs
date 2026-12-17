@@ -9,6 +9,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using BlackThunder.GeoSystem.Geometry.Spatial;
 using BlackThunder.LineCraft;
+using Point = Avalonia.Point;
 
 namespace BlackThunder.UniEngine.Samples.LineCraft
 {
@@ -19,11 +20,15 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         public event Action Changed;
 
         // Internal --------------------
-        // An axis as it is drawn: beside the bars, so that both can be seen, and dragged along one plane.
-        private record Line(Axis Axis, IReadOnlyList<Node> Nodes, Vector3 Offset, Vector3 PlaneNormal, Color Color);
+        // A line as it is drawn: beside the bars, so that both can be seen, and dragged along one plane.
+        private record Guide(Line Line, IReadOnlyList<Node> Nodes, Vector3 Offset, Vector3 PlaneNormal, Color Color);
 
-        // A Node, or a mark of an axis.
-        private record Handle(Line Line, Vector3 Position, Node Node, int Mark);
+        // A Node, or a point that was added to a line.
+        private record Handle(Guide Guide, Node Node, ActualPoint Point)
+        {
+            public Vector3 Position => (Node?.Position ?? Point.Position) + Guide.Offset;
+            public object Target => (object)Node ?? Point;
+        }
 
         // View, which looks along +Z when both angles are zero
         private static readonly Vector3 _target = new(3f, 2.4f, 0.8f);
@@ -45,7 +50,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static readonly Color _acrossColor = Color.Parse("#5CA3E6");
         private static readonly Color _upColor = Color.Parse("#3FBF5F");
         private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
-        private static readonly IBrush _markBrush = new SolidColorBrush(_seamColor);
+        private static readonly IBrush _pointBrush = new SolidColorBrush(_seamColor);
         private static readonly IBrush _background = new LinearGradientBrush
         {
             StartPoint = new RelativePoint(0d, 0d, RelativeUnit.Relative),
@@ -88,45 +93,67 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
             Changed?.Invoke();
         }
 
-        // Axes --------------------
-        private IEnumerable<Line> GetLines()
+        // Lines --------------------
+        private IEnumerable<Guide> GetGuides()
         {
             var nodes = Scene.WindowNodes;
-            yield return new Line(
+            yield return new Guide(
                 Scene.Beam, Scene.BeamNodes, Vector3.UnitY * 0.5f, Vector3.UnitY, _acrossColor);
-            yield return new Line(
+            yield return new Guide(
                 Scene.Across, new[] { nodes[0], nodes[1] }, Vector3.UnitY * -0.4f, Vector3.UnitZ, _acrossColor);
-            yield return new Line(
+            yield return new Guide(
                 Scene.Up, new[] { nodes[0], nodes[2] }, Vector3.UnitX * -0.4f, Vector3.UnitZ, _upColor);
         }
 
         private IEnumerable<Handle> GetHandles()
         {
-            foreach (var line in GetLines())
+            foreach (var guide in GetGuides())
             {
-                var marks = line.Axis.Points.Where(point => point.IsMark).ToArray();
-                for (int i = 1; i < marks.Length - 1; i++)
-                    yield return new Handle(line, marks[i].Position + line.Offset, null, i);
-                foreach (var node in line.Nodes)
-                    yield return new Handle(line, node.Position + line.Offset, node, -1);
+                foreach (var point in DemoScene.GetPoints(guide.Line)) yield return new Handle(guide, null, point);
+                foreach (var node in guide.Nodes) yield return new Handle(guide, node, null);
             }
         }
 
         private void Drag(Handle handle, Vector3 position)
         {
-            var place = position - handle.Line.Offset;
+            var place = position - handle.Guide.Offset;
             if (handle.Node != null) Scene.Move(handle.Node, place);
-            else Scene.MoveMark(handle.Line.Axis, handle.Mark, GetDistance(handle.Line.Axis, place));
+            else Scene.Move(handle.Point, GetDistance(handle.Guide.Line, place));
         }
 
-        // The way along an axis to the place that is nearest to a position.
-        private static float GetDistance(Axis axis, Vector3 position)
+        // Puts a point to where the pointer is on a line.
+        private void AddPoint()
+        {
+            var guide = GetGuides().FirstOrDefault(each => IsUnderPointer(each));
+            if (guide == null) return;
+
+            var origin = guide.Line.Points[0].Position + guide.Offset;
+            if (ToPlane(_pointer, origin, guide.PlaneNormal) is { } position)
+                Edit(scene => scene.AddPoint(guide.Line, GetDistance(guide.Line, position - guide.Offset)));
+        }
+
+        private bool IsUnderPointer(Guide guide)
+        {
+            var places = guide.Line.Points.Select(point => ToScreen(point.Position + guide.Offset)).ToArray();
+            return places.Skip(1).Zip(places, GetGap).Any(gap => gap < 8d);
+
+            double GetGap(Point to, Point from)
+            {
+                var (leg, way) = (to - from, _pointer - from);
+                var length = leg.X * leg.X + leg.Y * leg.Y;
+                var rate = length > 0d ? Math.Clamp((way.X * leg.X + way.Y * leg.Y) / length, 0d, 1d) : 0d;
+                return Point.Distance(_pointer, from + leg * rate);
+            }
+        }
+
+        // The way along a line to the place that is nearest to a position.
+        private static float GetDistance(Line line, Vector3 position)
         {
             var (distance, nearest) = (0f, float.PositiveInfinity);
 
-            for (int i = 1; i < axis.Points.Count; i++)
+            for (int i = 1; i < line.Points.Count; i++)
             {
-                var (from, to) = (axis.Points[i - 1], axis.Points[i]);
+                var (from, to) = (line.Points[i - 1], line.Points[i]);
                 var leg = to.Position - from.Position;
                 var rate = Math.Clamp(Vector3.Dot(position - from.Position, leg) / leg.LengthSquared(), 0f, 1f);
                 var gap = Vector3.Distance(position, from.Position + leg * rate);
@@ -180,7 +207,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
 
             if (TryDrawBars(out var image))
                 using (image) context.DrawImage(image, area);
-            foreach (var line in GetLines()) DrawLine(context, line);
+            foreach (var guide in GetGuides()) DrawGuide(context, guide);
             foreach (var handle in GetHandles().OrderBy(handle => handle.Node != null)) DrawHandle(context, handle);
         }
 
@@ -243,38 +270,47 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static int GetColor(Color color, float shade) =>
             255 << 24 | (int)(color.R * shade) << 16 | (int)(color.G * shade) << 8 | (int)(color.B * shade);
 
-        private void DrawLine(DrawingContext context, Line line)
+        private void DrawGuide(DrawingContext context, Guide guide)
         {
-            var pen = new Pen(new SolidColorBrush(line.Color), 4d, lineCap: PenLineCap.Round);
-            var points = line.Axis.Points.Select(point => ToScreen(point.Position + line.Offset)).ToArray();
+            var pen = new Pen(new SolidColorBrush(guide.Color), 4d, lineCap: PenLineCap.Round);
+            var points = guide.Line.Points.Select(point => ToScreen(point.Position + guide.Offset)).ToArray();
             for (int i = 1; i < points.Length; i++) context.DrawLine(pen, points[i - 1], points[i]);
         }
 
         private void DrawHandle(DrawingContext context, Handle handle)
         {
             var isNode = handle.Node != null;
-            var isHovered = _hovered != null && handle.Line.Axis == _hovered.Line.Axis
-                && handle.Node == _hovered.Node && handle.Mark == _hovered.Mark;
-            var brush = isHovered ? _hoverBrush : isNode ? Brushes.White : _markBrush;
+            var isHovered = handle.Guide.Line == _hovered?.Guide.Line && handle.Target == _hovered.Target;
+            var brush = isHovered ? _hoverBrush : isNode ? Brushes.White : _pointBrush;
             var size = isNode ? 6d : 4.5d;
 
             context.DrawEllipse(
-                brush, new Pen(new SolidColorBrush(handle.Line.Color), 2d), ToScreen(handle.Position), size, size);
+                brush, new Pen(new SolidColorBrush(handle.Guide.Color), 2d), ToScreen(handle.Position), size, size);
         }
 
         // Input --------------------
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
-            _isPressed = true;
             _pointer = e.GetPosition(this);
-            _hovered = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed ? FindHandle() : null;
+            _hovered = FindHandle();
+
+            var isLeft = e.GetCurrentPoint(this).Properties.IsLeftButtonPressed;
+            if (isLeft && e.ClickCount == 2 && _hovered == null) AddPoint();
+            else if (!isLeft && _hovered?.Point is { } point) Edit(scene => scene.Remove(point));
+            else Grab(isLeft);
+            e.Pointer.Capture(this);
+        }
+
+        private void Grab(bool isLeft)
+        {
+            _isPressed = true;
+            if (!isLeft) _hovered = null;
 
             // The handle keeps its distance to the pointer.
             if (_hovered != null)
                 _grabbed = _hovered.Position
-                    - (ToPlane(_pointer, _hovered.Position, _hovered.Line.PlaneNormal) ?? _hovered.Position);
-            e.Pointer.Capture(this);
+                    - (ToPlane(_pointer, _hovered.Position, _hovered.Guide.PlaneNormal) ?? _hovered.Position);
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
@@ -290,7 +326,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
                 _pitch = Math.Clamp(_pitch + (float)moved.Y * 0.008f, -0.6f, 1.4f);
                 UpdateRotation();
             }
-            else if (ToPlane(_pointer, _hovered.Position, _hovered.Line.PlaneNormal) is { } position)
+            else if (ToPlane(_pointer, _hovered.Position, _hovered.Guide.PlaneNormal) is { } position)
             {
                 var handle = _hovered;
                 Drag(handle, position + _grabbed);

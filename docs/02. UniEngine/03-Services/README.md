@@ -13,7 +13,7 @@ UniEngine의 공통 기능을 조합하여 특정 응용 문제를 해결하는 
 | --- | --- |
 | 개요 | 상태 기계·Mesh 편집·그래프 모델링·카메라 조작·소품 배치·구조물 생성을 다룬다. |
 | 목적 | 특정 응용 문제를 해결하는 기능을 UniEngine의 공통 기반 위에서 구성한다. |
-| 구현 상태 | StateMachines.Usm은 FSM·BT 실행을 제공하며, StateMachines.Scp는 기존 클립 재생기를 이관한 초안이다. CameraSystem은 2D 맵형과 3D 자유형·플라이형 카메라를 제공한다. MEP는 메시의 편집과 변경 전달, 주변의 점·변·면 찾기를 제공한다. Landscaping은 소품 배치의 계산과 미리보기 수명을 제공한다. LineCraft는 직선으로 이어진 축을 따라 보와 창살을 만든다. |
+| 구현 상태 | StateMachines.Usm은 FSM·BT 실행을 제공하며, StateMachines.Scp는 기존 클립 재생기를 이관한 초안이다. CameraSystem은 2D 맵형과 3D 자유형·플라이형 카메라를 제공한다. MEP는 메시의 편집과 변경 전달, 주변의 점·변·면 찾기를 제공한다. Landscaping은 소품 배치의 계산과 미리보기 수명을 제공한다. LineCraft는 직선으로 이어진 선과 그 위의 점으로 보와 창살을 만든다. |
 
 ## 정의된 범위
 
@@ -24,6 +24,6 @@ UniEngine의 공통 기능을 조합하여 특정 응용 문제를 해결하는 
 | 그래프 모델링 | [GeoSystem](GeoSystem/README.md) | Navigation 연결, 평면·3차원 공간 계산과 경로 참조 |
 | 카메라 조작 | [CameraSystem](CameraSystem/README.md) | 월드 범위 안에서 2D 맵형·3D 자유형·3D 플라이형 시점을 조작하는 카메라 |
 | 소품 배치 | [Landscaping](Landscaping/README.md) | 점·선·다각형에 소품을 흩뿌리고 미리 본 결과를 확정하거나 취소하는 배치 |
-| 구조물 생성 | [LineCraft](LineCraft/README.md) | 선 1~3개를 따라 보와 창살의 메시를 만들고 선이 바뀌면 함께 바꾸는 생성기 |
+| 구조물 생성 | [LineCraft](LineCraft/README.md) | 선과 점, 그리고 무엇을 만들지 정하는 Rule로 보와 창살의 메시를 만들고 선이 바뀌면 함께 바꾸는 생성기 |
 
-StateMachines.Usm은 Node·Work·Transitioner를 직접 조립하여 FSM·BT·Parallel을 구성하고 외부 호출로 실행한다. EventStream과 독립적이다. StateMachines.Scp는 클립·조건·Sequence·Delay로 재생 흐름을 구성하는 기존 구현을 보존하며, 정식 설계는 후속 범위이다. GeoSystem은 Navigation·평면 직선·PolySegment·Pin·Clip·Route와 경로 탐색을 제공한다. PolySegment는 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper를 지원하고 Circular·Offset은 후속 범위이다. MEP는 점·변·면의 나누기와 합치기, 반경 검색과 통과하는 면 찾기, UV와 음영, 저장과 복원을 제공하며, 밀어내기·모따기 같은 모델링 도구와 Unity Mesh 연결은 포함하지 않는다. Landscaping은 2D·3D 배치와 밀도 검사를 제공하며, 소품의 표시와 편집기 연결은 포함하지 않는다. LineCraft는 보·창살·입체 틀과 꺾이는 축의 모서리를 제공하며, 칸마다 살을 끊는 기능과 곡선 축은 후속 범위이다. 별도 라이브러리로 분리할 예정이므로 다른 모듈은 LineCraft를 참조하지 않는다.
+StateMachines.Usm은 Node·Work·Transitioner를 직접 조립하여 FSM·BT·Parallel을 구성하고 외부 호출로 실행한다. EventStream과 독립적이다. StateMachines.Scp는 클립·조건·Sequence·Delay로 재생 흐름을 구성하는 기존 구현을 보존하며, 정식 설계는 후속 범위이다. GeoSystem은 Navigation·평면 직선·PolySegment·Pin·Clip·Route와 경로 탐색을 제공한다. PolySegment는 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper를 지원하고 Circular·Offset은 후속 범위이다. MEP는 점·변·면의 나누기와 합치기, 반경 검색과 통과하는 면 찾기, UV와 음영, 저장과 복원을 제공하며, 밀어내기·모따기 같은 모델링 도구와 Unity Mesh 연결은 포함하지 않는다. Landscaping은 2D·3D 배치와 밀도 검사를 제공하며, 소품의 표시와 편집기 연결은 포함하지 않는다. LineCraft는 보·창살·입체 틀을 만드는 기본 Rule과 꺾이는 선의 모서리를 제공하며, 선 사이를 채우는 면과 칸마다 살을 끊는 기능, 곡선은 후속 범위이다. 별도 라이브러리로 분리할 예정이므로 다른 모듈은 LineCraft를 참조하지 않는다.
