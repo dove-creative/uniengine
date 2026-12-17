@@ -32,7 +32,7 @@ namespace BlackThunder.LineCraft
         };
         private static readonly string[] _symbols =
         {
-            "==", "!=", "<=", ">=", "<", ">", "%", "(", ")", "[", "]", ",", ".",
+            "==", "!=", "<=", ">=", "=", "<", ">", "%", "(", ")", "[", "]", ",", ".",
         };
 
 

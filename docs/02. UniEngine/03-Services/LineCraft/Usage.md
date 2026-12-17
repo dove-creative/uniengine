@@ -260,6 +260,23 @@ var box = new Structure(model, new GridRule(thin, thin, thin), axes);    // 9 ba
 box.Blueprint.Rule = new GridRule(thin, thin, null);                     // the third axis only gives places now
 ```
 
+GridRule은 박스 안쪽에도 살을 세운다. 글로 쓰면 살이 겉면에만 놓이고, 판으로 채울 면도 고를 수 있다.
+
+```csharp
+var shell = new Structure(model, new DslRule(@"
+    DEFINE a     AS baselines['width']
+    DEFINE b     AS baselines['height']
+    DEFINE c     AS baselines['depth']
+    DEFINE beam  AS square(0.1)
+    DEFINE glass AS blueprints['glass']
+
+    SHAPE beam m FROM a, b, c
+    DIVIDE m FROM a.points, b.points y, c.points
+    FILL glass AT y.index BETWEEN first AND last FROM m",
+    new Dictionary<string, Rule> { ["glass"] = new PanelRule(0.02f, material: 1) }),
+    ("width", axes[0]), ("height", axes[1]), ("depth", axes[2]));    // 24 bars, and 16 panes on the four walls
+```
+
 ## 부모를 따라가는 선
 
 다른 자리에 있는 선이 같은 점을 쓰게 하려면 부모를 정한다. 길이가 같아야 하며, 다르면 ArgumentException이 발생한다.

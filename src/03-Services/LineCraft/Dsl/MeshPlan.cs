@@ -38,8 +38,8 @@ namespace BlackThunder.LineCraft
         public RuleName(Token token, string name) => (Token, Name) = (token, name);
     }
 
-    // Everything that the text says about the mesh of one SHAPE. It has one line, or two that span a lattice. Each of the
-    // two is a side, and the bars at the points of a side run along the other one.
+    // Everything that the text says about the mesh of one SHAPE. It has one line, or two or three that span a lattice. Each
+    // of those is a side, and on a face the bars at the points of one side run along the other one.
     internal class MeshPlan
     {
         // Front
@@ -50,11 +50,12 @@ namespace BlackThunder.LineCraft
         public List<FillPlan> Fills { get; } = new();
 
         // Property
-        public bool IsLattice => Lines.Count == 2;
+        public bool IsLattice => Lines.Count > 1;
+        public bool IsBox => Lines.Count == 3;
 
 
         // Content
-        public MeshPlan(Section section, params LineName[] lines) => (Section, Lines) = (section, lines);
+        public MeshPlan(Section section, IReadOnlyList<LineName> lines) => (Section, Lines) = (section, lines);
 
         // Returns -1 for a line that the mesh is not made from.
         public int FindSide(LineName line)
@@ -67,10 +68,10 @@ namespace BlackThunder.LineCraft
         // Whether the mesh along a single line has edges at a point.
         public bool HasSeamAt(Spot spot) => spot.IsStop || Divisions.Any(division => division.IsAt(0, spot));
 
-        // Whether a lattice has a bar at a point of one side, on the way from a point of the other side to the next one.
-        public bool HasBarAt(int side, Spot spot, int index, int last) =>
+        // Whether a face has a bar at a point of one side, on the way from a point of the other side to the next one.
+        public bool HasBarAt(LatticeFace face, int side, Spot spot, int index, int last) =>
             spot.IsStop
-            || Divisions.Any(each => each.IsAt(side, spot) && !each.IsDroppedAt(side, spot, index, last));
+            || Divisions.Any(each => each.IsAt(side, spot) && !each.IsDroppedAt(face, side, spot, index, last));
     }
 
     // What one DIVIDE says.
@@ -92,10 +93,10 @@ namespace BlackThunder.LineCraft
         public bool IsAt(int side, Spot spot) =>
             _sides.Contains(side) && _chosen.All(condition => condition.Holds(spot));
 
-        public bool IsDroppedAt(int side, Spot spot, int index, int last) =>
+        public bool IsDroppedAt(LatticeFace face, int side, Spot spot, int index, int last) =>
             _dropped.Count > 0
-            && _dropped.All(each => each.Side == side
-                ? each.Condition.Holds(spot)
+            && _dropped.All(each => each.Side == side ? each.Condition.Holds(spot)
+                : each.Side == face.Side ? each.Condition.HoldsForFace(face.IsLast)
                 : each.Condition.HoldsBehind(index, last));
     }
 
@@ -122,23 +123,30 @@ namespace BlackThunder.LineCraft
     {
         // Front
         public RuleName Rule { get; }
-        // Whether one Blueprint fills everything, instead of one for each cell.
+        // Whether one Blueprint fills everything on a face, instead of one for each cell.
         public bool IsWhole { get; }
 
         // Internal
-        private readonly IReadOnlyList<(int Side, RangeCondition Range)> _ranges;
+        private readonly IReadOnlyList<(int Side, Condition Condition)> _chosen;
 
 
         // Content
-        public FillPlan(RuleName rule, IReadOnlyList<(int Side, RangeCondition Range)> ranges, bool isWhole) =>
-            (Rule, _ranges, IsWhole) = (rule, ranges, isWhole);
+        public FillPlan(RuleName rule, IReadOnlyList<(int Side, Condition Condition)> chosen, bool isWhole) =>
+            (Rule, _chosen, IsWhole) = (rule, chosen, isWhole);
+
+        // A range lies on the faces that its line is on, and not on those at the ends of the line.
+        public bool IsOn(LatticeFace face) =>
+            _chosen.All(each => each.Side == face.Side
+                ? each.Condition.HoldsForFace(face.IsLast)
+                : each.Condition is RangeCondition);
 
         // Which part of a side is filled. A side without a range is filled from its start to its end.
         public bool TryGetRange(int side, int last, out int from, out int to)
         {
             (from, to) = (0, last);
 
-            foreach (var (_, range) in _ranges.Where(each => each.Side == side))
+            foreach (var range in _chosen.Where(each => each.Side == side).Select(each => each.Condition)
+                .OfType<RangeCondition>())
             {
                 if (!range.TryGetRange(last, out var low, out var high)) return false;
                 (from, to) = (Math.Max(from, low), Math.Min(to, high));

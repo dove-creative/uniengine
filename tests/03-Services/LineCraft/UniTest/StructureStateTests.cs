@@ -165,7 +165,8 @@ namespace BlackThunder.UniEngine.Tests
 
             private Rule CreateRule() => _random.Next(2) == 0 ? CreateGridRule() : CreateDslRule();
 
-            // Props along the last axis, and a lattice between the first two. The numbers can be too large for them.
+            // Props along the last axis, a lattice between the first two, and a box between all three. The numbers can be
+            // too large for them.
             private Rule CreateDslRule()
             {
                 var text = $@"
@@ -173,7 +174,7 @@ namespace BlackThunder.UniEngine.Tests
                     DEFINE l AS [(-0.1, -0.1), (0.2, -0.1), (0, 0.2), (-0.1, -0.1)]
                     DEFINE last_axis AS baselines['{"abc"[_axes.Length - 1]}']
                     SHAPE l n FROM last_axis
-                    DIVIDE n FROM last_axis.points p {PickText("", "WHERE p.index % 2 == 0", "WHERE p IS NOT stop")}
+                    DIVIDE n FROM last_axis.points p {PickText("", "WHERE p.index % 2 = 0", "WHERE p IS NOT stop")}
                     PLACE d AT (0, {GetNumber(0, 3)}) FROM n.points q WHERE q IS NOT stop
                     PLACE e AT (0.1, -0.1) FROM q WHERE q IS stop AND q.index != {_random.Next(4)}";
 
@@ -188,11 +189,24 @@ namespace BlackThunder.UniEngine.Tests
                     FILL w AT {PickText("x", "y")}.index BETWEEN {GetRange()} FROM m {PickText("EACH", "WHOLE")}";
                 }
 
+                if (_axes.Length > 2)
+                {
+                    text += $@"
+                    DEFINE c AS baselines['c']
+                    SHAPE s box FROM {PickText("a, b, c", "c, a, b")}
+                    DIVIDE box FROM x, y, c.points z
+                        DROP {GetFace()} AND {GetChoice()} AND y.index BETWEEN {GetRange()}
+                    DIVIDE box FROM z WHERE z.index > {_random.Next(5)} DROP z.index BETWEEN {GetRange()}
+                    FILL w AT {GetFace()} FROM box {PickText("EACH", "WHOLE")}
+                    FILL w AT y.index BETWEEN {GetRange()} FROM box";
+                }
+
                 return new DslRule(text, new Dictionary<string, Rule> { ["w"] = new PanelRule(0.02f, 1) });
 
                 string GetNumber(int from, int to) =>
                     (_random.Next(from, to + 1) / 10f).ToString(CultureInfo.InvariantCulture);
                 string GetChoice() => PickText("x.index % 2 != 0", "x IS NOT stop", $"x.index BETWEEN {GetRange()}");
+                string GetFace() => $"{PickText("x", "y", "z")}.index = {PickText("first", "last")}";
                 string GetRange() => $"{_random.Next(3)} AND {PickText("last", "1", "2", "3")}";
                 string PickText(params string[] texts) => Pick(texts);
             }

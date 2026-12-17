@@ -27,6 +27,9 @@ namespace BlackThunder.LineCraft
 
         public static PointIndex Last => new(true);
 
+        // Whether it is always an end of the line, and which one.
+        public bool IsEnd(bool isLast) => isLast ? _isLast : !_isLast && _value == 0;
+
         public int Get(int last) => _isLast ? last : _value;
     }
 
@@ -36,6 +39,9 @@ namespace BlackThunder.LineCraft
         public abstract bool Holds(Spot spot);
         // Whether it holds for the whole way from a point to the next one.
         public virtual bool HoldsBehind(int index, int last) => false;
+        // Whether it chooses the face of a box at an end of the line. Only = first and = last do, so that no face comes
+        // and goes with the number of points.
+        public virtual bool HoldsForFace(bool isLast) => false;
     }
 
     internal class StopCondition : Condition
@@ -67,7 +73,7 @@ namespace BlackThunder.LineCraft
 
             return _sign switch
             {
-                "==" => difference == 0,
+                "=" => difference == 0,
                 "!=" => difference != 0,
                 "<" => difference < 0,
                 "<=" => difference <= 0,
@@ -76,6 +82,8 @@ namespace BlackThunder.LineCraft
                 _ => throw new InvalidOperationException($"There is no comparison '{_sign}'."),
             };
         }
+
+        public override bool HoldsForFace(bool isLast) => _divisor == null && _sign == "=" && _index.IsEnd(isLast);
     }
 
     // What lies between two points, without the points themselves.

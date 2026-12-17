@@ -11,8 +11,8 @@ namespace BlackThunder.UniEngine.Tests
         private const string Names =
             "DEFINE h AS baselines['a'] DEFINE v AS baselines['b']\n"
             + "DEFINE s AS square(1) DEFINE d AS 'deco' DEFINE w AS blueprints['w']\n"
-            + "SHAPE s m FROM h, v   SHAPE s n FROM h\n"
-            + "DIVIDE m FROM h.points x, v.points y\n";
+            + "SHAPE s m FROM h, v   SHAPE s n FROM h   SHAPE s box FROM h, v, baselines['c']\n"
+            + "DIVIDE m FROM h.points x, v.points y   DIVIDE box FROM baselines['c'].points depth\n";
 
 
         // Sentences --------------------
@@ -30,7 +30,7 @@ namespace BlackThunder.UniEngine.Tests
         public void TextsWithoutMistakes(string text) => Assert.That(new DslRule(text).Text, Is.EqualTo(text));
 
         [TestCase("DIVIDE m FROM h.points")]
-        [TestCase("DIVIDE m FROM x WHERE x.index % 2 == 1 AND x IS NOT stop")]
+        [TestCase("DIVIDE m FROM x WHERE x.index % 2 = 1 AND x IS NOT stop")]
         [TestCase("DIVIDE m FROM y, x DROP x.index BETWEEN 1 AND 2 AND y.index BETWEEN first AND last AND x.index > 1")]
         [TestCase("DIVIDE m FROM h.points a WHERE a.index >= 1 DROP y.index BETWEEN 0 AND 1")]
         [TestCase("DIVIDE n FROM x WHERE x.index < last")]
@@ -38,6 +38,9 @@ namespace BlackThunder.UniEngine.Tests
             + "PLACE d AT (0, 0) FROM p")]
         [TestCase("FILL w FROM m FILL w FROM m EACH FILL w FROM m WHOLE")]
         [TestCase("FILL w AT x.index BETWEEN 0 AND 1 AND y.index BETWEEN 1 AND last FROM m DEFINE e AS square(2)")]
+        [TestCase("DIVIDE box FROM x, y, depth DROP depth.index = last AND x.index != 2 AND y.index BETWEEN 0 AND 1")]
+        [TestCase("FILL w FROM box FILL w AT depth.index = first FROM box FILL w AT x.index = 0 FROM box EACH")]
+        [TestCase("FILL w AT y.index = last AND x.index BETWEEN 0 AND 1 AND depth.index BETWEEN 0 AND 1 FROM box WHOLE")]
         public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new DslRule(Names + text));
 
         // Mistakes --------------------
@@ -54,7 +57,8 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(9, "SHAPE s baseline FROM h")]
         [TestCase(14, "SHAPE s FROM s")]
         [TestCase(17, "SHAPE s FROM h, h")]
-        [TestCase(18, "SHAPE s FROM h, v, baselines['c']")]
+        [TestCase(20, "SHAPE s FROM h, v, h")]
+        [TestCase(34, "SHAPE s FROM h, v, baselines['c'], baselines['d']")]
         [TestCase(8, "DEFINE d AS square(1)")]
         [TestCase(10, "DEFINE q square(1)")]
         [TestCase(8, "DEFINE AS square(1)")]
@@ -82,16 +86,17 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(23, "DIVIDE m FROM x WHERE y IS stop")]
         [TestCase(23, "DIVIDE m FROM x WHERE x.index BETWEEN 0 AND 1")]
         [TestCase(28, "DIVIDE m FROM x WHERE x IS corner")]
-        [TestCase(25, "DIVIDE m FROM x WHERE x.length == 1")]
-        [TestCase(31, "DIVIDE m FROM x WHERE x.index = 1")]
-        [TestCase(34, "DIVIDE m FROM x WHERE x.index == -1")]
-        [TestCase(34, "DIVIDE m FROM x WHERE x.index == 1.5")]
-        [TestCase(33, "DIVIDE m FROM x WHERE x.index % 0 == 1")]
+        [TestCase(25, "DIVIDE m FROM x WHERE x.length = 1")]
+        [TestCase(31, "DIVIDE m FROM x WHERE x.index == 1")]
+        [TestCase(35, "DIVIDE m FROM x WHERE x.index % 2 == 1")]
+        [TestCase(33, "DIVIDE m FROM x WHERE x.index = -1")]
+        [TestCase(33, "DIVIDE m FROM x WHERE x.index = 1.5")]
+        [TestCase(33, "DIVIDE m FROM x WHERE x.index % 0 = 1")]
         [TestCase(35, "DIVIDE m FROM x WHERE x.index % 2 BETWEEN 0 AND 1")]
         [TestCase(20, "DIVIDE m FROM x, y WHERE x IS stop")]
         [TestCase(18, "DIVIDE n FROM x, y")]
         [TestCase(17, "DIVIDE n FROM x DROP x.index BETWEEN 0 AND 1")]
-        [TestCase(20, "DIVIDE m FROM x, y DROP x.index == 1 AND y.index == 1")]
+        [TestCase(20, "DIVIDE m FROM x, y DROP x.index = 1 AND y.index = 1")]
         [TestCase(43, "DIVIDE m FROM x, y DROP x.index BETWEEN 0 OR 1")]
         [TestCase(7, "PLACE s AT (0, 0) FROM n.points")]
         [TestCase(24, "PLACE d AT (0, 0) FROM h.points")]
@@ -99,8 +104,19 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(39, "PLACE d AT (0, 0) FROM n.points WHERE x IS stop")]
         [TestCase(6, "FILL d FROM m")]
         [TestCase(13, "FILL w FROM n")]
-        [TestCase(11, "FILL w AT x.index == 1 FROM m")]
+        [TestCase(11, "FILL w AT x.index = 1 FROM m")]
         [TestCase(14, "FILL w FROM m, n")]
+        [TestCase(30, "DIVIDE box FROM x, y, depth, x")]
+        [TestCase(29, "DIVIDE box FROM x, y, depth WHERE x IS stop")]
+        [TestCase(19, "DIVIDE box FROM x DROP depth.index = first")]
+        [TestCase(24, "PLACE d AT (0, 0) FROM box.points")]
+        // A fill is on one face of a box, which lies at one end of one line.
+        [TestCase(11, "FILL w AT depth.index = first FROM m")]
+        [TestCase(11, "FILL w AT x.index = 1 FROM box")]
+        [TestCase(11, "FILL w AT x IS stop FROM box")]
+        [TestCase(11, "FILL w AT depth.index != first FROM box")]
+        [TestCase(34, "FILL w AT depth.index = last AND x.index = first FROM box")]
+        [TestCase(11, "FILL w AT depth.index BETWEEN 0 AND 1 AND depth.index = first FROM box")]
         [TestCase(9, "SHAPE s $ FROM h")]
         [TestCase(34, "FILL w AT x.index BETWEEN 0 AND 1")]
         public void MistakesAreFound(int column, string text)

@@ -16,7 +16,7 @@ namespace BlackThunder.LineCraft
 
         // Names
         private static readonly string[] _reservedNames = { "baseline", "baselines", "blueprints" };
-        private static readonly string[] _signs = { "==", "!=", "<", "<=", ">", ">=" };
+        private static readonly string[] _signs = { "=", "!=", "<", "<=", ">", ">=" };
         private readonly Dictionary<string, object> _named = new();
         private readonly List<MeshPlan> _meshes = new();
 
@@ -128,18 +128,19 @@ namespace BlackThunder.LineCraft
             var section = TakeNamed<Section>();
             var hasName = TryTakeAlias(out var name);
             Take("FROM");
-            var first = TakeLine();
-            var mesh = new MeshPlan(section, first);
+            var lines = new List<LineName> { TakeLine() };
 
-            if (TryTake(","))
+            while (Next.Is(","))
             {
+                if (lines.Count == 3) throw Next.Fail("SHAPE takes three lines at most.");
+                Take(",");
                 var token = Next;
-                var second = TakeLine();
-                if (second.Name == first.Name) throw token.Fail("The two lines have to be different.");
-                mesh = new MeshPlan(section, first, second);
-                if (Next.Is(",")) throw Next.Fail("SHAPE takes one line or two.");
+                var line = TakeLine();
+                if (lines.Any(each => each.Name == line.Name)) throw token.Fail("The lines have to be different.");
+                lines.Add(line);
             }
 
+            var mesh = new MeshPlan(section, lines);
             _meshes.Add(mesh);
             if (hasName) Add(name, mesh);
         }
@@ -150,13 +151,13 @@ namespace BlackThunder.LineCraft
             var mesh = TakeNamed<MeshPlan>();
             var sides = new List<int>();
             Take("FROM");
-            TakeSide();
-            if (TryTake(",")) TakeSide();
+            do TakeSide();
+            while (TryTake(","));
 
             var chosen = sides.Count == 1
                 ? ReadWhere(choice => FindSide(mesh, choice) == sides[0])
                 : Array.Empty<Condition>();
-            if (sides.Count == 2 && Next.Is("WHERE"))
+            if (sides.Count > 1 && Next.Is("WHERE"))
                 throw Next.Fail("WHERE needs the points of one line. Write a DIVIDE for each line.");
             mesh.Divisions.Add(new Division(sides, chosen, ReadDrop(mesh)));
 
@@ -175,7 +176,7 @@ namespace BlackThunder.LineCraft
         {
             var token = Next;
             if (!TryTake("DROP")) return Array.Empty<(int, Condition)>();
-            if (!mesh.IsLattice) throw token.Fail("DROP needs a mesh that is made from two lines.");
+            if (!mesh.IsLattice) throw token.Fail("DROP needs a mesh that is made from two or three lines.");
 
             var choices = ReadChoices();
             if (!choices.Any(choice => choice.Condition is RangeCondition))
@@ -206,18 +207,34 @@ namespace BlackThunder.LineCraft
         {
             var rule = TakeNamed<RuleName>();
             var choices = TryTake("AT") ? ReadChoices() : Array.Empty<Choice>();
-            foreach (var choice in choices)
-                if (choice.Condition is not RangeCondition)
-                    throw choice.Token.Fail("FILL needs a range. Say with BETWEEN how far it goes.");
-
             Take("FROM");
             var token = Next;
             var mesh = TakeNamed<MeshPlan>();
-            if (!mesh.IsLattice) throw token.Fail("FILL needs a mesh that is made from two lines.");
+            if (!mesh.IsLattice) throw token.Fail("FILL needs a mesh that is made from two or three lines.");
 
-            var ranges = choices.Select(choice => (TakeSide(mesh, choice), (RangeCondition)choice.Condition)).ToArray();
+            var chosen = choices.Select(choice => (TakeSide(mesh, choice), choice.Condition)).ToArray();
+            CheckFaces(mesh, choices);
             var isWhole = !TryTake("EACH") && TryTake("WHOLE");
-            mesh.Fills.Add(new FillPlan(rule, ranges, isWhole));
+            mesh.Fills.Add(new FillPlan(rule, chosen, isWhole));
+        }
+
+        // Everything but a range chooses a face of a box, which lies at one end of one line.
+        private void CheckFaces(MeshPlan mesh, Choice[] choices)
+        {
+            var faces = choices.Where(choice => choice.Condition is not RangeCondition).ToArray();
+
+            foreach (var choice in faces)
+            {
+                if (!mesh.IsBox) throw choice.Token.Fail("FILL needs a range. Say with BETWEEN how far it goes.");
+                if (!choice.Condition.HoldsForFace(false) && !choice.Condition.HoldsForFace(true))
+                    throw choice.Token.Fail("FILL needs a range, or a face that is chosen with = first or = last.");
+            }
+
+            if (faces.Length == 0) return;
+            var side = FindSide(mesh, faces[0]);
+            var other = choices.FirstOrDefault(choice =>
+                choice != faces[0] && (faces.Contains(choice) || FindSide(mesh, choice) == side));
+            if (other != null) throw other.Token.Fail("This has no area on the chosen face. Write a FILL for each face.");
         }
 
         // Conditions --------------------
@@ -268,11 +285,13 @@ namespace BlackThunder.LineCraft
 
             var divisor = TryTake("%") ? TakeDivisor() : (int?)null;
             var sign = Next;
+            // Many other languages write it like this.
+            if (sign.Is("==")) throw sign.Fail("Write = instead of ==.");
 
             if (!_signs.Any(sign.Is))
             {
                 throw sign.Fail(
-                    $"Expected {(divisor == null ? "BETWEEN, % or " : "")}a comparison such as ==, not {sign}.");
+                    $"Expected {(divisor == null ? "BETWEEN, % or " : "")}a comparison such as =, not {sign}.");
             }
 
             _position++;

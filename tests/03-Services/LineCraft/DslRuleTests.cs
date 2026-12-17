@@ -99,10 +99,10 @@ namespace BlackThunder.UniEngine.Tests
             // The points of a mesh are counted without those that do not divide it.
             Check("", 2, 0f, 6f);
             Check("DIVIDE m FROM baseline.points", 6, 0f, 1f, 2f, 3f, 4f, 6f);
-            Check("DIVIDE m FROM baseline.points p WHERE p.index % 2 == 0", 4, 0f, 2f, 4f, 6f);
+            Check("DIVIDE m FROM baseline.points p WHERE p.index % 2 = 0", 4, 0f, 2f, 4f, 6f);
             Check("DIVIDE m FROM baseline.points p WHERE p.index > 1 AND p.index < 4", 4, 0f, 2f, 3f, 6f);
             Check(
-                "DIVIDE m FROM baseline.points p WHERE p.index == 1 DIVIDE m FROM p WHERE p.index == 3",
+                "DIVIDE m FROM baseline.points p WHERE p.index = 1 DIVIDE m FROM p WHERE p.index = 3",
                 4, 0f, 1f, 3f, 6f);
 
             void Check(string sentences, int rings, params float[] places)
@@ -168,13 +168,13 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("", "0,0-4,0 0,2-4,2 0,0-0,2 4,0-4,2")]
         [TestCase("DIVIDE m FROM h.points", "0,0-4,0 0,2-4,2 0,0-0,2 1,0-1,2 2,0-2,2 3,0-3,2 4,0-4,2")]
         [TestCase("DIVIDE m FROM v.points", "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 4,0-4,2")]
-        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 == 0 DIVIDE m FROM v.points",
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 = 0 DIVIDE m FROM v.points",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 2,0-2,2 4,0-4,2")]
         [TestCase(Both + "DROP x.index % 2 != 0 AND y.index BETWEEN 1 AND 2",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,1 2,0-2,2 3,0-3,1 4,0-4,2")]
-        [TestCase(Both + "DROP x.index == 2 AND y.index BETWEEN 0 AND 1",
+        [TestCase(Both + "DROP x.index = 2 AND y.index BETWEEN 0 AND 1",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,1-2,2 3,0-3,2 4,0-4,2")]
-        [TestCase(Both + "DROP y.index == 1 AND x.index BETWEEN 2 AND 3",
+        [TestCase(Both + "DROP y.index = 1 AND x.index BETWEEN 2 AND 3",
             "0,0-4,0 0,1-2,1 3,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,0-2,2 3,0-3,2 4,0-4,2")]
         [TestCase(Both + "DROP x.index BETWEEN 1 AND 3 AND y.index BETWEEN 0 AND 1",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,1-2,2 3,0-3,2 4,0-4,2")]
@@ -186,7 +186,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(Both + "DROP x.index BETWEEN 1 AND 9", All)]
         [TestCase(Both + "DROP x.index BETWEEN 3 AND 1", All)]
         // What another sentence makes is not dropped.
-        [TestCase(Both + "DROP x.index BETWEEN first AND last DIVIDE m FROM x WHERE x.index == 2",
+        [TestCase(Both + "DROP x.index BETWEEN first AND last DIVIDE m FROM x WHERE x.index = 2",
             "0,0-4,0 0,2-4,2 0,0-0,2 2,0-2,2 4,0-4,2")]
         public void BarsAreWhereTheTextSays(string sentences, string bars)
         {
@@ -211,10 +211,10 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(Both + "FILL pane AT x.index BETWEEN 0 AND 2 AND x.index BETWEEN 1 AND 3 FROM m WHOLE", "1,0-2,2")]
         // Only whole cells are filled, but a part of a cell can be filled as a whole.
         [TestCase("DIVIDE m FROM v.points y FILL pane AT y.index BETWEEN 0 AND 1 FROM m", "0,0-4,1")]
-        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 == 0 FILL pane AT x.index BETWEEN 0 AND 3 FROM m",
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 = 0 FILL pane AT x.index BETWEEN 0 AND 3 FROM m",
             "0,0-2,2")]
-        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 == 0 FILL pane AT x.index BETWEEN 0 AND 1 FROM m", "")]
-        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 == 0 FILL pane AT x.index BETWEEN 0 AND 1 FROM m WHOLE",
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 = 0 FILL pane AT x.index BETWEEN 0 AND 1 FROM m", "")]
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 = 0 FILL pane AT x.index BETWEEN 0 AND 1 FROM m WHOLE",
             "0,0-1,2")]
         [TestCase(Both + "FILL pane AT x.index BETWEEN 2 AND 9 FROM m", "")]
         [TestCase(Both + "FILL pane AT x.index BETWEEN 2 AND 9 FROM m WHOLE", "")]
@@ -225,7 +225,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DIVIDE m FROM h.points x DROP x.index BETWEEN 1 AND 4 DIVIDE m FROM v.points y "
             + "DROP x.index BETWEEN 0 AND 3 FILL pane FROM m", "0,0-1,2 1,0-4,2")]
         // Two lines cannot describe a cell that goes around a corner.
-        [TestCase("DIVIDE m FROM h.points x WHERE x.index == 1 DIVIDE m FROM v.points y DROP x.index BETWEEN 0 AND 2 "
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index = 1 DIVIDE m FROM v.points y DROP x.index BETWEEN 0 AND 2 "
             + "DIVIDE m FROM x DROP x.index BETWEEN 1 AND 4 AND y.index BETWEEN 0 AND 1 FILL pane FROM m",
             "0,0-1,2 2,1-3,2 3,1-4,2")]
         public void FillsAreWhereTheTextSays(string sentences, string fills)
@@ -245,7 +245,7 @@ namespace BlackThunder.UniEngine.Tests
             using var across = CreateLine(nodes[0], nodes[1]).AddPoints(1f, 2f, 3f);
             using var up = CreateLine(nodes[0], nodes[2]).AddPoints(1f);
             using var structure = Create(
-                Both + "DROP x.index == 1 AND y.index BETWEEN 1 AND last FILL pane FROM m",
+                Both + "DROP x.index = 1 AND y.index BETWEEN 1 AND last FILL pane FROM m",
                 new PanelRule(0.02f), across, up);
             var lattice = structure.Blueprint.Children.Single();
             var (shapes, fills, elements) = (

@@ -1,10 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
 namespace BlackThunder.LineCraft
 {
-    // Makes the mesh of a SHAPE between two lines, with the Blueprints that fill it. A Rule keeps nothing about the
-    // Blueprint, so every one of them gets a Lattice.
+    // Makes the mesh of a SHAPE between two or three lines, with the Blueprints that fill it. A Rule keeps nothing about
+    // the Blueprint, so every one of them gets a Lattice.
     internal class LatticeRule : Rule
     {
         // Internal
@@ -22,7 +23,7 @@ namespace BlackThunder.LineCraft
         }
     }
 
-    // Side 0 is the first line and side 1 the second one. The bars at the points of a side run along the other.
+    // Every line is a side. All bars and fills are on faces, where the bars at the points of one side run along the other.
     internal class Lattice
     {
         // Front
@@ -34,10 +35,14 @@ namespace BlackThunder.LineCraft
         private readonly Blueprint _blueprint;
         private readonly MeshPlan _plan;
         private readonly IReadOnlyDictionary<FillPlan, Rule> _rules;
-        // A bar between two points of the line that it runs along, or without them all along it.
-        private readonly ScopeMap<(int Side, Point At, Point From, Point To), Shape> _bars;
-        private readonly ScopeMap<(FillPlan Plan, Point Left, Point Right, Point Bottom, Point Top), Blueprint> _fills;
-        private readonly IReadOnlyList<Point>[] _points = new IReadOnlyList<Point>[2];
+        private readonly LatticeFace[] _allFaces;
+        // A bar between two points of the line that it runs along, or without them all along it. On is the point at which a
+        // box has the face.
+        private readonly ScopeMap<(int Along, Point At, Point On, Point From, Point To), Shape> _bars;
+        private readonly ScopeMap<
+            (FillPlan Plan, Point On, Point Left, Point Right, Point Bottom, Point Top), Blueprint> _fills;
+        private readonly IReadOnlyList<Point>[] _points;
+        private LatticeFace[] _faces;
 
 
         // Content --------------------
@@ -45,15 +50,20 @@ namespace BlackThunder.LineCraft
         public Lattice(Blueprint blueprint, MeshPlan plan, IReadOnlyDictionary<FillPlan, Rule> rules)
         {
             (_blueprint, _plan, _rules) = (blueprint, plan, rules);
-            _bars = blueprint.KeepEach<(int Side, Point At, Point From, Point To), Shape>(
-                key => AddBar(key.Side, key.At, key.From, key.To));
-            _fills = blueprint.KeepEach<(FillPlan Plan, Point Left, Point Right, Point Bottom, Point Top), Blueprint>(
-                key => AddFill(key.Plan, key.Left, key.Right, key.Bottom, key.Top));
+            _allFaces = LatticeFace.GetAll(plan.Lines.Count).ToArray();
+            _points = new IReadOnlyList<Point>[plan.Lines.Count];
+            _bars = blueprint.KeepEach<(int Along, Point At, Point On, Point From, Point To), Shape>(
+                key => AddBar(key.Along, key.At, key.On, key.From, key.To));
+            _fills = blueprint.KeepEach<
+                (FillPlan Plan, Point On, Point Left, Point Right, Point Bottom, Point Top), Blueprint>(
+                key => AddFill(key.Plan, key.On, key.Left, key.Right, key.Bottom, key.Top));
         }
 
         public void Update()
         {
-            for (int side = 0; side < 2; side++) _points[side] = _blueprint.BaseLines[side].Points;
+            for (int side = 0; side < _points.Length; side++) _points[side] = _blueprint.BaseLines[side].Points;
+            // Nothing lies between lines that have no length.
+            _faces = _points.All(points => points.Count > 1) ? _allFaces : Array.Empty<LatticeFace>();
             UpdateBars();
             UpdateFills();
         }
@@ -61,37 +71,46 @@ namespace BlackThunder.LineCraft
         // Bars --------------------
         private void UpdateBars()
         {
-            var runs = new[] { 0, 1 }.SelectMany(side => Enumerable.Range(0, _points[side].Count)
-                .SelectMany(at => FindRuns(side, at).Select(run => (Side: side, At: at, run.From, run.To)))).ToArray();
+            var runs = _faces.SelectMany(face => new[] { face.Across, face.Up }
+                .SelectMany(side => Enumerable.Range(0, _points[side].Count)
+                    .Where(at => !IsOnOtherFace(face, side, at))
+                    .SelectMany(at => FindRuns(face, side, at)
+                        .Select(run => (Face: face, Side: side, At: at, run.From, run.To))))).ToArray();
             _bars.Update(runs.Select(GetKey).ToArray());
 
             foreach (var run in runs)
             {
                 // Where a bar is cut, it only touches the one that it ends on.
-                var last = GetLast(1 - run.Side);
+                var last = GetLast(run.Face.GetOther(run.Side));
                 var bar = _bars[GetKey(run)];
-                bar.StartReach = run.From == 0 ? GetReach(run.Side, run.At, 0, -1f) : 0f;
-                bar.EndReach = run.To == last ? GetReach(run.Side, run.At, last, 1f) : 0f;
+                bar.StartReach = run.From == 0 ? GetReach(run.Face, run.Side, run.At, false) : 0f;
+                bar.EndReach = run.To == last ? GetReach(run.Face, run.Side, run.At, true) : 0f;
             }
 
-            (int, Point, Point, Point) GetKey((int Side, int At, int From, int To) run)
+            (int, Point, Point, Point, Point) GetKey((LatticeFace Face, int Side, int At, int From, int To) run)
             {
-                var along = _points[1 - run.Side];
-                var isCut = run.From > 0 || run.To < along.Count - 1;
+                var along = run.Face.GetOther(run.Side);
+                var points = _points[along];
+                var isCut = run.From > 0 || run.To < GetLast(along);
 
                 return (
-                    run.Side, _points[run.Side][run.At], isCut ? along[run.From] : null, isCut ? along[run.To] : null);
+                    along, _points[run.Side][run.At], FindPlace(run.Face),
+                    isCut ? points[run.From] : null, isCut ? points[run.To] : null);
             }
         }
 
+        // Two faces of a box share the bar on their edge. Only one of them makes it.
+        private bool IsOnOtherFace(LatticeFace face, int side, int at) =>
+            side < face.Side && (at == 0 || at == GetLast(side));
+
         // What is left of the bar at a point, in pieces that hang together.
-        private IEnumerable<(int From, int To)> FindRuns(int side, int at)
+        private IEnumerable<(int From, int To)> FindRuns(LatticeFace face, int side, int at)
         {
             var from = -1;
 
-            for (int i = 0; i <= GetLast(1 - side); i++)
+            for (int i = 0; i <= GetLast(face.GetOther(side)); i++)
             {
-                var goesOn = HasBar(side, at, i);
+                var goesOn = HasBar(face, side, at, i);
                 if (goesOn && from < 0) from = i;
 
                 if (!goesOn && from >= 0)
@@ -103,64 +122,88 @@ namespace BlackThunder.LineCraft
         }
 
         // Whether there is a bar at a point of one side, on the way from a point of the other side to the next one.
-        private bool HasBar(int side, int at, int index)
+        private bool HasBar(LatticeFace face, int side, int at, int index)
         {
-            var last = GetLast(1 - side);
+            var last = GetLast(face.GetOther(side));
             return index < last
-                && _plan.HasBarAt(side, new Spot(at, GetLast(side), _points[side][at].IsCorner), index, last);
+                && _plan.HasBarAt(face, side, new Spot(at, GetLast(side), _points[side][at].IsCorner), index, last);
         }
 
         private int GetLast(int side) => _points[side].Count - 1;
 
-        private Shape AddBar(int side, Point at, Point from, Point to)
+        // The point at which a box has the face, or nothing between two lines.
+        private Point FindPlace(LatticeFace face) =>
+            face.Side < 0 ? null : _points[face.Side][face.IsLast ? GetLast(face.Side) : 0];
+
+        private Shape AddBar(int along, Point at, Point on, Point from, Point to)
         {
-            var along = _blueprint.BaseLines[1 - side];
-            var line = from == null ? _blueprint.AddLine(along, at) : _blueprint.AddPart(along, from, to, at);
+            var line = AddLine(_blueprint.BaseLines[along], from, to, at, on);
             var bar = _blueprint.AddShape(line, _plan.Section);
             bar.HasSeamAt = _ => false;
 
             return bar;
         }
 
-        private float GetReach(int side, int at, int end, float direction)
+        private Line AddLine(Line parent, Point from, Point to, Point at, Point on)
         {
-            var points = new Point[2];
-            points[side] = _points[side][at];
+            var through = on == null ? new[] { at } : new[] { at, on };
 
-            return _blueprint.GetReach(1 - side, points, _points[1 - side][end], direction, _ => _plan.Section);
+            return from == null ? _blueprint.AddLine(parent, through) : _blueprint.AddPart(parent, from, to, through);
+        }
+
+        private float GetReach(LatticeFace face, int side, int at, bool isLast)
+        {
+            var along = face.GetOther(side);
+            var points = new Point[_points.Length];
+            points[side] = _points[side][at];
+            if (face.Side >= 0) points[face.Side] = FindPlace(face);
+
+            return _blueprint.GetReach(
+                along, points, _points[along][isLast ? GetLast(along) : 0], isLast ? 1f : -1f,
+                other => other != face.Side || GoesOnBehind() ? _plan.Section : null);
+
+            // On a box, the bar can go on around the edge, unless that part is dropped.
+            bool GoesOnBehind()
+            {
+                var behind = _faces.First(each => each.Side == along && each.IsLast == isLast);
+                return HasBar(behind, side, at, face.IsLast ? GetLast(face.Side) - 1 : 0);
+            }
         }
 
         // Fills --------------------
         private void UpdateFills()
         {
-            var cells = _plan.Fills.Any(fill => !fill.IsWhole) ? FindCells() : null;
+            _fills.Update(_faces.SelectMany(face =>
+            {
+                var fills = _plan.Fills.Where(fill => fill.IsOn(face)).ToArray();
+                var cells = fills.Any(fill => !fill.IsWhole) ? FindCells(face) : null;
+                var (on, across, up) = (FindPlace(face), _points[face.Across], _points[face.Up]);
 
-            _fills.Update(_plan.Fills.SelectMany(fill =>
-                {
-                    if (!fill.TryGetRange(0, GetLast(0), out var left, out var right)
-                        || !fill.TryGetRange(1, GetLast(1), out var bottom, out var top))
-                    {
-                        return Enumerable.Empty<(FillPlan, Point, Point, Point, Point)>();
-                    }
+                return fills.SelectMany(fill => FindAreas(fill, face, cells).Select(area => (
+                    fill, on, across[area.Left], across[area.Right], up[area.Bottom], up[area.Top])));
+            }).ToArray());
+        }
 
-                    var area = (Left: left, Right: right, Bottom: bottom, Top: top);
-                    var areas = fill.IsWhole
-                        ? new[] { area }
-                        : cells.Where(cell => cell.Left >= left && cell.Right <= right
-                            && cell.Bottom >= bottom && cell.Top <= top);
+        private IEnumerable<(int Left, int Right, int Bottom, int Top)> FindAreas(
+            FillPlan fill, LatticeFace face, List<(int Left, int Right, int Bottom, int Top)> cells)
+        {
+            if (!fill.TryGetRange(face.Across, GetLast(face.Across), out var left, out var right)
+                || !fill.TryGetRange(face.Up, GetLast(face.Up), out var bottom, out var top))
+            {
+                return Enumerable.Empty<(int, int, int, int)>();
+            }
 
-                    return areas.Select(each => (
-                        fill, _points[0][each.Left], _points[0][each.Right],
-                        _points[1][each.Bottom], _points[1][each.Top]));
-                }).ToArray());
+            return fill.IsWhole
+                ? new[] { (left, right, bottom, top) }
+                : cells.Where(cell => cell.Left >= left && cell.Right <= right
+                    && cell.Bottom >= bottom && cell.Top <= top);
         }
 
         // The areas with bars all around. Two lines cannot describe one that is not a rectangle, so it is left out.
-        private List<(int Left, int Right, int Bottom, int Top)> FindCells()
+        private List<(int Left, int Right, int Bottom, int Top)> FindCells(LatticeFace face)
         {
             var cells = new List<(int Left, int Right, int Bottom, int Top)>();
-            var (width, height) = (GetLast(0), GetLast(1));
-            if (width < 1 || height < 1) return cells;
+            var (width, height) = (GetLast(face.Across), GetLast(face.Up));
             var isKnown = new bool[width, height];
 
             for (int x = 0; x < width; x++)
@@ -184,10 +227,10 @@ namespace BlackThunder.LineCraft
                 for (int i = 0; i < area.Count; i++)
                 {
                     var (x, y) = area[i];
-                    if (!HasBar(0, x, y)) Add(x - 1, y);
-                    if (!HasBar(0, x + 1, y)) Add(x + 1, y);
-                    if (!HasBar(1, y, x)) Add(x, y - 1);
-                    if (!HasBar(1, y + 1, x)) Add(x, y + 1);
+                    if (!HasBar(face, face.Across, x, y)) Add(x - 1, y);
+                    if (!HasBar(face, face.Across, x + 1, y)) Add(x + 1, y);
+                    if (!HasBar(face, face.Up, y, x)) Add(x, y - 1);
+                    if (!HasBar(face, face.Up, y + 1, x)) Add(x, y + 1);
                 }
 
                 return area;
@@ -202,10 +245,10 @@ namespace BlackThunder.LineCraft
         }
 
         // The other Rule gets the lower and the left side of the area, as they are seen from the start of both lines.
-        private Blueprint AddFill(FillPlan plan, Point left, Point right, Point bottom, Point top)
+        private Blueprint AddFill(FillPlan plan, Point on, Point left, Point right, Point bottom, Point top)
         {
-            var horizontal = _blueprint.AddPart(_blueprint.BaseLines[0], left, right, bottom);
-            var vertical = _blueprint.AddPart(_blueprint.BaseLines[1], bottom, top, left);
+            var horizontal = AddLine(left.Line, left, right, bottom, on);
+            var vertical = AddLine(bottom.Line, bottom, top, left, on);
 
             return _blueprint.AddChild(_rules[plan], (Horizontal, horizontal), (Vertical, vertical));
         }
