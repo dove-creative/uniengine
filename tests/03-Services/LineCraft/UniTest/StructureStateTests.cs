@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -49,7 +50,7 @@ namespace BlackThunder.UniEngine.Tests
                 _axes = ends.Take(axisCount - 1).Select(end => new Line(new LinearSegment(_nodes[0], end)))
                     .Prepend(new Line(_route)).ToArray();
                 _nodes.AddRange(ends.Take(axisCount - 1));
-                _structure = new Structure(new Model(), CreateRule(), _axes);
+                _structure = CreateStructure(new Model(), CreateRule(), _axes);
             }
 
             public void Verify(string[] history)
@@ -57,16 +58,18 @@ namespace BlackThunder.UniEngine.Tests
                 for (int step = 0; step < history.Length; step++)
                 {
                     _random = new Random(step * 7919 + history[step].Sum(letter => letter));
-                    var reports = 0;
+                    var (reports, propReports) = (0, 0);
                     _structure.Model.EventHub.Connect(this).OnUpdated(() => reports++);
+                    _structure.EventHub.Connect(this).OnUpdated(() => propReports++);
                     Apply(history[step]);
                     _structure.Model.EventHub.Disconnect(this);
+                    _structure.EventHub.Disconnect(this);
 
                     // Earlier steps were verified when they were the last ones.
                     if (step < history.Length - 1) continue;
 
                     var isSingle = history[step] != "AddLeg" && history[step] != "RemoveMesh";
-                    if (isSingle) Assert.That(reports, Is.LessThanOrEqualTo(1));
+                    if (isSingle) Assert.That((reports, propReports), Is.AnyOf((0, 0), (0, 1), (1, 0), (1, 1)));
                     Compare();
                 }
             }
@@ -81,7 +84,7 @@ namespace BlackThunder.UniEngine.Tests
                     return copy;
                 }).ToArray();
                 using var model = new Model();
-                var expected = new Structure(model, _structure.Blueprint.Rule, axes);
+                var expected = CreateStructure(model, _structure.Blueprint.Rule, axes);
 
                 for (int i = 0; i < axes.Length; i++)
                     Assert.That(_axes[i].Points.Select(Describe), Is.EqualTo(axes[i].Points.Select(Describe)));
@@ -153,8 +156,49 @@ namespace BlackThunder.UniEngine.Tests
                 ? new Location(_random.NextSingle() * 6f, isForward: _random.Next(2) == 0)
                 : new Location(_random.Next(5) / 4f, DistanceType.Rate);
 
+            // The names are only for the Rules that are written as text.
+            private static Structure CreateStructure(Model model, Rule rule, Line[] axes)
+            {
+                var named = axes.Select((axis, i) => (Name: "abc"[i].ToString(), Line: axis)).ToArray();
+                return new Structure(model, rule, named[0], named.Skip(1).ToArray());
+            }
+
+            private Rule CreateRule() => _random.Next(2) == 0 ? CreateGridRule() : CreateDslRule();
+
+            // Props along the last axis, and a lattice between the first two. The numbers can be too large for them.
+            private Rule CreateDslRule()
+            {
+                var text = $@"
+                    DEFINE s AS square({GetNumber(1, 3)}) DEFINE d AS 'd' DEFINE e AS 'e'
+                    DEFINE l AS [(-0.1, -0.1), (0.2, -0.1), (0, 0.2), (-0.1, -0.1)]
+                    DEFINE last_axis AS baselines['{"abc"[_axes.Length - 1]}']
+                    SHAPE l n FROM last_axis
+                    DIVIDE n FROM last_axis.points p {PickText("", "WHERE p.index % 2 == 0", "WHERE p IS NOT stop")}
+                    PLACE d AT (0, {GetNumber(0, 3)}) FROM n.points q WHERE q IS NOT stop
+                    PLACE e AT (0.1, -0.1) FROM q WHERE q IS stop AND q.index != {_random.Next(4)}";
+
+                if (_axes.Length > 1)
+                {
+                    text += $@"
+                    DEFINE a AS baselines['a'] DEFINE b AS baselines['b'] DEFINE w AS blueprints['w']
+                    SHAPE s m FROM a, b
+                    DIVIDE m FROM a.points x, b.points y DROP {GetChoice()} AND y.index BETWEEN {GetRange()}
+                    DIVIDE m FROM x WHERE x.index > {_random.Next(5)} DROP x.index BETWEEN {GetRange()}
+                    FILL w FROM m
+                    FILL w AT {PickText("x", "y")}.index BETWEEN {GetRange()} FROM m {PickText("EACH", "WHOLE")}";
+                }
+
+                return new DslRule(text, new Dictionary<string, Rule> { ["w"] = new PanelRule(0.02f, 1) });
+
+                string GetNumber(int from, int to) =>
+                    (_random.Next(from, to + 1) / 10f).ToString(CultureInfo.InvariantCulture);
+                string GetChoice() => PickText("x.index % 2 != 0", "x IS NOT stop", $"x.index BETWEEN {GetRange()}");
+                string GetRange() => $"{_random.Next(3)} AND {PickText("last", "1", "2", "3")}";
+                string PickText(params string[] texts) => Pick(texts);
+            }
+
             // A grid, and a bar with moved points at each point of the first axis.
-            private Rule CreateRule()
+            private Rule CreateGridRule()
             {
                 var beams = new BeamRule[_axes.Length];
                 for (int i = 0; i < beams.Length; i++)

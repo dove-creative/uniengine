@@ -141,6 +141,34 @@ namespace BlackThunder.LineCraft
             };
         }
 
+        /// <summary>
+        /// The piece between two distances, with the same turn around the path. It is empty when the second one does not
+        /// lie behind the first.
+        /// </summary>
+        public LinePath Cut(float from, float to)
+        {
+            if (!TryGetPlace(from, out var start) || !TryGetPlace(to, out var end)) return Empty;
+            if (end.Distance - start.Distance <= MinGap) return Empty;
+
+            var first = Enumerable.Range(0, _directions.Length).Last(i => Stops[i].Distance <= start.Distance);
+            var last = Enumerable.Range(0, _directions.Length).Last(i => Stops[i].Distance < end.Distance);
+            var inner = Enumerable.Range(first + 1, last - first).ToArray();
+
+            return new LinePath
+            {
+                Stops = inner
+                    .Select(i => new Place(
+                        Stops[i].Position, Stops[i].Direction, Stops[i].Distance - start.Distance, true))
+                    .Prepend(new Place(start.Position, _directions[first], 0f, false))
+                    .Append(new Place(end.Position, _directions[last], end.Distance - start.Distance, false))
+                    .ToArray(),
+                Up = GetFrames()[first].Y,
+                // The ends are somewhere between the Nodes.
+                _nodes = inner.Select(i => _nodes[i]).Prepend(null).Append(null).Concat(_nodes).ToArray(),
+                _directions = _directions.Skip(first).Take(last - first + 1).ToArray(),
+            };
+        }
+
         // Query
         public object GetNode(int stop) => _nodes[stop];
         public bool HasNode(object node) => Array.IndexOf(_nodes, node) >= 0;
@@ -165,6 +193,36 @@ namespace BlackThunder.LineCraft
             var rate = (distance - from.Distance) / (to.Distance - from.Distance);
 
             return new Place(Vector3.Lerp(from.Position, to.Position, rate), _directions[leg], distance, false);
+        }
+
+        // How a section lies on each leg of a bar that follows the path.
+        private Frame[] GetFrames()
+        {
+            var frames = new Frame[_directions.Length];
+            for (int i = 0; i < frames.Length; i++)
+                frames[i] = i == 0
+                    ? Frame.Upright(_directions[0], Up)
+                    : new Bend(frames[i - 1], _directions[i]).After;
+
+            return frames;
+        }
+
+        // Where a point of a section lies at a place of the path, and how something stands there whose X and Y are those
+        // of the section. On a corner it looks halfway between both legs.
+        public (Vector3 Position, Quaternion Rotation) GetPose(Place place, Vector2 at)
+        {
+            var frames = GetFrames();
+
+            if (place.IsCorner)
+            {
+                var stop = Enumerable.Range(1, frames.Length - 1).First(i => Stops[i].Distance == place.Distance);
+                var bend = new Bend(frames[stop - 1], _directions[stop]);
+                return (place.Position + bend.ToTip(at), bend.GetMiddle(place.Direction).ToRotation());
+            }
+
+            var leg = Enumerable.Range(0, frames.Length).Last(i => i == 0 || Stops[i].Distance <= place.Distance);
+            var frame = frames[leg];
+            return (place.Position + frame.To(at), frame.ToRotation());
         }
     }
 }

@@ -92,6 +92,86 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void PartsReachFromOnePointOfTheirParentToAnother()
+        {
+            var nodes = new[] { new Node(), new Node(new Vector3(4f, 0f, 0f)), new Node(new Vector3(4f, 0f, 4f)) };
+            using var across = CreateLine(nodes).AddPoints(1f, 2f, 6f, 7f);
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            var (from, to) = ((ActualPoint)across.Points[1], (ActualPoint)across.Points[4]);
+            using var structure = new Structure(new Model(), new CodeRule(blueprint =>
+                blueprint.AddShape(blueprint.AddPart(across, from, to, up.Points[1]), _bar)), across, up);
+            var part = structure.Blueprint.SupportLines.Single();
+            var shape = structure.Blueprint.Shapes.Single();
+            Assert.That((from.Distance, to.Distance), Is.EqualTo((1f, 6f)));
+
+            Check(
+                (0f, new Vector3(1f, 3f, 0f), false), (1f, new Vector3(2f, 3f, 0f), false),
+                (3f, new Vector3(4f, 3f, 0f), true), (5f, new Vector3(4f, 3f, 2f), false));
+            Assert.That(part.Points.Select(point => point.Origin), Is.EqualTo(new[]
+            {
+                PointOrigin.End, PointOrigin.Added, PointOrigin.Corner, PointOrigin.End,
+            }));
+            Assert.That(((FollowPoint)part.Points[1]).Parent, Is.SameAs(across.Points[2]));
+            Assert.That((part.Segment.Length, part.Up), Is.EqualTo((5f, across.Up)));
+            CheckSolid(shape.Element);
+
+            // It becomes longer and shorter with its points.
+            var kept = part.Points.ToArray();
+            from.Location = new Location(0.5f);
+            Check(
+                (0f, new Vector3(0.5f, 3f, 0f), false), (1.5f, new Vector3(2f, 3f, 0f), false),
+                (3.5f, new Vector3(4f, 3f, 0f), true), (5.5f, new Vector3(4f, 3f, 2f), false));
+            Assert.That(part.Points, Is.EqualTo(kept));
+            to.Location = new Location(3f);
+            Check(
+                (0f, new Vector3(0.5f, 3f, 0f), false), (1.5f, new Vector3(2f, 3f, 0f), false),
+                (2.5f, new Vector3(3f, 3f, 0f), false));
+
+            // Nothing is between two points in the wrong order.
+            to.Location = new Location(0.25f);
+            Assert.That((part.Points.Count, part.Length, shape.Element.Polys.Count), Is.EqualTo((0, 0f, 0)));
+            to.Location = new Location(5f);
+            Assert.That(part.Length, Is.EqualTo(4.5f).Within(1e-5f));
+            CheckSolid(shape.Element);
+
+            to.Dispose();
+            Assert.That((part.IsDisposed, shape.IsDisposed, structure.Model.Elements.Count), Is.EqualTo((true, true, 0)));
+
+            void Check(params (float Distance, Vector3 Position, bool IsCorner)[] expected)
+            {
+                Assert.That(GetDistances(part), Is.EqualTo(expected.Select(each => each.Distance)).Within(1e-5f));
+                Assert.That(
+                    part.Points.Select(point => point.IsCorner), Is.EqualTo(expected.Select(each => each.IsCorner)));
+                foreach (var (point, each) in part.Points.Zip(expected)) CheckNear(point.Position, each.Position);
+            }
+        }
+
+        [Test]
+        public void LinesCanHaveNames()
+        {
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
+            var inner = new CodeRule(blueprint =>
+                Assert.That(blueprint.GetBaseLine("post"), Is.SameAs(blueprint.BaseLines[0])));
+            using var structure = new Structure(new Model(), new CodeRule(blueprint =>
+            {
+                Assert.That(blueprint.BaseLines, Is.EqualTo(new[] { across, up }));
+                Assert.That(blueprint.GetBaseLine("up"), Is.SameAs(up));
+                blueprint.AddChild(inner, ("post", blueprint.AddLine(up)));
+                // The names of the lines above are not those of the lines here.
+                Assert.Throws<ArgumentException>(() => blueprint.Children[0].GetBaseLine("up"));
+            }), ("across", across), ("up", up));
+
+            Assert.That(structure.Axes, Is.EqualTo(new[] { across, up }));
+            Assert.Throws<ArgumentException>(() => structure.Blueprint.GetBaseLine("Up"));
+            Assert.Throws<ArgumentException>(() => structure.Blueprint.GetBaseLine(null));
+            Assert.Throws<ArgumentException>(() => structure.Blueprint.AddChild(_beam, across).GetBaseLine("across"));
+            Assert.Throws<ArgumentException>(() => new Structure(structure.Model, _beam, ("a", across), ("a", up)));
+            Assert.Throws<ArgumentException>(() => new Structure(structure.Model, _beam, (" ", across)));
+            Assert.Throws<ArgumentException>(() => structure.Blueprint.AddChild(_beam, ("a", across), (null, up)));
+        }
+
+        [Test]
         public void ARuleCanAddPoints()
         {
             using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
@@ -213,6 +293,83 @@ namespace BlackThunder.UniEngine.Tests
             structure.Blueprint.Rule = _beam;
             end.Position = new Vector3(4f, 0f, 0f);
             Assert.That(lengths.Count, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void CodeOfNewContentsRunsInTheSameChange()
+        {
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
+            var runs = 0;
+            var inner = new CodeRule(blueprint => blueprint.OnSettled(() =>
+            {
+                runs++;
+                if (blueprint.Shapes.Count == 0) blueprint.AddShape(blueprint.BaseLines[0], _bar);
+            }));
+            using var structure = new Structure(new Model(), new CodeRule(blueprint => blueprint.OnSettled(() =>
+            {
+                while (blueprint.Children.Count > 0) blueprint.Children[0].Dispose();
+                for (int i = 1; i < across.Points.Count; i++) blueprint.AddChild(inner, across);
+            })), across);
+            Assert.That((runs, structure.Model.Elements.Count), Is.EqualTo((1, 1)));
+
+            // Those that are gone by then do not run any more.
+            across.AddPoints(1f);
+            Assert.That((runs, structure.Model.Elements.Count), Is.EqualTo((3, 2)));
+        }
+
+        // Props --------------------
+        [Test]
+        public void PropsStandWhereTheirSectionHasThePlace()
+        {
+            var nodes = new[] { new Node(), new Node(new Vector3(0f, 0f, 4f)), new Node(new Vector3(4f, 0f, 4f)) };
+            using var line = CreateLine(nodes).AddPoints(1f, 6f);
+            var at = new Vector2(0.2f, 0.5f);
+            using var structure = new Structure(new Model(), new CodeRule(blueprint => blueprint.ForEach(line, point =>
+            {
+                var prop = blueprint.AddProp($"{point.Origin}");
+                blueprint.OnSettled(() => prop.MoveTo(point, at));
+            })), line);
+            var reports = 0;
+            structure.EventHub.Connect(this).OnUpdatedWhen(StructureEvents.Props, () => reports++);
+
+            // X is right of the line. On the corner the place is on the surface of both bars.
+            Assert.That(structure.Props, Is.EqualTo(structure.Blueprint.Props));
+            Assert.That(structure.Props.Select(prop => prop.ModelPath), Is.EquivalentTo(new[]
+            {
+                "End", "Added", "Corner", "Added", "End",
+            }));
+            Check(0, new Vector3(0.2f, 0.5f, 0f), Vector3.UnitZ);
+            Check(1, new Vector3(0.2f, 0.5f, 1f), Vector3.UnitZ);
+            Check(2, new Vector3(0.2f, 0.5f, 3.8f), Vector3.Normalize(new Vector3(1f, 0f, 1f)));
+            Check(3, new Vector3(2f, 0.5f, 3.8f), Vector3.UnitX);
+
+            // All of them move with one report.
+            var props = structure.Props.ToArray();
+            foreach (var count in new[] { 1, 2 })
+            {
+                nodes[1].Position += new Vector3(0f, 1f, 0f);
+                Assert.That(reports, Is.EqualTo(count));
+            }
+
+            ((ActualPoint)line.Points[1]).Location = new Location(1.5f);
+            Assert.That((reports, structure.Props.ToArray()), Is.EqualTo((3, props)));
+            ((ActualPoint)line.Points[1]).Dispose();
+            Assert.That((reports, structure.Props.Count, props[1].IsDisposed), Is.EqualTo((4, 4, true)));
+            Assert.Throws<ObjectDisposedException>(() => props[1].MoveTo(Vector3.Zero, Quaternion.Identity));
+
+            // The meshes do not matter to the props, nor the other way around.
+            structure.Blueprint.AddShape(line, _bar);
+            Assert.That(reports, Is.EqualTo(4));
+            structure.Blueprint.Rule = _beam;
+            Assert.That((reports, structure.Props.Count), Is.EqualTo((5, 0)));
+
+            void Check(int index, Vector3 position, Vector3 along)
+            {
+                var prop = structure.Props.Single(prop => Vector3.Distance(prop.Position, position) < 1e-4f);
+                CheckNear(Vector3.Transform(Vector3.UnitZ, prop.Rotation), along);
+                CheckNear(Vector3.Transform(Vector3.UnitY, prop.Rotation), Vector3.UnitY);
+                Assert.That(prop.ModelPath, Is.EqualTo($"{line.Points[index].Origin}"));
+            }
         }
 
         // Rules --------------------
@@ -342,6 +499,7 @@ namespace BlackThunder.UniEngine.Tests
             using var structure = new Structure(new Model(), _beam, across);
             var blueprint = structure.Blueprint;
             var (gone, point) = (CreateLine(Vector3.Zero, Vector3.UnitX), across.AddPoint(new Location(1f)));
+            using var other = CreateLine(Vector3.Zero, Vector3.UnitX);
             gone.Dispose();
             point.Dispose();
 
@@ -349,6 +507,12 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentException>(() => blueprint.AddLine(gone));
             Assert.Throws<ArgumentNullException>(() => blueprint.AddLine(across, null));
             Assert.Throws<ArgumentException>(() => blueprint.AddLine(across, point));
+            Assert.Throws<ArgumentNullException>(() => blueprint.AddPart(across, null, across.Points[1]));
+            Assert.Throws<ArgumentException>(() => blueprint.AddPart(across, across.Points[0], across.Points[0]));
+            Assert.Throws<ArgumentException>(() => blueprint.AddPart(across, across.Points[0], point));
+            Assert.Throws<ArgumentException>(() => blueprint.AddPart(
+                blueprint.BaseLines[0], across.Points[0], other.Points[1]));
+            Assert.Throws<ArgumentException>(() => blueprint.AddProp(" "));
             Assert.Throws<ArgumentException>(() => blueprint.AddPoint(gone, default));
             Assert.Throws<ArgumentException>(() => blueprint.AddShape(gone, _bar));
             Assert.Throws<ArgumentNullException>(() => blueprint.AddShape(across, null));
@@ -360,7 +524,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentNullException>(() => blueprint.ForEach(across, null));
             Assert.Throws<ArgumentNullException>(() => blueprint.OnSettled(null));
             Assert.Throws<ArgumentNullException>(() => blueprint.Rule = null);
-            Assert.That(blueprint.SupportLines, Is.Empty);
+            Assert.That((blueprint.SupportLines.Count, blueprint.Props.Count), Is.EqualTo((0, 0)));
             Assert.That(structure.Model.Elements.Count, Is.EqualTo(1));
         }
     }

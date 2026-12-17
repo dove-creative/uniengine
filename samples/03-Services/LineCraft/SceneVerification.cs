@@ -16,6 +16,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
             VerifyPoints();
             VerifyNodes();
             VerifyRules();
+            VerifyText();
             VerifyBeam();
             Console.WriteLine($"LineCraft sample verification passed ({_count} checks).");
         }
@@ -64,7 +65,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static void VerifyRules()
         {
             using var scene = new DemoScene();
-            scene.SetFrame(true);
+            scene.SetRule(WindowRule.Frame);
             Require(
                 (scene.GetBars(scene.Up).Length, scene.GetBars(scene.Across).Length) == (8, 3),
                 "another Rule has the same points");
@@ -74,6 +75,38 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
             Require(
                 scene.GetBars(scene.Across).Select(bar => bar.Section).Distinct().Count() == 2,
                 "only the frame is thick");
+        }
+
+        private static void VerifyText()
+        {
+            using var scene = new DemoScene();
+            scene.SetRule(WindowRule.Text);
+            Require(CountBars() == (8, 3), "a text makes the same bars");
+            Require(
+                scene.GetBars(scene.Up).Count(post => post.Line.Length < scene.Up.Length) == 3,
+                "every second post ends at the rail");
+            Require(CountPanes() == (4, 7), "there is a pane in each cell");
+
+            scene.AddPoint(scene.Across, 0.5f);
+            Require((CountBars(), CountPanes()) == ((9, 3), (4, 8)), "bars and panes follow a new point");
+            Require(
+                scene.Model.Elements.SelectMany(element => element.Polys)
+                    .SelectMany(poly => poly.Edges).All(edge => !edge.IsBorder),
+                "every bar and pane is closed");
+
+            var elements = scene.Model.Elements.ToArray();
+            Require(GetError("DROP", "DORP").StartsWith("Line 10,"), "a mistake is found in its line");
+            Require(scene.Model.Elements.SequenceEqual(elements), "a text with a mistake changes nothing");
+            Require(
+                GetError("window_top", "roof").StartsWith("Line 4,"), "a blueprint that does not exist is found as well");
+            Require((CountBars(), CountPanes()) == ((9, 3), (4, 8)), "the window comes back after that");
+
+            string GetError(string word, string other) =>
+                scene.TryUseText(DemoScene.WindowText.Replace(word, other), out var error) ? "" : error;
+            (int Posts, int Rails) CountBars() => (scene.GetBars(scene.Up).Length, scene.GetBars(scene.Across).Length);
+            (int Top, int Bottom) CountPanes() => (
+                scene.GetPanes().Count(pane => pane.Material == DemoScene.TopMaterial),
+                scene.GetPanes().Count(pane => pane.Material == DemoScene.BottomMaterial));
         }
 
         private static void VerifyBeam()

@@ -71,10 +71,10 @@ namespace BlackThunder.LineCraft
                 var rings = part.Rings.Select(ring => ring.Select(Element.CreateVertex).ToArray()).ToArray();
                 _vertices.Add(rings);
 
-                for (int i = 1; i < rings.Length; i++) FillSides(rings[i - 1], rings[i]);
+                for (int i = 1; i < rings.Length; i++) FillSides(rings[i - 1], rings[i], part.IsOpen);
                 FillEnd(rings[0], part.Triangles.Select(each => (each.A, each.C, each.B)));
                 FillEnd(rings[rings.Length - 1], part.Triangles);
-                MarkLines(rings);
+                MarkLines(rings, part.IsOpen);
             }
 
             _faces = GetFaces().Select(face => (face, face.Vertices.ToArray())).ToArray();
@@ -83,9 +83,9 @@ namespace BlackThunder.LineCraft
         }
 
         // Faces
-        private void FillSides(Vertex[] from, Vertex[] to)
+        private void FillSides(Vertex[] from, Vertex[] to, bool isOpen)
         {
-            for (int i = 0; i < from.Length; i++)
+            for (int i = 0; i < GetSideCount(from, isOpen); i++)
             {
                 var next = (i + 1) % from.Length;
                 var face = Element.CreateFace(from[i], from[next], to[next]);
@@ -110,12 +110,15 @@ namespace BlackThunder.LineCraft
         }
 
         // The lines along the bar and around each ring have a meaning, unlike the diagonals.
-        private void MarkLines(Vertex[][] rings)
+        private void MarkLines(Vertex[][] rings, bool isOpen)
         {
             for (int i = 0; i < rings[0].Length; i++) Element.CreateSegment(rings.Select(ring => ring[i]).ToArray());
             foreach (var ring in rings)
-                for (int i = 0; i < ring.Length; i++) Element.CreateSegment(ring[i], ring[(i + 1) % ring.Length]);
+                for (int i = 0; i < GetSideCount(ring, isOpen); i++)
+                    Element.CreateSegment(ring[i], ring[(i + 1) % ring.Length]);
         }
+
+        private static int GetSideCount(Vertex[] ring, bool isOpen) => isOpen ? ring.Length - 1 : ring.Length;
 
         // Lifetime
         public void Dispose() => Element.Dispose();

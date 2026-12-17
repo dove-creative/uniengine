@@ -25,6 +25,41 @@ namespace BlackThunder.LineCraft
         }
     }
 
+    // Keeps an item for each key, together with everything else that was made for it.
+    internal class ScopeMap<TKey, TItem> : IDisposable
+    {
+        // Front
+        public TItem this[TKey key] => _items[key].Item;
+
+        // Internal
+        private readonly Func<TKey, TItem> _make;
+        private readonly Action<Scope, Action> _makeIn;
+        private readonly Dictionary<TKey, (TItem Item, Scope Scope)> _items = new();
+
+
+        // Content
+        public ScopeMap(Func<TKey, TItem> make, Action<Scope, Action> makeIn) => (_make, _makeIn) = (make, makeIn);
+
+        public void Update(IReadOnlyCollection<TKey> keys)
+        {
+            foreach (var key in _items.Keys.Except(keys).ToArray())
+            {
+                var scope = _items[key].Scope;
+                _items.Remove(key);
+                scope.Dispose();
+            }
+
+            foreach (var key in keys.Where(key => !_items.ContainsKey(key)))
+            {
+                var (item, scope) = (default(TItem), new Scope());
+                _makeIn(scope, () => item = _make(key));
+                _items.Add(key, (item, scope));
+            }
+        }
+
+        public void Dispose() => Update(Array.Empty<TKey>());
+    }
+
     // Keeps a scope for each point of a line.
     internal class PointLoop : IDisposable
     {

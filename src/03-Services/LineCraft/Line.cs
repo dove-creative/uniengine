@@ -45,6 +45,8 @@ namespace BlackThunder.LineCraft
         internal LinePath Path { get; private set; } = LinePath.Empty;
         // Whether everything that follows the line knows its points.
         internal bool IsSettled { get; private set; } = true;
+        // How far behind the start of the parent the line starts.
+        internal float Offset { get; private protected set; }
         private const float LengthTolerance = 0.00001f;
         private readonly EventHub<LineEvents> _eventHub;
         private readonly Line[] _sources;
@@ -218,7 +220,8 @@ namespace BlackThunder.LineCraft
             var corners = UpdateCorners(path);
             var places = new List<(Point Point, Place Place)>();
 
-            foreach (var point in Parent?.Points ?? Array.Empty<Point>()) Add(_followPoints[point]);
+            foreach (var point in Parent?.Points ?? Array.Empty<Point>())
+                if (Follows(point)) Add(_followPoints[point]);
             foreach (var point in _addedPoints) Add(point);
             foreach (var point in _ends) Add(point);
             foreach (var point in corners) Add(point);
@@ -241,6 +244,9 @@ namespace BlackThunder.LineCraft
                     && Math.Abs(places[other].Place.Distance - place.Distance) <= LinePath.MinGap;
             }
         }
+
+        // Whether a point of the parent has its place on this line, too.
+        private protected virtual bool Follows(Point point) => true;
 
         private void UpdateFollowPoints()
         {

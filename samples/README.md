@@ -124,7 +124,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | [CameraSystem Lab](03-Services/CameraSystem/README.md) | 2D 지도와 3D 도시를 끌고 확대하고 돌리며 잡은 지점의 유지, 확대 한도와 월드 경계, 세 카메라의 차이를 확인한다. |
 | [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 RouteBased와 Absolute의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. |
 | [MEP](03-Services/Mep/README.md) | 벽의 창문에 점을 추가하고 끌며 창틀과 고리가 따라오는 범위를 확인한다. 편집을 끝내 저장했다가 다시 이어서 편집한다. |
-| [LineCraft](03-Services/LineCraft/README.md) | 선과 점을 끌고 더하고 지우며 꺾인 보와 창살이 따라오는 범위, 직접 쓴 Rule의 결과, 모서리의 모양을 확인한다. |
+| [LineCraft](03-Services/LineCraft/README.md) | 선과 점을 끌고 더하고 지우며 꺾인 보와 창살이 따라오는 범위, 코드와 글로 쓴 Rule의 결과, 모서리의 모양을 확인한다. |
 
 SpatialSystem과 SelectionSystem은 Rapier 네이티브 라이브러리를 사용하므로 Windows x64에서만 실행된다.
 

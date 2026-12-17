@@ -1,10 +1,12 @@
 # LineCraft 사용법
 
-선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](README.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
+선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule을 글로 쓰는 문법은 [Rule DSL](02.%20Rule%20DSL.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
 
 아래 코드는 다음 네임스페이스를 사용한다.
 
 ```csharp
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
@@ -71,10 +73,10 @@ Points는 양 끝, 추가한 점, 모서리를 선의 순서로 담는다. 화�
 
 ```csharp
 foreach (var point in across.Points)
-    System.Console.WriteLine($"{point.Origin} {point.Distance}: {point.Position}");
+    Console.WriteLine($"{point.Origin} {point.Distance}: {point.Position}");
 
 var listener = new object();
-across.EventHub.Connect(listener).OnUpdatedWhen(LineEvents.Settled, () => System.Console.WriteLine(across.Length));
+across.EventHub.Connect(listener).OnUpdatedWhen(LineEvents.Settled, () => Console.WriteLine(across.Length));
 across.EventHub.Disconnect(listener);
 ```
 
@@ -100,7 +102,7 @@ var beam = new Structure(model, new BeamRule(section, Corner.Block(0.05f)), line
 // One long bar with a block at both turns.
 ```
 
-Section의 점은 어느 방향으로 돌아도 된다. 자기 자신과 교차하거나 넓이가 없으면 ArgumentException이 발생한다.
+Section의 점은 어느 방향으로 돌아도 된다. 자기 자신과 교차하거나 넓이가 없으면 ArgumentException이 발생한다. Section.Open은 닫지 않은 단면을 만든다. 두께가 없는 면이 되며, 점을 적은 순서대로 나아갈 때 오른쪽이 보이는 쪽이다.
 
 만든 뒤에는 Shape에서 설정을 바꾼다. 모서리마다 다르게 정할 수도 있다.
 
@@ -111,6 +113,7 @@ var turns = line.Points.Where(point => point.IsCorner).ToArray();
 shape.SetCorner(turns[0], Corner.Mitered);                       // only this one goes on without a block
 shape.Material = 1;
 shape.EndReach = 0.5f;                                           // goes on for 0.5 behind the end
+shape.HasSeamAt = _ => false;                                    // edges only at the ends and corners
 ```
 
 ## Rule 쓰기
@@ -154,6 +157,92 @@ foreach (var point in rail.Points.OfType<FollowPoint>().Where(point => point.Ori
 ```
 
 나중에 추가되는 점의 DeltaPosition은 0에서 시작한다. 모든 점에 적용하려면 Rule에서 그 선에 ForEach를 등록한다.
+
+선에 이름을 붙여 넘기면 Rule이 GetBaseLine으로 찾는다. AddPart는 두 점 사이만 따라가는 선을, AddProp은 모델이 놓일 자리를 만든다. 모델은 점을 저절로 따라가지 않으므로 OnSettled에서 옮긴다.
+
+```csharp
+public class LampRule : Rule
+{
+    protected override void Build(Blueprint blueprint)
+    {
+        var along = blueprint.GetBaseLine("along");
+        var part = blueprint.AddPart(along, along.Points[0], along.Points[1]);    // ends at the second point
+        blueprint.AddShape(part, Section.Rectangle(0.1f, 0.1f));
+
+        blueprint.ForEach(along, point =>
+        {
+            var lamp = blueprint.AddProp("models/lamp.fbx");
+            blueprint.OnSettled(() => lamp.MoveTo(point, new Vector2(0f, 0.05f)));    // 0.05 above the line
+        });
+    }
+}
+```
+
+```csharp
+var lamps = new Structure(model, new LampRule(), ("along", line));
+```
+
+## 글로 Rule 쓰기
+
+DslRule은 글을 읽어 Rule로 만든다. 글에서 blueprints로 찾을 Rule은 이름과 함께 넘긴다. 코드로 쓴 Rule과 다른 DslRule을 모두 쓸 수 있다.
+
+```csharp
+var panes = new Dictionary<string, Rule>
+{
+    ["window_top"] = new PanelRule(0.02f, material: 1),
+    ["window_bottom"] = new PanelRule(0.02f, material: 2),
+};
+var text = @"
+    DEFINE h    AS baselines['horizontal']
+    DEFINE v    AS baselines['vertical']
+    DEFINE beam AS square(0.1)
+    DEFINE wt   AS blueprints['window_top']
+    DEFINE wb   AS blueprints['window_bottom']
+
+    SHAPE beam m FROM h, v
+    DIVIDE m FROM h.points x, v.points y
+        DROP x.index % 2 != 0 AND y.index BETWEEN 1 AND last
+
+    FILL wb AT y.index BETWEEN first AND 1 FROM m
+    FILL wt AT y.index BETWEEN 1 AND last FROM m";
+var glazed = new Structure(model, new DslRule(text, panes), ("horizontal", across), ("vertical", up));
+```
+
+글에 잘못이 있으면 DslException이 줄과 칸, 이유를 알린다. 문법은 DslRule을 만들 때 모두 확인하므로 지금의 구조물은 그대로 남는다. 선과 Blueprint의 이름은 적용할 때 확인하며, 그때는 이전 Rule이 만든 것이 이미 없으므로 이전 Rule을 다시 적용한다.
+
+```csharp
+var previous = glazed.Blueprint.Rule;
+
+try
+{
+    glazed.Blueprint.Rule = new DslRule(text.Replace("window_top", "roof"), panes);
+}
+catch (DslException exception)
+{
+    Console.WriteLine(exception.Message);                        // Line 5, column 20: There is no blueprint 'roof'.
+    if (glazed.Blueprint.Rule != previous) glazed.Blueprint.Rule = previous;
+}
+```
+
+## 모델 놓기
+
+Structure의 Props에는 모든 Blueprint가 놓은 모델의 경로·위치·방향이 들어간다. 모델을 불러와 화면에 놓는 일은 사용하는 쪽이 맡는다.
+
+```csharp
+var pillars = new Structure(model, new DslRule(@"
+    DEFINE beam   AS square(0.2)
+    DEFINE pillar AS 'models/pillar.fbx'
+    SHAPE beam m FROM baseline
+    PLACE pillar AT (0, -0.1) FROM m.points"), line);
+
+pillars.EventHub.Connect(listener).OnUpdatedWhen(StructureEvents.Props, () =>
+{
+    foreach (var prop in pillars.Props) Console.WriteLine($"{prop.ModelPath}: {prop.Position} {prop.Rotation}");
+});
+nodes[0].Position += Vector3.UnitZ;                              // all pillars, reported once
+```
+
+점이 남아 있는 모델은 같은 Prop으로 남으므로, 화면의 모델을 Prop마다 하나씩 만들어 두고 위치와 방향만 옮길 수 있다. 없어진 모델은 IsDisposed로 알 수 있다.
 
 ## 입체 틀
 

@@ -45,7 +45,11 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
 
         // Style
         private const int Sharpness = 2;
-        private static readonly Color _barColor = Color.Parse("#A9B2BC");
+        // For each material number: bars, and the panes above and below.
+        private static readonly Color[] _colors =
+        {
+            Color.Parse("#A9B2BC"), Color.Parse("#6FA8C9"), Color.Parse("#3F6E8C"),
+        };
         private static readonly Color _seamColor = Color.Parse("#1B1D20");
         private static readonly Color _acrossColor = Color.Parse("#5CA3E6");
         private static readonly Color _upColor = Color.Parse("#3FBF5F");
@@ -235,7 +239,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
             var positions = Scene.Mesh.Positions;
             var views = positions.Select(ToView).ToArray();
 
-            foreach (var indices in Scene.Mesh.Indices.Values)
+            foreach (var (material, indices) in Scene.Mesh.Indices)
                 for (int i = 0; i < indices.Count; i += 3)
                 {
                     var (a, b, c) = (indices[i], indices[i + 1], indices[i + 2]);
@@ -246,7 +250,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
                     var shade = 0.35f + 0.65f * MathF.Max(0f, Vector3.Dot(normal, light));
                     image.DrawTriangle(
                         ToPixel(views[a], scale), ToPixel(views[b], scale), ToPixel(views[c], scale),
-                        GetColor(_barColor, shade));
+                        GetColor(_colors[material], shade));
                 }
         }
 

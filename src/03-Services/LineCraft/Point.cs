@@ -34,6 +34,7 @@ namespace BlackThunder.LineCraft
         public bool IsDisposed { get; private set; }
 
         // Internal
+        internal Place Place => _place;
         private Place _place;
 
 

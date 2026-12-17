@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.LineCraft
@@ -57,6 +58,16 @@ namespace BlackThunder.LineCraft
             set => Set(ref _endReach, CheckReach(value));
         }
 
+        /// <summary>
+        /// At which points of the line the mesh has edges around the bar. Without a condition it has them at every point,
+        /// and at the ends and corners it always has. It is asked again whenever the bar is drawn.
+        /// </summary>
+        public Func<Point, bool> HasSeamAt
+        {
+            get => _hasSeamAt;
+            set => Set(ref _hasSeamAt, value);
+        }
+
         // Property
         public bool IsDisposed { get; private set; }
 
@@ -70,6 +81,7 @@ namespace BlackThunder.LineCraft
         private int _material;
         private float _startReach;
         private float _endReach;
+        private Func<Point, bool> _hasSeamAt;
 
 
         // Content --------------------
@@ -119,9 +131,12 @@ namespace BlackThunder.LineCraft
         {
             if (Element.IsDisposed) _bar = new Bar(_structure.Model.CreateElement());
 
-            var parts = Line.Points.Count == 0
+            var last = Line.Points.Count - 1;
+            var points = Line.Points.Where((point, i) =>
+                i == 0 || i == last || point.IsCorner || HasSeamAt == null || HasSeamAt(point)).ToArray();
+            var parts = points.Length == 0
                 ? Array.Empty<BarPart>()
-                : new BarShape(Line.Points, Section, GetCorner, Line.Up, StartReach, EndReach).Parts;
+                : new BarShape(points, Section, GetCorner, Line.Up, StartReach, EndReach).Parts;
             _bar.Update(parts, Material);
         }
 

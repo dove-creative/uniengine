@@ -10,6 +10,14 @@ using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.UniEngine.Samples.LineCraft
 {
+    // What makes the window. The last one is written as text while the sample runs.
+    internal enum WindowRule
+    {
+        Grid,
+        Frame,
+        Text,
+    }
+
     // A bent beam above and a window below. Only Nodes, points and settings are changed here, and the structures follow
     // on their own.
     internal class DemoScene : IDisposable
@@ -26,11 +34,33 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         // Both lines start at the first one.
         public IReadOnlyList<Node> WindowNodes { get; }
         public Structure Window { get; }
+        // The first text: panes of another kind below and above the rail, where only every second post goes on.
+        public const string WindowText =
+            "DEFINE h AS baselines['horizontal']\n"
+            + "DEFINE v AS baselines['vertical']\n"
+            + "DEFINE beam AS square(0.1)\n"
+            + "DEFINE top AS blueprints['window_top']\n"
+            + "DEFINE bottom AS blueprints['window_bottom']\n"
+            + "\n"
+            + "SHAPE beam m FROM h, v\n"
+            + "DIVIDE m\n"
+            + "    FROM h.points x, v.points y\n"
+            + "    DROP x.index % 2 != 0\n"
+            + "        AND y.index BETWEEN 1 AND last\n"
+            + "\n"
+            + "-- one pane for each cell\n"
+            + "FILL bottom AT y.index BETWEEN first AND 1\n"
+            + "    FROM m\n"
+            + "FILL top AT y.index BETWEEN 1 AND last\n"
+            + "    FROM m\n";
+        // Their numbers also choose the color.
+        public const int TopMaterial = 1;
+        public const int BottomMaterial = 2;
 
         // Mesh
         public Model Model { get; } = new();
         public MeshBuffer Mesh { get; } = new();
-        // How many bars the last edit has made or changed.
+        // How many bars and panes the last edit has made or changed.
         public int ChangedBars { get; private set; }
 
         // Internal
@@ -40,6 +70,11 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static readonly Rule _gridRule = new GridRule(
             new BeamRule(Section.Rectangle(0.06f, 0.07f)), new BeamRule(Section.Rectangle(0.1f, 0.08f)));
         private static readonly Rule _frameRule = new FrameRule();
+        private static readonly Dictionary<string, Rule> _panes = new()
+        {
+            ["window_top"] = new PanelRule(0.02f, TopMaterial),
+            ["window_bottom"] = new PanelRule(0.02f, BottomMaterial),
+        };
         private readonly List<IDisposable> _segments = new();
         private readonly HashSet<Element> _known = new();
         private readonly HashSet<Element> _changed = new();
@@ -65,7 +100,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
 
             BeamStructure = new Structure(
                 Model, new BeamRule(CreateBeamSection(), Corner.Block(BlockMargin)), Beam);
-            Window = new Structure(Model, _gridRule, Across, Up);
+            Window = new Structure(Model, _gridRule, ("horizontal", Across), ("vertical", Up));
             Refresh();
         }
 
@@ -112,7 +147,35 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         }
 
         // The other Rule starts with the same lines and points.
-        public void SetFrame(bool isFrame) => Edit(() => Window.Blueprint.Rule = isFrame ? _frameRule : _gridRule);
+        public void SetRule(WindowRule rule)
+        {
+            if (rule == WindowRule.Text) TryUseText(WindowText, out _);
+            else Edit(() => Window.Blueprint.Rule = rule == WindowRule.Frame ? _frameRule : _gridRule);
+        }
+
+        // The window stays as it is when the text has a mistake.
+        public bool TryUseText(string text, out string error)
+        {
+            string message = null;
+            Edit(() =>
+            {
+                var previous = Window.Blueprint.Rule;
+
+                try
+                {
+                    Window.Blueprint.Rule = new DslRule(text, _panes);
+                }
+                catch (DslException exception)
+                {
+                    // The names of lines and blueprints are only looked up when the old contents are gone.
+                    message = exception.Message;
+                    if (Window.Blueprint.Rule != previous) Window.Blueprint.Rule = previous;
+                }
+            });
+            error = message;
+
+            return error == null;
+        }
 
         public void SetBlock(bool isBlock) => Edit(() =>
             BeamStructure.Blueprint.Shapes[0].Corner = isBlock ? Corner.Block(BlockMargin) : Corner.Mitered);
@@ -140,13 +203,13 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
 
         // Query --------------------
         // The bars of the window that run beside one of its lines. Some Rules leave them to children.
-        public Shape[] GetBars(Line line)
-        {
-            return Find(Window.Blueprint).Where(shape => shape.Line.Parent == line).ToArray();
+        public Shape[] GetBars(Line line) =>
+            FindShapes(Window.Blueprint).Where(shape => shape.Line.Parent == line).ToArray();
 
-            static IEnumerable<Shape> Find(Blueprint blueprint) =>
-                blueprint.Shapes.Concat(blueprint.Children.SelectMany(Find));
-        }
+        public Shape[] GetPanes() => FindShapes(Window.Blueprint).Where(shape => shape.Material > 0).ToArray();
+
+        private static IEnumerable<Shape> FindShapes(Blueprint blueprint) =>
+            blueprint.Shapes.Concat(blueprint.Children.SelectMany(FindShapes));
 
         // What can be dragged and removed: not the ends and corners, which belong to Nodes.
         public static ActualPoint[] GetPoints(Line line) =>

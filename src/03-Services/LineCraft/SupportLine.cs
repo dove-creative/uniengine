@@ -6,12 +6,16 @@ using BlackThunder.GeoSystem.RouteSystem;
 
 namespace BlackThunder.LineCraft
 {
-    // The parent line, moved beside itself to where the given points say. It draws its own segment there.
+    // The parent line or the part between two points of it, moved beside itself to where the given points say. It draws
+    // its own segment there.
     internal class SupportLine : Line
     {
         // Internal
         private readonly Blueprint _blueprint;
         private readonly Point[] _through;
+        // The ends of a part.
+        private readonly Point _from;
+        private readonly Point _to;
         private readonly Route<Vector3, Quaternion> _route;
         private readonly List<Node> _nodes = new();
         private readonly List<LinearSegment> _legs = new();
@@ -19,10 +23,10 @@ namespace BlackThunder.LineCraft
 
         // Content --------------------
         // Construction
-        public SupportLine(Blueprint blueprint, Line parent, Point[] through)
+        public SupportLine(Blueprint blueprint, Line parent, Point[] through, Point from = null, Point to = null)
             : base(new Route<Vector3, Quaternion>(), parent, GetSources(blueprint, parent, through))
         {
-            (_blueprint, _through) = (blueprint, through);
+            (_blueprint, _through, _from, _to) = (blueprint, through, from, to);
             _route = (Route<Vector3, Quaternion>)Segment;
             Refresh();
         }
@@ -34,17 +38,29 @@ namespace BlackThunder.LineCraft
         // Path
         private protected override LinePath FindPath()
         {
-            if (_through.Any(point => point.IsDisposed))
+            if (_through.Any(point => point.IsDisposed) || _from is { IsDisposed: true } || _to is { IsDisposed: true })
             {
                 Dispose();
                 return LinePath.Empty;
             }
 
             var path = _blueprint.FindPath(Parent, _through);
+            if (_from != null) path = Cut(path);
             Draw(path);
 
             return path;
         }
+
+        private LinePath Cut(LinePath path)
+        {
+            if (!_from.IsActive || !_to.IsActive) return LinePath.Empty;
+            Offset = _from.Distance;
+
+            return path.Cut(_from.Distance, _to.Distance);
+        }
+
+        // A part has ends of its own.
+        private protected override bool Follows(Point point) => point != _from && point != _to;
 
         private void Draw(LinePath path)
         {

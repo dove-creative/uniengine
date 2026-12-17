@@ -56,6 +56,10 @@ namespace BlackThunder.UniEngine.Tests
         public static Shape[] GetBars(this Structure structure, Line axis) => structure.Blueprint.Children
             .Where(child => child.BaseLines[0].Parent == axis).SelectMany(child => child.Shapes).ToArray();
 
+        // The bars of a Blueprint and of all those below it.
+        public static Shape[] GetAllBars(Blueprint blueprint) =>
+            blueprint.Shapes.Concat(blueprint.Children.SelectMany(GetAllBars)).ToArray();
+
         public static Element[] GetMeshes(this Structure structure, Line axis) =>
             structure.GetBars(axis).Select(bar => bar.Element).ToArray();
 
@@ -110,6 +114,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var (meshes, others) = (Sort(structure), Sort(expected));
             Assert.That(meshes.Length, Is.EqualTo(others.Length));
+            Assert.That(DescribeProps(structure), Is.EqualTo(DescribeProps(expected)));
 
             foreach (var (mesh, other) in meshes.Zip(others))
             {
@@ -119,6 +124,10 @@ namespace BlackThunder.UniEngine.Tests
 
             static Element[] Sort(Structure structure) => structure.Model.Elements
                 .OrderBy(element => string.Join("|", Describe(element)), StringComparer.Ordinal).ToArray();
+
+            static string[] DescribeProps(Structure structure) => structure.Props
+                .Select(prop => $"{prop.ModelPath} {prop.Position:R} {prop.Rotation}")
+                .OrderBy(line => line, StringComparer.Ordinal).ToArray();
 
             static (int Polys, int Vertices, int Segments) CountParts(Element mesh) =>
                 (mesh.Polys.Count, GetVertices(mesh).Length, mesh.Polys.Sum(poly => poly.Segments.Count));

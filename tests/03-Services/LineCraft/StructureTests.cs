@@ -142,6 +142,102 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(fence.Model.Elements.Count, Is.EqualTo(3));
         }
 
+        [Test]
+        public void SeamsCanBeChosen()
+        {
+            var nodes = new[] { new Node(), new Node(new Vector3(4f, 0f, 0f)), new Node(new Vector3(4f, 0f, 4f)) };
+            using var line = CreateLine(nodes).AddPoints(1f, 2f);
+            using var beam = new Structure(new Model(), new BeamRule(_rail), line);
+            var bar = beam.Blueprint.Shapes.Single();
+            Assert.That(CountRings(), Is.EqualTo(5));
+
+            // The ends and corners always have one.
+            bar.HasSeamAt = _ => false;
+            Assert.That(CountRings(), Is.EqualTo(3));
+            bar.HasSeamAt = point => point == line.Points[2];
+            Assert.That(CountRings(), Is.EqualTo(4));
+            CheckSolid(bar.Element);
+            nodes[1].Position = new Vector3(4f, 0f, 1f);
+            Assert.That(CountRings(), Is.EqualTo(4));
+            bar.HasSeamAt = null;
+            Assert.That(CountRings(), Is.EqualTo(5));
+            CheckSolid(bar.Element);
+
+            int CountRings() => GetVertices(bar.Element).Length / 4;
+        }
+
+        // Surfaces --------------------
+        [Test]
+        public void OpenSectionsMakeASurface()
+        {
+            using var line = CreateLine(Vector3.Zero, new Vector3(0f, 0f, 4f), new Vector3(4f, 0f, 4f)).AddPoints(2f);
+            var section = Section.Open(new Vector2(0.5f, 0f), new Vector2(0.5f, 1f), new Vector2(-0.5f, 1f));
+            using var beam = new Structure(new Model(), new BeamRule(section), line);
+            var bar = beam.Blueprint.Shapes.Single();
+
+            // A wall on the right side and a roof, each with two triangles between two rings.
+            Assert.That((GetVertices(bar.Element).Length, GetFaces(bar.Element).Length), Is.EqualTo((4 * 3, 3 * 2 * 2)));
+            var borders = bar.Element.Polys.SelectMany(poly => poly.Edges).Where(edge => edge.IsBorder).ToArray();
+            Assert.That(borders.Length, Is.EqualTo(2 * 2 + 2 * 3));
+
+            // On the way from the first point to the last, the right side is the one to see.
+            foreach (var face in GetFaces(bar.Element))
+            {
+                var corners = face.Vertices.Select(vertex => vertex.Position).ToArray();
+                var normal = Vector3.Normalize(Vector3.Cross(corners[1] - corners[0], corners[2] - corners[0]));
+                var isRoof = corners.All(corner => MathF.Abs(corner.Y - 1f) < 1e-5f);
+                var isFirstLeg = corners.All(corner => MathF.Abs(corner.X - 0.5f) < 1e-5f);
+
+                CheckNear(normal, isRoof ? Vector3.UnitY : isFirstLeg ? Vector3.UnitX : -Vector3.UnitZ);
+            }
+
+            // It can become a closed one and an open one again.
+            var before = Describe(bar.Element);
+            bar.Section = _rail;
+            CheckSolid(bar.Element);
+            bar.Section = section;
+            Assert.That(Describe(bar.Element), Is.EqualTo(before));
+            bar.Corner = Corner.Block();
+            Assert.That(bar.Element.Polys.Count, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void PanelsFillTheSpaceBetweenTwoLines()
+        {
+            var top = new Node(new Vector3(0f, 3f, 0f));
+            using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), new Vector3(4f, 0f, 2f)).AddPoints(1f);
+            using var up = CreateLine(new Node(), top);
+            using var structure = new Structure(new Model(), new PanelRule(0.2f, 3), across, up);
+            var panel = structure.Blueprint.Shapes.Single();
+            Check(3f);
+
+            // It stays the same mesh when the height changes.
+            var element = panel.Element;
+            top.Position = new Vector3(0f, 2f, 0f);
+            Assert.That(structure.Blueprint.Shapes.Single().Element, Is.SameAs(element));
+            Check(2f);
+            top.Position = Vector3.Zero;
+            Assert.That((structure.Blueprint.Shapes.Count, structure.Model.Elements.Count), Is.EqualTo((0, 0)));
+            top.Position = new Vector3(0f, 1f, 0f);
+            Check(1f);
+
+            Assert.Throws<ArgumentException>(() => new Structure(structure.Model, new PanelRule(0.2f), across));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PanelRule(0f));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PanelRule(float.NaN));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new PanelRule(1f, -1));
+
+            void Check(float height)
+            {
+                var mesh = structure.Model.Elements.Single();
+                CheckSolid(mesh);
+                Assert.That(GetVolume(mesh), Is.EqualTo(6f * height * 0.2f).Within(1e-4f));
+                Assert.That(GetBounds(mesh).Max.Y, Is.EqualTo(height).Within(1e-5f));
+                CheckNear(GetBounds(mesh).Min, new Vector3(0f, 0f, -0.1f));
+                Assert.That(GetFaces(mesh).Select(face => face.Material), Is.All.EqualTo(3));
+                Assert.That(GetVertices(mesh).Length, Is.EqualTo(3 * 4));
+            }
+        }
+
         // Directions --------------------
         // An uneven section shows where its X and Y point to.
         private static readonly Section _uneven = new(

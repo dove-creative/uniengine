@@ -10,7 +10,7 @@ namespace BlackThunder.LineCraft
     /// The meshes that a Rule makes of some lines, in a Model. However many of them follow a change, the Model reports
     /// it once.
     /// </summary>
-    public class Structure : IDisposable
+    public class Structure : IEventSubject<StructureEvents>, IDisposable
     {
         // Front
         public Model Model { get; }
@@ -19,29 +19,59 @@ namespace BlackThunder.LineCraft
         /// </summary>
         public IReadOnlyList<Line> Axes { get; }
         public Blueprint Blueprint { get; }
+        /// <summary>
+        /// The models of all Blueprints. Each one stays the same object as long as it has its place.
+        /// </summary>
+        public IReadOnlyList<Prop> Props { get; }
+
+        // Property
         public bool IsDisposed { get; private set; }
+        public IEventHub<StructureEvents> EventHub => _eventHub;
 
         // Internal
         // Every line that something in the structure follows.
+        private readonly EventHub<StructureEvents> _eventHub;
         private readonly HashSet<Line> _lines = new();
-        private readonly List<Action> _followers = new();
+        private readonly List<Follower> _followers = new();
+        private readonly List<Prop> _props = new();
         private readonly HashSet<Shape> _changed = new();
         private readonly List<Element> _removed = new();
+        private bool _hasNewProps;
         private bool _isSettling;
         private int _depth;
+
+        private class Follower
+        {
+            public Action Action;
+            public bool IsRemoved;
+        }
 
 
         // Content --------------------
         // Construction
-        public Structure(Model model, Rule rule, params Line[] axes)
+        public Structure(Model model, Rule rule, params Line[] axes) : this(model, rule, axes, null) { }
+
+        /// <summary>
+        /// Gives every axis a name, by which the Rule can find it.
+        /// </summary>
+        public Structure(Model model, Rule rule, (string Name, Line Line) axis, params (string Name, Line Line)[] others)
+            : this(
+                model,
+                rule,
+                others.Prepend(axis).Select(each => each.Line).ToArray(),
+                others.Prepend(axis).Select(each => each.Name).ToArray()) { }
+
+        private Structure(Model model, Rule rule, Line[] axes, string[] names)
         {
             Model = model ?? throw new ArgumentNullException(nameof(model));
             if (rule == null) throw new ArgumentNullException(nameof(rule));
             if (model.IsDisposed) throw new ObjectDisposedException(nameof(Model));
-            Blueprint.CheckBaseLines(axes);
+            Blueprint.CheckBaseLines(axes, names);
 
+            _eventHub = new EventHub<StructureEvents>(this);
             Axes = Array.AsReadOnly(axes.ToArray());
-            Blueprint = new Blueprint(this, null, axes);
+            Props = _props.AsReadOnly();
+            Blueprint = new Blueprint(this, null, axes, names);
             model.EventHub.Connect(this).OnDisposing(Dispose);
             foreach (var axis in axes) Watch(axis);
 
@@ -67,8 +97,14 @@ namespace BlackThunder.LineCraft
 
         internal IDisposable Follow(Action action)
         {
-            _followers.Add(action);
-            return new Handle(() => _followers.Remove(action));
+            var follower = new Follower { Action = action };
+            _followers.Add(follower);
+
+            return new Handle(() =>
+            {
+                follower.IsRemoved = true;
+                _followers.Remove(follower);
+            });
         }
 
         // Meshes --------------------
@@ -108,7 +144,7 @@ namespace BlackThunder.LineCraft
             {
                 // A Node can belong to several axes, and only the first of them has heard of it by now.
                 foreach (var axis in Axes.Where(axis => axis.Parent == null)) axis.Refresh();
-                foreach (var action in _followers.ToArray()) action();
+                RunFollowers();
             }
             finally
             {
@@ -118,20 +154,59 @@ namespace BlackThunder.LineCraft
             Draw();
         }
 
+        // Each of them once, with those that the others register or remove on the way.
+        private void RunFollowers()
+        {
+            var done = new HashSet<Follower>();
+
+            while (true)
+            {
+                var followers = _followers.Where(done.Add).ToArray();
+                if (followers.Length == 0) return;
+
+                foreach (var follower in followers)
+                    if (!follower.IsRemoved) follower.Action();
+            }
+        }
+
         private void Draw()
         {
-            if (_changed.Count == 0 && _removed.Count == 0) return;
-
-            using (Model.Edit())
+            if (_changed.Count > 0 || _removed.Count > 0)
             {
-                // What somebody changes when a mesh reports is drawn after this.
-                var (changed, removed) = (_changed.ToArray(), _removed.ToArray());
-                _changed.Clear();
-                _removed.Clear();
+                using (Model.Edit())
+                {
+                    // What somebody changes when a mesh reports is drawn after this.
+                    var (changed, removed) = (_changed.ToArray(), _removed.ToArray());
+                    _changed.Clear();
+                    _removed.Clear();
 
-                foreach (var shape in changed.Where(shape => !shape.IsDisposed)) shape.Draw();
-                foreach (var element in removed) element.Dispose();
+                    foreach (var shape in changed.Where(shape => !shape.IsDisposed)) shape.Draw();
+                    foreach (var element in removed) element.Dispose();
+                }
             }
+
+            if (!_hasNewProps || IsDisposed) return;
+            _hasNewProps = false;
+            _eventHub.Update(StructureEvents.Props);
+        }
+
+        // Props
+        internal void Add(Prop prop)
+        {
+            _props.Add(prop);
+            ReportProps();
+        }
+
+        internal void Remove(Prop prop)
+        {
+            _props.Remove(prop);
+            ReportProps();
+        }
+
+        internal void ReportProps()
+        {
+            _hasNewProps = true;
+            Settle();
         }
 
         // Lifetime
@@ -146,6 +221,7 @@ namespace BlackThunder.LineCraft
 
             // The meshes have already ended together with their Model.
             if (!Model.IsDisposed) Draw();
+            _eventHub.Dispose();
         }
     }
 }

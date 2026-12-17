@@ -74,27 +74,12 @@ namespace BlackThunder.LineCraft
             blueprint.OnSettled(() =>
             {
                 if (line.Points.Count == 0) return;
-                var start = GetReach(blueprint, index, points, parent.Points[0], -1f);
-                var end = GetReach(blueprint, index, points, parent.Points[parent.Points.Count - 1], 1f);
+                var start = blueprint.GetReach(index, points, parent.Points[0], -1f, GetSection);
+                var end = blueprint.GetReach(index, points, parent.Points[parent.Points.Count - 1], 1f, GetSection);
                 foreach (var shape in bar.Shapes) (shape.StartReach, shape.EndReach) = (start, end);
             });
         }
 
-        // How far the bars that cross this one at one of its ends reach out of it.
-        private float GetReach(Blueprint blueprint, int index, Point[] points, Point end, float side)
-        {
-            var crossing = points.ToArray();
-            crossing[index] = end;
-            var reach = 0f;
-
-            for (int i = 0; i < Beams.Count; i++)
-            {
-                if (i == index || Beams[i] == null) continue;
-                var frame = blueprint.GetFrame(blueprint.BaseLines[i], crossing[i].Direction, crossing);
-                reach = Math.Max(reach, frame.GetRange(Beams[i].Section, end.Direction * side).Max);
-            }
-
-            return reach;
-        }
+        private Section GetSection(int index) => Beams[index]?.Section;
     }
 }

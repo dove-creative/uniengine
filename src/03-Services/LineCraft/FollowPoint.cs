@@ -34,6 +34,6 @@ namespace BlackThunder.LineCraft
         // Content
         internal FollowPoint(Line line, Point parent) : base(line) => Parent = parent;
 
-        internal override float GetDistance(float length) => Parent.Distance + _deltaPosition;
+        internal override float GetDistance(float length) => Parent.Distance - Line.Offset + _deltaPosition;
     }
 }
