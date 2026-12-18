@@ -7,7 +7,7 @@
 .NET 10 SDK가 필요하다. 명령은 저장소 최상위에서 실행한다.
 
 ```powershell
-dotnet run --project samples/03-Services/Mep/UniEngine.Mep.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release
+dotnet run --project samples/03-Services/Mep/UniEngine.Mep.Sample.csproj -c Release
 ```
 
 | 명령 | 동작 |

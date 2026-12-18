@@ -1,7 +1,7 @@
 {
   "name": "com.blackthunder.uniengine.unity",
   "displayName": "UniEngine Unity",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "unity": "2022.3",
   "description": "Unity adapters for UniEngine. Requires UniEngine.dll of the same version.",
   "dependencies": {

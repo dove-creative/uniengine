@@ -1,12 +1,21 @@
 # 저장소 패키지
 
-UniEngine이 복원·실행에 사용하는 패키지를 보관한다. 자사 NuGet 패키지는 로컬 피드에서 복원하며, 같은 버전의 패키지는 덮어쓰지 않고 원본 커밋과 SHA-256을 함께 고정한다. 외부 네이티브 라이브러리는 하위 폴더에 출처·빌드 구성과 함께 보관한다.
+UniEngine이 복원·실행에 사용하는 패키지를 보관한다. 자사 NuGet 패키지는 로컬 피드에서 복원하며, 같은 버전의 패키지는 덮어쓰지 않고 원본 커밋과 SHA-256을 함께 고정한다. 외부 네이티브 라이브러리는 하위 폴더의 프로젝트로 NuGet 패키지를 만들어 같은 로컬 피드에 두고, 출처·빌드 구성은 하위 폴더에 기록한다.
 
 ## 외부 네이티브 라이브러리
 
-| 라이브러리 | 버전 | 대상 | 사용처 | 출처·갱신 |
-| --- | --- | --- | --- | --- |
-| Rapier C 바인딩 | `0.36.1+c.0` | Windows x64 | Spatial System의 Rapier 연결과 테스트 | [rapier](rapier/README.md) |
+### Rapier C 바인딩
+
+| 항목 | 값 |
+| --- | --- |
+| 패키지 | `BlackThunder.Rapier.Native` |
+| 버전 | `0.36.1` (C 바인딩 `0.36.1+c.0`) |
+| 파일 | [BlackThunder.Rapier.Native.0.36.1.nupkg](BlackThunder.Rapier.Native.0.36.1.nupkg) |
+| 원본 커밋 | [475caa3ff4646fd9a796b67d14116256f4962bc7](https://github.com/dimforge/rapier/commit/475caa3ff4646fd9a796b67d14116256f4962bc7) |
+| SHA-256 | `DBCF2EADE5C8CE699F97BD40AC533BFCEFDA96ABD0F50CE2C3E944316A37B9FE` |
+| 대상 | Windows x64 네이티브 라이브러리(`runtimes/win-x64/native`) |
+| 사용처 | Spatial System의 Rapier 연결. 본체가 의존성으로 선언하므로 테스트·예제·소비 프로젝트가 함께 복원한다. |
+| 출처·갱신 | [rapier](rapier/README.md) |
 
 ## 자사 NuGet 패키지 현재 버전
 
@@ -106,9 +115,9 @@ dotnet build tests/UniEngine.Tests.csproj --configuration Release --no-restore -
 2. 통과한 변경을 커밋하고 해당 커밋에서 Release 패키지를 만든다. `dotnet pack`에 `-p:RepositoryCommit=<원본-SHA>`를 명시한다.
 3. 새 버전의 `.nupkg`만 이 폴더로 복사한다. 같은 버전의 파일을 덮어쓰지 않는다.
 4. 패키지의 ID·버전·대상 프레임워크·원본 커밋과 SHA-256을 확인하고 이 문서에 기록한다.
-5. 사용하는 프로젝트의 패키지 참조를 갱신하고 UniEngine 솔루션을 빌드한다.
+5. 사용하는 프로젝트의 패키지 참조를 갱신하고 UniEngine 솔루션을 빌드한다. 본체가 참조하는 패키지를 바꾸면 [샘플 안내](../samples/README.md)에 따라 샘플의 잠금 파일도 다시 만든다.
 6. 비어 있는 임시 패키지 캐시에서도 로컬 피드로 복원·빌드되는지 확인한다.
 7. 모든 프로젝트가 새 버전을 참조하는지 확인하고, 같은 패키지의 이전 버전 `.nupkg`를 삭제한다. 삭제 후에도 로컬 피드 복원·빌드가 통과하는지 확인한다.
 8. 새 패키지·이전 패키지 삭제·참조·출처 문서를 함께 커밋한다.
 
-루트 `NuGet.config`가 자사 NuGet 패키지를 이 로컬 피드에 연결하므로 프레임워크 개발 저장소가 없어도 복원할 수 있다. 이 폴더에서는 검증된 자사 패키지와 외부 네이티브 라이브러리만 버전 관리한다. 샘플의 외부 패키지와 하위 의존성은 [samples/packages](../samples/packages/README.md)에서 별도로 보관한다. 일반 NuGet 복원 캐시와 임시 빌드 산출물은 추가하지 않는다. 자사 NuGet 패키지는 공개 피드에 게시하지 않는다.
+루트 `NuGet.config`가 자사 NuGet 패키지를 이 로컬 피드에 연결하므로 프레임워크 개발 저장소가 없어도 복원할 수 있다. 이 폴더에서는 검증된 자사 패키지와 외부 네이티브 라이브러리 패키지만 버전 관리한다. 샘플의 외부 패키지는 보관하지 않고 nuget.org에서 잠금 파일로 고정하여 복원한다. 일반 NuGet 복원 캐시와 임시 빌드 산출물은 추가하지 않는다. 자사 NuGet 패키지는 공개 피드에 게시하지 않는다.

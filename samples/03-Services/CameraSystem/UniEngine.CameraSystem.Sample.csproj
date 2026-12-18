@@ -10,9 +10,4 @@
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- Native library of the Spatial System Rapier adapter; only Windows x64 builds are kept. -->
-    <None Include="../../../packages/rapier/win-x64/rapier3d_ffi.dll" Link="%(Filename)%(Extension)"
-          CopyToOutputDirectory="PreserveNewest" Visible="false" />
-  </ItemGroup>
 </Project>

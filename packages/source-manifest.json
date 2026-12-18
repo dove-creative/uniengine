@@ -19,19 +19,10 @@
     {
       "repository": "https://github.com/dimforge/rapier",
       "commit": "475caa3ff4646fd9a796b67d14116256f4962bc7",
-      "id": "rapier2d_ffi",
-      "version": "0.36.1+c.0",
-      "file": "rapier/win-x64/rapier2d_ffi.dll",
-      "sha256": "6E9873255A552316DFA5B138F774CAE708D65A452FBE88C5DE0E000C72A5B4F5",
-      "license": "Apache-2.0"
-    },
-    {
-      "repository": "https://github.com/dimforge/rapier",
-      "commit": "475caa3ff4646fd9a796b67d14116256f4962bc7",
-      "id": "rapier3d_ffi",
-      "version": "0.36.1+c.0",
-      "file": "rapier/win-x64/rapier3d_ffi.dll",
-      "sha256": "37CA818F7D0AB970AAEA436D42F61CB59AD98BE01326405863645F50E6914BE8",
+      "id": "BlackThunder.Rapier.Native",
+      "version": "0.36.1",
+      "file": "BlackThunder.Rapier.Native.0.36.1.nupkg",
+      "sha256": "DBCF2EADE5C8CE699F97BD40AC533BFCEFDA96ABD0F50CE2C3E944316A37B9FE",
       "license": "Apache-2.0"
     }
   ]

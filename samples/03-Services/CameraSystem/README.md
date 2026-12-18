@@ -7,15 +7,15 @@
 .NET 10 SDK가 필요하고 Unity는 필요하지 않다. 3D 화면은 건물을 잡기 위해 Rapier 3D를 사용하며, 네이티브 라이브러리는 Windows x64용만 들어 있다. 명령은 저장소 최상위에서 실행한다.
 
 ```powershell
-dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release
+dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sample.csproj -c Release
 ```
 
-인자 없이 실행하면 Avalonia 창을 연다. 필요한 NuGet 패키지는 [샘플 로컬 피드](../../packages/README.md)와 저장소 루트의 packages에서 복원하므로 인터넷 다운로드가 필요하지 않다. 다시 빌드할 때는 실행 중인 예제 창을 먼저 닫아 실행 파일의 잠금을 해제한다.
+인자 없이 실행하면 Avalonia 창을 연다. Avalonia·Aura3D 등 외부 NuGet 패키지는 첫 빌드 때 nuget.org에서 [잠금 파일](packages.lock.json)에 고정된 버전으로 받는다. 다시 빌드할 때는 실행 중인 예제 창을 먼저 닫아 실행 파일의 잠금을 해제한다.
 
 창을 열지 않고 시나리오를 검증한다.
 
 ```powershell
-dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release -- verify
+dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sample.csproj -c Release -- verify
 ```
 
 | 명령 | 동작 |

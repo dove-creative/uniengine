@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "BlackThunder.BlackboxSystem": {
+        "type": "Transitive",
+        "resolved": "0.2.1",
+        "contentHash": "WBYolmBukadCh14PEu5hu6+KaO/n7DU0MXVHthQ3e2iEs42meXCxeIq7dSRSHksNAslECUzYJOH0IeCZt59awg=="
+      },
+      "BlackThunder.Rapier.Native": {
+        "type": "Transitive",
+        "resolved": "0.36.1",
+        "contentHash": "cFVEfrH9Um+g/zHgjDO6o0FL9rhwevzsKBxnjiUtH2jEsvIMCUt6WQ1lZvFm1kJmAXTSZULhmSF4BUQgUJcLgA=="
+      },
+      "BlackThunder.UniEngine": {
+        "type": "Project",
+        "dependencies": {
+          "BlackThunder.BlackboxSystem": "[0.2.1, )",
+          "BlackThunder.Rapier.Native": "[0.36.1, )"
+        }
+      }
+    }
+  }
+}

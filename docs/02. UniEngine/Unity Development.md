@@ -12,7 +12,7 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 
 | 구성 | 위치 | 전달 방식 |
 | --- | --- | --- |
-| 본체 | src | UniEngine.dll과 의존 DLL. NuGet 패키지 BlackThunder.UniEngine |
+| 본체 | src | UniEngine.dll과 XML 문서, 의존 DLL. NuGet 패키지 BlackThunder.UniEngine에는 README·LICENSE·docs와 예제 소스도 함께 들어 있다. |
 | Unity 어댑터 | unity | UPM 소스 패키지 com.blackthunder.uniengine.unity |
 
 어댑터를 DLL이 아닌 소스로 전달하는 이유는 Unity 버전 분기가 컴파일 시점에 결정되기 때문이다. .NET에서 빌드한 DLL에는 Unity 심볼이 없어 어댑터를 포함할 수 없고, 특정 Unity 버전으로 빌드하면 그 버전의 분기로 고정된다. 소스 패키지는 소비 프로젝트의 Unity가 자신의 버전으로 컴파일한다.
@@ -28,7 +28,7 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 
 ## 소비 프로젝트 연결
 
-1. UniEngine.dll과 의존 DLL을 배치한다. Unity에는 NuGet이 기본으로 포함되어 있지 않으므로 Plugins 폴더, DLL을 담은 UPM 패키지, NuGet 연동 도구 중 하나를 사용한다. Unity는 플러그인 DLL의 참조를 검사하므로 BlackThunder.BlackboxSystem, System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web을 함께 둔다.
+1. UniEngine.dll과 의존 DLL을 배치한다. Unity에는 NuGet이 기본으로 포함되어 있지 않으므로 Plugins 폴더, DLL을 담은 UPM 패키지, NuGet 연동 도구 중 하나를 사용한다. Unity는 플러그인 DLL의 참조를 검사하므로 BlackThunder.BlackboxSystem, System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web을 함께 둔다. UniEngine.xml을 UniEngine.dll 옆에 두면 IDE가 API 설명을 표시한다. NuGetForUnity는 패키지의 samples 폴더를 Assets 아래에 풀어 Unity가 예제 소스를 컴파일하게 하므로, 이 도구를 쓸 때는 풀린 samples 폴더를 지운다.
 2. Packages/manifest.json에 어댑터 패키지를 추가한다. 커밋을 고정할 때는 Git URL에 패키지 경로와 커밋 또는 태그를 지정한다.
 
 ```json

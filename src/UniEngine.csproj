@@ -2,12 +2,28 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <PackageId>BlackThunder.UniEngine</PackageId>
-    <PackageVersion>0.1.3</PackageVersion>
+    <PackageVersion>0.1.4</PackageVersion>
     <RepositoryUrl>https://github.com/dove-creative/uniengine</RepositoryUrl>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseFile>LICENSE.md</PackageLicenseFile>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- Not every public member has an XML comment yet; ship the ones that exist. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
   </PropertyGroup>
+
+  <!-- Ship the documents and sample sources beside the DLL under the same paths as the repository so their links
+       still resolve. The samples are for reading; they build only inside the repository. -->
+  <ItemGroup>
+    <None Include="../README.md;../LICENSE.md" Pack="true" PackagePath="\" Visible="false" />
+    <None Include="../docs/**" Pack="true" PackagePath="docs\" Visible="false" />
+    <None Include="../samples/**" Exclude="../samples/**/bin/**;../samples/**/obj/**;../samples/**/.vs/**;../samples/**/*.user"
+          Pack="true" PackagePath="samples\" Visible="false" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="BlackThunder.BlackboxSystem" Version="0.2.1" />
+    <!-- Native libraries of the Rapier adapter of the Spatial System; only Windows x64 builds are packaged. -->
+    <PackageReference Include="BlackThunder.Rapier.Native" Version="0.36.1" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>

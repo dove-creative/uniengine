@@ -7,13 +7,13 @@
 .NET 10 SDK와 Windows x64 환경이 필요하다. 명령은 저장소 최상위에서 실행한다.
 
 ```powershell
-dotnet run --project samples/01-Infrastructure/04-T.1-SpatialSystem/UniEngine.SpatialSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release
+dotnet run --project samples/01-Infrastructure/04-T.1-SpatialSystem/UniEngine.SpatialSystem.Sample.csproj -c Release
 ```
 
 창을 열지 않고 시나리오를 검증한다.
 
 ```powershell
-dotnet run --project samples/01-Infrastructure/04-T.1-SpatialSystem/UniEngine.SpatialSystem.Sample.csproj -p:RestoreConfigFile=samples/NuGet.config -c Release -- verify
+dotnet run --project samples/01-Infrastructure/04-T.1-SpatialSystem/UniEngine.SpatialSystem.Sample.csproj -c Release -- verify
 ```
 
 | 명령 | 동작 |
@@ -54,7 +54,7 @@ dotnet run --project samples/01-Infrastructure/04-T.1-SpatialSystem/UniEngine.Sp
 
 화면은 매 틱 `Advance`를 호출한다. 시나리오는 `space.Update`로 설정과 충돌을 반영한 뒤 광선의 위치를 옮기고 `QueryManager.Update`로 질의를 갱신한다. Rapier는 월드를 갱신해야 옮긴 도형을 질의에서 정확히 찾으므로 이 순서를 지킨다.
 
-본체는 `ProjectReference`로, Rapier 2D 네이티브 라이브러리는 저장소의 [packages/rapier](../../../packages/rapier/README.md)에서 출력 폴더로 복사하여 사용한다. Avalonia 의존성은 이 실행 프로젝트에만 있으며 필요한 패키지는 [샘플 로컬 피드](../../packages/README.md)에서 복원한다.
+본체는 `ProjectReference`로 참조하며, Rapier 2D 네이티브 라이브러리는 본체가 의존하는 [BlackThunder.Rapier.Native](../../../packages/rapier/README.md) 패키지에서 출력 폴더로 복사된다. Avalonia 의존성은 이 실행 프로젝트에만 있으며 첫 빌드 때 nuget.org에서 [잠금 파일](packages.lock.json)에 고정된 버전으로 받는다.
 
 ## 출력
 

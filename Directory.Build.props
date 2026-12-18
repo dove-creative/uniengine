@@ -4,10 +4,10 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UniEngine'">
-    <!-- Keep generated code and binaries outside the source tree. -->
-    <BaseOutputPath>$(MSBuildThisFileDirectory).artifacts/UniEngine/bin/</BaseOutputPath>
-    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).artifacts/UniEngine/obj/</BaseIntermediateOutputPath>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UniEngine' Or '$(MSBuildProjectName)' == 'BlackThunder.Rapier.Native'">
+    <!-- Keep generated code and binaries outside the source and package trees. -->
+    <BaseOutputPath>$(MSBuildThisFileDirectory).artifacts/$(MSBuildProjectName)/bin/</BaseOutputPath>
+    <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).artifacts/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
   </PropertyGroup>
 </Project>

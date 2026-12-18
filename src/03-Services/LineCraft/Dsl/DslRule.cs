@@ -23,6 +23,7 @@ namespace BlackThunder.LineCraft
         /// Reads the whole text. The names of lines and blueprints are only looked up when a Blueprint uses the Rule, so
         /// Rules that fill each other can be put into the same dictionary one after another.
         /// </summary>
+        /// <param name="text">The Rule text to read.</param>
         /// <param name="blueprints">The Rules that the text finds as blueprints['name'].</param>
         /// <exception cref="DslException">The text has a mistake.</exception>
         public DslRule(string text, IReadOnlyDictionary<string, Rule> blueprints = null)
