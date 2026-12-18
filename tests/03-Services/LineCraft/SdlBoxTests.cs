@@ -175,8 +175,10 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("z.index = first AND x.index % 2 != 0 AND y.index BETWEEN 1 AND last", "1,0,0-1,2,0", "1,0,0-1,1,0")]
         [TestCase("z.index = last AND x.index % 2 != 0 AND y.index BETWEEN 1 AND last", "1,0,2-1,2,2", "1,0,2-1,1,2")]
         [TestCase("z.index = 0 AND x.index BETWEEN first AND last", "1,0,0-1,2,0 2,0,0-2,2,0 0,1,0-3,1,0", "")]
-        [TestCase("x.index = last AND y.index BETWEEN 0 AND 1", "3,0,1-3,2,1", "3,1,1-3,2,1")]
-        [TestCase("y.index = last AND x.index BETWEEN 1 AND 2", "0,2,1-3,2,1", "0,2,1-1,2,1 2,2,1-3,2,1")]
+        [TestCase("x.index = last AND 0 < y.index < 1", "3,0,1-3,2,1", "3,1,1-3,2,1")]
+        [TestCase("y.index = last AND 1 < x.index < 2", "0,2,1-3,2,1", "0,2,1-1,2,1 2,2,1-3,2,1")]
+        // The bar on the point at the end of BETWEEN goes, too.
+        [TestCase("x.index = last AND y.index BETWEEN 0 AND 1", "3,0,1-3,2,1 3,1,0-3,1,2", "3,1,1-3,2,1")]
         // Without a face, it is about all faces that have both. The last point of a has an odd number, but that is no word
         // about the face there.
         [TestCase("x.index % 2 != 0 AND y.index BETWEEN 1 AND last",

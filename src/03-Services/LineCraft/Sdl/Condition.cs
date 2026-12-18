@@ -86,28 +86,37 @@ namespace BlackThunder.LineCraft
         public override bool HoldsForFace(bool isLast) => _divisor == null && _sign == "=" && _index.IsEnd(isLast);
     }
 
-    // What lies between two points, without the points themselves.
+    // The points from one number to another, with or without each of the two, and the ways between them.
     internal class RangeCondition : Condition
     {
         // Internal
         private readonly PointIndex _from;
         private readonly PointIndex _to;
+        private readonly bool _includesFrom;
+        private readonly bool _includesTo;
 
 
         // Content
-        public RangeCondition(PointIndex from, PointIndex to) => (_from, _to) = (from, to);
+        // BETWEEN has both of them, as in SQL.
+        public RangeCondition(PointIndex from, PointIndex to) : this(from, true, to, true) { }
+
+        public RangeCondition(PointIndex from, bool includesFrom, PointIndex to, bool includesTo) =>
+            (_from, _includesFrom, _to, _includesTo) = (from, includesFrom, to, includesTo);
 
         public override bool Holds(Spot spot) =>
-            TryGetRange(spot.Last, out var from, out var to) && from < spot.Index && spot.Index < to;
+            TryGetRange(spot.Last, out var from, out var to)
+            && (_includesFrom ? from <= spot.Index : from < spot.Index)
+            && (_includesTo ? spot.Index <= to : spot.Index < to);
 
+        // The ways between the two points belong to it, whether the points themselves do or not.
         public override bool HoldsBehind(int index, int last) =>
             TryGetRange(last, out var from, out var to) && from <= index && index < to;
 
-        // Nothing is between points that the line does not have.
+        // Nothing is in a range that ends at a point which the line does not have.
         public bool TryGetRange(int last, out int from, out int to)
         {
             (from, to) = (_from.Get(last), _to.Get(last));
-            return from < to && to <= last;
+            return from <= to && to <= last;
         }
     }
 }

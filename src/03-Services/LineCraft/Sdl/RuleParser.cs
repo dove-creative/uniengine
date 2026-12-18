@@ -172,7 +172,7 @@ namespace BlackThunder.LineCraft
 
             var choices = ReadChoices();
             if (!choices.Any(choice => choice.Condition is RangeCondition))
-                throw token.Fail("DROP has no range. Say with BETWEEN how far it goes.");
+                throw token.Fail("DROP has no range. Say how far it goes with BETWEEN, or with < or <= on both sides.");
 
             return choices.Select(choice => (TakeSide(mesh, choice), choice.Condition)).ToArray();
         }
@@ -217,7 +217,11 @@ namespace BlackThunder.LineCraft
 
             foreach (var choice in faces)
             {
-                if (!mesh.IsBox) throw choice.Token.Fail("FILL needs a range. Say with BETWEEN how far it goes.");
+                if (!mesh.IsBox)
+                {
+                    throw choice.Token.Fail(
+                        "FILL needs a range. Say how far it goes with BETWEEN, or with < or <= on both sides.");
+                }
                 if (!choice.Condition.HoldsForFace(false) && !choice.Condition.HoldsForFace(true))
                     throw choice.Token.Fail("FILL needs a range, or a face that is chosen with = first or = last.");
             }
@@ -235,12 +239,8 @@ namespace BlackThunder.LineCraft
             if (!TryTake("WHERE")) return Array.Empty<Condition>();
             var choices = ReadChoices();
 
-            foreach (var choice in choices)
-            {
-                if (!isAllowed(choice))
-                    throw choice.Token.Fail("WHERE can only ask about the points that it chooses from.");
-                if (choice.Condition is RangeCondition) throw choice.Token.Fail("BETWEEN is only for DROP and FILL.");
-            }
+            var outside = choices.FirstOrDefault(choice => !isAllowed(choice));
+            if (outside != null) throw outside.Token.Fail("WHERE can only ask about the points that it chooses from.");
 
             return choices.Select(choice => choice.Condition).ToArray();
         }
@@ -248,10 +248,41 @@ namespace BlackThunder.LineCraft
         private Choice[] ReadChoices()
         {
             var choices = new List<Choice>();
-            do choices.Add(new Choice { Token = Next, Points = TakeNamed<PointSet>(), Condition = ReadCondition() });
+            do choices.Add(IsRangeNext() ? ReadRange() : ReadChoice());
             while (TryTake("AND"));
 
             return choices.ToArray();
+        }
+
+        private Choice ReadChoice() =>
+            new() { Token = Next, Points = TakeNamed<PointSet>(), Condition = ReadCondition() };
+
+        // A range can also lie between two comparisons, such as 1 < x.index <= 3. It starts with a number, where every
+        // other condition starts with the name of the points. Those can be called first or last, too.
+        private bool IsRangeNext() =>
+            Next.Kind == TokenKind.Number
+            || (Next.Kind == TokenKind.Name && (Next.Value is "first" or "last") && FindNamed() == null);
+
+        private Choice ReadRange()
+        {
+            var from = TakeIndex();
+            var includesFrom = TakeRangeSign();
+            var choice = new Choice { Token = Next, Points = TakeNamed<PointSet>() };
+            Take(".");
+            TakeName("index");
+            var includesTo = TakeRangeSign();
+            choice.Condition = new RangeCondition(from, includesFrom, TakeIndex(), includesTo);
+
+            return choice;
+        }
+
+        // A range goes from the smaller number to the larger one, like BETWEEN. Returns whether the end belongs to it.
+        private bool TakeRangeSign()
+        {
+            if (TryTake("<=")) return true;
+            if (TryTake("<")) return false;
+
+            throw Next.Fail($"A range has < or <= on both sides, such as 1 < x.index <= 3, not {Next}.");
         }
 
         private Condition ReadCondition()

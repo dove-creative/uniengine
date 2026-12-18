@@ -41,6 +41,9 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DIVIDE box FROM x, y, depth DROP depth.index = last AND x.index != 2 AND y.index BETWEEN 0 AND 1")]
         [TestCase("FILL w FROM box FILL w AT depth.index = first FROM box FILL w AT x.index = 0 FROM box EACH")]
         [TestCase("FILL w AT y.index = last AND x.index BETWEEN 0 AND 1 AND depth.index BETWEEN 0 AND 1 FROM box WHOLE")]
+        // A range can also be written with comparisons, and WHERE can have one.
+        [TestCase("DIVIDE m FROM x WHERE x.index BETWEEN 0 AND 1 AND 1 <= x.index < last")]
+        [TestCase("DIVIDE m FROM y, x DROP first < x.index <= 2 AND y.index = 1 FILL w AT 0 <= y.index <= last FROM m")]
         public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new SdlRule(Names + text));
 
         // Mistakes --------------------
@@ -84,7 +87,6 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(18, "DIVIDE m FROM x, x")]
         [TestCase(17, "DIVIDE m FROM x z")]
         [TestCase(23, "DIVIDE m FROM x WHERE y IS stop")]
-        [TestCase(23, "DIVIDE m FROM x WHERE x.index BETWEEN 0 AND 1")]
         [TestCase(28, "DIVIDE m FROM x WHERE x IS corner")]
         [TestCase(25, "DIVIDE m FROM x WHERE x.length = 1")]
         [TestCase(31, "DIVIDE m FROM x WHERE x.index == 1")]
@@ -98,6 +100,12 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(17, "DIVIDE n FROM x DROP x.index BETWEEN 0 AND 1")]
         [TestCase(20, "DIVIDE m FROM x, y DROP x.index = 1 AND y.index = 1")]
         [TestCase(43, "DIVIDE m FROM x, y DROP x.index BETWEEN 0 OR 1")]
+        // A range runs from the smaller number, and only over the number of a point.
+        [TestCase(25, "DIVIDE m FROM x WHERE 2 > x.index > 0")]
+        [TestCase(35, "DIVIDE m FROM x WHERE 0 < x.index = 2")]
+        [TestCase(35, "DIVIDE m FROM x WHERE 0 < x.index % 2 < 1")]
+        [TestCase(27, "DIVIDE m FROM x WHERE 0 < y.index < 2")]
+        [TestCase(23, "DIVIDE m FROM x WHERE 0.5 < x.index < 2")]
         [TestCase(7, "PLACE s AT (0, 0) FROM n.points")]
         [TestCase(24, "PLACE d AT (0, 0) FROM h.points")]
         [TestCase(24, "PLACE d AT (0, 0) FROM m.points")]

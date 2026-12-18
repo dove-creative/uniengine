@@ -170,16 +170,27 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DIVIDE m FROM v.points", "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 4,0-4,2")]
         [TestCase("DIVIDE m FROM h.points x WHERE x.index % 2 = 0 DIVIDE m FROM v.points",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 2,0-2,2 4,0-4,2")]
+        [TestCase("DIVIDE m FROM h.points x WHERE x.index BETWEEN 1 AND 2",
+            "0,0-4,0 0,2-4,2 0,0-0,2 1,0-1,2 2,0-2,2 4,0-4,2")]
+        [TestCase("DIVIDE m FROM h.points x WHERE 1 < x.index <= last",
+            "0,0-4,0 0,2-4,2 0,0-0,2 2,0-2,2 3,0-3,2 4,0-4,2")]
         [TestCase(Both + "DROP x.index % 2 != 0 AND y.index BETWEEN 1 AND 2",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,1 2,0-2,2 3,0-3,1 4,0-4,2")]
         [TestCase(Both + "DROP x.index = 2 AND y.index BETWEEN 0 AND 1",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,1-2,2 3,0-3,2 4,0-4,2")]
         [TestCase(Both + "DROP y.index = 1 AND x.index BETWEEN 2 AND 3",
             "0,0-4,0 0,1-2,1 3,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,0-2,2 3,0-3,2 4,0-4,2")]
-        [TestCase(Both + "DROP x.index BETWEEN 1 AND 3 AND y.index BETWEEN 0 AND 1",
+        [TestCase(Both + "DROP 1 < x.index < 3 AND 0 < y.index < 1",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 2,1-2,2 3,0-3,2 4,0-4,2")]
+        // BETWEEN has the points at its ends, as in SQL, and so do the bars on them.
+        [TestCase(Both + "DROP x.index BETWEEN 1 AND 3 AND y.index BETWEEN 0 AND 1",
+            "0,0-4,0 0,1-1,1 3,1-4,1 0,2-4,2 0,0-0,2 1,1-1,2 2,1-2,2 3,1-3,2 4,0-4,2")]
+        [TestCase(Both + "DROP 1 <= x.index < 3 AND 0 < y.index < 1",
+            "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,1-1,2 2,1-2,2 3,0-3,2 4,0-4,2")]
+        [TestCase(Both + "DROP x.index BETWEEN 2 AND 2",
+            "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 3,0-3,2 4,0-4,2")]
         // Without a word about the other side, a range goes all the way there.
-        [TestCase(Both + "DROP x.index BETWEEN 1 AND 3",
+        [TestCase(Both + "DROP 1 < x.index < 3",
             "0,0-4,0 0,1-1,1 3,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 3,0-3,2 4,0-4,2")]
         // The frame stays, and nothing is between points that do not exist.
         [TestCase(Both + "DROP x.index BETWEEN first AND last", "0,0-4,0 0,2-4,2 0,0-0,2 4,0-4,2")]
@@ -219,10 +230,10 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(Both + "FILL pane AT x.index BETWEEN 2 AND 9 FROM m", "")]
         [TestCase(Both + "FILL pane AT x.index BETWEEN 2 AND 9 FROM m WHOLE", "")]
         // Cells become one where no bar stands between them.
-        [TestCase(Both + "DROP x.index BETWEEN 1 AND 3 AND y.index BETWEEN 0 AND 1 FILL pane FROM m",
+        [TestCase(Both + "DROP 1 < x.index < 3 AND 0 < y.index < 1 FILL pane FROM m",
             "0,0-1,1 1,0-3,1 3,0-4,1 0,1-1,2 1,1-2,2 2,1-3,2 3,1-4,2")]
         // A bar with a free end does not divide a cell.
-        [TestCase("DIVIDE m FROM h.points x DROP x.index BETWEEN 1 AND 4 DIVIDE m FROM v.points y "
+        [TestCase("DIVIDE m FROM h.points x DROP 1 < x.index < 4 DIVIDE m FROM v.points y "
             + "DROP x.index BETWEEN 0 AND 3 FILL pane FROM m", "0,0-1,2 1,0-4,2")]
         // Two lines cannot describe a cell that goes around a corner.
         [TestCase("DIVIDE m FROM h.points x WHERE x.index = 1 DIVIDE m FROM v.points y DROP x.index BETWEEN 0 AND 2 "
@@ -295,7 +306,7 @@ namespace BlackThunder.UniEngine.Tests
             using var up = CreateLine(new Vector3(9f, 0f, 0f), new Vector3(9f, 2f, 0f)).AddPoints(1f);
             var found = new List<(Line Horizontal, Line Vertical)>();
             using var structure = Create(
-                Both + "DROP x.index BETWEEN 1 AND 3 FILL pane AT x.index BETWEEN 1 AND 3 FROM m",
+                Both + "DROP 1 < x.index < 3 FILL pane AT x.index BETWEEN 1 AND 3 FROM m",
                 new CodeRule(blueprint =>
                     found.Add((blueprint.GetBaseLine("horizontal"), blueprint.GetBaseLine("vertical")))),
                 across, up);
