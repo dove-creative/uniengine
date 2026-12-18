@@ -87,16 +87,16 @@ TryConnectNode가 false를 반환하거나 탐색·결과 검증이 실패하면
 
 Route의 TryGetTerminalSegment는 Route 기준 Location을 실제 말단 Segment와 그 Segment 기준 Location으로 변환한다. 중첩 Route의 View 방향과 Clip의 시작·끝을 모두 반영한다. 힌트를 받는 오버로드의 hintIndex와 반환 index는 Route의 From에서부터 세는 말단 구간 순번이다. 같은 Segment가 여러 번 등장하면 각각 다른 순번을 갖는다. 힌트가 오래되었거나 범위를 벗어나도 일반 조회와 같은 결과를 반환한다. 빈 경로나 범위 밖 위치에서는 false, null Segment, 기본 Location, index -1을 반환한다.
 
-`ITracer<TPosition, TRotation>`은 Route, 현재 말단 Segment, Location, IsForward, Wheel과 상태를 제공한다. PlaceOnRoute는 Route 기준 위치에서 시작하고, PlaceOnSegment는 지정한 말단 위치에서 Absolute 주행을 시작한다. 배치가 실패하면 기존 위치를 보존한다. TryGetTransform으로 현재 위치와 회전을 읽는다. PolyTracer는 연속 조회에서 Hinge 인덱스를 내부적으로 재사용한다.
+`ITracer<TPosition, TRotation>`은 Route, 현재 말단 Segment, Location, IsForward, Wheel과 상태를 제공한다. PlaceOnRoute는 Route 기준 위치에서 시작하고, PlaceOnSegment는 지정한 말단 위치에서 Segment 기준 주행을 시작한다. 배치가 실패하면 기존 위치를 보존한다. TryGetTransform으로 현재 위치와 회전을 읽는다. PolyTracer는 연속 조회에서 Hinge 인덱스를 내부적으로 재사용한다.
 
-| 위치 기준 | Route를 추적할 때 | Route 폐기 또는 현재 뷰 제거 |
+| 위치 기준(LocationBasis) | Route를 추적할 때 | Route 폐기 또는 현재 뷰 제거 |
 | --- | --- | --- |
-| RouteBased | 보관한 Route 기준 Location을 현재 경로에서 해석한다. | Route와 위치가 유효하면 새 말단을 찾고, 위치 기준을 잃으면 Derailed가 된다. |
-| Absolute | 현재 말단과 말단 기준 Location을 보관한다. 앞선 구간이 길어져도 말단 내 위치를 유지한다. | 말단이 유효하면 그 위치에서 Rolling으로 전환한다. |
+| Route | 보관한 Route 기준 Location을 현재 경로에서 해석한다. | Route와 위치가 유효하면 새 말단을 찾고, 위치 기준을 잃으면 Derailed가 된다. |
+| Segment | 현재 말단과 말단 기준 Location을 보관한다. 앞선 구간이 길어져도 말단 내 위치를 유지한다. | 말단이 유효하면 그 위치에서 Rolling으로 전환한다. |
 
 USM의 첫 Selector는 유효한 말단을 가진 OnTrack과 Derailed를 구분한다. OnTrack의 두 번째 Selector는 Route를 따라가는 Tracking과 연결 구간을 따라가는 Rolling을 구분한다. IsForward는 Tracking 중에는 Route, Rolling 중에는 말단의 방향이다. 값을 뒤집으면 같은 위치에서 반대쪽을 바라본다.
 
-Move는 유한한 0 이상의 거리를 받아 한 번에 여러 구간을 진행하고 성공 여부와 실제 종료 상태, 남은 거리를 돌려준다. 정상적인 Route 끝과 출구 없는 말단 끝에서는 성공하며 초과 거리만 남는다. Wheel의 기본값 Derailed(0)는 Absolute에서 Rolling을 허용한다. TrackingFailure(1)는 Tracking을 계속할 수 없는 지점에서 실패하고 유효한 위치를 보존한다. 이미 Rolling인 상태에서는 요청한 거리 전체가 남는다.
+Move는 유한한 0 이상의 거리를 받아 한 번에 여러 구간을 진행하고 성공 여부와 실제 종료 상태, 남은 거리를 돌려준다. 정상적인 Route 끝과 출구 없는 말단 끝에서는 성공하며 초과 거리만 남는다. Wheel의 기본값 Derailed(0)는 Segment 기준에서 Rolling을 허용한다. TrackingFailure(1)는 Tracking을 계속할 수 없는 지점에서 실패하고 유효한 위치를 보존한다. 이미 Rolling인 상태에서는 요청한 거리 전체가 남는다.
 
 DetachRoute는 해당 트레이서의 Route 참조를 해제한다. 같은 Route를 쓰는 다른 트레이서는 계속 추적한다.
 
@@ -118,7 +118,7 @@ Pin·Hold·Clip은 기반 클래스의 객체별 Properties를 사용하고 Rout
 
 ## 위치에서 구간 내 거리 조회
 
-제네릭 Clip·Route의 TryGetLocation은 호출 대상 자체의 Location을 반환한다. Clip은 자신의 From Pin에서부터, Route는 자신의 From에서부터 거리를 센다. 결과의 isForward·DistanceType 변환은 이 거리를 기준으로 적용한다.
+제네릭 Clip·Route의 TryGetLocation은 호출 대상 자체의 Location을 반환한다. Clip은 자신의 From Pin에서부터, Route는 자신의 From에서부터 거리를 센다. 결과의 isForward·kind 변환은 이 거리를 기준으로 적용한다.
 
 검색 범위를 각 말단 구간의 From 기준 거리로 변환하고, 말단 조회가 반환한 공간 오차의 제곱을 비교한다. 원본 전체에서 고른 단일 후보를 Clip 범위로 거르는 방식은 사용하지 않는다. 따라서 자기 교차하는 원본의 첫 후보가 Clip 밖에 있어도 내부의 다른 후보를 찾는다. 역방향 View·Clip에서는 하위 검색 순서도 반전하여 호출 대상의 검색 순서를 유지한다. 같은 Segment의 반복과 중첩 Route도 각각의 등장 위치로 취급한다.
 

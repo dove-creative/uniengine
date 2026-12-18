@@ -107,7 +107,7 @@ namespace BlackThunder.UniEngine.Tests
             var location = new Location(distance, isForward: forward);
             PlanarGeoSystemTests.AssertPose(bend.Segment, location, point, rotation);
             PlanarGeoSystemTests.AssertPose(bend.Segment,
-                new Location(distance / 7f, DistanceType.Rate, forward), point, rotation);
+                new Location(distance / 7f, LocationKind.Rate, forward), point, rotation);
             IReadOnlySegment<Vector2, float> generic = bend.Segment;
             Assert.That(generic.TryGetTransform(location, out var position, out var angle), Is.True);
             Assert.That(position, Is.EqualTo(point));
@@ -330,7 +330,7 @@ namespace BlackThunder.UniEngine.Tests
                 previous = point;
             }
             Assert.That(segment.Length, Is.EqualTo(referenceLength).Within(0.003d));
-            Assert.That(segment.TryGetPosition(new Location(0.5f, DistanceType.Rate), out var half), Is.True);
+            Assert.That(segment.TryGetPosition(new Location(0.5f, LocationKind.Rate), out var half), Is.True);
             Assert.That(Vector2.Distance(half, middle), Is.LessThan(0.00001f));
             var count = segment.Hinges.Count;
             segment.Values[ShaperValues.TargetSegmentLength] = 0.0625f;
@@ -383,8 +383,8 @@ namespace BlackThunder.UniEngine.Tests
         public void PinClipRouteAndPathfindingConsumeUpdatedPolyGeometry()
         {
             using var bend = new Bend();
-            using var start = new SegmentPin(bend.Segment, new Location(0.25f, DistanceType.Rate));
-            using var end = new SegmentPin(bend.Segment, new Location(0.75f, DistanceType.Rate));
+            using var start = new SegmentPin(bend.Segment, new Location(0.25f, LocationKind.Rate));
+            using var end = new SegmentPin(bend.Segment, new Location(0.75f, LocationKind.Rate));
             using var clip = new Clip(start, end);
             using var route = new Route();
             route.Append(new SegmentView(clip));
@@ -432,7 +432,7 @@ namespace BlackThunder.UniEngine.Tests
             using var bend = new Bend();
             using var line = new Planar.LinearSegment(bend.From, bend.To);
             using var start = new SegmentPin(line);
-            using var end = new SegmentPin(line, new Location(1f, DistanceType.Rate));
+            using var end = new SegmentPin(line, new Location(1f, LocationKind.Rate));
             using var clip = new Clip(start, end);
             using var route = new Route();
             foreach (ISegment<Vector2, float> segment in new ISegment<Vector2, float>[] { line, clip, route })

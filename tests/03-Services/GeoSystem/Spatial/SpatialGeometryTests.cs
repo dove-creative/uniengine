@@ -17,19 +17,19 @@ namespace BlackThunder.UniEngine.Tests
 
         // Queries --------------------
         // Positions
-        [TestCase(true, DistanceType.Length, 3f, 3f)]
-        [TestCase(false, DistanceType.Length, 3f, 11f)]
-        [TestCase(true, DistanceType.Rate, 0.25f, 3.5f)]
-        [TestCase(false, DistanceType.Rate, 0.25f, 10.5f)]
+        [TestCase(true, LocationKind.Distance, 3f, 3f)]
+        [TestCase(false, LocationKind.Distance, 3f, 11f)]
+        [TestCase(true, LocationKind.Rate, 0.25f, 3.5f)]
+        [TestCase(false, LocationKind.Rate, 0.25f, 10.5f)]
         public void PositionsFollowDistanceAndDirection(
-            bool forward, DistanceType type, float distance, float expected)
+            bool forward, LocationKind kind, float distance, float expected)
         {
             using var from = new Spatial.Node(new Vector3(1f, 2f, 3f));
             using var to = new Spatial.Node(new Vector3(5f, 8f, 15f));
             using var segment = new Spatial.LinearSegment(from, to);
             Assert.That(segment.Length, Is.EqualTo(14f));
 
-            Assert.That(segment.TryGetPosition(new Location(distance, type, forward), out var position), Is.True);
+            Assert.That(segment.TryGetPosition(new Location(distance, kind, forward), out var position), Is.True);
             AssertNear(position, from.Position + new Vector3(4f, 6f, 12f) * (expected / 14f));
         }
 
@@ -43,8 +43,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(segment.TryGetLocation(new Vector3(0f, 2f, 0f), out var location), Is.True);
             Assert.That(location, Is.EqualTo(new Location(2f)));
             Assert.That(segment.TryGetLocation(
-                new Vector3(0f, 2f, 0f), out location, isForward: false, DistanceType.Rate), Is.True);
-            Assert.That(location, Is.EqualTo(new Location(0.8f, DistanceType.Rate, false)));
+                new Vector3(0f, 2f, 0f), out location, isForward: false, LocationKind.Rate), Is.True);
+            Assert.That(location, Is.EqualTo(new Location(0.8f, LocationKind.Rate, false)));
 
             Assert.That(segment.TryGetLocation(new Vector3(0.1f, 2f, 0f), out _), Is.False);
             Assert.That(segment.TryGetLocation(
@@ -179,7 +179,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
 
                 using var expected = new Spatial.LinearSegment(from, to) { Up = segment.Up };
-                var location = new Location((float)random.NextDouble(), DistanceType.Rate, random.Next(2) == 0);
+                var location = new Location((float)random.NextDouble(), LocationKind.Rate, random.Next(2) == 0);
                 var success = expected.TryGetTransform(location, out var pose);
                 Assert.That(segment.TryGetTransform(location, out var actual), Is.EqualTo(success));
                 Assert.That(actual, Is.EqualTo(pose));

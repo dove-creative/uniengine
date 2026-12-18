@@ -13,19 +13,19 @@ namespace BlackThunder.UniEngine.Tests
     [Category("GeoSystemPlanar")]
     public class PlanarGeoSystemTests
     {
-        [TestCase(true, DistanceType.Length, 2f, 2f, 0f)]
-        [TestCase(false, DistanceType.Length, 2f, 8f, 180f)]
-        [TestCase(true, DistanceType.Rate, 0.2f, 2f, 0f)]
-        [TestCase(false, DistanceType.Rate, 0.2f, 8f, 180f)]
+        [TestCase(true, LocationKind.Distance, 2f, 2f, 0f)]
+        [TestCase(false, LocationKind.Distance, 2f, 8f, 180f)]
+        [TestCase(true, LocationKind.Rate, 0.2f, 2f, 0f)]
+        [TestCase(false, LocationKind.Rate, 0.2f, 8f, 180f)]
         public void LinearQueriesRespectDistanceDirectionAndDegrees(
-            bool forward, DistanceType type, float distance, float x, float angle)
+            bool forward, LocationKind kind, float distance, float x, float angle)
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var segment = new Planar.LinearSegment(from, to);
-            AssertPose(segment, new Location(distance, type, forward), new Vector2(x, 0f), angle);
+            AssertPose(segment, new Location(distance, kind, forward), new Vector2(x, 0f), angle);
             to.Position = new Vector2(0f, 10f);
-            AssertPose(segment, new Location(distance, type, forward), new Vector2(0f, x), angle + 90f);
+            AssertPose(segment, new Location(distance, kind, forward), new Vector2(0f, x), angle + 90f);
         }
 
         [Test]
@@ -34,7 +34,7 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var segment = new Planar.LinearSegment(from, to);
-            using var pin = new SegmentPin(segment, new Location(0.5f, DistanceType.Rate));
+            using var pin = new SegmentPin(segment, new Location(0.5f, LocationKind.Rate));
             using var hold = new Hold();
             hold.MoveTo(pin);
             using var route = new Route();
@@ -115,7 +115,7 @@ namespace BlackThunder.UniEngine.Tests
             using var hold = new Hold();
             hold.MoveTo(second);
             var previous = hold.Anchor;
-            hold.MoveTo(segment, new Location(0.25f, DistanceType.Rate));
+            hold.MoveTo(segment, new Location(0.25f, LocationKind.Rate));
             Assert.That(previous.IsDisposed, Is.True);
             Assert.That(second.IsDisposed, Is.False);
             Assert.That(hold.Position, Is.EqualTo(new Vector2(5f, 0f)));
@@ -158,8 +158,8 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var source = new Planar.LinearSegment(from, to);
-            using var a = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, DistanceType.Rate));
-            using var b = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, DistanceType.Rate, false));
+            using var a = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, LocationKind.Rate));
+            using var b = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, LocationKind.Rate, false));
             using var clip = new Clip(a, b);
             Assert.That(clip.IsForward, Is.EqualTo(clipForward));
             Assert.That(clip.Length, Is.EqualTo(6f).Within(1e-5f));
@@ -215,7 +215,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(route.Nodes, Is.EquivalentTo(new[] { a, b, c }));
             AssertPose(route, new Location(5f, isForward: forward),
                 forward ? new Vector2(5f, 0f) : new Vector2(10f, 5f), forward ? 0f : -90f);
-            AssertPose(route, new Location(0.75f, DistanceType.Rate, forward),
+            AssertPose(route, new Location(0.75f, LocationKind.Rate, forward),
                 forward ? new Vector2(10f, 5f) : new Vector2(5f, 0f), forward ? 90f : 180f);
             AssertPose(route, new Location(10f, isForward: forward), new Vector2(10f, 0f), forward ? 0f : -90f);
             Assert.That(route.TryGetPosition(new Location(21f), out _), Is.False);

@@ -35,9 +35,9 @@ namespace BlackThunder.UniEngine.Tests
             public Scene()
             {
                 Source = new LinearSegment(From, To);
-                Pin = new SegmentPin(Source, new Location(0.25f, DistanceType.Rate));
-                Start = new SegmentPin(Source, new Location(0.2f, DistanceType.Rate));
-                End = new SegmentPin(Source, new Location(0.8f, DistanceType.Rate));
+                Pin = new SegmentPin(Source, new Location(0.25f, LocationKind.Rate));
+                Start = new SegmentPin(Source, new Location(0.2f, LocationKind.Rate));
+                End = new SegmentPin(Source, new Location(0.8f, LocationKind.Rate));
                 Clip = new Clip(Start, End);
                 Hold.MoveTo(Pin);
             }
@@ -99,7 +99,7 @@ namespace BlackThunder.UniEngine.Tests
                 yield return Checked("MovePin", state =>
                 {
                     state.Rate = (state.ExecutionCount % 11) / 10f;
-                    state.Scene.Pin.Location = new Location(state.Rate, DistanceType.Rate);
+                    state.Scene.Pin.Location = new Location(state.Rate, LocationKind.Rate);
                 });
                 yield return Checked("AppendForward", state => Append(state, true));
                 yield return Checked("AppendReverse", state => Append(state, false));
@@ -115,7 +115,7 @@ namespace BlackThunder.UniEngine.Tests
                 });
                 yield return Checked("Rebind", state =>
                 {
-                    state.Scene.Hold.MoveTo(state.Scene.Source, new Location(state.Rate, DistanceType.Rate));
+                    state.Scene.Hold.MoveTo(state.Scene.Source, new Location(state.Rate, LocationKind.Rate));
                     state.Scene.Hold.MoveTo(state.Scene.Pin);
                 });
                 yield return Checked("Recreate", state =>
@@ -150,10 +150,10 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(scene.Route.Views.Count, Is.EqualTo(state.Views.Count));
                 Assert.That(scene.Route.Length, Is.EqualTo(state.Length * 0.6f * state.Views.Count).Within(0.001f));
                 Assert.That(scene.Source.TryGetLocation(expected, out var sourceLocation), Is.True);
-                Assert.That(sourceLocation.Distance, Is.EqualTo(state.Length * state.Rate).Within(0.0001f));
+                Assert.That(sourceLocation.Value, Is.EqualTo(state.Length * state.Rate).Within(0.0001f));
                 var probe = new Vector2(state.Start + state.Length * 0.35f, 0f);
                 Assert.That(scene.Clip.TryGetLocation(probe, out var clipLocation), Is.True);
-                Assert.That(clipLocation.Distance, Is.EqualTo(state.Length * 0.15f).Within(0.0001f));
+                Assert.That(clipLocation.Value, Is.EqualTo(state.Length * 0.15f).Within(0.0001f));
                 if (state.Views.Count == 0)
                 {
                     Assert.That(scene.Route.TryGetPosition(default, out _), Is.False);
@@ -162,7 +162,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
                 var forward = state.Views[0];
                 Assert.That(scene.Route.TryGetLocation(probe, out var routeLocation), Is.True);
-                Assert.That(routeLocation.Distance,
+                Assert.That(routeLocation.Value,
                     Is.EqualTo(state.Length * (forward ? 0.15f : 0.45f)).Within(0.0001f));
                 PlanarGeoSystemTests.AssertPose(scene.Route, default,
                     new Vector2(state.Start + state.Length * (forward ? 0.2f : 0.8f), 0f), forward ? 0f : 180f);

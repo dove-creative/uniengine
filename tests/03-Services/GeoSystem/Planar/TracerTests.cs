@@ -56,29 +56,29 @@ namespace BlackThunder.UniEngine.Tests
             using var route = new Route();
             route.Append(new SegmentView(b));
             route.Append(new SegmentView(a));
-            var relative = new Tracer<Vector2, float>();
-            var absolute = new Tracer<Vector2, float>();
-            Assert.That(relative.PlaceOnRoute(route, new Location(6f)), Is.True);
-            Assert.That(absolute.PlaceOnRoute(route, new Location(6f), LocationType.Absolute), Is.True);
+            var routeTracer = new Tracer<Vector2, float>();
+            var segmentTracer = new Tracer<Vector2, float>();
+            Assert.That(routeTracer.PlaceOnRoute(route, new Location(6f)), Is.True);
+            Assert.That(segmentTracer.PlaceOnRoute(route, new Location(6f), LocationBasis.Segment), Is.True);
             start.Position = new Vector2(-1, 0);
-            CheckPosition(relative, 5f);
-            CheckPosition(absolute, 6f);
-            CheckMove(relative, 8f, true, TracerState.Tracking, 3f);
-            CheckPosition(relative, 10f);
+            CheckPosition(routeTracer, 5f);
+            CheckPosition(segmentTracer, 6f);
+            CheckMove(routeTracer, 8f, true, TracerState.Tracking, 3f);
+            CheckPosition(routeTracer, 10f);
             route.Dispose();
-            CheckMove(relative, 2f, false, TracerState.Derailed, 2f);
-            Assert.That(absolute.Wheel.MoveFailureOption, Is.EqualTo(MoveFailureOption.Derailed));
+            CheckMove(routeTracer, 2f, false, TracerState.Derailed, 2f);
+            Assert.That(segmentTracer.Wheel.MoveFailureOption, Is.EqualTo(MoveFailureOption.Derailed));
             Assert.That((int)MoveFailureOption.Derailed, Is.Zero);
-            absolute.Wheel.MoveFailureOption = MoveFailureOption.TrackingFailure;
-            CheckMove(absolute, 2f, false, TracerState.Rolling, 2f);
-            CheckPosition(absolute, 6f);
-            absolute.Wheel.MoveFailureOption = MoveFailureOption.Derailed;
-            CheckMove(absolute, 8f, true, TracerState.Rolling, 4f);
-            absolute.IsForward = false;
-            CheckMove(absolute, 8f, true, TracerState.Rolling, 0f);
-            CheckPosition(absolute, 2f);
+            segmentTracer.Wheel.MoveFailureOption = MoveFailureOption.TrackingFailure;
+            CheckMove(segmentTracer, 2f, false, TracerState.Rolling, 2f);
+            CheckPosition(segmentTracer, 6f);
+            segmentTracer.Wheel.MoveFailureOption = MoveFailureOption.Derailed;
+            CheckMove(segmentTracer, 8f, true, TracerState.Rolling, 4f);
+            segmentTracer.IsForward = false;
+            CheckMove(segmentTracer, 8f, true, TracerState.Rolling, 0f);
+            CheckPosition(segmentTracer, 2f);
             b.Dispose();
-            CheckMove(absolute, 1f, false, TracerState.Derailed, 1f);
+            CheckMove(segmentTracer, 1f, false, TracerState.Derailed, 1f);
         }
 
         [TestCase(1, 2, 0)]
@@ -182,17 +182,17 @@ namespace BlackThunder.UniEngine.Tests
             using var edge = new Planar.LinearSegment(Node(0f), Node(8f));
             using var route = new Route();
             route.Append(new SegmentView(edge, false));
-            var absolute = new Tracer<Vector2, float>();
-            var relative = new Tracer<Vector2, float>();
-            absolute.PlaceOnRoute(route, new Location(2f), LocationType.Absolute);
-            relative.PlaceOnRoute(route, new Location(2f));
-            absolute.DetachRoute();
-            Assert.That(absolute.Route, Is.Null);
-            CheckMove(absolute, 1f, true, TracerState.Rolling, 0f);
-            CheckPosition(absolute, 5f);
-            CheckMove(relative, 1f, true, TracerState.Tracking, 0f);
-            relative.DetachRoute();
-            CheckMove(relative, 1f, false, TracerState.Derailed, 1f);
+            var segmentTracer = new Tracer<Vector2, float>();
+            var routeTracer = new Tracer<Vector2, float>();
+            segmentTracer.PlaceOnRoute(route, new Location(2f), LocationBasis.Segment);
+            routeTracer.PlaceOnRoute(route, new Location(2f));
+            segmentTracer.DetachRoute();
+            Assert.That(segmentTracer.Route, Is.Null);
+            CheckMove(segmentTracer, 1f, true, TracerState.Rolling, 0f);
+            CheckPosition(segmentTracer, 5f);
+            CheckMove(routeTracer, 1f, true, TracerState.Tracking, 0f);
+            routeTracer.DetachRoute();
+            CheckMove(routeTracer, 1f, false, TracerState.Derailed, 1f);
             Assert.That(route.Views.Count, Is.EqualTo(1));
         }
 
@@ -214,14 +214,14 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void AbsoluteTracksOccurrenceAcrossPrependAndRemoval()
+        public void SegmentBasisTracksOccurrenceAcrossPrependAndRemoval()
         {
             using var edge = new Planar.LinearSegment(Node(0f), Node(5f));
             using var route = new Route();
             route.Append(new SegmentView(edge));
             route.Append(new SegmentView(edge, false));
             var tracer = new Tracer<Vector2, float>();
-            tracer.PlaceOnRoute(route, new Location(6f), LocationType.Absolute);
+            tracer.PlaceOnRoute(route, new Location(6f), LocationBasis.Segment);
             route.Append(new SegmentView(edge), false);
             route.Remove(edge);
             route.Remove(edge);
@@ -279,10 +279,10 @@ namespace BlackThunder.UniEngine.Tests
 
             foreach (var forward in new[] { true, false })
             {
-                var location = new Location(forward ? 1f : 0f, DistanceType.Rate, forward);
+                var location = new Location(forward ? 1f : 0f, LocationKind.Rate, forward);
                 Assert.That(route.TryGetTerminalSegment(location, out var leaf, out var local, 0f), Is.True);
                 Assert.That(leaf, Is.SameAs(last));
-                Assert.That(local.Distance, Is.EqualTo(forward ? last.Length : 0f));
+                Assert.That(local.Value, Is.EqualTo(forward ? last.Length : 0f));
                 Assert.That(route.TryGetPosition(location, out var position, 0f), Is.True);
                 Assert.That(position, Is.EqualTo(end.Position));
             }
@@ -320,13 +320,13 @@ namespace BlackThunder.UniEngine.Tests
             using var edge = new Planar.LinearSegment(Node(0f), Node(4f));
             using var route = new Route();
             var tracer = new Tracer<Vector2, float>();
-            Assert.That(tracer.PlaceOnSegment(edge, new Location(.5f, DistanceType.Rate)), Is.True);
+            Assert.That(tracer.PlaceOnSegment(edge, new Location(.5f, LocationKind.Rate)), Is.True);
             Assert.That(tracer.PlaceOnRoute(route), Is.False);
             Assert.Throws<ArgumentOutOfRangeException>(() => tracer.Move(float.NaN, out _, out _));
             Assert.Throws<ArgumentOutOfRangeException>(() => tracer.Move(-1f, out _, out _));
             CheckPosition(tracer, 2f);
             CheckMove(tracer, 1f, true, TracerState.Rolling, 0f);
-            Assert.That(tracer.Location, Is.EqualTo(new Location(.75f, DistanceType.Rate)));
+            Assert.That(tracer.Location, Is.EqualTo(new Location(.75f, LocationKind.Rate)));
         }
     }
 }

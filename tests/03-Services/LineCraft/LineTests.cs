@@ -37,7 +37,7 @@ namespace BlackThunder.UniEngine.Tests
             using var line = CreateLine(from, to);
             var below = line.AddPoint(new Location(0.5f, isForward: false));
             line.AddPoint(new Location(1f));
-            line.AddPoint(new Location(0.5f, DistanceType.Rate));
+            line.AddPoint(new Location(0.5f, LocationKind.Rate));
             Assert.That(GetDistances(line), Is.EqualTo(new[] { 0f, 1f, 2f, 3.5f, 4f }));
 
             to.Position = new Vector3(0f, 6f, 0f);
@@ -85,7 +85,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var to = new Node(new Vector3(4f, 0f, 0f));
             using var line = CreateLine(new Node(), to);
-            var point = line.AddPoint(new Location(0.25f, DistanceType.Rate));
+            var point = line.AddPoint(new Location(0.25f, LocationKind.Rate));
             using var brace = new LinearSegment(point.Hold, new Node(new Vector3(1f, 2f, 0f)));
             Assert.That(brace.Length, Is.EqualTo(2f));
 

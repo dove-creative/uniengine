@@ -252,7 +252,7 @@ namespace BlackThunder.UniEngine.Tests
             creator.Begin();
             Assert.That(creator.TryConfirm(out var result), Is.True);
             using var pin = (SegmentPin<Vector2, float>)result.Node;
-            Assert.That(pin.Location.Distance, Is.EqualTo(3f));
+            Assert.That(pin.Location.Value, Is.EqualTo(3f));
             Assert.That(pin.Position, Is.EqualTo(detection.Position));
             creator.Finish();
             Assert.That(pin.IsDisposed || source.IsDisposed, Is.False);

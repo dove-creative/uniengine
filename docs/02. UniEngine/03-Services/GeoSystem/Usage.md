@@ -13,8 +13,8 @@ using BlackThunder.GeoSystem.RouteSystem.Planar;
 using var from = new Node(Vector2.Zero);
 using var to = new Node(new Vector2(10f, 0f));
 using var line = new LinearSegment(from, to);
-using var start = new SegmentPin(line, new Location(0.2f, DistanceType.Rate));
-using var end = new SegmentPin(line, new Location(0.8f, DistanceType.Rate));
+using var start = new SegmentPin(line, new Location(0.2f, LocationKind.Rate));
+using var end = new SegmentPin(line, new Location(0.8f, LocationKind.Rate));
 using var clip = new Clip(start, end);
 using var route = new Route();
 route.Append(new SegmentView(clip));
@@ -35,7 +35,7 @@ route.ClearNodes();
 
 ```csharp
 IReadOnlySegment<Vector2> positions = line;
-positions.TryGetPosition(new Location(0.5f, DistanceType.Rate), out var position);
+positions.TryGetPosition(new Location(0.5f, LocationKind.Rate), out var position);
 
 ILinearSegment<Vector2, float> linear = line;
 if (linear.TryGetTransform(new Location(1f), out var point, out var rotation))
@@ -80,14 +80,14 @@ using var segment = new LinearSegment(origin, destination);
 var target = new Vector2(2f, 0f);
 
 segment.TryGetLocation(target, out var forward);
-// forward = Length 2, IsForward true.
+// forward = Distance 2, IsForward true.
 segment.TryGetLocation(target, out var backwardRate,
-    isForward: false, distanceType: DistanceType.Rate);
+    isForward: false, kind: LocationKind.Rate);
 // backwardRate = Rate 0.8, IsForward false; both results identify the same position.
 
 segment.TryGetLocation(new Vector2(1.875f, 0f), 2f, 8f,
     out var bounded, out var errorSquared, epsilon: 0.125f);
-// bounded = Length 2; errorSquared = 0.015625.
+// bounded = Distance 2; errorSquared = 0.015625.
 ```
 
 검색 범위는 항상 구간 From 기준 실제 거리이다. 시작·끝을 뒤집으면 같은 오차의 후보를 선택하는 검색 순서가 바뀐다. 결과의 isForward만 바꾸는 것은 후보 선택에 영향을 주지 않는다. Clip·Route에서도 해당 객체 자체의 범위와 Location을 사용한다.
@@ -108,12 +108,12 @@ curve.Handles.Add(handle);
 
 handle.Position = new Vector2(3f, 2f);
 // Length, spatial queries, and dependent pins are already updated here.
-curve.TryGetTransform(new Location(0.5f, DistanceType.Rate), out var pose);
+curve.TryGetTransform(new Location(0.5f, LocationKind.Rate), out var pose);
 
 curve.Shaper = new PolylineShaper();
 // The same inputs now describe From -> handle -> To, with each leg subdivided.
 float length = curve.Length;
-bool hasEnd = curve.TryGetPosition(new Location(1f, DistanceType.Rate), out var endPosition);
+bool hasEnd = curve.TryGetPosition(new Location(1f, LocationKind.Rate), out var endPosition);
 // hasEnd is true and endPosition matches to.Position for this valid curve.
 ```
 
@@ -211,12 +211,12 @@ using var common = new BlackThunder.GeoSystem.RouteSystem.Route(); // Defaults t
 
 [Tracer와 Wheel 시각화 예제](../../../../samples/03-Services/GeoSystem/README.md#tracer와-wheel)에서 두 위치 기준을 비교하고 분기 예약을 직접 실행할 수 있다.
 
-앞 예제의 Planar Route와 제네릭 RouteSystem 타입을 함께 사용한다. Absolute는 Route가 정리되어도 현재 말단을 보관한다. 분기 예약 1은 다음 분기의 두 번째 출구를 뜻한다.
+앞 예제의 Planar Route와 제네릭 RouteSystem 타입을 함께 사용한다. Segment 기준은 Route가 정리되어도 현재 말단을 보관한다. 분기 예약 1은 다음 분기의 두 번째 출구를 뜻한다.
 
 ```csharp
 var tracer = new BlackThunder.GeoSystem.RouteSystem.PolyTracer<Vector2, float>();
-var type = BlackThunder.GeoSystem.RouteSystem.LocationType.Absolute;
-if (tracer.PlaceOnRoute(journey, new Location(0f), type))
+var basis = BlackThunder.GeoSystem.RouteSystem.LocationBasis.Segment;
+if (tracer.PlaceOnRoute(journey, new Location(0f), basis))
 {
     tracer.Wheel.ReservedRoutes.Enqueue(1);
     tracer.DetachRoute();

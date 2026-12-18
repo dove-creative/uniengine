@@ -129,9 +129,9 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
             var (length, location) = (point.Line.Length, point.Location);
             var way = Clamp(point.Line, distance);
             if (!location.IsForward) way = length - way;
-            if (location.DistanceType == DistanceType.Rate) way /= length;
+            if (location.Kind == LocationKind.Rate) way /= length;
 
-            point.Location = new Location(way, location.DistanceType, location.IsForward);
+            point.Location = new Location(way, location.Kind, location.IsForward);
         });
 
         public void AddPoint(Line line, float distance) =>

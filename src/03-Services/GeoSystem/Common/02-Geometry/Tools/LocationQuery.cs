@@ -14,7 +14,7 @@ namespace BlackThunder.GeoSystem.Geometry
         private readonly float _length;
         private readonly float _epsilon;
         private readonly bool _isForward;
-        private readonly DistanceType _distanceType;
+        private readonly LocationKind _kind;
         private double _distance;
         private double _errorSquared;
 
@@ -25,12 +25,12 @@ namespace BlackThunder.GeoSystem.Geometry
             float startDistance,
             float endDistance,
             bool isForward,
-            DistanceType distanceType,
+            LocationKind kind,
             float epsilon)
         {
             Location.ValidateEpsilon(epsilon);
-            if (distanceType != DistanceType.Length && distanceType != DistanceType.Rate)
-                throw new ArgumentOutOfRangeException(nameof(distanceType));
+            if (kind != LocationKind.Distance && kind != LocationKind.Rate)
+                throw new ArgumentOutOfRangeException(nameof(kind));
             if (!Location.IsFinite(startDistance) || startDistance < 0f
                 || (Location.IsFinite(length) && startDistance > length))
                 throw new ArgumentOutOfRangeException(nameof(startDistance));
@@ -44,7 +44,7 @@ namespace BlackThunder.GeoSystem.Geometry
             _length = length;
             _epsilon = epsilon;
             _isForward = isForward;
-            _distanceType = distanceType;
+            _kind = kind;
             _distance = 0;
             _errorSquared = double.PositiveInfinity;
         }
@@ -69,8 +69,8 @@ namespace BlackThunder.GeoSystem.Geometry
             if (double.IsPositiveInfinity(_errorSquared)) return false;
 
             var directed = _isForward ? _distance : _length - _distance;
-            var value = _distanceType == DistanceType.Length ? directed : directed / _length;
-            location = new Location((float)value, _distanceType, _isForward);
+            var value = _kind == LocationKind.Distance ? directed : directed / _length;
+            location = new Location((float)value, _kind, _isForward);
             errorSquared = _errorSquared;
             return true;
         }

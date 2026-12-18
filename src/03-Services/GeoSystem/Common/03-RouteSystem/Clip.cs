@@ -116,10 +116,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null) =>
             TerminalPath.For(this).TryGetLocation(position, startDistance, endDistance,
-                out location, out errorSquared, isForward, distanceType, epsilon);
+                out location, out errorSquared, isForward, kind, epsilon);
 
         public override bool TryGetTransform(
             Location location, out TPosition position, out TRotation rotation, float? epsilon = null)
@@ -135,7 +135,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             var sourceForward = IsForward == location.IsForward;
             var directedDistance = sourceForward ? sourceDistance : SegmentSource.Length - sourceDistance;
             return SegmentSource.TryGetTransform(
-                new Location(directedDistance, DistanceType.Length, sourceForward),
+                new Location(directedDistance, LocationKind.Distance, sourceForward),
                 out position, out rotation, tolerance);
         }
 

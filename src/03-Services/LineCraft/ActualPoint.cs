@@ -59,7 +59,7 @@ namespace BlackThunder.LineCraft
 
         private static void Validate(Location location)
         {
-            if (float.IsNaN(location.Distance) || float.IsInfinity(location.Distance))
+            if (float.IsNaN(location.Value) || float.IsInfinity(location.Value))
                 throw new ArgumentOutOfRangeException(nameof(location));
         }
 

@@ -58,10 +58,10 @@ namespace BlackThunder.GeoSystem.Geometry
             TPosition position,
             out Location location,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null) =>
             TryGetLocation(position, 0f, Location.IsFinite(Length) ? Length : 0f,
-                out location, out _, isForward, distanceType, epsilon);
+                out location, out _, isForward, kind, epsilon);
 
         public abstract bool TryGetLocation(
             TPosition position,
@@ -70,7 +70,7 @@ namespace BlackThunder.GeoSystem.Geometry
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null);
 
         public abstract bool TryGetTransform(

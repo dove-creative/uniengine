@@ -12,8 +12,8 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
     {
         private readonly TracerDemoScene _scene = new();
         private readonly GraphViewport _viewport;
-        private readonly TextBlock _relative = new();
-        private readonly TextBlock _absolute = new();
+        private readonly TextBlock _routeText = new();
+        private readonly TextBlock _segmentText = new();
         private readonly TextBlock _reservations = new() { TextWrapping = TextWrapping.Wrap };
 
 
@@ -46,14 +46,14 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             layout.Children.Add(_viewport);
 
             var panel = new StackPanel { Spacing = 9d, Margin = new Thickness(0, 0, 8, 0) };
-            panel.Children.Add(Heading("○  RouteBased", "#93F0BC"));
-            panel.Children.Add(_relative);
-            panel.Children.Add(Heading("▶  Absolute", "#FFBD70"));
-            panel.Children.Add(_absolute);
+            panel.Children.Add(Heading("○  Route 기준", "#93F0BC"));
+            panel.Children.Add(_routeText);
+            panel.Children.Add(Heading("▶  Segment 기준", "#FFBD70"));
+            panel.Children.Add(_segmentText);
             panel.Children.Add(ActionButton("두 Tracer 1 unit 이동", () => _scene.Move(1f)));
             panel.Children.Add(ActionButton("두 Tracer의 Route 해제", _scene.Detach));
             panel.Children.Add(ActionButton("B–C 중간에 다시 배치", _scene.Place));
-            panel.Children.Add(Heading("Absolute의 Wheel", "#E9F1FA"));
+            panel.Children.Add(Heading("Segment 기준의 Wheel", "#E9F1FA"));
             panel.Children.Add(ActionButton("다음 분기 1번 예약  ·  C → E", _scene.ReserveBranch));
             panel.Children.Add(_reservations);
             var strict = new CheckBox { Content = "TrackingFailure로 이동 제한" };
@@ -105,9 +105,9 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
 
         private void Refresh()
         {
-            _relative.Text = Describe(_scene.Relative, _scene.RelativeMove);
-            _absolute.Text = Describe(_scene.Absolute, _scene.AbsoluteMove);
-            var queue = _scene.Absolute.Wheel.ReservedRoutes;
+            _routeText.Text = Describe(_scene.RouteTracer, _scene.RouteMove);
+            _segmentText.Text = Describe(_scene.SegmentTracer, _scene.SegmentMove);
+            var queue = _scene.SegmentTracer.Wheel.ReservedRoutes;
             _reservations.Text = queue.Count == 0 ? "예약 없음" : $"예약 순서  {string.Join(" → ", queue)}";
             _viewport.InvalidateVisual();
         }

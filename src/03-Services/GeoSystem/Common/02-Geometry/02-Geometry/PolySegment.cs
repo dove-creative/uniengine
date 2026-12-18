@@ -87,12 +87,12 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null)
         {
             ThrowIfDisposed();
             var query = new LocationQuery(Length, startDistance, endDistance,
-                isForward, distanceType, epsilon ?? Epsilon);
+                isForward, kind, epsilon ?? Epsilon);
             if (query.HasValidLength && UniMath.IsFinite(position))
             {
                 for (int i = 0; i < Hinges.Count - 1; i++)

@@ -15,10 +15,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             get
             {
                 Refresh();
-                return LocationType == LocationType.Absolute ? _local : _routeLocation;
+                return LocationBasis == LocationBasis.Segment ? _local : _routeLocation;
             }
         }
-        public LocationType LocationType { get; private set; }
+        public LocationBasis LocationBasis { get; private set; }
         public Wheel Wheel { get; } = new();
         public TracerState State => Refresh();
 
@@ -70,17 +70,17 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public Tracer(Func<TRotation, TRotation, float> turnAngle = null) => _turnAngle = turnAngle;
 
         public bool PlaceOnRoute(IRoute route, Location location = default,
-            LocationType locationType = LocationType.RouteBased)
+            LocationBasis basis = LocationBasis.Route)
         {
             if (route == null) throw new ArgumentNullException(nameof(route));
-            if (locationType != LocationType.RouteBased && locationType != LocationType.Absolute)
-                throw new ArgumentOutOfRangeException(nameof(locationType));
+            if (basis != LocationBasis.Route && basis != LocationBasis.Segment)
+                throw new ArgumentOutOfRangeException(nameof(basis));
             var path = TerminalPath.For(route);
             if (!TryLocate(path, location, out var segment, out var local, out var index)) return false;
             _route = route;
             _rollingEdge = null;
             _routeLocation = location;
-            LocationType = locationType;
+            LocationBasis = basis;
             SetTerminal(path, segment, local, index);
             return true;
         }
@@ -92,7 +92,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 throw new ArgumentException("A terminal segment is required.", nameof(segment));
             if (!HasPosition(segment, location, null)) return false;
             LeaveRoute();
-            LocationType = LocationType.Absolute;
+            LocationBasis = LocationBasis.Segment;
             _segment = segment;
             _local = location;
             return true;
@@ -137,7 +137,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private TracerState Refresh()
         {
             if (PathSource?.IsDisposed == true) LeaveRoute();
-            if (LocationType == LocationType.RouteBased)
+            if (LocationBasis == LocationBasis.Route)
             {
                 _segment = null;
                 if (_route != null)
@@ -320,17 +320,17 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         private double DirectedDistance(Location location, float length)
         {
-            var distance = location.DistanceType == DistanceType.Rate
-                ? (double)location.Distance * length : location.Distance;
+            var distance = location.Kind == LocationKind.Rate
+                ? (double)location.Value * length : location.Value;
             return Math.Clamp(distance, 0d, length);
         }
 
         private Location AtDistance(Location location, double distance, float length) => new(
-            (float)(location.DistanceType == DistanceType.Rate ? distance / length : distance),
-            location.DistanceType, location.IsForward);
+            (float)(location.Kind == LocationKind.Rate ? distance / length : distance),
+            location.Kind, location.IsForward);
 
         private Location Reverse(Location location, float length) => new(
-            (location.DistanceType == DistanceType.Rate ? 1f : length) - location.Distance,
-            location.DistanceType, !location.IsForward);
+            (location.Kind == LocationKind.Rate ? 1f : length) - location.Value,
+            location.Kind, !location.IsForward);
     }
 }

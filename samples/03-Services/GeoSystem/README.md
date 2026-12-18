@@ -53,11 +53,11 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.csproj -c Release -- tracer
 ```
 
-초록색 원은 RouteBased Tracer, 주황색 화살표는 Absolute PolyTracer이다. 둘 다 B–C의 중간에서 출발한다. A를 왼쪽으로 드래그하면 초록색 원이 Route 기준 거리를 유지하며 옮겨가고 주황색 화살표는 B–C 위의 위치를 유지한다.
+초록색 원은 Route 기준 Tracer, 주황색 화살표는 Segment 기준 PolyTracer이다. 둘 다 B–C의 중간에서 출발한다. A를 왼쪽으로 드래그하면 초록색 원이 Route 기준 거리를 유지하며 옮겨가고 주황색 화살표는 B–C 위의 위치를 유지한다.
 
 1. 'B–C 중간에 다시 배치'를 눌러 두 Tracer를 모은다.
-2. '다음 분기 1번 예약'과 '두 Tracer의 Route 해제'를 누른다. RouteBased는 Derailed, Absolute는 Rolling이 된다.
-3. '두 Tracer 1 unit 이동'을 세 번 누른다. 초기 그래프에서 Absolute는 C를 지나 꺾인 C–E 구간으로 들어가고 예약을 한 개 소비한다. 재배치한 뒤 예약 없이 반복하면 가장 적게 꺾이는 C–D로 간다.
+2. '다음 분기 1번 예약'과 '두 Tracer의 Route 해제'를 누른다. Route 기준은 Derailed, Segment 기준은 Rolling이 된다.
+3. '두 Tracer 1 unit 이동'을 세 번 누른다. 초기 그래프에서 Segment 기준은 C를 지나 꺾인 C–E 구간으로 들어가고 예약을 한 개 소비한다. 재배치한 뒤 예약 없이 반복하면 가장 적게 꺾이는 C–D로 간다.
 4. Rolling 중 'TrackingFailure로 이동 제한'을 켜고 이동하면 위치가 유지되고 실패와 남은 거리 1이 표시된다.
 
 오른쪽 패널에는 현재 말단, 위치·회전, 직전 이동 결과와 잔여 거리, FIFO 예약 순서가 표시된다. 그래프에 포커스를 두고 Space를 누르면 1 unit씩 이동한다.

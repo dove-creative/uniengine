@@ -32,8 +32,8 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         private static readonly IBrush _route = new SolidColorBrush(Color.Parse("#64CDE5"));
         private static readonly IBrush _clip = new SolidColorBrush(Color.Parse("#F5B866"));
         private static readonly IBrush _hold = new SolidColorBrush(Color.Parse("#BFA3FF"));
-        private static readonly IBrush _absolute = new SolidColorBrush(Color.Parse("#FFBD70"));
-        private static readonly IBrush _relative = new SolidColorBrush(Color.Parse("#93F0BC"));
+        private static readonly IBrush _segmentBrush = new SolidColorBrush(Color.Parse("#FFBD70"));
+        private static readonly IBrush _routeBrush = new SolidColorBrush(Color.Parse("#93F0BC"));
         private static readonly Typeface _typeface = new("Segoe UI");
 
 
@@ -145,10 +145,10 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
 
             if (_tracers != null)
             {
-                if (_tracers.Relative.TryGetTransform(out var relative, out _))
-                    context.DrawEllipse(null, new Pen(_relative, 3d), ToScreen(relative), 14d, 14d);
-                if (_tracers.Absolute.TryGetTransform(out var absolute, out var rotation))
-                    DrawArrow(context, ToScreen(absolute), -rotation * Math.PI / 180d, _absolute, 11d);
+                if (_tracers.RouteTracer.TryGetTransform(out var routePosition, out _))
+                    context.DrawEllipse(null, new Pen(_routeBrush, 3d), ToScreen(routePosition), 14d, 14d);
+                if (_tracers.SegmentTracer.TryGetTransform(out var segmentPosition, out var rotation))
+                    DrawArrow(context, ToScreen(segmentPosition), -rotation * Math.PI / 180d, _segmentBrush, 11d);
             }
             else if (_scene.TryGetPose(out var pose))
             {

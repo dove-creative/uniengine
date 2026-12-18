@@ -65,12 +65,12 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null)
         {
             ThrowIfDisposed();
             var query = new LocationQuery(Length, startDistance, endDistance,
-                isForward, distanceType, epsilon ?? Epsilon);
+                isForward, kind, epsilon ?? Epsilon);
             if (query.HasValidLength && From != null && To != null && UniMath.IsFinite(position))
                 LocationProjection.AddLine(ref query, position, _start, _end, 0, Length);
             return query.TryGetResult(out location, out errorSquared);

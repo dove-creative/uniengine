@@ -39,7 +39,7 @@ namespace BlackThunder.UniEngine.Tests
             public Scene()
             {
                 Segment = new Planar.PolySegment(From, To);
-                Pin = new SegmentPin(Segment, new Location(0.5f, DistanceType.Rate));
+                Pin = new SegmentPin(Segment, new Location(0.5f, LocationKind.Rate));
                 Route.Append(new SegmentView(Segment));
             }
 
@@ -259,15 +259,15 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(segment.Length, Is.EqualTo(expectedLength).Within(state.Degree == 0 ? 0.0001d : 0.1d));
                 Assert.That(scene.Route.Length, Is.EqualTo(segment.Length));
                 Assert.That(scene.Pin.IsValid, Is.True);
-                Assert.That(segment.TryGetPosition(new Location(0.5f, DistanceType.Rate), out var position), Is.True);
+                Assert.That(segment.TryGetPosition(new Location(0.5f, LocationKind.Rate), out var position), Is.True);
                 Assert.That(scene.Pin.Position, Is.EqualTo(position));
                 Assert.That(segment.TryGetLocation(state.From, out var beginning), Is.True);
-                Assert.That(beginning.Distance, Is.Zero);
+                Assert.That(beginning.Value, Is.Zero);
                 Assert.That(segment.TryGetLocation(position, out var recovered), Is.True);
                 Assert.That(segment.TryGetPosition(recovered, out var recoveredPosition), Is.True);
                 Assert.That(Vector2.Distance(position, recoveredPosition), Is.LessThanOrEqualTo(segment.Epsilon));
                 Assert.That(scene.Route.TryGetLocation(position, out var routeLocation), Is.True);
-                Assert.That(routeLocation.Distance, Is.EqualTo(recovered.Distance));
+                Assert.That(routeLocation.Value, Is.EqualTo(recovered.Value));
                 for (int i = 1; i < segment.Hinges.Count; i++)
                 {
                     Assert.That(segment.Hinges[i].Distance, Is.GreaterThan(segment.Hinges[i - 1].Distance));

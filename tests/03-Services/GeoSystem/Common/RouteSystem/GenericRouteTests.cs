@@ -30,12 +30,12 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 ThrowIfDisposed();
                 var query = new LocationQuery(Length, startDistance, endDistance,
-                    isForward, distanceType, epsilon ?? Epsilon);
+                    isForward, kind, epsilon ?? Epsilon);
                 if (query.HasValidLength && From != null && To != null && Location.IsFinite(position))
                 {
                     var direction = To.Position >= From.Position ? 1 : -1;
@@ -94,11 +94,11 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(hold.Position, Is.EqualTo(2f));
             hold.MoveTo(to);
             Assert.That(hold.Anchor, Is.SameAs(first));
-            hold.MoveTo(segment, new Location(0.5f, DistanceType.Rate));
+            hold.MoveTo(segment, new Location(0.5f, LocationKind.Rate));
             Assert.That(first.IsDisposed, Is.True);
             Assert.That(hold.Position, Is.EqualTo(6f));
             var second = hold.Anchor;
-            hold.MoveTo(segment, new Location(0.25f, DistanceType.Rate));
+            hold.MoveTo(segment, new Location(0.25f, LocationKind.Rate));
             Assert.That(hold.Anchor, Is.SameAs(second));
             Assert.That(hold.Position, Is.EqualTo(4f));
             hold.Dispose();
@@ -129,7 +129,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(rotation, Is.False);
             Assert.That(outer.TryGetTerminalSegment(new Location(1f), out var terminal, out var local), Is.True);
             Assert.That(terminal, Is.SameAs(segment));
-            Assert.That(local.Distance, Is.EqualTo(3f));
+            Assert.That(local.Value, Is.EqualTo(3f));
             Assert.That(((IClip)clip).From, Is.SameAs(start));
             Assert.That(((ISegment<float, bool>)clip).From, Is.SameAs(start));
 
@@ -197,7 +197,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(TerminalPath.For(clip).TryResolve(
                 new Location(-0.05f), -1, out var terminal, out var local, out _), Is.True);
             Assert.That(terminal, Is.SameAs(segment));
-            Assert.That(local.Distance, Is.EqualTo(2f));
+            Assert.That(local.Value, Is.EqualTo(2f));
         }
 
         [Test]

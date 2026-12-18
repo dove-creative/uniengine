@@ -121,7 +121,7 @@ namespace BlackThunder.LineCraft
             if (count < 1) throw new ArgumentOutOfRangeException(nameof(count));
 
             var points = Enumerable.Range(1, count - 1).Select(i => new ActualPoint(
-                this, new Location((float)i / count, DistanceType.Rate), PointOrigin.Added)).ToArray();
+                this, new Location((float)i / count, LocationKind.Rate), PointOrigin.Added)).ToArray();
             _addedPoints.AddRange(points);
             Refresh();
 

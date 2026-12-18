@@ -12,19 +12,19 @@ namespace BlackThunder.UniEngine.Tests
     [Category("LocationQuery")]
     public class LocationQueryTests
     {
-        [TestCase(true, DistanceType.Length, 2f)]
-        [TestCase(false, DistanceType.Length, 8f)]
-        [TestCase(true, DistanceType.Rate, 0.2f)]
-        [TestCase(false, DistanceType.Rate, 0.8f)]
+        [TestCase(true, LocationKind.Distance, 2f)]
+        [TestCase(false, LocationKind.Distance, 8f)]
+        [TestCase(true, LocationKind.Rate, 0.2f)]
+        [TestCase(false, LocationKind.Rate, 0.8f)]
         public void RequestedRepresentationPreservesPositionAndControlsRotation(
-            bool forward, DistanceType type, float expected)
+            bool forward, LocationKind kind, float expected)
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var line = new Planar.LinearSegment(from, to);
             IReadOnlySegment<Vector2> query = line;
-            Assert.That(query.TryGetLocation(new Vector2(2f, 0f), out var location, forward, type), Is.True);
-            Assert.That(location, Is.EqualTo(new Location(expected, type, forward)));
+            Assert.That(query.TryGetLocation(new Vector2(2f, 0f), out var location, forward, kind), Is.True);
+            Assert.That(location, Is.EqualTo(new Location(expected, kind, forward)));
             Assert.That(line.TryGetTransform(location, out var position, out var angle), Is.True);
             Assert.That(Vector2.Distance(position, new Vector2(2f, 0f)), Is.LessThan(0.00001f));
             Assert.That(angle, Is.EqualTo(forward ? 0f : 180f));
@@ -43,7 +43,7 @@ namespace BlackThunder.UniEngine.Tests
             var position = new Vector2(1.875f, 0f);
             Assert.That(line.TryGetLocation(position, start, end, out var location, out var error,
                 epsilon: 0.125f), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(2f));
+            Assert.That(location.Value, Is.EqualTo(2f));
             Assert.That(error, Is.EqualTo(0.015625d));
             Assert.That(line.TryGetLocation(position, start, end, out location, out error, epsilon: 0.1f), Is.False);
             Assert.That(location, Is.EqualTo(default(Location)));
@@ -59,12 +59,12 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(line.TryGetLocation(new Vector2(2f, 0.125f), out _), Is.True);
             Assert.That(line.TryGetLocation(new Vector2(2f, 0.126f), out _), Is.False);
             Assert.That(line.TryGetLocation(new Vector2(-0.125f, 0f), out var location), Is.True);
-            Assert.That(location.Distance, Is.Zero);
+            Assert.That(location.Value, Is.Zero);
             Assert.That(line.TryGetLocation(new Vector2(2f, 0.125f), out _, epsilon: 0f), Is.False);
             Assert.That(line.TryGetLocation(new Vector2(10f, 0f), out location, epsilon: 0f), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(10f));
-            Assert.That(line.TryGetLocation(Vector2.Zero, out location, false, DistanceType.Rate), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(1f));
+            Assert.That(location.Value, Is.EqualTo(10f));
+            Assert.That(line.TryGetLocation(Vector2.Zero, out location, false, LocationKind.Rate), Is.True);
+            Assert.That(location.Value, Is.EqualTo(1f));
         }
 
         [Test]
@@ -77,7 +77,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.Throws<ArgumentOutOfRangeException>(() =>
                     line.TryGetLocation(Vector2.Zero, out _, epsilon: value));
             Assert.Throws<ArgumentOutOfRangeException>(() =>
-                line.TryGetLocation(Vector2.Zero, out _, distanceType: (DistanceType)99));
+                line.TryGetLocation(Vector2.Zero, out _, kind: (LocationKind)99));
             foreach (var value in new[] { -1f, 11f, float.NaN, float.PositiveInfinity })
             {
                 Assert.Throws<ArgumentOutOfRangeException>(() =>
@@ -113,8 +113,8 @@ namespace BlackThunder.UniEngine.Tests
             using var line = new Planar.LinearSegment(from, to);
             var position = new Vector2(0f, 1e18f);
             Assert.That(line.TryGetLocation(position, 0f, line.Length, out var location, out var error,
-                distanceType: DistanceType.Rate, epsilon: 2e18f), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(0.5f));
+                kind: LocationKind.Rate, epsilon: 2e18f), Is.True);
+            Assert.That(location.Value, Is.EqualTo(0.5f));
             Assert.That(error, Is.EqualTo((double)position.Y * position.Y));
             from.Position = new Vector2(-float.MaxValue, 0f);
             to.Position = new Vector2(float.MaxValue, 0f);
@@ -127,14 +127,14 @@ namespace BlackThunder.UniEngine.Tests
             using var scene = new OverlapScene();
             var point = new Vector2(3f, 0f);
             Assert.That(scene.Segment.TryGetLocation(point, out var location, isForward: false), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(27f));
+            Assert.That(location.Value, Is.EqualTo(27f));
             Assert.That(scene.Segment.TryGetLocation(point, 30f, 0f, out location, out var error), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(23f));
+            Assert.That(location.Value, Is.EqualTo(23f));
             Assert.That(error, Is.Zero);
             Assert.That(scene.Segment.TryGetLocation(point, 12f, 28f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(17f));
+            Assert.That(location.Value, Is.EqualTo(17f));
             Assert.That(scene.Segment.TryGetLocation(point, 28f, 12f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(23f));
+            Assert.That(location.Value, Is.EqualTo(23f));
         }
 
         [Test]
@@ -149,11 +149,11 @@ namespace BlackThunder.UniEngine.Tests
             poly.Handles.Add(first);
             poly.Handles.Add(second);
             Assert.That(poly.TryGetLocation(Vector2.Zero, out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(Math.Sqrt(8)).Within(0.00001));
+            Assert.That(location.Value, Is.EqualTo(Math.Sqrt(8)).Within(0.00001));
             Assert.That(poly.TryGetLocation(Vector2.Zero, poly.Length, 0f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(poly.Length - Math.Sqrt(8)).Within(0.00001));
+            Assert.That(location.Value, Is.EqualTo(poly.Length - Math.Sqrt(8)).Within(0.00001));
             Assert.That(poly.TryGetLocation(first.Position, out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(Math.Sqrt(32)).Within(0.00001));
+            Assert.That(location.Value, Is.EqualTo(Math.Sqrt(32)).Within(0.00001));
             Assert.That(poly.TryGetPosition(location, out var point), Is.True);
             Assert.That(point, Is.EqualTo(first.Position));
         }
@@ -181,10 +181,10 @@ namespace BlackThunder.UniEngine.Tests
             {
                 Assert.That(query.TryGetLocation(new Vector2(5f, 0.75f), 0f, query.Length,
                     out var location, out var error, epsilon: 0.8f), Is.True);
-                Assert.That(location.Distance, Is.EqualTo(16f));
+                Assert.That(location.Value, Is.EqualTo(16f));
                 Assert.That(error, Is.EqualTo(0.0625d));
                 Assert.That(query.TryGetLocation(new Vector2(5f, 0.5f), out location, epsilon: 0.8f), Is.True);
-                Assert.That(location.Distance, Is.EqualTo(5f));
+                Assert.That(location.Value, Is.EqualTo(5f));
             }
         }
 
@@ -197,9 +197,9 @@ namespace BlackThunder.UniEngine.Tests
             using var to = new SegmentPin<Vector2, float>(scene.Segment, new Location(reverse ? 12f : 28f));
             using var clip = new Clip<Vector2, float>(from, to);
             Assert.That(clip.TryGetLocation(new Vector2(3f, 0f), out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(5f));
+            Assert.That(location.Value, Is.EqualTo(5f));
             Assert.That(clip.TryGetLocation(new Vector2(3f, 0f), 16f, 0f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(11f));
+            Assert.That(location.Value, Is.EqualTo(11f));
             Assert.That(clip.TryGetPosition(location, out var point), Is.True);
             Assert.That(point, Is.EqualTo(new Vector2(3f, 0f)));
         }
@@ -215,18 +215,18 @@ namespace BlackThunder.UniEngine.Tests
             outer.Append(new SegmentView(inner, false));
             var point = new Vector2(3f, 0f);
             Assert.That(outer.TryGetLocation(point, out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(7f));
-            Assert.That(outer.TryGetLocation(point, out location, false, DistanceType.Rate), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(53f / 60f));
+            Assert.That(location.Value, Is.EqualTo(7f));
+            Assert.That(outer.TryGetLocation(point, out location, false, LocationKind.Rate), Is.True);
+            Assert.That(location.Value, Is.EqualTo(53f / 60f));
             Assert.That(outer.TryGetLocation(point, 60f, 0f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(53f));
+            Assert.That(location.Value, Is.EqualTo(53f));
             Assert.That(outer.TryGetLocation(point, 31f, 50f, out location, out _), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(33f));
+            Assert.That(location.Value, Is.EqualTo(33f));
             using var start = new SegmentPin<Vector2, float>(outer, new Location(31f));
             using var end = new SegmentPin<Vector2, float>(outer, new Location(50f));
             using var clip = new Clip<Vector2, float>(start, end);
             Assert.That(clip.TryGetLocation(point, out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(2f));
+            Assert.That(location.Value, Is.EqualTo(2f));
         }
 
         [Test]
@@ -239,11 +239,11 @@ namespace BlackThunder.UniEngine.Tests
             curve.Handles.Add(handle);
             curve.Values[ShaperValues.TargetSegmentLength] = 100f;
             Assert.That(curve.TryGetLocation(new Vector2(5f, 0f), out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(5f));
+            Assert.That(location.Value, Is.EqualTo(5f));
             Assert.That(curve.TryGetLocation(new Vector2(5f, 5f), out _), Is.False);
             curve.Values[ShaperValues.TargetSegmentLength] = 1f;
             Assert.That(curve.TryGetLocation(new Vector2(5f, 5f), out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(curve.Length / 2f).Within(0.00001f));
+            Assert.That(location.Value, Is.EqualTo(curve.Length / 2f).Within(0.00001f));
             Assert.That(curve.TryGetPosition(location, out var point), Is.True);
             Assert.That(Vector2.Distance(point, new Vector2(5f, 5f)), Is.LessThan(0.00001f));
             curve.Shaper = new Planar.PolylineShaper();
@@ -273,7 +273,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(query.TryGetPosition(new Location(query.Length), out var point, epsilon: 0f), Is.True);
                 Assert.That(query.TryGetLocation(point, query.Length, query.Length,
                     out var location, out var error, epsilon: 0f), Is.True);
-                Assert.That(location.Distance, Is.EqualTo(query.Length));
+                Assert.That(location.Value, Is.EqualTo(query.Length));
                 Assert.That(error, Is.Zero);
             }
         }
@@ -290,10 +290,10 @@ namespace BlackThunder.UniEngine.Tests
             using var route = new Route<float, bool>();
             route.Append(new SegmentView(clip, false));
             Assert.That(route.TryGetLocation(7f, out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(1f));
+            Assert.That(location.Value, Is.EqualTo(1f));
             Assert.That(route.TryGetLocation(7f, 6f, 0f, out location, out var error,
-                false, DistanceType.Rate), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(5f / 6f));
+                false, LocationKind.Rate), Is.True);
+            Assert.That(location.Value, Is.EqualTo(5f / 6f));
             Assert.That(error, Is.Zero);
         }
 
@@ -312,21 +312,21 @@ namespace BlackThunder.UniEngine.Tests
             clip.EventHub.Connect(owner).OnUpdated(_ => updates++);
             route.EventHub.Connect(owner).OnUpdated(_ => updates++);
             Assert.That(route.TryGetLocation(new Vector2(3f, 0f), out var location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(5f));
+            Assert.That(location.Value, Is.EqualTo(5f));
             Assert.That(updates, Is.Zero);
             start.Location = new Location(22f);
             var before = updates;
             Assert.That(route.TryGetLocation(new Vector2(3f, 0f), out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(1f));
+            Assert.That(location.Value, Is.EqualTo(1f));
             Assert.That(updates, Is.EqualTo(before));
             route.Clear();
             Assert.That(route.TryGetLocation(new Vector2(3f, 0f), out _), Is.False);
             scene.First.Position = new Vector2(12f, 0f);
             Assert.That(scene.Segment.TryGetLocation(new Vector2(11f, 0f), out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(11f));
+            Assert.That(location.Value, Is.EqualTo(11f));
             scene.From.Position = new Vector2(-2f, 0f);
             Assert.That(scene.Segment.TryGetLocation(Vector2.Zero, out location), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(2f));
+            Assert.That(location.Value, Is.EqualTo(2f));
         }
 
         [Test]

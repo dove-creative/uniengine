@@ -178,7 +178,7 @@ namespace BlackThunder.UniEngine.Tests
             using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));
             using var structure = new Structure(new Model(), new CodeRule(blueprint =>
             {
-                blueprint.AddPoint(across, new Location(0.5f, DistanceType.Rate));
+                blueprint.AddPoint(across, new Location(0.5f, LocationKind.Rate));
                 blueprint.ForEach(across, point =>
                 {
                     var post = blueprint.AddLine(up, point);

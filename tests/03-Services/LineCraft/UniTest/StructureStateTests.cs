@@ -154,7 +154,7 @@ namespace BlackThunder.UniEngine.Tests
 
             private Location GetLocation() => _random.Next(2) == 0
                 ? new Location(_random.NextSingle() * 6f, isForward: _random.Next(2) == 0)
-                : new Location(_random.Next(5) / 4f, DistanceType.Rate);
+                : new Location(_random.Next(5) / 4f, LocationKind.Rate);
 
             // The names are only for the Rules that are written as text.
             private static Structure CreateStructure(Model model, Rule rule, Line[] axes)

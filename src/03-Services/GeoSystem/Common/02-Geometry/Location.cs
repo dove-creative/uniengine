@@ -2,9 +2,9 @@ using System;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    public enum DistanceType
+    public enum LocationKind
     {
-        Length,
+        Distance,
         Rate,
     }
 
@@ -12,27 +12,27 @@ namespace BlackThunder.GeoSystem.Geometry
     {
         // Front
         public bool IsForward => !_isBackward;
-        public DistanceType DistanceType { get; }
-        public float Distance { get; }
+        public LocationKind Kind { get; }
+        public float Value { get; }
 
         // Internal
         private readonly bool _isBackward;
 
 
         // Content
-        public Location(float distance, DistanceType distanceType = DistanceType.Length, bool isForward = true)
+        public Location(float value, LocationKind kind = LocationKind.Distance, bool isForward = true)
         {
-            if (distanceType != DistanceType.Length && distanceType != DistanceType.Rate)
-                throw new ArgumentOutOfRangeException(nameof(distanceType));
+            if (kind != LocationKind.Distance && kind != LocationKind.Rate)
+                throw new ArgumentOutOfRangeException(nameof(kind));
 
-            Distance = distance;
-            DistanceType = distanceType;
+            Value = value;
+            Kind = kind;
             _isBackward = !isForward;
         }
 
         public float ToDistance(float segmentLength)
         {
-            var distance = DistanceType == DistanceType.Length ? Distance : Distance * segmentLength;
+            var distance = Kind == LocationKind.Distance ? Value : Value * segmentLength;
             return IsForward ? distance : segmentLength - distance;
         }
 
@@ -61,11 +61,11 @@ namespace BlackThunder.GeoSystem.Geometry
         internal static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
         public bool Equals(Location other) =>
-            IsForward == other.IsForward && DistanceType == other.DistanceType && Distance.Equals(other.Distance);
+            IsForward == other.IsForward && Kind == other.Kind && Value.Equals(other.Value);
         public override bool Equals(object obj) => obj is Location other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(IsForward, DistanceType, Distance);
+        public override int GetHashCode() => HashCode.Combine(IsForward, Kind, Value);
         public static bool operator ==(Location left, Location right) => left.Equals(right);
         public static bool operator !=(Location left, Location right) => !left.Equals(right);
-        public override string ToString() => $"[{(IsForward ? "From" : "To")}, {DistanceType}, {Distance}]";
+        public override string ToString() => $"[{(IsForward ? "From" : "To")}, {Kind}, {Value}]";
     }
 }

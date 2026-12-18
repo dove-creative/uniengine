@@ -29,7 +29,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             public Scene Scene => (Scene)Subject;
             public TracerState Expected { get; set; }
-            public bool Absolute { get; set; }
+            public bool SegmentBasis { get; set; }
             public bool Forward { get; set; } = true;
             public bool Strict { get; set; }
             public float Position { get; set; }
@@ -47,13 +47,13 @@ namespace BlackThunder.UniEngine.Tests
                     yield break;
                 }
 
-                yield return Operation("PlaceAbsolute", m => Place(m, true));
-                yield return Operation("PlaceRouteBased", m => Place(m, false));
+                yield return Operation("PlaceSegmentBasis", m => Place(m, true));
+                yield return Operation("PlaceRouteBasis", m => Place(m, false));
                 yield return Operation("ClearRoute", m =>
                 {
                     m.Scene.Route.Clear();
                     if (m.Expected == TracerState.Tracking)
-                        m.Expected = m.Absolute ? TracerState.Rolling : TracerState.Derailed;
+                        m.Expected = m.SegmentBasis ? TracerState.Rolling : TracerState.Derailed;
                 });
                 yield return Operation("FailureOption", m =>
                 {
@@ -78,14 +78,14 @@ namespace BlackThunder.UniEngine.Tests
                 });
             }
 
-            private void Place(TracerModel model, bool absolute)
+            private void Place(TracerModel model, bool segmentBasis)
             {
                 var scene = model.Scene;
                 if (scene.Route.Views.Count == 0) scene.Route.Append(new SegmentView(scene.Edge));
-                var type = absolute ? LocationType.Absolute : LocationType.RouteBased;
-                Assert.That(scene.Tracer.PlaceOnRoute(scene.Route, new Location(2f), type), Is.True);
+                var basis = segmentBasis ? LocationBasis.Segment : LocationBasis.Route;
+                Assert.That(scene.Tracer.PlaceOnRoute(scene.Route, new Location(2f), basis), Is.True);
                 model.Expected = TracerState.Tracking;
-                model.Absolute = absolute;
+                model.SegmentBasis = segmentBasis;
                 model.Forward = true;
                 model.Position = 2f;
             }

@@ -151,13 +151,13 @@ namespace BlackThunder.GeoSystem.RouteSystem
             out Location location,
             out double errorSquared,
             bool isForward,
-            DistanceType distanceType,
+            LocationKind kind,
             float? epsilon)
         {
             if (_source.IsDisposed) throw new ObjectDisposedException(nameof(_source));
             var tolerance = epsilon ?? Epsilon;
             var query = new LocationQuery(_source.Length, startDistance, endDistance,
-                isForward, distanceType, tolerance);
+                isForward, kind, tolerance);
             if (query.HasValidLength)
             {
                 foreach (var span in _spans)

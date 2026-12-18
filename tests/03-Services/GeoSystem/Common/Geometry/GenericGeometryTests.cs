@@ -39,7 +39,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(((IReadOnlyNavNode)node).Segments.Single(), Is.SameAs(segment));
 
             var success = segment.TryGetTransform(
-                new Location(0.25f, DistanceType.Rate), out var position, out var forward);
+                new Location(0.25f, LocationKind.Rate), out var position, out var forward);
             Assert.That(success, Is.True);
             Assert.That(position, Is.EqualTo(4.5f));
             Assert.That(forward, Is.True);
@@ -53,7 +53,7 @@ namespace BlackThunder.UniEngine.Tests
             from.Position = 4f;
             Assert.That(updates, Is.EqualTo(1));
             Assert.That(((IPositioned<float>)from).Position, Is.EqualTo(4f));
-            Assert.That(segment.TryGetPosition(new Location(0.5f, DistanceType.Rate), out position), Is.True);
+            Assert.That(segment.TryGetPosition(new Location(0.5f, LocationKind.Rate), out position), Is.True);
             Assert.That(position, Is.EqualTo(8f));
 
             node.DisconnectSegment(segment);
@@ -77,13 +77,13 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(position, Is.EqualTo("start"));
             Assert.That(query.TryGetPosition(new Location(1f), out position), Is.True);
             Assert.That(position, Is.EqualTo("end"));
-            Assert.That(query.TryGetLocation("start", out var location, false, DistanceType.Rate), Is.True);
-            Assert.That(location, Is.EqualTo(new Location(1f, DistanceType.Rate, false)));
+            Assert.That(query.TryGetLocation("start", out var location, false, LocationKind.Rate), Is.True);
+            Assert.That(location, Is.EqualTo(new Location(1f, LocationKind.Rate, false)));
             Assert.That(query.TryGetLocation("end", 0.25f, 0.75f, out location, out var error), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(0.25f));
+            Assert.That(location.Value, Is.EqualTo(0.25f));
             Assert.That(error, Is.Zero);
             Assert.That(query.TryGetLocation("end", 0.75f, 0.25f, out location, out error), Is.True);
-            Assert.That(location.Distance, Is.EqualTo(0.75f));
+            Assert.That(location.Value, Is.EqualTo(0.75f));
             Assert.That(query.TryGetLocation("missing", out location), Is.False);
             Assert.That(location, Is.EqualTo(default(Location)));
             Assert.That(((IReadOnlyNode<string>)from).Segments.Single(), Is.SameAs(segment));
@@ -134,8 +134,8 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var line = new Planar.LinearSegment(from, to);
-            using var start = new SegmentPin(line, new Location(0.2f, DistanceType.Rate));
-            using var end = new SegmentPin(line, new Location(0.8f, DistanceType.Rate));
+            using var start = new SegmentPin(line, new Location(0.2f, LocationKind.Rate));
+            using var end = new SegmentPin(line, new Location(0.8f, LocationKind.Rate));
             using var clip = new Clip(start, end);
             using var route = new Route();
             route.Append(new SegmentView(clip));
@@ -195,12 +195,12 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 ThrowIfDisposed();
                 var query = new LocationQuery(Length, startDistance, endDistance,
-                    isForward, distanceType, epsilon ?? Epsilon);
+                    isForward, kind, epsilon ?? Epsilon);
                 if (query.HasValidLength && From != null && To != null && Location.IsFinite(position))
                 {
                     var direction = To.Position >= From.Position ? 1 : -1;
@@ -247,9 +247,9 @@ namespace BlackThunder.UniEngine.Tests
                 string position,
                 out Location location,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null) =>
-                TryGetLocation(position, 0f, Length, out location, out _, isForward, distanceType, epsilon);
+                TryGetLocation(position, 0f, Length, out location, out _, isForward, kind, epsilon);
 
             public bool TryGetLocation(
                 string position,
@@ -258,12 +258,12 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 ThrowIfDisposed();
                 var query = new LocationQuery(Length, startDistance, endDistance,
-                    isForward, distanceType, epsilon ?? 0f);
+                    isForward, kind, epsilon ?? 0f);
                 if (From != null && To != null)
                 {
                     if (position == From.Position) query.Consider(0, 0);

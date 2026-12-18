@@ -453,7 +453,7 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 location = default;
@@ -479,7 +479,7 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 location = default;

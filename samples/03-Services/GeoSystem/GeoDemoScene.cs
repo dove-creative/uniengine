@@ -65,8 +65,8 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
                 new LinearSegment(nodes[2], nodes[3])
             };
             Segments = Array.AsReadOnly(segments);
-            ClipStart = new SegmentPin(segments[1], new Location(0.2f, DistanceType.Rate));
-            ClipEnd = new SegmentPin(segments[1], new Location(0.8f, DistanceType.Rate));
+            ClipStart = new SegmentPin(segments[1], new Location(0.2f, LocationKind.Rate));
+            ClipEnd = new SegmentPin(segments[1], new Location(0.8f, LocationKind.Rate));
             Clip = new Clip(ClipStart, ClipEnd);
             Route = new Route();
             foreach (var segment in segments) Route.Append(new SegmentView(segment));
@@ -74,7 +74,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             Progress = 0.35f;
             Speed = 2f;
             IsPlaying = false;
-            Traveller = new SegmentPin(Route, new Location(Progress, DistanceType.Rate));
+            Traveller = new SegmentPin(Route, new Location(Progress, LocationKind.Rate));
             Hold = new Hold();
             Hold.MoveTo(Traveller);
 
@@ -114,7 +114,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         {
             ThrowIfDisposed();
             ValidateRate(rate);
-            (start ? ClipStart : ClipEnd).Location = new Location(rate, DistanceType.Rate);
+            (start ? ClipStart : ClipEnd).Location = new Location(rate, LocationKind.Rate);
             Changed?.Invoke();
         }
 
@@ -123,7 +123,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             ThrowIfDisposed();
             ValidateRate(progress);
             Progress = progress;
-            Traveller.Location = new Location(progress, DistanceType.Rate, IsForward);
+            Traveller.Location = new Location(progress, LocationKind.Rate, IsForward);
             Changed?.Invoke();
         }
 
@@ -162,7 +162,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public bool TryGetPose(out Transform2D transform)
         {
             ThrowIfDisposed();
-            return Route.TryGetTransform(new Location(Progress, DistanceType.Rate, IsForward), out transform);
+            return Route.TryGetTransform(new Location(Progress, LocationKind.Rate, IsForward), out transform);
         }
 
         private void ValidateRate(float rate)

@@ -2,7 +2,7 @@ using BlackThunder.GeoSystem.Geometry;
 
 namespace BlackThunder.GeoSystem.RouteSystem
 {
-    public enum LocationType { RouteBased, Absolute }
+    public enum LocationBasis { Route, Segment }
     public enum TracerState { Derailed, Rolling, Tracking }
     public enum MoveFailureOption { Derailed = 0, TrackingFailure = 1 }
 
@@ -11,13 +11,13 @@ namespace BlackThunder.GeoSystem.RouteSystem
         IRoute Route { get; }
         IReadOnlySegment<TPosition, TRotation> Segment { get; }
         Location Location { get; }
-        LocationType LocationType { get; }
+        LocationBasis LocationBasis { get; }
         bool IsForward { get; set; }
         Wheel Wheel { get; }
         TracerState State { get; }
 
         bool PlaceOnRoute(IRoute route, Location location = default,
-            LocationType locationType = LocationType.RouteBased);
+            LocationBasis basis = LocationBasis.Route);
         bool PlaceOnSegment(IReadOnlySegment<TPosition, TRotation> segment, Location location = default);
         void DetachRoute();
         bool TryGetTransform(out TPosition position, out TRotation rotation);

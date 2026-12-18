@@ -81,10 +81,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             TPosition position,
             out Location location,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null) =>
             TryGetLocation(position, 0f, Location.IsFinite(Length) ? Length : 0f,
-                out location, out _, isForward, distanceType, epsilon);
+                out location, out _, isForward, kind, epsilon);
 
         public bool TryGetLocation(
             TPosition position,
@@ -93,10 +93,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null) =>
             TerminalPath.For(this).TryGetLocation(position, startDistance, endDistance,
-                out location, out errorSquared, isForward, distanceType, epsilon);
+                out location, out errorSquared, isForward, kind, epsilon);
 
         public bool TryGetTransform(
             Location location, out TPosition position, out TRotation rotation, float? epsilon = null)

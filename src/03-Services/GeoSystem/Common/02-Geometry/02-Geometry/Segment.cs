@@ -56,10 +56,10 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             Vector2 position,
             out Location location,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null) =>
             TryGetLocation(position, 0f, Location.IsFinite(Length) ? Length : 0f,
-                out location, out _, isForward, distanceType, epsilon);
+                out location, out _, isForward, kind, epsilon);
 
         public abstract bool TryGetLocation(
             Vector2 position,
@@ -68,7 +68,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             out Location location,
             out double errorSquared,
             bool isForward = true,
-            DistanceType distanceType = DistanceType.Length,
+            LocationKind kind = LocationKind.Distance,
             float? epsilon = null);
 
         public abstract bool TryGetTransform(Location location, out Transform2D transform, float? epsilon = null);

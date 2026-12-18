@@ -89,11 +89,11 @@ Hinges는 어셈블리 내부에서만 조회하는 읽기 전용 목록이며 �
 
 ## Location
 
-Location은 IsForward·DistanceType·Distance를 갖는 불변 값이다. IsForward가 true이면 조회 대상 구간의 From에서 To를 향해 거리를 센다. false이면 To에서 From을 향해 센다. Length는 실제 거리, Rate는 전체 길이에 대한 비율이다. default(Location)은 정방향·Length·0이다.
+Location은 IsForward·Kind·Value를 갖는 불변 값이다. IsForward가 true이면 조회 대상 구간의 From에서 To를 향해 거리를 센다. false이면 To에서 From을 향해 센다. Kind가 Distance이면 Value는 실제 거리, Rate이면 전체 길이에 대한 비율이다. default(Location)은 정방향·Distance·0이다.
 
-길이 10인 구간에서 Length 2·정방향은 From으로부터 2, 역방향은 From으로부터 8인 위치이다. Rate 0.2도 같은 의미이다. 역방향 조회는 위치뿐 아니라 반환되는 회전도 180도 반전한다. ToDistance·ToRate는 From 기준 좌표로 환산하며, 범위 검사는 구간의 Try 조회에서 수행한다.
+길이 10인 구간에서 Distance 2·정방향은 From으로부터 2, 역방향은 From으로부터 8인 위치이다. Rate 0.2도 같은 의미이다. 역방향 조회는 위치뿐 아니라 반환되는 회전도 180도 반전한다. ToDistance·ToRate는 From 기준 좌표로 환산하며, 범위 검사는 구간의 Try 조회에서 수행한다.
 
-TryGetLocation은 실제 위치에서 구간 내 Location을 구한다. isForward의 기본값은 true, distanceType의 기본값은 Length이다. 두 인자는 결과의 방향과 거리 표현만 지정하며 후보 선택 순서를 바꾸지 않는다. 입력 위치와 구간 형상의 공간 거리가 Epsilon 이내인 후보 중 가장 가까운 위치를 선택하고, 오차가 같으면 From 기준 누적 거리가 작은 위치를 선택한다. 위치만으로 원래 진행 방향이나 Length·Rate 표현을 복원하지는 않는다.
+TryGetLocation은 실제 위치에서 구간 내 Location을 구한다. isForward의 기본값은 true, kind의 기본값은 Distance이다. 두 인자는 결과의 방향과 거리 표현만 지정하며 후보 선택 순서를 바꾸지 않는다. 입력 위치와 구간 형상의 공간 거리가 Epsilon 이내인 후보 중 가장 가까운 위치를 선택하고, 오차가 같으면 From 기준 누적 거리가 작은 위치를 선택한다. 위치만으로 원래 진행 방향이나 Distance·Rate 표현을 복원하지는 않는다.
 
 범위 조회 오버로드는 startDistance·endDistance와 errorSquared 출력을 추가한다. 검색 경계는 결과 형식과 무관하게 From 기준 실제 거리이며 양 끝을 포함한다. 각각 유한한 0 이상 Length 이하의 값이어야 한다. 역순 범위는 허용하며, 오차가 같은 후보는 startDistance에서 endDistance로 검색할 때 먼저 만나는 위치를 선택한다. 두 경계가 같으면 해당 한 점만 검사한다. errorSquared는 입력 위치와 선택한 위치 사이 공간 거리의 제곱이며 double로 반환한다. Epsilon은 동률 판정 폭으로 사용하지 않는다.
 
@@ -107,7 +107,7 @@ LinearSegment는 검색 범위 안의 선분에서 가장 가까운 점을 구�
 
 끝점 누락, 영길이·허용 오차 이하 길이, 구간 밖 거리, NaN·무한대 조회 값은 Try 조회가 false와 기본 출력값을 반환한다. 경계에서 Epsilon 이내의 오차는 끝점으로 제한한다. Epsilon은 UniMath.Epsilon을 기본값으로 하며 객체별 또는 호출별로 지정할 수 있다. 음수·비유한 Epsilon은 ArgumentOutOfRangeException이다. Node의 비유한 위치 설정도 거부한다. 폐기 객체의 조회는 ObjectDisposedException이다.
 
-TryGetLocation도 같은 형상·수명·허용 오차 규칙을 따른다. 실패 시 Location과 errorSquared는 기본값이다. 잘못된 DistanceType이나 비유한·음수·Length 초과 검색 경계는 ArgumentOutOfRangeException이다. Planar의 비유한 입력 위치는 false를 반환한다. 반환값은 float 거리·비율로 표현하므로 왕복 위치 비교에도 부동소수점 허용 오차를 적용한다.
+TryGetLocation도 같은 형상·수명·허용 오차 규칙을 따른다. 실패 시 Location과 errorSquared는 기본값이다. 잘못된 LocationKind나 비유한·음수·Length 초과 검색 경계는 ArgumentOutOfRangeException이다. Planar의 비유한 입력 위치는 false를 반환한다. 반환값은 float 거리·비율로 표현하므로 왕복 위치 비교에도 부동소수점 허용 오차를 적용한다.
 
 TraversalOptions는 탐색만 제한하며 공간 조회와 연결 편집에 영향을 주지 않는다. Geometry 계약도 Navigation에서 IPropertySubject를 이어받고, 기반 클래스가 제공하는 객체별 Properties를 사용한다. 저장소 수명과 직접 구현자의 추가 계약은 [Navigation](Navigation.md)을 따른다.
 

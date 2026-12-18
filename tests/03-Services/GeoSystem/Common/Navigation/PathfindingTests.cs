@@ -422,9 +422,9 @@ namespace BlackThunder.UniEngine.Tests
                 int position,
                 out Location location,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null) =>
-                TryGetLocation(position, 0f, Length, out location, out _, isForward, distanceType, epsilon);
+                TryGetLocation(position, 0f, Length, out location, out _, isForward, kind, epsilon);
 
             public bool TryGetLocation(
                 int position,
@@ -433,7 +433,7 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 location = default;
@@ -510,7 +510,7 @@ namespace BlackThunder.UniEngine.Tests
                 out Location location,
                 out double errorSquared,
                 bool isForward = true,
-                DistanceType distanceType = DistanceType.Length,
+                LocationKind kind = LocationKind.Distance,
                 float? epsilon = null)
             {
                 location = default;
