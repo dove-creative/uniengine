@@ -163,11 +163,11 @@ namespace BlackThunder.UniEngine.Tests
                 return new Structure(model, rule, named[0], named.Skip(1).ToArray());
             }
 
-            private Rule CreateRule() => _random.Next(2) == 0 ? CreateGridRule() : CreateDslRule();
+            private Rule CreateRule() => _random.Next(2) == 0 ? CreateGridRule() : CreateSdlRule();
 
             // Props along the last axis, a lattice between the first two, and a box between all three. The numbers can be
             // too large for them.
-            private Rule CreateDslRule()
+            private Rule CreateSdlRule()
             {
                 var text = $@"
                     DEFINE s AS square({GetNumber(1, 3)}) DEFINE d AS 'd' DEFINE e AS 'e'
@@ -201,7 +201,7 @@ namespace BlackThunder.UniEngine.Tests
                     FILL w AT y.index BETWEEN {GetRange()} FROM box";
                 }
 
-                return new DslRule(text, new Dictionary<string, Rule> { ["w"] = new PanelRule(0.02f, 1) });
+                return new SdlRule(text, new Dictionary<string, Rule> { ["w"] = new PanelRule(0.02f, 1) });
 
                 string GetNumber(int from, int to) =>
                     (_random.Next(from, to + 1) / 10f).ToString(CultureInfo.InvariantCulture);

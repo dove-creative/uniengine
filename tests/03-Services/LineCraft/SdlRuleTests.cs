@@ -12,7 +12,7 @@ using static BlackThunder.UniEngine.Tests.StructureFixture;
 namespace BlackThunder.UniEngine.Tests
 {
     [TestFixture, Category("LineCraft")]
-    public class DslRuleTests
+    public class SdlRuleTests
     {
         // Both examples are those of the document.
         private const string Molding = @"
@@ -57,7 +57,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var nodes = new[] { new Node(), new Node(new Vector3(6f, 0f, 0f)), new Node(new Vector3(6f, 0f, -4f)) };
             using var line = CreateLine(nodes).AddPoints(1f, 3f);
-            using var structure = new Structure(new Model(), new DslRule(Molding), line);
+            using var structure = new Structure(new Model(), new SdlRule(Molding), line);
             var bar = GetAllBars(structure.Blueprint).Single();
 
             Assert.That(bar.Line, Is.SameAs(line));
@@ -108,7 +108,7 @@ namespace BlackThunder.UniEngine.Tests
             void Check(string sentences, int rings, params float[] places)
             {
                 using var structure = new Structure(
-                    new Model(), new DslRule(start + sentences + " PLACE d AT (0, 0) FROM m.points"), line);
+                    new Model(), new SdlRule(start + sentences + " PLACE d AT (0, 0) FROM m.points"), line);
                 Assert.That(CountRings(GetAllBars(structure.Blueprint).Single(), 4), Is.EqualTo(rings));
                 CheckProps(structure, places.Select(place => ("d", place)).ToArray());
             }
@@ -119,7 +119,7 @@ namespace BlackThunder.UniEngine.Tests
         public void SectionsLieAsTheyAreDrawn()
         {
             using var line = CreateLine(Vector3.Zero, new Vector3(0f, 0f, 5f));
-            using var structure = new Structure(new Model(), new DslRule(
+            using var structure = new Structure(new Model(), new SdlRule(
                 "DEFINE s AS [(1, 1), (3, 1), (3, 2), (1, 2), (1, 1)] SHAPE s FROM baseline"), line);
             var bar = GetAllBars(structure.Blueprint).Single().Element;
 
@@ -140,7 +140,7 @@ namespace BlackThunder.UniEngine.Tests
                 ["window_bottom"] = new PanelRule(0.02f, 2),
             };
             using var structure = new Structure(
-                new Model(), new DslRule(Window, rules), ("horizontal", across), ("vertical", up));
+                new Model(), new SdlRule(Window, rules), ("horizontal", across), ("vertical", up));
             var lattice = structure.Blueprint.Children.Single();
 
             CheckBars(
@@ -317,7 +317,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f)).AddPoints(2f);
             using var up = CreateLine(Vector3.Zero, new Vector3(0f, 2f, 0f));
-            var inner = new DslRule(@"
+            var inner = new SdlRule(@"
                 DEFINE thin AS square(0.02)
                 DEFINE pane AS blueprints['pane']
                 SHAPE thin m FROM baselines['horizontal'], baselines['vertical']
@@ -367,14 +367,14 @@ namespace BlackThunder.UniEngine.Tests
             using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
             using var up = CreateLine(Vector3.Zero, new Vector3(0f, 2f, 0f));
             using var model = new Model();
-            var single = new DslRule("DEFINE s AS square(1)\nSHAPE s FROM baseline");
-            var named = new DslRule("DEFINE s AS square(1)\nSHAPE s FROM baselines['rail']");
+            var single = new SdlRule("DEFINE s AS square(1)\nSHAPE s FROM baseline");
+            var named = new SdlRule("DEFINE s AS square(1)\nSHAPE s FROM baselines['rail']");
 
             CheckMistake(2, () => new Structure(model, single, across, up));
             CheckMistake(2, () => new Structure(model, named, across));
             CheckMistake(2, () => new Structure(model, named, ("post", across), ("beam", up)));
             CheckMistake(5, () => new Structure(
-                model, new DslRule(Names + "FILL pane FROM m"), ("horizontal", across), ("vertical", up)));
+                model, new SdlRule(Names + "FILL pane FROM m"), ("horizontal", across), ("vertical", up)));
             Assert.That(model.Elements, Is.Empty);
 
             // The only line is the same with and without its name.
@@ -390,8 +390,8 @@ namespace BlackThunder.UniEngine.Tests
             using var up = CreateLine(Vector3.Zero, new Vector3(0f, 2f, 0f));
             using var model = new Model();
             var rules = new Dictionary<string, Rule>();
-            rules["a"] = new DslRule(Names.Replace("['pane']", "['b']") + "FILL pane FROM m", rules);
-            rules["b"] = new DslRule(Names.Replace("['pane']", "['c']") + "FILL pane FROM m", rules);
+            rules["a"] = new SdlRule(Names.Replace("['pane']", "['b']") + "FILL pane FROM m", rules);
+            rules["b"] = new SdlRule(Names.Replace("['pane']", "['c']") + "FILL pane FROM m", rules);
             rules["c"] = _nothing;
             Assert.DoesNotThrow(() => new Structure(model, rules["a"], ("horizontal", across), ("vertical", up)));
 
@@ -403,7 +403,7 @@ namespace BlackThunder.UniEngine.Tests
 
             void Throws(string name)
             {
-                var exception = Assert.Throws<DslException>(() =>
+                var exception = Assert.Throws<SdlException>(() =>
                     new Structure(model, rules[name], ("horizontal", across), ("vertical", up)));
                 Assert.That(exception.Message, Does.Contain("fills itself"));
             }
@@ -415,8 +415,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var across = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f));
             using var up = CreateLine(Vector3.Zero, Vector3.Zero);
-            var exception = Assert.Throws<DslException>(() =>
-                Create("FILL pane FROM m", new DslRule("DEFINE beam AS square(1)\n" + sentence), across, up));
+            var exception = Assert.Throws<SdlException>(() =>
+                Create("FILL pane FROM m", new SdlRule("DEFINE beam AS square(1)\n" + sentence), across, up));
 
             Assert.That((exception.Line, exception.Column), Is.EqualTo((5, 28)));
             Assert.That(exception.Message, Does.Contain("only gets 'horizontal' and 'vertical'"));
@@ -445,14 +445,14 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Fixture --------------------
-        private static DslRule CreateRule(string sentences, Rule pane) =>
+        private static SdlRule CreateRule(string sentences, Rule pane) =>
             new(Names + sentences, new Dictionary<string, Rule> { ["pane"] = pane });
 
         private static Structure Create(string sentences, Rule pane, Line across, Line up) =>
             new(new Model(), CreateRule(sentences, pane), ("horizontal", across), ("vertical", up));
 
         private static void CheckMistake(int line, TestDelegate code) =>
-            Assert.That(Assert.Throws<DslException>(code).Line, Is.EqualTo(line));
+            Assert.That(Assert.Throws<SdlException>(code).Line, Is.EqualTo(line));
 
         private static int CountRings(Shape bar, int corners)
         {

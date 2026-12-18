@@ -12,7 +12,7 @@ using static BlackThunder.UniEngine.Tests.StructureFixture;
 namespace BlackThunder.UniEngine.Tests
 {
     [TestFixture, Category("LineCraft")]
-    public class DslLinesTests
+    public class SdlLinesTests
     {
         // Both texts are those of the document.
         private const string Window = @"
@@ -49,7 +49,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DEFINE first AS (0, 0, 0) LINE last AS [first, (1, 0, 0)] POINT ON last AT 0 FROM last")]
         public void TextsWithoutMistakes(string text)
         {
-            using var lines = new DslLines(text);
+            using var lines = new SdlLines(text);
             Assert.That(lines.Text, Is.EqualTo(text));
         }
 
@@ -98,7 +98,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(21, "POINT ON h AT 1 FROM")]
         public void MistakesAreFound(int column, string text)
         {
-            var exception = Assert.Throws<DslException>(() => new DslLines(Names + text));
+            var exception = Assert.Throws<SdlException>(() => new SdlLines(Names + text));
 
             Assert.That((exception.Line, exception.Column), Is.EqualTo((3, column)), exception.Message);
         }
@@ -107,17 +107,17 @@ namespace BlackThunder.UniEngine.Tests
         public void TheWordsOfLinesAreNotForRules()
         {
             foreach (var text in new[] { "LINE h AS [(0, 0, 0), (1, 0, 0)]", "SPLIT h INTO 2", "POINT ON h AT 1" })
-                Assert.That(Assert.Throws<DslException>(() => new DslRule(text)).Column, Is.EqualTo(1));
+                Assert.That(Assert.Throws<SdlException>(() => new SdlRule(text)).Column, Is.EqualTo(1));
         }
 
         [Test]
-        public void ATextIsNeeded() => Assert.Throws<ArgumentNullException>(() => new DslLines(null));
+        public void ATextIsNeeded() => Assert.Throws<ArgumentNullException>(() => new SdlLines(null));
 
         // Lines --------------------
         [Test]
         public void StraightLinesGetTheirPoints()
         {
-            using var lines = new DslLines(Window);
+            using var lines = new SdlLines(Window);
             var (across, up) = (lines["horizontal"], lines["vertical"]);
 
             Assert.That(lines.Select(each => each.Name), Is.EqualTo(new[] { "horizontal", "vertical" }));
@@ -135,7 +135,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void PointsFollowTheLine()
         {
-            using var lines = new DslLines(Window + "POINT ON horizontal AT 8  POINT ON vertical AT 1");
+            using var lines = new SdlLines(Window + "POINT ON horizontal AT 8  POINT ON vertical AT 1");
             Assert.That(lines["horizontal"].Points.Count, Is.EqualTo(8));
 
             lines.Nodes[1].Position = new Vector3(14f, 0f, 0f);
@@ -150,7 +150,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ALineTurnsAtItsPlaces()
         {
-            using var lines = new DslLines(Beam + " POINT ON beam AT 4");
+            using var lines = new SdlLines(Beam + " POINT ON beam AT 4");
             var line = lines["beam"];
 
             Assert.That(GetDistances(line), Is.EqualTo(new[] { 0f, 3f, 4f, 9f, 12f }).Within(1e-5f));
@@ -163,7 +163,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void APlaceOnTheWayIsNoPoint()
         {
-            using var lines = new DslLines("LINE h AS [(0, 0, 0), (1, 0, 0), (3, 0, 0)]");
+            using var lines = new SdlLines("LINE h AS [(0, 0, 0), (1, 0, 0), (3, 0, 0)]");
             Assert.That(GetDistances(lines["h"]), Is.EqualTo(new[] { 0f, 3f }));
 
             lines.Nodes[1].Position = new Vector3(0f, 1f, 0f);
@@ -173,7 +173,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ALineCanComeBackToItsStart()
         {
-            using var lines = new DslLines("DEFINE a AS (0, 0, 0) LINE h AS [a, (2, 0, 0), (2, 1, 0), a]");
+            using var lines = new SdlLines("DEFINE a AS (0, 0, 0) LINE h AS [a, (2, 0, 0), (2, 1, 0), a]");
 
             Assert.That(lines.Nodes.Count, Is.EqualTo(3));
             Assert.That(lines["h"].Points.Count, Is.EqualTo(4));
@@ -185,7 +185,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void OnlyANameMakesLinesShareANode()
         {
-            using var lines = new DslLines(@"
+            using var lines = new SdlLines(@"
                 DEFINE a AS (0, 0, 0)
                 DEFINE unused AS (5, 5, 5)
                 LINE x AS [a, (1, 0, 0)]
@@ -203,8 +203,8 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ARuleFindsTheLinesByTheirNames()
         {
-            using var lines = new DslLines(Window);
-            using var structure = new Structure(new Model(), new DslRule(Bars), lines);
+            using var lines = new SdlLines(Window);
+            using var structure = new Structure(new Model(), new SdlRule(Bars), lines);
             Assert.That(structure.Axes, Is.EqualTo(new[] { lines["horizontal"], lines["vertical"] }));
             Assert.That(GetAllBars(structure.Blueprint).Length, Is.EqualTo(8 + 3));
             CheckLikeCode(new Vector3(7f, 0f, 0f), new Vector3(0f, 3f, 0f));
@@ -220,7 +220,7 @@ namespace BlackThunder.UniEngine.Tests
                 across.Divide(7);
                 up.AddPoint(new Location(0.5f, isForward: false));
                 using var expected = new Structure(
-                    new Model(), new DslRule(Bars), ("horizontal", across), ("vertical", up));
+                    new Model(), new SdlRule(Bars), ("horizontal", across), ("vertical", up));
                 CheckLikeNew(structure, expected);
             }
         }
@@ -228,8 +228,8 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ATurningLineMakesTheSameBeamAsCode()
         {
-            var rule = new DslRule("DEFINE s AS square(0.2) SHAPE s FROM baseline");
-            using var lines = new DslLines(Beam);
+            var rule = new SdlRule("DEFINE s AS square(0.2) SHAPE s FROM baseline");
+            using var lines = new SdlLines(Beam);
             using var structure = new Structure(new Model(), rule, lines);
             using var line = CreateLine(
                 new Vector3(0f, 5f, 3f), new Vector3(0f, 5f, 0f), new Vector3(6f, 5f, 0f), new Vector3(6f, 5f, 3f));
@@ -241,7 +241,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void AStructureTakesNamedLinesAtOnce()
         {
-            var rule = new DslRule("DEFINE s AS square(0.2) SHAPE s FROM baselines['b']");
+            var rule = new SdlRule("DEFINE s AS square(0.2) SHAPE s FROM baselines['b']");
             var axes = new List<(string, Line)>
             {
                 ("a", CreateLine(Vector3.Zero, Vector3.UnitX)),
@@ -252,8 +252,8 @@ namespace BlackThunder.UniEngine.Tests
 
             axes[1] = ("a", axes[1].Item2);
             Assert.Throws<ArgumentException>(() => new Structure(new Model(), rule, axes));
-            Assert.Throws<ArgumentException>(() => new Structure(new Model(), rule, new DslLines("")));
-            Assert.Throws<ArgumentNullException>(() => new Structure(new Model(), rule, (DslLines)null));
+            Assert.Throws<ArgumentException>(() => new Structure(new Model(), rule, new SdlLines("")));
+            Assert.Throws<ArgumentNullException>(() => new Structure(new Model(), rule, (SdlLines)null));
         }
 
         // Lifetime --------------------
@@ -261,8 +261,8 @@ namespace BlackThunder.UniEngine.Tests
         public void EverythingEndsTogether()
         {
             var model = new Model();
-            var lines = new DslLines(Window + Beam);
-            var structure = new Structure(model, new DslRule(Bars), lines);
+            var lines = new SdlLines(Window + Beam);
+            var structure = new Structure(model, new SdlRule(Bars), lines);
             var segments = lines.Select(each => each.Line.Segment).ToArray();
             var legs = lines.Nodes.SelectMany(node => node.Segments).Distinct().ToArray();
             Assert.That(legs.Length, Is.EqualTo(5));
@@ -279,7 +279,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void PartsCanEndBefore()
         {
-            var lines = new DslLines(Window + Beam);
+            var lines = new SdlLines(Window + Beam);
             lines["vertical"].Dispose();
             lines.Nodes[1].Dispose();
             Assert.That(
@@ -292,7 +292,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void UnknownNamesAreNotFound()
         {
-            using var lines = new DslLines(Window);
+            using var lines = new SdlLines(Window);
             Assert.Throws<ArgumentException>(() => _ = lines["corner"]);
             Assert.Throws<ArgumentException>(() => _ = lines[null]);
         }

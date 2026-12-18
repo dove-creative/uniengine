@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Tests
 {
     // What a text makes of three lines. The box goes from 0,0,0 to 3,2,2, with a point at every whole number.
     [TestFixture, Category("LineCraft")]
-    public class DslBoxTests
+    public class SdlBoxTests
     {
         // The example of the document.
         private const string Example = @"
@@ -67,7 +67,7 @@ namespace BlackThunder.UniEngine.Tests
         private Structure Create(string sentences, Rule pane = null) => new(
             new Model(), CreateRule(sentences, pane), ("a", _lines[0]), ("b", _lines[1]), ("c", _lines[2]));
 
-        private static DslRule CreateRule(string sentences, Rule pane = null) =>
+        private static SdlRule CreateRule(string sentences, Rule pane = null) =>
             new(Names + sentences, new Dictionary<string, Rule> { ["pane"] = pane ?? _nothing });
 
         private static Blueprint GetLattice(Structure structure) => structure.Blueprint.Children.Single();
@@ -111,7 +111,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ABoxHasARingAtEachPointAndPanesOnItsWalls()
         {
-            var rule = new DslRule(Example, new Dictionary<string, Rule> { ["glass"] = new PanelRule(0.02f, 1) });
+            var rule = new SdlRule(Example, new Dictionary<string, Rule> { ["glass"] = new PanelRule(0.02f, 1) });
             using var structure = new Structure(
                 new Model(), rule, ("width", _lines[0]), ("height", _lines[1]), ("depth", _lines[2]));
 
@@ -273,7 +273,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ATextForAWindowFillsEveryWall()
         {
-            var window = new DslRule(@"
+            var window = new SdlRule(@"
                 DEFINE h AS baselines['horizontal'] DEFINE v AS baselines['vertical'] DEFINE thin AS square(0.02)
                 SHAPE thin m FROM h, v
                 DIVIDE m FROM v.points");

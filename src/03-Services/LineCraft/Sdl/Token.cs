@@ -141,7 +141,7 @@ namespace BlackThunder.LineCraft
                 && int.TryParse(Value, NumberStyles.None, CultureInfo.InvariantCulture, out number);
         }
 
-        public DslException Fail(string message) => new(message, Line, Column);
+        public SdlException Fail(string message) => new(message, Line, Column);
 
         public override string ToString() => Kind == TokenKind.End ? "the end of the text" : $"'{Value}'";
     }

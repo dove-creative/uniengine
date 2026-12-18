@@ -1,6 +1,6 @@
 # LineCraft 사용법
 
-선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule과 선을 글로 쓰는 문법은 [Rule DSL](02.%20Rule%20DSL.md)과 [Line DSL](03.%20Line%20DSL.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
+선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule과 선을 글로 쓰는 언어는 [SDL](02.%20SDL.md)에서, 두 글의 문장은 [SDL Line](03.%20SDL%20Line.md)과 [SDL Rule](04.%20SDL%20Rule.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
 
 아래 코드는 다음 네임스페이스를 사용한다.
 
@@ -184,7 +184,7 @@ var lamps = new Structure(model, new LampRule(), ("along", line));
 
 ## 글로 Rule 쓰기
 
-DslRule은 글을 읽어 Rule로 만든다. 글에서 blueprints로 찾을 Rule은 이름과 함께 넘긴다. 코드로 쓴 Rule과 다른 DslRule을 모두 쓸 수 있다.
+SdlRule은 글을 읽어 Rule로 만든다. 글에서 blueprints로 찾을 Rule은 이름과 함께 넘긴다. 코드로 쓴 Rule과 다른 SdlRule을 모두 쓸 수 있다.
 
 ```csharp
 var panes = new Dictionary<string, Rule>
@@ -205,19 +205,19 @@ var text = @"
 
     FILL wb AT y.index BETWEEN first AND 1 FROM m
     FILL wt AT y.index BETWEEN 1 AND last FROM m";
-var glazed = new Structure(model, new DslRule(text, panes), ("horizontal", across), ("vertical", up));
+var glazed = new Structure(model, new SdlRule(text, panes), ("horizontal", across), ("vertical", up));
 ```
 
-글에 잘못이 있으면 DslException이 줄과 칸, 이유를 알린다. 문법은 DslRule을 만들 때 모두 확인하므로 지금의 구조물은 그대로 남는다. 선과 Blueprint의 이름은 적용할 때 확인하며, 그때는 이전 Rule이 만든 것이 이미 없으므로 이전 Rule을 다시 적용한다.
+글에 잘못이 있으면 SdlException이 줄과 칸, 이유를 알린다. 문법은 SdlRule을 만들 때 모두 확인하므로 지금의 구조물은 그대로 남는다. 선과 Blueprint의 이름은 적용할 때 확인하며, 그때는 이전 Rule이 만든 것이 이미 없으므로 이전 Rule을 다시 적용한다.
 
 ```csharp
 var previous = glazed.Blueprint.Rule;
 
 try
 {
-    glazed.Blueprint.Rule = new DslRule(text.Replace("window_top", "roof"), panes);
+    glazed.Blueprint.Rule = new SdlRule(text.Replace("window_top", "roof"), panes);
 }
-catch (DslException exception)
+catch (SdlException exception)
 {
     Console.WriteLine(exception.Message);                        // Line 5, column 20: There is no blueprint 'roof'.
     if (glazed.Blueprint.Rule != previous) glazed.Blueprint.Rule = previous;
@@ -226,10 +226,10 @@ catch (DslException exception)
 
 ## 글로 선 만들기
 
-DslLines는 글을 읽어 노드와 직선, 선을 한 번에 만든다. Structure에 그대로 넘기면 글에 적은 선이 모두 이름과 함께 축이 된다.
+SdlLines는 글을 읽어 노드와 직선, 선을 한 번에 만든다. Structure에 그대로 넘기면 글에 적은 선이 모두 이름과 함께 축이 된다.
 
 ```csharp
-var frame = new DslLines(@"
+var frame = new SdlLines(@"
     DEFINE corner AS (0, 0, -5)
 
     LINE horizontal AS [corner, (7, 0, -5)]
@@ -237,7 +237,7 @@ var frame = new DslLines(@"
 
     SPLIT horizontal INTO 7
     POINT ON vertical AT 0.5 FROM last");
-var lattice = new Structure(model, new DslRule(text, panes), frame);    // the same Rule on other lines
+var lattice = new Structure(model, new SdlRule(text, panes), frame);    // the same Rule on other lines
 ```
 
 만든 뒤에는 다른 선과 같다. Nodes에는 노드가 LINE에 쓴 순서로 들어 있고, 선은 이름으로 찾는다.
@@ -253,7 +253,7 @@ frame["vertical"].AddPoint(new Location(1f));
 var sill = new Structure(model, new BeamRule(Section.Rectangle(0.2f, 0.1f)), frame["horizontal"]);
 ```
 
-글에 잘못이 있으면 DslRule처럼 DslException이 발생하고, 아무것도 만들어지지 않는다. 폐기하면 노드와 직선, 선이 함께 없어지고 이 선을 축으로 쓰던 구조물도 끝난다.
+글에 잘못이 있으면 SdlRule처럼 SdlException이 발생하고, 아무것도 만들어지지 않는다. 폐기하면 노드와 직선, 선이 함께 없어지고 이 선을 축으로 쓰던 구조물도 끝난다.
 
 ```csharp
 frame.Dispose();                                                 // lattice and sill end as well
@@ -264,7 +264,7 @@ frame.Dispose();                                                 // lattice and 
 Structure의 Props에는 모든 Blueprint가 놓은 모델의 경로·위치·방향이 들어간다. 모델을 불러와 화면에 놓는 일은 사용하는 쪽이 맡는다.
 
 ```csharp
-var pillars = new Structure(model, new DslRule(@"
+var pillars = new Structure(model, new SdlRule(@"
     DEFINE beam   AS square(0.2)
     DEFINE pillar AS 'models/pillar.fbx'
     SHAPE beam m FROM baseline
@@ -298,7 +298,7 @@ box.Blueprint.Rule = new GridRule(thin, thin, null);                     // the 
 GridRule은 박스 안쪽에도 살을 세운다. 글로 쓰면 살이 겉면에만 놓이고, 판으로 채울 면도 고를 수 있다.
 
 ```csharp
-var shell = new Structure(model, new DslRule(@"
+var shell = new Structure(model, new SdlRule(@"
     DEFINE a     AS baselines['width']
     DEFINE b     AS baselines['height']
     DEFINE c     AS baselines['depth']

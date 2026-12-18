@@ -7,7 +7,7 @@ namespace BlackThunder.LineCraft
     /// <summary>
     /// A Rule that is written as text, with sentences such as SHAPE beam FROM baseline.
     /// </summary>
-    public class DslRule : Rule
+    public class SdlRule : Rule
     {
         // Front
         public string Text { get; }
@@ -25,8 +25,8 @@ namespace BlackThunder.LineCraft
         /// </summary>
         /// <param name="text">The Rule text to read.</param>
         /// <param name="blueprints">The Rules that the text finds as blueprints['name'].</param>
-        /// <exception cref="DslException">The text has a mistake.</exception>
-        public DslRule(string text, IReadOnlyDictionary<string, Rule> blueprints = null)
+        /// <exception cref="SdlException">The text has a mistake.</exception>
+        public SdlRule(string text, IReadOnlyDictionary<string, Rule> blueprints = null)
         {
             Text = text ?? throw new ArgumentNullException(nameof(text));
             _meshes = RuleParser.Read(text);
@@ -36,7 +36,7 @@ namespace BlackThunder.LineCraft
         // Build
         protected internal override void Build(Blueprint blueprint)
         {
-            CheckFills(new List<DslRule>());
+            CheckFills(new List<SdlRule>());
             var lines = _meshes.Select(mesh => mesh.Lines.Select(line => line.FindIn(blueprint)).ToArray()).ToArray();
 
             // Each mesh has a Blueprint of its own, because the first line of a lattice decides about its place.
@@ -57,13 +57,13 @@ namespace BlackThunder.LineCraft
 
         // Finds now what would only fail when there is something to fill. Blueprints that fill each other in a circle would
         // never come to an end.
-        private void CheckFills(List<DslRule> outer)
+        private void CheckFills(List<SdlRule> outer)
         {
             outer.Add(this);
 
             foreach (var fill in _meshes.SelectMany(mesh => mesh.Fills))
             {
-                if (FindRule(fill) is not DslRule rule) continue;
+                if (FindRule(fill) is not SdlRule rule) continue;
                 if (outer.Contains(rule)) throw fill.Rule.Token.Fail($"The blueprint '{fill.Rule.Name}' fills itself.");
 
                 var missing = rule._meshes.SelectMany(mesh => mesh.Lines)

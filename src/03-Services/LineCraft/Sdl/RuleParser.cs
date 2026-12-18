@@ -5,7 +5,7 @@ using System.Numerics;
 
 namespace BlackThunder.LineCraft
 {
-    // Reads the text of a DslRule.
+    // Reads the text of an SdlRule.
     internal class RuleParser : SentenceReader
     {
         // Internal

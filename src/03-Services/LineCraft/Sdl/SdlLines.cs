@@ -12,7 +12,7 @@ namespace BlackThunder.LineCraft
     /// Lines that are written as text, with sentences such as LINE edge AS [(0, 0, 0), (1, 0, 0)]. The text only makes
     /// them. After that they change like any other line.
     /// </summary>
-    public class DslLines : IReadOnlyList<(string Name, Line Line)>, IDisposable
+    public class SdlLines : IReadOnlyList<(string Name, Line Line)>, IDisposable
     {
         // Front
         public string Text { get; }
@@ -35,8 +35,8 @@ namespace BlackThunder.LineCraft
 
         // Content --------------------
         // Construction
-        /// <exception cref="DslException">The text has a mistake.</exception>
-        public DslLines(string text)
+        /// <exception cref="SdlException">The text has a mistake.</exception>
+        public SdlLines(string text)
         {
             Text = text ?? throw new ArgumentNullException(nameof(text));
             var nodes = new Dictionary<NodePlan, Node>();

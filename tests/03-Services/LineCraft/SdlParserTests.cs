@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace BlackThunder.UniEngine.Tests
 {
     [TestFixture, Category("LineCraft")]
-    public class DslParserTests
+    public class SdlParserTests
     {
         // What most sentences need, in four lines.
         private const string Names =
@@ -27,7 +27,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DEFINE square AS square(1) DEFINE stop AS 'a' SHAPE square last FROM baseline "
             + "PLACE stop AT (0, 0) FROM last.points index WHERE index IS stop AND index.index != last")]
         [TestCase("DEFINE 단면 AS square(1) SHAPE 단면 기둥_1 FROM baseline DIVIDE 기둥_1 FROM baseline.points")]
-        public void TextsWithoutMistakes(string text) => Assert.That(new DslRule(text).Text, Is.EqualTo(text));
+        public void TextsWithoutMistakes(string text) => Assert.That(new SdlRule(text).Text, Is.EqualTo(text));
 
         [TestCase("DIVIDE m FROM h.points")]
         [TestCase("DIVIDE m FROM x WHERE x.index % 2 = 1 AND x IS NOT stop")]
@@ -41,7 +41,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DIVIDE box FROM x, y, depth DROP depth.index = last AND x.index != 2 AND y.index BETWEEN 0 AND 1")]
         [TestCase("FILL w FROM box FILL w AT depth.index = first FROM box FILL w AT x.index = 0 FROM box EACH")]
         [TestCase("FILL w AT y.index = last AND x.index BETWEEN 0 AND 1 AND depth.index BETWEEN 0 AND 1 FROM box WHOLE")]
-        public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new DslRule(Names + text));
+        public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new SdlRule(Names + text));
 
         // Mistakes --------------------
         // All of them are in line 5, behind the names.
@@ -121,7 +121,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(34, "FILL w AT x.index BETWEEN 0 AND 1")]
         public void MistakesAreFound(int column, string text)
         {
-            var exception = Assert.Throws<DslException>(() => new DslRule(Names + text));
+            var exception = Assert.Throws<SdlException>(() => new SdlRule(Names + text));
 
             Assert.That(exception.Line, Is.EqualTo(5));
             Assert.That(exception.Column, Is.EqualTo(column), exception.Message);
@@ -134,12 +134,12 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var end in new[] { "\n", "\r\n" })
             {
                 var text = string.Join(end, "DEFINE s AS square(1)", "", "-- SHAPE", "SHAPE s", "", "   q FROM nothing");
-                var exception = Assert.Throws<DslException>(() => new DslRule(text));
+                var exception = Assert.Throws<SdlException>(() => new SdlRule(text));
                 Assert.That((exception.Line, exception.Column), Is.EqualTo((6, 11)));
             }
         }
 
         [Test]
-        public void ATextIsNeeded() => Assert.Throws<ArgumentNullException>(() => new DslRule(null));
+        public void ATextIsNeeded() => Assert.Throws<ArgumentNullException>(() => new SdlRule(null));
     }
 }

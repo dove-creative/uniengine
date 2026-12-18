@@ -5,7 +5,7 @@ using BlackThunder.GeoSystem.Geometry;
 
 namespace BlackThunder.LineCraft
 {
-    // Reads the text of a DslLines.
+    // Reads the text of an SdlLines.
     internal class LineParser : SentenceReader
     {
         // Internal

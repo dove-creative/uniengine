@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         // In the order of WindowRule.
         private readonly ComboBox _rule = new()
         {
-            ItemsSource = new[] { "GridRule로 만든 창살", "직접 쓴 Rule로 만든 창살", "글(DSL)로 쓴 Rule로 만든 창살" },
+            ItemsSource = new[] { "GridRule로 만든 창살", "직접 쓴 Rule로 만든 창살", "글(SDL)로 쓴 Rule로 만든 창살" },
             SelectedIndex = 0,
         };
         private readonly CheckBox _block = new() { Content = "보의 모서리 부품", IsChecked = true };

@@ -163,9 +163,9 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
 
                 try
                 {
-                    Window.Blueprint.Rule = new DslRule(text, _panes);
+                    Window.Blueprint.Rule = new SdlRule(text, _panes);
                 }
-                catch (DslException exception)
+                catch (SdlException exception)
                 {
                     // The names of lines and blueprints are only looked up when the old contents are gone.
                     message = exception.Message;
