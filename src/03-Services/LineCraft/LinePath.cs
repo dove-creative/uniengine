@@ -8,32 +8,38 @@ using BlackThunder.GeoSystem.RouteSystem;
 
 namespace BlackThunder.LineCraft
 {
-    // Where a point of a line is. The direction on a corner is halfway between both legs.
+    // Where a point of a line is. The direction on a bend is halfway between both legs.
     internal readonly struct Place : IEquatable<Place>
     {
         // Front
         public Vector3 Position { get; }
         public Vector3 Direction { get; }
         public float Distance { get; }
+        // Whether the line turns here at all, also in the middle of a curve.
+        public bool IsBend { get; }
+        // Whether it turns at a Node.
         public bool IsCorner { get; }
 
 
         // Content
-        public Place(Vector3 position, Vector3 direction, float distance, bool isCorner) =>
-            (Position, Direction, Distance, IsCorner) = (position, direction, distance, isCorner);
+        public Place(Vector3 position, Vector3 direction, float distance, bool isBend, bool isCorner) =>
+            (Position, Direction, Distance, IsBend, IsCorner) = (position, direction, distance, isBend, isCorner);
+
+        public Place MoveTo(Vector3 position, float distance) => new(position, Direction, distance, IsBend, IsCorner);
 
         public bool Equals(Place other) =>
             Position == other.Position
             && Direction == other.Direction
             && Distance == other.Distance
+            && IsBend == other.IsBend
             && IsCorner == other.IsCorner;
 
         public override bool Equals(object obj) => obj is Place other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Position, Direction, Distance, IsCorner);
+        public override int GetHashCode() => HashCode.Combine(Position, Direction, Distance, IsBend, IsCorner);
     }
 
-    // The way a line takes: straight legs with a stop at both ends and at each corner. It has no stops as long as it
-    // has no length or is not made of connected straight segments.
+    // The way a line takes: straight legs with a stop at both ends and at each bend. It has no stops as long as it has
+    // no length or is not made of connected segments. The X and Y of a planar segment become X and Z.
     internal class LinePath
     {
         // Front
@@ -47,7 +53,7 @@ namespace BlackThunder.LineCraft
         // Internal
         public const float MinGap = 0.0001f;
         private const float StraightSine = 0.001f;
-        // The Node at each stop, and then those that the path goes straight through.
+        // The Node at each stop, if there is one, and then those that the path goes straight through.
         private object[] _nodes = Array.Empty<object>();
         private Vector3[] _directions = Array.Empty<Vector3>();
 
@@ -69,8 +75,11 @@ namespace BlackThunder.LineCraft
             var distances = new float[line.Count];
             for (int i = 1; i < line.Count; i++)
                 distances[i] = distances[i - 1] + Vector3.Distance(line[i - 1].Position, line[i].Position);
-            Stops = line.Select((each, i) => new Place(
-                each.Position, GetDirection(i), distances[i], i > 0 && i < line.Count - 1)).ToArray();
+            Stops = line.Select((each, i) =>
+            {
+                var isBend = i > 0 && i < line.Count - 1;
+                return new Place(each.Position, GetDirection(i), distances[i], isBend, isBend && each.Node != null);
+            }).ToArray();
         }
 
         // Nodes are asked directly, because a Node that moves tells its segments one after another.
@@ -83,21 +92,53 @@ namespace BlackThunder.LineCraft
                     && views.All(view => TryAddLine(view.Source, view.IsForward == isForward, line));
             }
 
-            if (segment is not ILinearSegment<Vector3, Quaternion>
-                || segment.From is not IPositioned<Vector3> from
-                || segment.To is not IPositioned<Vector3> to)
-                return false;
+            if (!TryGetPosition(segment.From, out var from) || !TryGetPosition(segment.To, out var to)) return false;
+            var isStraight = segment is LinearSegment<Vector3, Quaternion> or LinearSegment<Vector2, float>;
+            var positions = isStraight ? new[] { from, to } : ReadHinges(segment);
+            if (positions.Length < 2) return false;
 
-            var (start, end) = isForward ? (from, to) : (to, from);
-            if (line.Count == 0) line.Add((start.Position, start));
-            if (Vector3.Distance(line[line.Count - 1].Position, start.Position) > MinGap) return false;
-            if (Vector3.Distance(line[line.Count - 1].Position, end.Position) <= MinGap) return true;
+            var (start, end) = isForward ? (segment.From, segment.To) : (segment.To, segment.From);
+            if (!isForward) (from, to) = (to, from);
+            if (line.Count == 0) line.Add((from, start));
+            if (Vector3.Distance(line[line.Count - 1].Position, from) > MinGap) return false;
 
             if (line.Count == 1 && segment is GeoSystem.Geometry.Spatial.LinearSegment first) Up = first.Up;
-            line.Add((end.Position, end));
+            var between = positions.Skip(1).Take(positions.Length - 2);
+            foreach (var position in isForward ? between : between.Reverse()) Add(position, null);
+            Add(to, end);
 
             return true;
+
+            void Add(Vector3 position, object node)
+            {
+                var last = line[line.Count - 1];
+                if (Vector3.Distance(last.Position, position) > MinGap) line.Add((position, node));
+                else if (last.Node == null) line[line.Count - 1] = (last.Position, node);
+            }
         }
+
+        private static bool TryGetPosition(object node, out Vector3 position)
+        {
+            position = node switch
+            {
+                IPositioned<Vector3> spatial => spatial.Position,
+                IPositioned<Vector2> planar => ToSpace(planar.Position),
+                _ => default,
+            };
+
+            return node is IPositioned<Vector3> or IPositioned<Vector2>;
+        }
+
+        private static Vector3[] ReadHinges(IReadOnlySegment segment) => segment switch
+        {
+            IReadOnlySegment<Vector3, Quaternion> spatial => spatial.Hinges.Select(hinge => hinge.Position).ToArray(),
+            IReadOnlySegment<Vector2, float> planar =>
+                planar.Hinges.Select(hinge => ToSpace(hinge.Position)).ToArray(),
+            _ => Array.Empty<Vector3>(),
+        };
+
+        // What lies to the right on the plane also does so when it is seen from above.
+        private static Vector3 ToSpace(Vector2 position) => new(position.X, 0f, position.Y);
 
         private List<object> RemoveStraightPoints(List<(Vector3 Position, object Node)> line)
         {
@@ -109,7 +150,7 @@ namespace BlackThunder.LineCraft
                 var after = Vector3.Normalize(line[i + 1].Position - line[i].Position);
                 if (Vector3.Cross(before, after).Length() >= StraightSine || Vector3.Dot(before, after) <= 0f) continue;
 
-                passed.Add(line[i].Node);
+                if (line[i].Node != null) passed.Add(line[i].Node);
                 line.RemoveAt(i);
             }
 
@@ -133,8 +174,7 @@ namespace BlackThunder.LineCraft
             var offset = start - Stops[0].Position;
             return new LinePath
             {
-                Stops = Stops.Select(stop => new Place(
-                    stop.Position + offset, stop.Direction, stop.Distance, stop.IsCorner)).ToArray(),
+                Stops = Stops.Select(stop => stop.MoveTo(stop.Position + offset, stop.Distance)).ToArray(),
                 Up = up,
                 _nodes = _nodes,
                 _directions = _directions,
@@ -157,10 +197,9 @@ namespace BlackThunder.LineCraft
             return new LinePath
             {
                 Stops = inner
-                    .Select(i => new Place(
-                        Stops[i].Position, Stops[i].Direction, Stops[i].Distance - start.Distance, true))
-                    .Prepend(new Place(start.Position, _directions[first], 0f, false))
-                    .Append(new Place(end.Position, _directions[last], end.Distance - start.Distance, false))
+                    .Select(i => Stops[i].MoveTo(Stops[i].Position, Stops[i].Distance - start.Distance))
+                    .Prepend(new Place(start.Position, _directions[first], 0f, false, false))
+                    .Append(new Place(end.Position, _directions[last], end.Distance - start.Distance, false, false))
                     .ToArray(),
                 Up = GetFrames()[first].Y,
                 // The ends are somewhere between the Nodes.
@@ -170,6 +209,7 @@ namespace BlackThunder.LineCraft
         }
 
         // Query
+        // Null for a bend in the middle of a segment.
         public object GetNode(int stop) => _nodes[stop];
         public bool HasNode(object node) => Array.IndexOf(_nodes, node) >= 0;
 
@@ -192,11 +232,11 @@ namespace BlackThunder.LineCraft
             var (from, to) = (Stops[leg], Stops[leg + 1]);
             var rate = (distance - from.Distance) / (to.Distance - from.Distance);
 
-            return new Place(Vector3.Lerp(from.Position, to.Position, rate), _directions[leg], distance, false);
+            return new Place(Vector3.Lerp(from.Position, to.Position, rate), _directions[leg], distance, false, false);
         }
 
         // How a section lies on each leg of a bar that follows the path.
-        private Frame[] GetFrames()
+        public Frame[] GetFrames()
         {
             var frames = new Frame[_directions.Length];
             for (int i = 0; i < frames.Length; i++)
@@ -208,12 +248,12 @@ namespace BlackThunder.LineCraft
         }
 
         // Where a point of a section lies at a place of the path, and how something stands there whose X and Y are those
-        // of the section. On a corner it looks halfway between both legs.
+        // of the section. On a bend it looks halfway between both legs.
         public (Vector3 Position, Quaternion Rotation) GetPose(Place place, Vector2 at)
         {
             var frames = GetFrames();
 
-            if (place.IsCorner)
+            if (place.IsBend)
             {
                 var stop = Enumerable.Range(1, frames.Length - 1).First(i => Stops[i].Distance == place.Distance);
                 var bend = new Bend(frames[stop - 1], _directions[stop]);

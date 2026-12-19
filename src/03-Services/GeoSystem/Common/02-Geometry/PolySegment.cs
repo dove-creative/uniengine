@@ -4,13 +4,18 @@ using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
     public abstract class PolySegment<TPosition, TRotation>
-        : Segment<TPosition, TRotation>, IPolySegment<TPosition, TRotation>
+        : Segment<TPosition, TRotation>, IPolySegment<TPosition, TRotation>, IShapedSegment
     {
         // Front
+        /// <summary>
+        /// The places that the shaper made, which stay the same list for the life of the segment.
+        /// </summary>
+        public override IReadOnlyList<Hinge<TPosition, TRotation>> Hinges => _readOnlyHinges;
         public override IDictionary<string, float> Values => _values;
         public override IList<ControlHandle<TPosition>> Handles => _handles;
 
@@ -23,13 +28,18 @@ namespace BlackThunder.GeoSystem.Geometry
                 ThrowIfDisposed();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 if (ReferenceEquals(value, _shaper)) return;
+                ValidateShaper(value, From, To);
+
+                Follow(value);
+                Unfollow(_shaper);
                 _shaper = value;
                 OnInputsChanged();
             }
         }
 
         // Internal
-        internal IReadOnlyList<Hinge<TPosition, TRotation>> Hinges { get; }
+        object IShapedSegment.Shaper => _shaper;
+        bool IShapedSegment.MovesEnds => _shaper.MovesEnds;
 
         internal virtual bool TryGetTransformWithHint(Location location, ref int index,
             out TPosition position, out TRotation rotation, float? epsilon) =>
@@ -39,6 +49,12 @@ namespace BlackThunder.GeoSystem.Geometry
         private readonly SegmentValues _values;
         private readonly HandleCollection _handles;
         private readonly List<Hinge<TPosition, TRotation>> _hinges = new();
+        private readonly IReadOnlyList<Hinge<TPosition, TRotation>> _readOnlyHinges;
+        // The ends that somebody else put somewhere. The shaper leaves them there until an input of the segment itself
+        // changes, so that two segments never pull a Node to and fro.
+        private readonly HashSet<object> _takenEnds = new();
+        private bool _isMovingEnds;
+        private int _shapeNumber;
         private readonly HashSet<ControlHandle<TPosition>> _subscribedHandles = new(new HandleComparer());
 
         private sealed class HandleComparer : IEqualityComparer<ControlHandle<TPosition>>
@@ -95,10 +111,42 @@ namespace BlackThunder.GeoSystem.Geometry
             _shaper = shaper ?? throw new ArgumentNullException(nameof(shaper));
             _values = new SegmentValues(ThrowIfDisposed, OnInputsChanged);
             _handles = new HandleCollection(this);
-            Hinges = _hinges.AsReadOnly();
+            _readOnlyHinges = _hinges.AsReadOnly();
+            Follow(shaper);
+        }
+
+        // Shaper
+        private void ValidateShaper(IShaper<TPosition> shaper, params object[] ends)
+        {
+            GeoDependency.Validate(this, shaper);
+            if (!shaper.MovesEnds) return;
+
+            // What the shaper reads must not depend on a Node that it moves.
+            foreach (var end in ends)
+                if (end != null) GeoDependency.Validate(end, shaper);
+        }
+
+        private void Follow(IShaper<TPosition> shaper)
+        {
+            if (shaper is not IEventSubject<int> subject) return;
+
+            subject.EventHub.Connect(this)
+                .OnUpdatedWhere(events => (events & (int)GeoEvents.Shape) != 0, OnShapeChanged)
+                .OnDisposing(OnShapeChanged);
+        }
+
+        private void Unfollow(IShaper<TPosition> shaper)
+        {
+            if (shaper is IEventSubject<int> subject) subject.EventHub.Disconnect(this);
         }
 
         // Connections
+        protected override void OnNodeConnecting(ConnectionSide side, INavNode node)
+        {
+            base.OnNodeConnecting(side, node);
+            ValidateShaper(_shaper, node);
+        }
+
         protected virtual void ValidateHandle(ControlHandle<TPosition> handle)
         {
             if (handle == null) throw new ArgumentNullException(nameof(handle));
@@ -108,7 +156,8 @@ namespace BlackThunder.GeoSystem.Geometry
         protected override int OnNodeConnected(INavNode node)
         {
             node.EventHub.Connect(this)
-                .OnUpdatedWhere(events => (events & (int)GeoEvents.Shape) != 0, OnInputsChanged);
+                .OnUpdatedWhere(events => (events & (int)GeoEvents.Shape) != 0, () => OnNodeMoved(node));
+            _takenEnds.Clear();
             RebuildShape();
             return (int)GeoEvents.Shape;
         }
@@ -116,6 +165,7 @@ namespace BlackThunder.GeoSystem.Geometry
         protected override int OnNodeDisconnected(INavNode node)
         {
             node.EventHub.Disconnect(this);
+            _takenEnds.Clear();
             RebuildShape();
             return (int)GeoEvents.Shape;
         }
@@ -142,6 +192,19 @@ namespace BlackThunder.GeoSystem.Geometry
         // Shape
         private void OnInputsChanged()
         {
+            _takenEnds.Clear();
+            OnShapeChanged();
+        }
+
+        private void OnNodeMoved(INavNode node)
+        {
+            if (_isMovingEnds) return;
+            _takenEnds.Add(node);
+            OnShapeChanged();
+        }
+
+        private void OnShapeChanged()
+        {
             if (IsDisposed) return;
             try { RebuildShape(); }
             finally { OnUpdated((int)GeoEvents.Shape); }
@@ -149,8 +212,8 @@ namespace BlackThunder.GeoSystem.Geometry
 
         private void RebuildShape()
         {
-            _hinges.Clear();
-            Length = 0f;
+            var number = ++_shapeNumber;
+            ClearShape();
             if (IsDisposed || From == null || To == null || _handles.Any(handle => handle.IsDisposed)) return;
 
             var from = From.Position;
@@ -158,14 +221,56 @@ namespace BlackThunder.GeoSystem.Geometry
             var positions = new List<TPosition>();
             var handles = _handles.Select(handle => handle.Position).ToArray();
             if (!_shaper.TryShape(from, to, _values, handles, positions) || positions.Count < 2) return;
-            if (!EqualityComparer<TPosition>.Default.Equals(positions[0], from)
-                || !EqualityComparer<TPosition>.Default.Equals(positions[positions.Count - 1], to)) return;
+            var (start, end) = (positions[0], positions[positions.Count - 1]);
+            if (!CanStart(From, start) || !CanStart(To, end)) return;
 
             var hinges = new List<Hinge<TPosition, TRotation>>();
             if (!TryBuildHinges(positions, hinges, out var length)
                 || hinges.Count < 2 || !Location.IsFinite(length) || length <= 0f) return;
             _hinges.AddRange(hinges);
             Length = length;
+            _takenEnds.Clear();
+
+            // Others hear of the Nodes when this shape is complete. They may also change the segment, which then has a
+            // newer shape, or put a Node somewhere else.
+            MoveEnds(start, end, number);
+            if (number == _shapeNumber && (!IsAt(From, start) || !IsAt(To, end))) ClearShape();
+        }
+
+        private void ClearShape()
+        {
+            _hinges.Clear();
+            Length = 0f;
+        }
+
+        // Ends
+        private bool IsAt(INode<TPosition> node, TPosition position) =>
+            node != null && EqualityComparer<TPosition>.Default.Equals(node.Position, position);
+
+        // Whether the shape can start or end at a position, with its Node there.
+        private bool CanStart(INode<TPosition> node, TPosition position) =>
+            IsAt(node, position) || (_shaper.MovesEnds && !_takenEnds.Contains(node) && CanMove(node));
+
+        // A Pin is always where it is pinned to.
+        private protected virtual bool CanMove(INode<TPosition> node) => node is Node<TPosition>;
+        private protected virtual void Move(INode<TPosition> node, TPosition position) =>
+            ((Node<TPosition>)node).Position = position;
+
+        private void MoveEnds(TPosition start, TPosition end, int number)
+        {
+            if (IsAt(From, start) && IsAt(To, end)) return;
+            var wasMoving = _isMovingEnds;
+            _isMovingEnds = true;
+
+            try
+            {
+                if (!IsAt(From, start)) Move(From, start);
+                if (number == _shapeNumber && To != null && !IsAt(To, end)) Move(To, end);
+            }
+            finally
+            {
+                _isMovingEnds = wasMoving;
+            }
         }
 
         private protected abstract bool TryBuildHinges(
@@ -176,10 +281,10 @@ namespace BlackThunder.GeoSystem.Geometry
         // Lifetime
         protected override void OnDisposing()
         {
+            Unfollow(_shaper);
             foreach (var handle in _subscribedHandles) handle.EventHub.Disconnect(this);
             _subscribedHandles.Clear();
-            _hinges.Clear();
-            Length = 0f;
+            ClearShape();
             base.OnDisposing();
         }
     }

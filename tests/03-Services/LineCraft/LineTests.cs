@@ -271,7 +271,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var parent = CreateLine(Vector3.Zero, new Vector3(6f, 0f, 0f)).AddPoints(1f, 4f);
             var nodes = new[] { Vector3.Zero, new Vector3(0f, 4f, 0f), new Vector3(2f, 4f, 0f) };
-            using var child = new Line(CreateLine(nodes).Segment, parent);
+            using var child = new Line((ISegment<Vector3, Quaternion>)CreateLine(nodes).Segment, parent);
             Assert.That(child.Points.Select(point => (point.Distance, point.IsCorner)), Is.EqualTo(new[]
             {
                 (0f, false), (1f, false), (4f, true), (6f, false),
@@ -385,8 +385,9 @@ namespace BlackThunder.UniEngine.Tests
             segment.Dispose();
             Assert.That((other.IsDisposed, child.IsDisposed, child.Segment.IsDisposed), Is.EqualTo((true, true, false)));
             Assert.Throws<ArgumentException>(() => new Line(segment));
-            Assert.Throws<ArgumentException>(() => new Line(child.Segment, other));
-            Assert.Throws<ArgumentNullException>(() => new Line(null));
+            Assert.Throws<ArgumentException>(() => new Line((ISegment<Vector3, Quaternion>)child.Segment, other));
+            Assert.Throws<ArgumentNullException>(() => new Line((ISegment<Vector3, Quaternion>)null));
+            Assert.Throws<ArgumentNullException>(() => new Line((ISegment<Vector2, float>)null));
         }
 
         [Test]

@@ -37,14 +37,14 @@ route.ClearNodes();
 IReadOnlySegment<Vector2> positions = line;
 positions.TryGetPosition(new Location(0.5f, LocationKind.Rate), out var position);
 
-ILinearSegment<Vector2, float> linear = line;
-if (linear.TryGetTransform(new Location(1f), out var point, out var rotation))
+ISegment<Vector2, float> segment = line;
+if (segment.TryGetTransform(new Location(1f), out var point, out var rotation))
 {
     // point is Vector2; rotation is a float angle in degrees.
 }
 ```
 
-`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 자체 공간 계산을 추가할 때는 Segment의 TryGetTransform과 범위 TryGetLocation을 구현하거나 구간 인터페이스를 직접 구현한다. 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `ILinearSegment<TPosition, TRotation>`와 `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
+`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 자체 공간 계산을 추가할 때는 Segment의 TryGetTransform과 범위 TryGetLocation을 구현하거나 구간 인터페이스를 직접 구현한다. 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
 
 3차원에서도 같은 방식으로 직선을 만들고 경로로 잇는다. 경로와 Pin은 공통 제네릭 구현을 쓴다.
 
@@ -117,7 +117,32 @@ bool hasEnd = curve.TryGetPosition(new Location(1f, LocationKind.Rate), out var 
 // hasEnd is true and endPosition matches to.Position for this valid curve.
 ```
 
-인자 없는 PolySegment도 PolylineShaper를 기본으로 사용한다. CubicBezierShaper는 Handle 2개를 순서대로 받는다. 필요한 Handle 수가 맞지 않으면 Length는 0이고 Try 조회가 실패하며, 입력을 갖추면 즉시 회복한다. 내부 분할 목록은 공개하지 않으며 Length와 Try 조회로 결과를 사용한다. Handle의 소유권은 호출자에게 있으므로 여러 구간이 공유할 수 있다. 노드 이동은 형상의 끝점을 갱신하고 중간 Handle의 절대 위치는 유지한다. Linear·Clip·Route의 Values·Handles는 빈 읽기 전용 컬렉션이다.
+인자 없는 PolySegment도 PolylineShaper를 기본으로 사용한다. CubicBezierShaper는 Handle 2개를 순서대로 받는다. 필요한 Handle 수가 맞지 않으면 Length는 0이고 Try 조회가 실패하며, 입력을 갖추면 즉시 회복한다. 분할한 자리는 Hinges로 읽는다. Handle의 소유권은 호출자에게 있으므로 여러 구간이 공유할 수 있다. 노드 이동은 형상의 끝점을 갱신하고 중간 Handle의 절대 위치는 유지한다. Linear·Clip·Route의 Values·Handles는 빈 읽기 전용 컬렉션이다.
+
+다른 구간의 옆을 따라가는 선은 OffsetShaper로 만든다. 거리는 기준 구간을 따라 재고, 옆 거리는 오른쪽이 양수이다.
+
+```csharp
+using var start = new Node(Vector2.Zero);
+using var finish = new Node(new Vector2(10f, 0f));
+using var baseline = new LinearSegment(start, finish);
+using var offset = new OffsetShaper(baseline);
+
+using var left = new Node();
+using var right = new Node();
+using var border = new PolySegment(left, right, offset);
+border.Values[OffsetShaper.From] = 2f;
+border.Values[OffsetShaper.To] = 8f;
+border.Values[OffsetShaper.FromSide] = 1f;
+border.Values[OffsetShaper.ToSide] = 3f;
+// The shaper puts left to (2, -1) and right to (8, -3).
+
+finish.Position = new Vector2(0f, 10f);
+// The border follows: left = (1, 2), right = (3, 8).
+
+foreach (var hinge in border.Hinges) Draw(hinge.Position);
+```
+
+Draw는 소비자가 제공하는 함수이다. 여러 선이 끝 노드를 함께 쓰는 규칙은 [Geometry](Geometry.md#끝-노드)를 따른다.
 
 객체의 결과를 관찰할 때는 해당 객체의 EventHub에 리스너를 등록한다. GeoEvents는 복합 값이므로 마스크로 확인한다.
 

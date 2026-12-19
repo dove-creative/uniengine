@@ -97,7 +97,7 @@ namespace BlackThunder.UniEngine.Tests
             {
                 var corners = face.Vertices
                     .Select((vertex, i) =>
-                        $"{vertex.Position:R} {face.Edges[i].IsSmooth} {face.Edges[i].Segment != null}")
+                        $"{vertex.Position:R} {face.UVs[i]:R} {face.Edges[i].IsSmooth} {face.Edges[i].Segment != null}")
                     .ToArray();
                 var first = Enumerable.Range(0, 3).OrderBy(i => corners[i], StringComparer.Ordinal).First();
                 var rotated = Enumerable.Range(0, 3).Select(i => corners[(first + i) % 3]);

@@ -7,8 +7,9 @@ namespace BlackThunder.LineCraft
 {
     /// <summary>
     /// A bar that follows a line with one section. It is drawn again whenever the line or one of its settings changes.
+    /// On its sides the V of the texture goes along the line and the U around the section, both as long as they are.
     /// </summary>
-    public class Shape : IDisposable
+    public class Shape : IDrawing
     {
         // Front --------------------
         // Mesh
@@ -127,17 +128,29 @@ namespace BlackThunder.LineCraft
         }
 
         // Mesh
-        internal void Draw()
+        void IDrawing.Draw()
         {
             if (Element.IsDisposed) _bar = new Bar(_structure.Model.CreateElement());
 
+            var places = GetPlaces();
+            var parts = places.Length == 0
+                ? Array.Empty<BarPart>()
+                : new BarShape(places, Section, GetCorner, Line.Up, StartReach, EndReach).Parts;
+            _bar.Update(parts, Material);
+        }
+
+        // Where the bar has edges around it. The bends of a curve have no points.
+        private (Place Place, Point Point)[] GetPlaces()
+        {
             var last = Line.Points.Count - 1;
             var points = Line.Points.Where((point, i) =>
                 i == 0 || i == last || point.IsCorner || HasSeamAt == null || HasSeamAt(point)).ToArray();
-            var parts = points.Length == 0
-                ? Array.Empty<BarPart>()
-                : new BarShape(points, Section, GetCorner, Line.Up, StartReach, EndReach).Parts;
-            _bar.Update(parts, Material);
+            var distances = new HashSet<float>(points.Select(point => point.Distance));
+            var bends = Line.Path.Stops.Where(stop => stop.IsBend && !distances.Contains(stop.Distance));
+
+            return points.Select(point => (point.Place, Point: point))
+                .Concat(bends.Select(stop => (Place: stop, Point: (Point)null)))
+                .OrderBy(each => each.Place.Distance).ToArray();
         }
 
         // Lifetime

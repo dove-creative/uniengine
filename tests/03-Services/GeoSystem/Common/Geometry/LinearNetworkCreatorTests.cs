@@ -265,7 +265,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(2)]
         public void InvalidSegmentFactoryResultsAreRejectedAndCleaned(int kind)
         {
-            // Creator table: null, disconnected, and non-linear results violate the linear factory contract.
+            // Creator table: results that do not connect the requested endpoints violate the factory contract.
             using var a = new PlanarNode(Vector2.Zero);
             using var b = new PlanarNode(Vector2.One);
             var hit = new Detection<Vector2>(Vector2.Zero, a);

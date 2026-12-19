@@ -30,6 +30,7 @@ namespace BlackThunder.LineCraft
         }
         /// <summary>
         /// The point as a part of GeoSystem, which other segments can be connected to. It goes where the point goes.
+        /// Only a point on a segment in space has it.
         /// </summary>
         public Hold<Vector3, Quaternion> Hold
         {
@@ -37,9 +38,11 @@ namespace BlackThunder.LineCraft
             {
                 if (IsDisposed) throw new ObjectDisposedException(nameof(ActualPoint));
                 if (_hold is { IsDisposed: false }) return _hold;
+                if (Line.Segment is not ISegment<Vector3, Quaternion> segment)
+                    throw new InvalidOperationException("A point on a planar segment has no Hold.");
 
                 _hold = new Hold<Vector3, Quaternion>();
-                _hold.MoveTo(Line.Segment, _location);
+                _hold.MoveTo(segment, _location);
                 return _hold;
             }
         }
@@ -71,7 +74,7 @@ namespace BlackThunder.LineCraft
             if (_location == location) return;
 
             _location = location;
-            if (_hold is { IsDisposed: false }) _hold.MoveTo(Line.Segment, location);
+            if (_hold is { IsDisposed: false }) _hold.MoveTo((ISegment<Vector3, Quaternion>)Line.Segment, location);
         }
 
         // Lifetime

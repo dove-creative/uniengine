@@ -1,0 +1,263 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.UniTraffic;
+
+namespace BlackThunder.UniEngine.Samples.UniTraffic
+{
+    // Draws the written mesh of a road, and turns its baseline by the ends.
+    internal class SceneViewport : Control
+    {
+        // Front
+        public DemoScene Scene { get; private set; } = new(RoadEdit.Cover, BaselineShape.Straight);
+        public bool ShowsTriangles
+        {
+            get => _showsTriangles;
+            set
+            {
+                _showsTriangles = value;
+                InvalidateVisual();
+            }
+        }
+        public event Action Changed;
+
+        // Internal --------------------
+        private bool _showsTriangles;
+
+        // View, from straight above when the pitch is a right angle
+        private const float StartDistance = 90f;
+        private Vector3 _target;
+        private float _distance;
+        private float _yaw;
+        private float _pitch;
+        private Matrix4x4 _rotation;
+
+        // Input
+        private PointerUpdateKind _pressed = PointerUpdateKind.Other;
+        private Point _pointer;
+        private Node _hovered;
+
+        // Style
+        private const int Sharpness = 2;
+        private static readonly Dictionary<int, RoadTexture> _textures = Enum.GetValues<RoadMaterial>()
+            .ToDictionary(material => (int)material, RoadTexture.Create);
+        private static readonly Vector4 _edgeColor = new(0.45f, 0.65f, 0.85f, 1f);
+        private static readonly IBrush _background = new SolidColorBrush(Color.Parse("#111315"));
+        private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
+        private static readonly IPen _baselinePen = new Pen(new SolidColorBrush(Color.Parse("#2ED3E6")), 2d);
+        private DepthImage _image;
+        private PixelSize _imageSize;
+
+
+        // Content --------------------
+        // Construction
+        public SceneViewport()
+        {
+            ClipToBounds = true;
+            RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+            ResetView();
+        }
+
+        public void Show(RoadEdit edit, BaselineShape shape)
+        {
+            Scene.Dispose();
+            Scene = new DemoScene(edit, shape);
+            Refresh();
+        }
+
+        public void ResetView()
+        {
+            (_target, _distance, _yaw, _pitch) = (Vector3.Zero, StartDistance, 0f, MathF.PI / 2f);
+            UpdateRotation();
+            InvalidateVisual();
+        }
+
+        // The next pointer event finds what is under it again.
+        private void Refresh()
+        {
+            _hovered = null;
+            InvalidateVisual();
+            Changed?.Invoke();
+        }
+
+        // View --------------------
+        private float FocalLength => (float)Math.Min(Bounds.Width / 66d, Bounds.Height / 33d) * StartDistance;
+
+        private void UpdateRotation() =>
+            _rotation = Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateRotationX(-_pitch);
+
+        private Vector3 ToView(Vector3 world) =>
+            Vector3.Transform(world - _target, _rotation) + Vector3.UnitZ * _distance;
+
+        // The inverse of the distance changes evenly along a line on the screen.
+        private Vector3 ToImage(Vector3 view) => new(
+            (float)Bounds.Width / 2f + view.X / view.Z * FocalLength,
+            (float)Bounds.Height / 2f - view.Y / view.Z * FocalLength,
+            1f / view.Z);
+
+        // A place of the planar baseline lies on the ground.
+        private Point ToScreen(Vector2 place)
+        {
+            var point = ToImage(ToView(new Vector3(place.X, 0f, place.Y)));
+            return new Point(point.X, point.Y);
+        }
+
+        // The place on the ground under the pointer. Null when the ground is seen from its side there.
+        private Vector2? ToGround(Point point)
+        {
+            Matrix4x4.Invert(_rotation, out var back);
+            var eye = _target + Vector3.Transform(-Vector3.UnitZ * _distance, back);
+            var ray = Vector3.Normalize(Vector3.Transform(new Vector3(
+                (float)(point.X - Bounds.Width / 2d) / FocalLength,
+                (float)(Bounds.Height / 2d - point.Y) / FocalLength,
+                1f), back));
+            if (ray.Y > -0.05f) return null;
+
+            var place = eye - ray * (eye.Y / ray.Y);
+            return new Vector2(place.X, place.Z);
+        }
+
+        // Drawing --------------------
+        public override void Render(DrawingContext context)
+        {
+            var area = new Rect(Bounds.Size);
+            context.FillRectangle(_background, area);
+
+            if (TryDrawRoad(out var image))
+                using (image) context.DrawImage(image, area);
+            DrawBaseline(context);
+        }
+
+        private bool TryDrawRoad(out WriteableBitmap bitmap)
+        {
+            bitmap = null;
+            var scale = (float)((TopLevel.GetTopLevel(this)?.RenderScaling ?? 1d) * Sharpness);
+            var size = new PixelSize((int)(Bounds.Width * scale), (int)(Bounds.Height * scale));
+            if (size.Width < 1 || size.Height < 1) return false;
+
+            if (_image == null || _imageSize != size)
+                (_image, _imageSize) = (new DepthImage(size.Width, size.Height), size);
+            _image.Clear();
+            DrawFaces(_image, scale);
+            bitmap = _image.ToBitmap();
+
+            return true;
+        }
+
+        // It comes from the written mesh alone. The materials are in the order of their heights, so that the pavement
+        // is there when a texture with holes comes.
+        private void DrawFaces(DepthImage image, float scale)
+        {
+            var mesh = Scene.Mesh;
+            var views = mesh.Positions.Select(ToView).ToArray();
+            var pixels = views.Select(view => ToImage(view) * new Vector3(scale, scale, 1f)).ToArray();
+
+            foreach (var (material, indices) in mesh.Indices)
+                foreach (var (a, b, c) in GetFaces(indices, views))
+                    image.DrawTriangle(
+                        (pixels[a], mesh.UVs[a]), (pixels[b], mesh.UVs[b]), (pixels[c], mesh.UVs[c]),
+                        _textures[material]);
+
+            if (!ShowsTriangles) return;
+            foreach (var (a, b, c) in mesh.Indices.Values.SelectMany(indices => GetFaces(indices, views)))
+            {
+                image.DrawLine(pixels[a], pixels[b], 1, _edgeColor);
+                image.DrawLine(pixels[b], pixels[c], 1, _edgeColor);
+                image.DrawLine(pixels[c], pixels[a], 1, _edgeColor);
+            }
+        }
+
+        private static IEnumerable<(int A, int B, int C)> GetFaces(List<int> indices, Vector3[] views)
+        {
+            for (int i = 0; i < indices.Count; i += 3)
+                if (IsFacing(views[indices[i]], views[indices[i + 1]], views[indices[i + 2]]))
+                    yield return (indices[i], indices[i + 1], indices[i + 2]);
+        }
+
+        private static bool IsFacing(Vector3 a, Vector3 b, Vector3 c) =>
+            MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
+
+        // The line itself would hide the one that is painted there, and only comes while an end is held.
+        private void DrawBaseline(DrawingContext context)
+        {
+            if (_hovered != null)
+            {
+                var places = Scene.Baseline.Hinges.Select(hinge => ToScreen(hinge.Position)).ToArray();
+                for (int i = 1; i < places.Length; i++) context.DrawLine(_baselinePen, places[i - 1], places[i]);
+            }
+
+            foreach (var node in Scene.Nodes)
+                context.DrawEllipse(
+                    node == _hovered ? _hoverBrush : Brushes.White, _baselinePen, ToScreen(node.Position), 6d, 6d);
+        }
+
+        // Input --------------------
+        protected override void OnPointerPressed(PointerPressedEventArgs e)
+        {
+            base.OnPointerPressed(e);
+            _pointer = e.GetPosition(this);
+            _pressed = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
+            _hovered = _pressed == PointerUpdateKind.LeftButtonPressed ? FindNode() : null;
+            e.Pointer.Capture(this);
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerMoved(PointerEventArgs e)
+        {
+            base.OnPointerMoved(e);
+            var (from, to) = (_pointer, e.GetPosition(this));
+            _pointer = to;
+
+            if (_pressed == PointerUpdateKind.Other) _hovered = FindNode();
+            else if (_hovered != null) Turn(_hovered);
+            else if (_pressed == PointerUpdateKind.LeftButtonPressed)
+            {
+                _yaw += (float)(to.X - from.X) * 0.006f;
+                _pitch = Math.Clamp(_pitch + (float)(to.Y - from.Y) * 0.006f, 0.2f, MathF.PI / 2f);
+                UpdateRotation();
+            }
+            else if (ToGround(from) is { } start && ToGround(to) is { } end)
+                _target += new Vector3(start.X - end.X, 0f, start.Y - end.Y);
+
+            InvalidateVisual();
+        }
+
+        private void Turn(Node end)
+        {
+            if (ToGround(_pointer) is not { } place) return;
+
+            Scene.Turn(end, place);
+            Refresh();
+            _hovered = end;
+        }
+
+        protected override void OnPointerReleased(PointerReleasedEventArgs e)
+        {
+            base.OnPointerReleased(e);
+            _pressed = PointerUpdateKind.Other;
+            _hovered = FindNode();
+            e.Pointer.Capture(null);
+            InvalidateVisual();
+        }
+
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
+        {
+            base.OnPointerWheelChanged(e);
+            _distance = Math.Clamp(_distance * MathF.Pow(0.9f, (float)e.Delta.Y), 12f, 220f);
+            InvalidateVisual();
+        }
+
+        private Node FindNode() => Scene.Nodes
+            .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
+            .Where(each => each.Distance < 12d)
+            .OrderBy(each => each.Distance)
+            .Select(each => each.Node).FirstOrDefault();
+    }
+}

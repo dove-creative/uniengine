@@ -17,12 +17,13 @@ namespace BlackThunder.LineCraft
         // Front --------------------
         // Place
         /// <summary>
-        /// A straight segment, or a route through straight segments. The line follows it and does not own it.
+        /// The segment or route that the line follows and does not own. A planar one lies on the ground: its X and Y
+        /// are the X and Z of the line.
         /// </summary>
-        public ISegment<Vector3, Quaternion> Segment { get; }
+        public ISegment Segment { get; }
         public float Length => Path.Length;
         /// <summary>
-        /// Where the top of the line is. It is the Up of the first LinearSegment.
+        /// Where the top of the line is. It is the Up of the first LinearSegment in space, and otherwise +Y.
         /// </summary>
         public Vector3 Up => Path.Up;
 
@@ -33,7 +34,7 @@ namespace BlackThunder.LineCraft
         public Line Parent { get; }
         /// <summary>
         /// Both ends, the corners, and the points that were added or follow the parent, in the order of the line.
-        /// Empty as long as the segment has no length or is not made of connected straight segments.
+        /// Empty as long as the segment has no length or is not connected.
         /// </summary>
         public IReadOnlyList<Point> Points { get; private set; } = Array.Empty<Point>();
 
@@ -64,7 +65,15 @@ namespace BlackThunder.LineCraft
         /// <summary>
         /// Makes a line along a segment. With a parent it has to be as long as the parent, and follows its points.
         /// </summary>
-        public Line(ISegment<Vector3, Quaternion> segment, Line parent = null)
+        public Line(ISegment<Vector3, Quaternion> segment, Line parent = null) : this((ISegment)segment, parent) { }
+
+        /// <summary>
+        /// Makes a line along a planar segment. What lies to the right of the segment lies to the right of the line,
+        /// seen from above.
+        /// </summary>
+        public Line(ISegment<Vector2, float> segment, Line parent = null) : this((ISegment)segment, parent) { }
+
+        private Line(ISegment segment, Line parent)
             : this(segment, parent, parent == null ? Array.Empty<Line>() : new[] { parent })
         {
             if (!HasLengthOfParent(new LinePath(segment)))
@@ -80,7 +89,7 @@ namespace BlackThunder.LineCraft
         }
 
         // The sources are the lines that this one has to follow.
-        private protected Line(ISegment<Vector3, Quaternion> segment, Line parent, Line[] sources)
+        private protected Line(ISegment segment, Line parent, Line[] sources)
         {
             if (segment == null) throw new ArgumentNullException(nameof(segment));
             if (segment.IsDisposed) throw new ArgumentException("The segment is disposed.", nameof(segment));
@@ -180,7 +189,7 @@ namespace BlackThunder.LineCraft
             var places = GetPlaces(path);
             var hasSamePoints = places.Count == Points.Count;
             for (int i = 0; i < places.Count && hasSamePoints; i++) hasSamePoints = places[i].Point == Points[i];
-            var isChanged = !hasSamePoints || path.Up != Path.Up;
+            var isChanged = !hasSamePoints || path.Up != Path.Up || !path.Stops.SequenceEqual(Path.Stops);
 
             if (!hasSamePoints)
             {
@@ -277,6 +286,7 @@ namespace BlackThunder.LineCraft
             for (int i = 1; i < path.Stops.Count - 1; i++)
             {
                 var node = path.GetNode(i);
+                if (node == null) continue;
                 var point = _corners.FirstOrDefault(each => each.Node == node && !points.Contains(each.Point)).Point;
 
                 if (point == null)

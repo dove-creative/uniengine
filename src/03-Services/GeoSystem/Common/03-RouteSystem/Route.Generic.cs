@@ -16,6 +16,24 @@ namespace BlackThunder.GeoSystem.RouteSystem
         IReadOnlyNode<TPosition> IReadOnlySegment<TPosition>.From => From;
         IReadOnlyNode<TPosition> IReadOnlySegment<TPosition>.To => To;
         IEnumerable<IReadOnlyNode<TPosition>> IReadOnlySegment<TPosition>.Nodes => Nodes;
+        /// <summary>
+        /// The hinges of all views in the direction of the route. They are put together again on each call.
+        /// </summary>
+        public IReadOnlyList<Hinge<TPosition, TRotation>> Hinges
+        {
+            get
+            {
+                var hinges = new List<Hinge<TPosition, TRotation>>();
+                var start = 0f;
+                foreach (var view in Views)
+                {
+                    AddHinges((IReadOnlySegment<TPosition, TRotation>)view.Source, view.IsForward, start, hinges);
+                    start += view.Source.Length;
+                }
+
+                return hinges.AsReadOnly();
+            }
+        }
         public IDictionary<string, float> Values => EmptySegmentInputs<TPosition>.Values;
         public IList<ControlHandle<TPosition>> Handles => EmptySegmentInputs<TPosition>.Handles;
 
@@ -67,6 +85,27 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 throw new ArgumentException(
                     "The segment must use the route's position and rotation types.", nameof(source));
             base.ValidateSource(source);
+        }
+
+        private static void AddHinges(
+            IReadOnlySegment<TPosition, TRotation> source,
+            bool isForward,
+            float start,
+            List<Hinge<TPosition, TRotation>> hinges)
+        {
+            var isFirst = true;
+
+            foreach (var each in isForward ? source.Hinges : source.Hinges.Reverse())
+            {
+                var along = isForward ? each.Distance : source.Length - each.Distance;
+                var hinge = each;
+                if (!isForward && !HingeReader.TryRead(source, along, false, along, out hinge)) continue;
+
+                // Where two views meet, the way to the next hinge counts.
+                if (isFirst && hinges.Count > 0) hinges.RemoveAt(hinges.Count - 1);
+                isFirst = false;
+                hinges.Add(new Hinge<TPosition, TRotation>(hinge.Position, hinge.Rotation, start + along));
+            }
         }
 
         public bool TryGetPosition(Location location, out TPosition position, float? epsilon = null)

@@ -13,7 +13,7 @@ Network Creator는 외부에서 감지한 위치·노드·구간과 Factory를 �
 
 공통 `INetworkCreator<P>`는 감지 공급자, Node·Segment Factory, 생성 시작·확정·취소·종료를 제공한다. Geometry의 `IGeometricNetworkCreator<P>` 아래에 Linear와 Bezier 계약을 두고, RouteSystem의 `IRouteNetworkCreator<P>`는 공통 계약을 직접 확장한다. 위치 타입만 필요하며 회전 타입과 특정 입력 장치에 의존하지 않는다.
 
-현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 직선 형상을 뜻하며 Segment Factory의 결과는 ILinearSegment여야 한다. Bezier와 Route는 분류 인터페이스만 제공한다. 제어점 편집과 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다.
+현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 노드를 하나씩 차례로 이어 간다는 뜻이며, Segment Factory가 만드는 구간의 모양은 제한하지 않는다. Bezier와 Route는 분류 인터페이스만 제공한다. 제어점 편집과 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다.
 
 입력 장치·히트 테스트·스냅·화면 표시와 그룹 등록은 호출자가 담당한다. Creator는 Update에서 그래프를 변경하지 않으며, TryConfirm으로 명시적으로 확정할 때만 Factory를 호출한다. 내부 USM은 Idle → Create → Anchor·Connect → Put·Select 계층에서 현재 동작을 선택한다.
 

@@ -116,6 +116,66 @@ shape.EndReach = 0.5f;                                           // goes on for 
 shape.HasSeamAt = _ => false;                                    // edges only at the ends and corners
 ```
 
+## 바닥의 곡선과 면
+
+Planar 선은 바닥에 놓인다. 곡선도 직선과 같은 방법으로 Line이 된다. 이 절의 코드는 이름이 겹치지 않도록 Planar 타입을 다음과 같이 적는다.
+
+```csharp
+using Planar = BlackThunder.GeoSystem.Geometry.Planar;
+```
+
+기준선 하나와, 그 옆을 따라가는 선 둘을 만든다. 옆의 선은 GeoSystem의 OffsetShaper가 만든다.
+
+```csharp
+var road = new Planar.PolySegment(
+    new Planar.Node(), new Planar.Node(new Vector2(20f, 20f)), new Planar.QuadraticBezierShaper());
+road.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+road.Handles.Add(new Planar.ControlHandle(new Vector2(20f, 0f)));
+
+var offset = new Planar.OffsetShaper(road);
+var baseline = new Line(road);                                   // on the ground: (x, y) becomes (x, 0, y)
+var left = new Line(CreateWay(-3f));
+var rightSide = new Line(CreateWay(3f));
+
+Planar.PolySegment CreateWay(float side)
+{
+    var way = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), offset);
+    way.Values[Planar.OffsetShaper.From] = 0f;
+    way.Values[Planar.OffsetShaper.To] = road.Length;
+    way.Values[Planar.OffsetShaper.FromSide] = side;
+    way.Values[Planar.OffsetShaper.ToSide] = side;
+    way.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+    return way;
+}
+```
+
+Rule은 두 선 사이를 AddSurface로 채운다. 텍스처는 기준선을 따라간다.
+
+```csharp
+public class StripRule : Rule
+{
+    protected override void Build(Blueprint blueprint)
+    {
+        var lines = blueprint.BaseLines;
+        var surface = blueprint.AddSurface(lines[1], lines[2]);
+        surface.Along = lines[0];                                // V goes along it, U to its right
+        surface.Height = 0.01f;                                  // above the lines
+        surface.Material = 1;
+    }
+}
+```
+
+```csharp
+var strip = new Structure(model, new StripRule(), baseline, left, rightSide);
+var mesh = strip.Blueprint.Surfaces[0].Element;                  // one Poly that is seen from above
+```
+
+기준선을 움직이면 옆의 선과 면이 함께 따라온다. 선이 여러 개 움직이므로 Edit로 묶으면 한 번만 그린다. 옆의 선은 정한 거리까지 가므로, 기준선이 그보다 짧아지면 없어졌다가 길이가 돌아오면 다시 생긴다.
+
+```csharp
+using (strip.Edit()) road.Handles[0].Position = new Vector2(22f, -2f);
+```
+
 ## Rule 쓰기
 
 Rule을 상속하여 Build에서 무엇을 만들지 정한다. 다음 Rule은 세로 선의 점마다 얇은 가로대를, 가로 선의 점마다 기둥을 놓는다.

@@ -7,8 +7,8 @@ using BlackThunder.GeoSystem.Geometry;
 namespace BlackThunder.LineCraft
 {
     /// <summary>
-    /// What a Rule makes of some lines: Support Lines beside them, Shapes along them, Props and further Blueprints. All
-    /// of it belongs to the Blueprint and follows the lines.
+    /// What a Rule makes of some lines: Support Lines beside them, Shapes along them, Surfaces between them, Props and
+    /// further Blueprints. All of it belongs to the Blueprint and follows the lines.
     /// </summary>
     public class Blueprint : IDisposable
     {
@@ -21,6 +21,7 @@ namespace BlackThunder.LineCraft
         public IReadOnlyList<Line> BaseLines { get; }
         public IReadOnlyList<Line> SupportLines { get; }
         public IReadOnlyList<Shape> Shapes { get; }
+        public IReadOnlyList<Surface> Surfaces { get; }
         public IReadOnlyList<Prop> Props { get; }
         public IReadOnlyList<Blueprint> Children { get; }
 
@@ -49,6 +50,7 @@ namespace BlackThunder.LineCraft
         private readonly string[] _names;
         private readonly List<Line> _supportLines = new();
         private readonly List<Shape> _shapes = new();
+        private readonly List<Surface> _surfaces = new();
         private readonly List<Prop> _props = new();
         private readonly List<Blueprint> _children = new();
         private Rule _rule;
@@ -65,6 +67,7 @@ namespace BlackThunder.LineCraft
             (BaseLines, _names) = (Array.AsReadOnly(baseLines.ToArray()), names);
             SupportLines = _supportLines.AsReadOnly();
             Shapes = _shapes.AsReadOnly();
+            Surfaces = _surfaces.AsReadOnly();
             Props = _props.AsReadOnly();
             Children = _children.AsReadOnly();
 
@@ -198,7 +201,7 @@ namespace BlackThunder.LineCraft
             return reach;
         }
 
-        // Shapes, props and children --------------------
+        // Shapes, surfaces, props and children --------------------
         /// <summary>
         /// Makes a bar along a line.
         /// </summary>
@@ -209,6 +212,21 @@ namespace BlackThunder.LineCraft
             _structure.Redraw(shape);
 
             return shape;
+        }
+
+        /// <summary>
+        /// Fills the area between two lines that go the same way, as it is seen from above. They start and end beside
+        /// each other, at any distance, and may also meet.
+        /// </summary>
+        public Surface AddSurface(Line left, Line right)
+        {
+            Check(left, nameof(left));
+            Check(right, nameof(right));
+            if (left == right) throw new ArgumentException("A surface lies between two lines.", nameof(right));
+            var surface = Add(new Surface(_structure, this, left, right), _surfaces);
+            _structure.Redraw(surface);
+
+            return surface;
         }
 
         /// <summary>
@@ -316,6 +334,7 @@ namespace BlackThunder.LineCraft
         // Called by the contents when they end.
         internal void Remove(Line line) => _supportLines.Remove(line);
         internal void Remove(Shape shape) => _shapes.Remove(shape);
+        internal void Remove(Surface surface) => _surfaces.Remove(surface);
         internal void Remove(Prop prop) => _props.Remove(prop);
         private void Remove(Blueprint child) => _children.Remove(child);
 

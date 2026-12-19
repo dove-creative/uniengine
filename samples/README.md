@@ -38,7 +38,7 @@ dotnet run --project samples/UniEngine.Samples.csproj -- all
 
 ## 구성
 
-`UniEngine.Samples.csproj`는 콘솔 예시와 스니펫을 담는다. SpatialSystem·SelectionSystem·CameraSystem·GeoSystem·MEP·LineCraft 시각화는 UI 의존성을 가진 독립 실행 프로젝트로 각각 분리한다. 모듈 폴더는 src·tests·docs와 같은 계층·모듈 이름을 사용하고, 각 폴더에 코드와 README를 둔다. BT 예시 프로젝트 지침은 samples 아래에 PascalCase 폴더를 권하지만, 이 저장소는 모듈 문서·소스·테스트와 같은 경로로 예시를 찾을 수 있도록 번호 폴더를 따른다.
+`UniEngine.Samples.csproj`는 콘솔 예시와 스니펫을 담는다. SpatialSystem·SelectionSystem·CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic 시각화는 UI 의존성을 가진 독립 실행 프로젝트로 각각 분리한다. 모듈 폴더는 src·tests·docs와 같은 계층·모듈 이름을 사용하고, 각 폴더에 코드와 README를 둔다. BT 예시 프로젝트 지침은 samples 아래에 PascalCase 폴더를 권하지만, 이 저장소는 모듈 문서·소스·테스트와 같은 경로로 예시를 찾을 수 있도록 번호 폴더를 따른다.
 
 예시는 세 종류이다.
 
@@ -90,13 +90,17 @@ samples/
    │  ├─ UniEngine.Mep.Sample.csproj
    │  ├─ DemoScene.cs
    │  └─ README.md
-   └─ LineCraft/
-      ├─ UniEngine.LineCraft.Sample.csproj
+   ├─ LineCraft/
+   │  ├─ UniEngine.LineCraft.Sample.csproj
+   │  ├─ DemoScene.cs
+   │  └─ README.md
+   └─ UniTraffic/
+      ├─ UniEngine.UniTraffic.Sample.csproj
       ├─ DemoScene.cs
       └─ README.md
 ```
 
-Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource를 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft의 시각화 예시를 제공한다.
+Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource를 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic의 시각화 예시를 제공한다.
 
 ## 실행 예시
 
@@ -125,6 +129,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 Route 기준과 Segment 기준의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. |
 | [MEP](03-Services/Mep/README.md) | 벽의 창문에 점을 추가하고 끌며 창틀과 고리가 따라오는 범위를 확인한다. 편집을 끝내 저장했다가 다시 이어서 편집한다. |
 | [LineCraft](03-Services/LineCraft/README.md) | 선과 점을 끌고 더하고 지우며 꺾인 보와 창살이 따라오는 범위, 코드와 글로 쓴 Rule의 결과, 모서리의 모양을 확인한다. |
+| [UniTraffic](03-Services/UniTraffic/README.md) | 차로 표와 그 표로 만든 도로 메시를 함께 보고, 곧거나 굽은 기준선을 돌리며 포장과 차선이 따라오는 것을 확인한다. |
 
 SpatialSystem과 SelectionSystem은 Rapier 네이티브 라이브러리를 사용하므로 Windows x64에서만 실행된다.
 
@@ -135,6 +140,7 @@ dotnet run --project samples/03-Services/CameraSystem/UniEngine.CameraSystem.Sam
 dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.csproj -c Release
 dotnet run --project samples/03-Services/Mep/UniEngine.Mep.Sample.csproj -c Release
 dotnet run --project samples/03-Services/LineCraft/UniEngine.LineCraft.Sample.csproj -c Release
+dotnet run --project samples/03-Services/UniTraffic/UniEngine.UniTraffic.Sample.csproj -c Release
 ```
 
 이 프로젝트들은 콘솔 `all`에 포함되지 않는다. 창 없는 시나리오 검증은 각 명령에 `-- verify`를 붙여 실행한다.

@@ -79,7 +79,7 @@ namespace BlackThunder.UniEngine.Tests
                 // Other lines through the same Nodes, with the same points.
                 var axes = _axes.Select(axis =>
                 {
-                    var copy = new Line(axis.Segment);
+                    var copy = new Line((ISegment<Vector3, Quaternion>)axis.Segment);
                     foreach (var point in _points.Where(point => point.Line == axis)) copy.AddPoint(point.Location);
                     return copy;
                 }).ToArray();

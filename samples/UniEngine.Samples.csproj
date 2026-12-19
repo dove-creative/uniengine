@@ -9,6 +9,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/GeoSystem/**</DefaultItemExcludes>
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/Mep/**</DefaultItemExcludes>
     <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/LineCraft/**</DefaultItemExcludes>
+    <DefaultItemExcludes>$(DefaultItemExcludes);03-Services/UniTraffic/**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>

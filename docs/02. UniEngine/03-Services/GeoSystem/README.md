@@ -53,7 +53,7 @@ NavGroup, `GeoGroup<P, R>`, `RouteGroup<P, R>`는 원소와 하위 그룹을 관
 
 Geometry의 Network Creator는 외부 감지 결과와 Factory를 받아 노드·구간 생성을 진행한다. Linear 구현은 새 노드 배치와 기존 노드 선택을 이어서 직선 구간을 만들며, Bezier·Route는 공통 계약을 확장하는 인터페이스를 제공한다. 입력 감지와 그룹 등록은 외부에서 담당한다. 상세 규칙은 [Network Creator](NetworkCreators.md)를 따른다.
 
-객체는 자신이 의존하는 원본을 참조하고 원본의 EventHub를 구독한다. Node의 위치가 바뀌면 LinearSegment·PolySegment가 형상을 갱신하고, SegmentPin·Clip·Route가 그 변화를 전달받는다. PolySegment의 Values·Handles·Shaper 편집도 같은 Shape 갱신 흐름을 따른다. 연결 요청은 직접 메서드로 수행하고, 알림은 변경된 상태를 관찰하는 용도로 사용한다.
+객체는 자신이 의존하는 원본을 참조하고 원본의 EventHub를 구독한다. Node의 위치가 바뀌면 LinearSegment·PolySegment가 형상을 갱신하고, SegmentPin·Clip·Route가 그 변화를 전달받는다. PolySegment의 Values·Handles·Shaper 편집과 Shaper 스스로의 변경도 같은 Shape 갱신 흐름을 따른다. 연결 요청은 직접 메서드로 수행하고, 알림은 변경된 상태를 관찰하는 용도로 사용한다.
 
 연결 양쪽의 상태는 연결 알림 전에 일치해야 한다. 공간 계산 객체도 자신의 상태를 먼저 갱신한 뒤 알린다. 모든 통신은 동기 방식이며, 최상위 원본의 알림 도중에 의존 그래프 전체의 갱신이 이미 끝났다고 보장하지 않는다. 소비자는 필요한 계산 결과를 소유한 객체의 알림을 구독한다. 알림 중 동일 객체를 다시 변경하는 흐름과 다중 스레드 편집은 지원 범위가 아니다.
 
@@ -61,8 +61,8 @@ Geometry의 Network Creator는 외부 감지 결과와 Factory를 받아 노드�
 
 ## 구현 범위
 
-Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 직선·PolySegment, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer와 PolyTracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. PolySegment의 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper Shaper는 입력을 Hinge 점열로 바꾸며, 조회는 점열의 직선 조각을 사용한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
+Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 직선·PolySegment, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer와 PolyTracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. PolySegment의 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper는 입력을 Hinge 점열로 바꾸고, OffsetShaper는 다른 구간의 옆을 따라가는 점열을 만든다. 조회는 점열의 직선 조각을 사용하며, 점열은 Hinges로 공개한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
 
 Spatial은 노드와 직선만 제공한다. 경로와 Pin·Clip은 좌표 형식과 무관한 공통 `Route<P, R>`·`SegmentPin<P, R>`·`Clip<P, R>`을 그대로 쓴다.
 
-ILinearSegment와 IPolySegment는 제네릭과 Planar 계약을 제공한다. 공통 추상 클래스는 연결·편집·갱신을 관리하고 Planar는 거리·각도·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular·Offset Shaper, 3차원 곡선과 원본 변경에 따른 자동 재탐색은 후속 범위이다.
+IPolySegment는 제네릭과 Planar 계약을 제공한다. 공통 추상 클래스는 연결·편집·갱신을 관리하고 Planar는 거리·각도·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular Shaper, 3차원 곡선과 원본 변경에 따른 자동 재탐색은 후속 범위이다.

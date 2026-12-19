@@ -20,7 +20,7 @@ namespace BlackThunder.UniEngine.Tests
             using var to = new Node<float>(12f);
             using var line = new ScalarSegment();
             INode<float> node = from;
-            ILinearSegment<float, bool> segment = line;
+            ISegment<float, bool> segment = line;
             node.ConnectSegment(segment, ConnectionSide.From);
             segment.ConnectNode(ConnectionSide.To, to);
 
@@ -140,7 +140,7 @@ namespace BlackThunder.UniEngine.Tests
             using var route = new Route();
             route.Append(new SegmentView(clip));
 
-            ILinearSegment<Vector2, float> linear = line;
+            ISegment<Vector2, float> linear = line;
             INode<Vector2> pin = start;
             IReadOnlySegment<Vector2, float> query = route;
             Assert.That(linear.From, Is.SameAs(from));
@@ -167,7 +167,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(rotation, Is.Zero);
         }
 
-        private class ScalarSegment : Segment<float, bool>, ILinearSegment<float, bool>
+        private class ScalarSegment : Segment<float, bool>
         {
             protected override int OnNodeConnected(INavNode node)
             {

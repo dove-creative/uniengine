@@ -98,11 +98,11 @@ namespace BlackThunder.GeoSystem.Geometry
                 {
                     if (ReferenceEquals(AnchorNode, node)) return false;
                     if (!SegmentFactory(AnchorNode, node, out segment)) return false;
-                    if (segment == null || segment.IsDisposed || segment is not ILinearSegment
+                    if (segment == null || segment.IsDisposed
                         || !ReferenceEquals(segment.From, AnchorNode) || !ReferenceEquals(segment.To, node))
                     {
                         throw new InvalidOperationException(
-                            "The factory must return a live linear segment connecting the requested endpoints.");
+                            "The factory must return a live segment connecting the requested endpoints.");
                     }
                     if (AnchorNode.IsDisposed || node.IsDisposed)
                         throw new InvalidOperationException("A factory disposed an endpoint during creation.");

@@ -9,6 +9,8 @@ namespace BlackThunder.LineCraft
     internal class RuleParser : SentenceReader
     {
         // Internal
+        private const string SayHowFar =
+            "Say how far it goes with BETWEEN, or with < or <= as in 1 < x.index < 3 or 2 <= x.index.";
         private static readonly string[] _signs = { "=", "!=", "<", "<=", ">", ">=" };
         private readonly List<MeshPlan> _meshes = new();
 
@@ -172,7 +174,7 @@ namespace BlackThunder.LineCraft
 
             var choices = ReadChoices();
             if (!choices.Any(choice => choice.Condition is RangeCondition))
-                throw token.Fail("DROP has no range. Say how far it goes with BETWEEN, or with < or <= on both sides.");
+                throw token.Fail("DROP has no range. " + SayHowFar);
 
             return choices.Select(choice => (TakeSide(mesh, choice), choice.Condition)).ToArray();
         }
@@ -217,11 +219,7 @@ namespace BlackThunder.LineCraft
 
             foreach (var choice in faces)
             {
-                if (!mesh.IsBox)
-                {
-                    throw choice.Token.Fail(
-                        "FILL needs a range. Say how far it goes with BETWEEN, or with < or <= on both sides.");
-                }
+                if (!mesh.IsBox) throw choice.Token.Fail("FILL needs a range. " + SayHowFar);
                 if (!choice.Condition.HoldsForFace(false) && !choice.Condition.HoldsForFace(true))
                     throw choice.Token.Fail("FILL needs a range, or a face that is chosen with = first or = last.");
             }
@@ -257,8 +255,9 @@ namespace BlackThunder.LineCraft
         private Choice ReadChoice() =>
             new() { Token = Next, Points = TakeNamed<PointSet>(), Condition = ReadCondition() };
 
-        // A range can also lie between two comparisons, such as 1 < x.index <= 3. It starts with a number, where every
-        // other condition starts with the name of the points. Those can be called first or last, too.
+        // A range can also be written with comparisons, such as 1 < x.index <= 3, or 2 <= x.index for the points up to
+        // the last one. It starts with a number, where every other condition starts with the name of the points. Those
+        // can be called first or last, too.
         private bool IsRangeNext() =>
             Next.Kind == TokenKind.Number
             || (Next.Kind == TokenKind.Name && (Next.Value is "first" or "last") && FindNamed() == null);
@@ -270,10 +269,25 @@ namespace BlackThunder.LineCraft
             var choice = new Choice { Token = Next, Points = TakeNamed<PointSet>() };
             Take(".");
             TakeName("index");
+            if (!IsRangeSignNext())
+            {
+                choice.Condition = new RangeCondition(from, includesFrom, PointIndex.Last, true);
+                return choice;
+            }
+
             var includesTo = TakeRangeSign();
             choice.Condition = new RangeCondition(from, includesFrom, TakeIndex(), includesTo);
 
             return choice;
+        }
+
+        // Nothing on the right side means the last point. Any other comparison there would go the wrong way.
+        private bool IsRangeSignNext()
+        {
+            if (Next.Is("<") || Next.Is("<=")) return true;
+            if (Next.Is("%") || Next.Is("==") || _signs.Any(Next.Is)) throw FailRangeSign();
+
+            return false;
         }
 
         // A range goes from the smaller number to the larger one, like BETWEEN. Returns whether the end belongs to it.
@@ -282,8 +296,11 @@ namespace BlackThunder.LineCraft
             if (TryTake("<=")) return true;
             if (TryTake("<")) return false;
 
-            throw Next.Fail($"A range has < or <= on both sides, such as 1 < x.index <= 3, not {Next}.");
+            throw FailRangeSign();
         }
+
+        private SdlException FailRangeSign() =>
+            Next.Fail($"A range goes up with < or <=, such as 1 < x.index <= 3 or 2 <= x.index, not {Next}.");
 
         private Condition ReadCondition()
         {

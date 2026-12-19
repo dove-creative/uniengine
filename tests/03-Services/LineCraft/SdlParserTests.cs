@@ -44,6 +44,8 @@ namespace BlackThunder.UniEngine.Tests
         // A range can also be written with comparisons, and WHERE can have one.
         [TestCase("DIVIDE m FROM x WHERE x.index BETWEEN 0 AND 1 AND 1 <= x.index < last")]
         [TestCase("DIVIDE m FROM y, x DROP first < x.index <= 2 AND y.index = 1 FILL w AT 0 <= y.index <= last FROM m")]
+        [TestCase("DIVIDE m FROM x WHERE 2 <= x.index AND first < x.index")]
+        [TestCase("DIVIDE m FROM y, x DROP 1 < x.index AND y.index = 1 FILL w AT 0 <= y.index FROM m")]
         public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new SdlRule(Names + text));
 
         // Mistakes --------------------
@@ -104,6 +106,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(25, "DIVIDE m FROM x WHERE 2 > x.index > 0")]
         [TestCase(35, "DIVIDE m FROM x WHERE 0 < x.index = 2")]
         [TestCase(35, "DIVIDE m FROM x WHERE 0 < x.index % 2 < 1")]
+        [TestCase(35, "DIVIDE m FROM x WHERE 0 < x.index > 2")]
         [TestCase(27, "DIVIDE m FROM x WHERE 0 < y.index < 2")]
         [TestCase(23, "DIVIDE m FROM x WHERE 0.5 < x.index < 2")]
         [TestCase(7, "PLACE s AT (0, 0) FROM n.points")]

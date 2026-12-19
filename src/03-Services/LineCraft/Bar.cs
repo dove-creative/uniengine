@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.LineCraft
@@ -14,6 +15,9 @@ namespace BlackThunder.LineCraft
 
         // Internal
         private readonly List<Vertex[][]> _vertices = new();
+        // The Faces along the bar, with the ring and the number in it that each of their corners has.
+        private readonly List<(Face Face, int Part, (int Ring, int Index)[] Corners)> _sides = new();
+        private readonly List<(Face Face, Vertex[] Ring)> _ends = new();
         private IReadOnlyList<BarPart> _parts = Array.Empty<BarPart>();
         // How the mesh was filled, apart from positions.
         private (Face Face, Vertex[] Corners)[] _faces = Array.Empty<(Face, Vertex[])>();
@@ -36,6 +40,7 @@ namespace BlackThunder.LineCraft
                 else Fill(parts);
 
                 _parts = parts;
+                LayTexture();
                 foreach (var face in GetFaces()) face.Material = material;
             }
         }
@@ -65,13 +70,15 @@ namespace BlackThunder.LineCraft
             // A Poly that lost its last Vertex is still there until the edit ends.
             foreach (var poly in Element.Polys.Where(poly => poly.Vertices.Count > 0).ToArray()) poly.Dispose();
             _vertices.Clear();
+            _sides.Clear();
+            _ends.Clear();
 
             foreach (var part in parts)
             {
                 var rings = part.Rings.Select(ring => ring.Select(Element.CreateVertex).ToArray()).ToArray();
                 _vertices.Add(rings);
 
-                for (int i = 1; i < rings.Length; i++) FillSides(rings[i - 1], rings[i], part.IsOpen);
+                for (int i = 1; i < rings.Length; i++) FillSides(rings, i, part.IsOpen);
                 FillEnd(rings[0], part.Triangles.Select(each => (each.A, each.C, each.B)));
                 FillEnd(rings[rings.Length - 1], part.Triangles);
                 MarkLines(rings, part.IsOpen);
@@ -83,14 +90,23 @@ namespace BlackThunder.LineCraft
         }
 
         // Faces
-        private void FillSides(Vertex[] from, Vertex[] to, bool isOpen)
+        private void FillSides(Vertex[][] rings, int ring, bool isOpen)
         {
-            for (int i = 0; i < GetSideCount(from, isOpen); i++)
+            for (int i = 0; i < GetSideCount(rings[ring], isOpen); i++)
             {
-                var next = (i + 1) % from.Length;
-                var face = Element.CreateFace(from[i], from[next], to[next]);
-                Element.CreateFace(from[i], to[next], to[i]);
+                var face = Add((ring - 1, i), (ring - 1, i + 1), (ring, i + 1));
+                Add((ring - 1, i), (ring, i + 1), (ring, i));
                 face.Edges[2].IsSmooth = true;
+            }
+
+            Face Add(params (int Ring, int Index)[] corners)
+            {
+                var vertices = corners
+                    .Select(corner => rings[corner.Ring][corner.Index % rings[corner.Ring].Length]).ToArray();
+                var face = Element.CreateFace(vertices[0], vertices[1], vertices[2]);
+                _sides.Add((face, _vertices.Count - 1, corners));
+
+                return face;
             }
         }
 
@@ -99,6 +115,7 @@ namespace BlackThunder.LineCraft
             foreach (var (a, b, c) in triangles)
             {
                 var face = Element.CreateFace(ring[a], ring[b], ring[c]);
+                _ends.Add((face, ring));
 
                 // What does not run along the outline only fills the area.
                 foreach (var edge in face.Edges)
@@ -106,6 +123,25 @@ namespace BlackThunder.LineCraft
                     var distance = Math.Abs(Array.IndexOf(ring, edge.From) - Array.IndexOf(ring, edge.To));
                     edge.IsSmooth = distance != 1 && distance != ring.Length - 1;
                 }
+            }
+        }
+
+        // Along the bar V follows the line and U goes around the section. The ends have the texture on their own plane.
+        // It is as large as the bar everywhere.
+        private void LayTexture()
+        {
+            foreach (var (face, part, corners) in _sides)
+            {
+                var (widths, distances) = (_parts[part].Widths, _parts[part].Distances);
+                var vertices = face.Vertices.ToArray();
+                for (int i = 0; i < corners.Length; i++)
+                    face.SetUV(vertices[i], new Vector2(widths[corners[i].Index], distances[corners[i].Ring]));
+            }
+
+            foreach (var (face, ring) in _ends)
+            {
+                var across = Vector3.Normalize(ring[1].Position - ring[0].Position);
+                face.ProjectUV(ring[0].Position, across, Vector3.Cross(face.Normal, across));
             }
         }
 

@@ -8,7 +8,7 @@ using BlackThunder.UniEngine.Objects;
 
 namespace BlackThunder.GeoSystem.Geometry.Planar
 {
-    public class LinearSegment : Geometry.LinearSegment<Vector2, float>, ILinearSegment
+    public class LinearSegment : Geometry.LinearSegment<Vector2, float>, ISegment
     {
         // Front
         public new INode From => (INode)base.From;

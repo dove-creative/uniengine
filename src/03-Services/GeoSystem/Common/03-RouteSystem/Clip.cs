@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 
@@ -12,6 +14,29 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public IReadOnlySegment<TPosition, TRotation> SegmentSource { get; private set; }
         public bool IsForward { get; private set; } = true;
         public bool IsValid { get; private set; }
+        /// <summary>
+        /// The hinges of the source between both pins, and both ends. They are read again on each call.
+        /// </summary>
+        public override IReadOnlyList<Hinge<TPosition, TRotation>> Hinges
+        {
+            get
+            {
+                var ends = base.Hinges;
+                if (ends.Count == 0) return ends;
+
+                var hinges = new List<Hinge<TPosition, TRotation>> { ends[0] };
+                foreach (var each in IsForward ? SegmentSource.Hinges : SegmentSource.Hinges.Reverse())
+                {
+                    var distance = (each.Distance - _startDistance) * (IsForward ? 1f : -1f);
+                    if (distance > Epsilon && distance < Length - Epsilon
+                        && HingeReader.TryRead(this, distance, true, distance, out var hinge))
+                        hinges.Add(hinge);
+                }
+
+                hinges.Add(ends[1]);
+                return hinges.AsReadOnly();
+            }
+        }
         ISegmentPin IClip.From => From;
         ISegmentPin IClip.To => To;
         Geometry.IReadOnlySegment IClip.SegmentSource => SegmentSource;

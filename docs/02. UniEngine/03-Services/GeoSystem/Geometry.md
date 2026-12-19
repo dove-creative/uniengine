@@ -7,6 +7,7 @@ Geometry는 Navigation 연결을 공간 구간으로 확장하고, Location을 �
 - 공통 계약과 Planar
 - 3차원 직선
 - 편집 데이터와 Shaper
+- OffsetShaper
 - Hinge와 PolySegment
 - Location
 - 형상과 조회 실패
@@ -23,11 +24,10 @@ Geometry는 Navigation 연결을 공간 구간으로 확장하고, Location을 �
 | `INode<TPosition>` | 읽기 전용 노드 계약과 Navigation의 연결 편집 계약 결합 |
 | `IReadOnlySegment<TPosition>` | 같은 TPosition를 사용하는 끝점·노드 조회와 TryGetPosition·TryGetLocation |
 | `ISegment<TPosition>` | 위치 조회와 Navigation의 연결 편집 계약 결합 |
-| `IReadOnlySegment<TPosition, TRotation>` | 위치 조회 계약에 TryGetTransform 추가 |
+| `IReadOnlySegment<TPosition, TRotation>` | 위치 조회 계약에 TryGetTransform과 Hinges 추가 |
 | `ISegment<TPosition, TRotation>` | 위치·변환·연결 편집 계약과 Values·Handles |
-| `ILinearSegment<TPosition, TRotation>` | 직선 구간 분류 |
 | `IPolySegment<TPosition, TRotation>` | Shaper 교체와 구간의 편집·공간 조회 계약 |
-| `IShaper<TPosition>` | 양끝점·수치 설정·제어점으로 위치열 생성 |
+| `IShaper<TPosition>` | 양끝점·수치 설정·제어점으로 위치열 생성, 끝 노드를 옮기는지 여부 |
 
 제네릭 TryGetTransform은 TPosition 위치와 TRotation 회전을 별도의 out 인자로 반환한다. 위치와 회전 형식에는 특정 벡터·행렬 라이브러리 제약을 두지 않으며, 인터페이스를 직접 구현할 수도 있다. 제네릭 없는 계약으로 참조해도 원래 노드·구간 객체와 연결을 유지한다.
 
@@ -37,7 +37,7 @@ Planar.IPositioned는 `IPositioned<Vector2>`를, Planar의 노드·구간 인터
 
 Planar 객체는 기존과 같이 Planar 노드·구간끼리 연결한다. 공통 제네릭 계약으로 조회할 수 있다는 사실이 서로 다른 공간 구현 사이의 연결 호환성을 보장하지는 않는다.
 
-Planar.LinearSegment와 Planar.PolySegment는 각각 공통 제네릭 추상 클래스를 상속한다. Planar.LinearSegment는 더 이상 Planar.Segment의 파생형이 아니므로 두 구간을 함께 받는 소비자는 Planar.ISegment를 사용한다. Planar.Segment는 사용자 파생형을 위한 기반 클래스로 유지한다. Planar.Clip은 공통 `RouteSystem.Clip<Vector2, float>`를 상속하며 Planar.ISegment로 함께 조회한다. 기존 `ISegment<TPosition, TRotation>` 직접 구현자는 Values·Handles를 추가해야 한다. Linear·Clip·Route와 공통 Segment 기본 구현은 읽기 전용 빈 컬렉션을 제공하며 편집 시 NotSupportedException이다.
+Planar.LinearSegment와 Planar.PolySegment는 각각 공통 제네릭 추상 클래스를 상속한다. Planar.LinearSegment는 더 이상 Planar.Segment의 파생형이 아니므로 두 구간을 함께 받는 소비자는 Planar.ISegment를 사용한다. Planar.Segment는 사용자 파생형을 위한 기반 클래스로 유지한다. Planar.Clip은 공통 `RouteSystem.Clip<Vector2, float>`를 상속하며 Planar.ISegment로 함께 조회한다. `ISegment<TPosition, TRotation>`를 직접 구현하면 Values·Handles와 Hinges도 구현한다. Linear·Clip·Route와 공통 Segment 기본 구현은 읽기 전용 빈 컬렉션을 제공하며 편집 시 NotSupportedException이다.
 
 ## 3차원 직선
 
@@ -70,20 +70,72 @@ Shaper 구현은 `BlackThunder.GeoSystem.Geometry.Planar` 네임스페이스에 
 | PolylineShaper | 기본 Shaper. From·모든 Handle·To를 순서대로 연결하고 각 조각을 균등 분할 |
 | QuadraticBezierShaper | 양끝점과 Handle 1개로 이차 베지어 생성 |
 | CubicBezierShaper | 양끝점과 Handle 2개로 삼차 베지어 생성 |
+| OffsetShaper | 다른 구간을 따라가며 그 옆으로 떨어진 선 생성. [OffsetShaper](#offsetshaper)에서 다룬다. |
 
-세 Shaper는 `ShaperValues.TargetSegmentLength`를 공통 키로 사용한다. 값은 인접 Hinge 사이의 목표 길이이며 미지정 기본값은 1이다. 0 이하·NaN·무한대 설정은 변경 전에 ArgumentOutOfRangeException으로 거부한다. 키를 제거하면 기본값으로 돌아간다. PolylineShaper은 모든 제어점 위치를 보존하고 긴 간격을 세분화한다. Bezier는 제어 다각형 길이를 기준으로 반복 이분할하며, 위치열을 직선으로 연결한 근사를 제공한다.
+모든 Shaper는 `ShaperValues.TargetSegmentLength`를 공통 키로 사용한다. 값은 인접 Hinge 사이의 목표 길이이며 미지정 기본값은 1이다. 0 이하·NaN·무한대 설정은 변경 전에 ArgumentOutOfRangeException으로 거부한다. 키를 제거하면 기본값으로 돌아간다. PolylineShaper는 모든 제어점 위치를 보존하고 긴 간격을 세분화한다. Bezier는 제어 다각형 길이를 기준으로 반복 이분할하며, 위치열을 직선으로 연결한 근사를 제공한다.
 
-매우 작은 목표 길이에 대한 무한 분할과 과도한 할당을 방지하기 위해 기본 Shaper의 생성 점 수는 65,536개, Bezier 분할 깊이는 32까지이다. 한도를 넘거나 float 누적 거리가 증가하는 값을 표현할 수 없으면 형상 생성이 실패한다. 목표 길이를 늘리거나 좌표 크기를 조절하면 회복할 수 있다. Circular와 다른 Segment를 원본으로 받는 Offset은 후속 범위이다.
+매우 작은 목표 길이에 대한 무한 분할과 과도한 할당을 방지하기 위해 기본 Shaper의 생성 점 수는 65,536개, Bezier 분할 깊이는 32까지이다. 한도를 넘거나 float 누적 거리가 증가하는 값을 표현할 수 없으면 형상 생성이 실패한다. 목표 길이를 늘리거나 좌표 크기를 조절하면 회복할 수 있다. Circular는 후속 범위이다.
+
+## OffsetShaper
+
+OffsetShaper는 기준이 되는 구간 하나를 받아, 그 구간의 한 자리에서 더 뒤의 자리까지 옆으로 떨어져 따라가는 선을 만든다. 얼마나 떨어지는지는 PolySegment의 Values로 정하므로, Shaper 하나를 여러 선이 함께 쓴다.
+
+```csharp
+using var offset = new OffsetShaper(baseline);          // one for each baseline, shared by its borders
+using var border = new PolySegment(from, to, offset);
+border.Values[OffsetShaper.From] = 30f;                 // along the baseline
+border.Values[OffsetShaper.To] = 35f;
+border.Values[OffsetShaper.FromSide] = 1.5f;            // to the right
+border.Values[OffsetShaper.ToSide] = 4.5f;
+border.Values[OffsetShaper.Smooth] = 1f;                // 0: straight, 1: smoothstep
+```
+
+| 키 | 뜻 |
+| --- | --- |
+| From, To | 기준 구간을 따라 잰 시작과 끝의 거리 |
+| FromSide, ToSide | 시작과 끝에서 오른쪽으로 떨어진 거리. 왼쪽은 음수이다. |
+| Smooth | 옆으로 옮겨가는 방법. 0이면 일정하게 옮겨가고, 1이면 기준 구간과 같은 방향으로 떠나고 닿는다. 없으면 0이다. |
+
+앞의 네 값 중 하나라도 없거나, From이 To보다 앞이 아니거나, 기준 구간의 밖으로 나가거나, Handle이 있으면 형상이 없다. 기준 구간의 끝을 길이의 십만 분의 일 이하로 벗어난 값은 끝으로 본다.
+
+점은 기준 구간의 Hinge마다 하나씩 두고, 그 사이를 목표 길이 이하로 고르게 나눈다. 꺾이는 Hinge에서는 양쪽 조각의 옆선이 만나는 자리로 옮기므로 떨어진 거리가 지켜진다. 아주 날카로운 꺾임에서 이 자리가 한없이 멀어지지 않도록, 옆 거리의 네 배까지만 옮긴다. 안쪽에서는 만나는 자리를 지나 되돌아가지 않는다. 꺾이는 자리 가까이에서는 점이 그 자리를 향해 조금씩 기울어진다. 그래서 옆으로 옮겨 가는 선도 꺾이는 자리에서 튀지 않고 양쪽 조각에 걸쳐 고르게 옮겨 간다. 기울어지는 범위는 모서리가 조각을 따라 밀린 거리의 두 배까지이며, 그보다 먼 점은 기준 구간의 바로 옆에 있다.
+
+### 끝 노드
+
+`IShaper<TPosition>.MovesEnds`가 true인 Shaper는 선의 시작과 끝도 정한다. OffsetShaper가 그렇다. PolySegment는 형상을 완성한 다음 양끝 노드를 그 자리로 옮기고, 마지막에 Shape를 한 번 알린다.
+
+노드 하나를 여러 선이 함께 쓰면 다음 규칙을 따른다.
+
+- 같은 자리를 정한 선들은 함께 형상을 가진다. 거리와 옆 거리가 같으면 위치도 정확히 같다.
+- 다른 것이 옮긴 노드는 되돌리지 않는다. 자기가 정한 자리와 안 맞게 된 선은 형상을 비운다.
+- 노드가 그 자리로 돌아오거나 선 자신의 입력이 바뀌면 다시 형상을 만든다. 자신의 입력이 바뀌면 노드를 다시 옮긴다.
+
+SegmentPin이나 NodePin처럼 스스로 자리를 정하는 노드는 옮길 수 없다. 그런 노드는 이미 그 자리에 있어야 형상이 생긴다.
+
+### 갱신과 수명
+
+기준 구간의 Shape는 OffsetShaper가 받고, OffsetShaper가 자기 EventHub로 다시 알린다. PolySegment는 IEventSubject인 Shaper를 구독하므로 기준 구간을 옮기면 선이 따라온다. 직접 만든 Shaper도 같은 방법으로 알릴 수 있다.
+
+OffsetShaper는 만든 쪽이 폐기한다. 폐기하거나 기준 구간이 폐기되면, 그것을 쓰던 선은 폐기되지 않고 형상만 잃는다. 기준 구간이 자기를 따라가는 선이나 그 선의 노드에 기대는 순환은 변경 전에 거부한다.
 
 ## Hinge와 PolySegment
 
 Planar의 직선·PolySegment·Shaper는 [UniMath](../../01-Infrastructure/01-MT.1-Math/UniMath.md)의 벡터 유한성 검사와 거리·보간·방향 각도 계산을 공유한다. 거리와 보간의 중간 계산은 double을 사용하고 방향 각도는 도 단위이다. 형상 생성과 유효성·수명 관리는 Geometry에서 담당한다.
 
-`Hinge<TPosition, TRotation>`는 Position·Rotation·Distance를 가진 내부 불변 값이며 시작점과 끝점을 포함한다. Distance는 From부터 각 직선 조각의 실제 길이를 누적한 값이다. 첫 값은 0이고 마지막 값은 Length이다. Rotation은 다음 Hinge로 향하는 방향이며 마지막 Hinge는 직전 Hinge의 Rotation을 사용한다.
+`Hinge<TPosition, TRotation>`는 구간이 꺾일 수 있는 자리이다. Position·Rotation·Distance를 가진 불변 값이며 시작점과 끝점을 포함한다. Distance는 From부터 각 직선 조각의 실제 길이를 누적한 값이다. 첫 값은 0이고 마지막 값은 Length이다. Rotation은 다음 Hinge로 향하는 방향이며 마지막 Hinge는 직전 Hinge의 Rotation을 사용한다.
 
-Hinges는 어셈블리 내부에서만 조회하는 읽기 전용 목록이며 공개 인터페이스와 외부 상속 계약에 노출하지 않는다. 소비자는 Length·TryGetPosition·TryGetTransform으로 결과를 조회한다. 연속 중복 위치는 계산용 점열에서만 합치며 원본 Handles는 유지한다. 끝점 누락, 필요한 Handle 수 불일치·폐기, 비유한 결과 또는 모든 점이 같은 위치인 경우 내부 목록을 비우고 Length를 0으로 만든다. 입력이 유효해지면 다시 생성한다. 사용자 Shaper의 예외는 호출자에게 전달하며 기존 형상은 비우고 무효 상태를 알린다.
+모든 구간은 Hinges를 읽기 전용 목록으로 제공한다. 두 Hinge 사이는 곧으므로, 이 목록으로 구간의 모양을 정확히 그릴 수 있다. 형상이 없으면 비어 있다.
 
-분할 데이터의 생성 훅 TryBuildHinges는 같은 어셈블리의 파생 클래스만 구현하는 private protected 계약이다. 공통 PolySegment를 상속하여 새 공간 계산을 구현하는 작업은 라이브러리 내부에서 수행한다. 외부에서 형상 생성 방식을 바꿀 때는 IShaper를 구현하여 Planar.PolySegment에 전달한다. 새로운 좌표계를 외부에서 구현하려면 Segment를 상속하거나 구간 인터페이스를 직접 구현한다. Hinge는 Tools 폴더에 두며 별도의 내부 인터페이스는 추가하지 않는다.
+| 구간 | Hinges |
+| --- | --- |
+| Segment, 직선 | 양 끝 두 개. 곧지 않은 파생형은 재정의하여 꺾이는 자리를 더한다. |
+| PolySegment | Shaper가 만든 점열 |
+| Route | 각 View의 목록을 진행 방향대로 이은 것. 이음 자리에는 하나만 있다. |
+| Clip | 원본의 목록 중 두 Pin 사이에 있는 것과 양 끝 |
+
+Route와 Clip은 조회할 때마다 목록을 새로 만든다. 연속 중복 위치는 계산용 점열에서만 합치며 원본 Handles는 유지한다. 끝점 누락, 필요한 Handle 수 불일치·폐기, 비유한 결과 또는 모든 점이 같은 위치인 경우 내부 목록을 비우고 Length를 0으로 만든다. 입력이 유효해지면 다시 생성한다. 사용자 Shaper의 예외는 호출자에게 전달하며 기존 형상은 비우고 무효 상태를 알린다.
+
+분할 데이터의 생성 훅 TryBuildHinges는 같은 어셈블리의 파생 클래스만 구현하는 private protected 계약이다. 공통 PolySegment를 상속하여 새 공간 계산을 구현하는 작업은 라이브러리 내부에서 수행한다. 외부에서 형상 생성 방식을 바꿀 때는 IShaper를 구현하여 Planar.PolySegment에 전달한다. 새로운 좌표계를 외부에서 구현하려면 Segment를 상속하거나 구간 인터페이스를 직접 구현한다. Hinge는 Tools 폴더에 둔다.
 
 조회는 누적 거리에서 해당 조각을 찾아 선형 보간한다. 정확한 내부 Hinge에서 정방향은 다음 조각의 Rotation, 역방향은 이전 조각의 Rotation에 180도를 더한 방향을 반환한다. 양끝에서는 유일한 인접 조각을 사용한다. 이 규칙은 곡선의 해석적 접선이 아니라 실제 Hinge 점열의 진행 방향을 뜻한다.
 

@@ -64,6 +64,12 @@ namespace BlackThunder.GeoSystem.Geometry
 
     public interface IReadOnlySegment<TPosition, TRotation> : IReadOnlySegment<TPosition>
     {
+        /// <summary>
+        /// Both ends and the places between them where the segment can turn, from its start. Empty as long as it has no
+        /// shape.
+        /// </summary>
+        IReadOnlyList<Hinge<TPosition, TRotation>> Hinges { get; }
+
         bool TryGetTransform(Location location, out TPosition position, out TRotation rotation, float? epsilon = null);
     }
 

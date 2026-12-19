@@ -12,7 +12,7 @@ namespace BlackThunder.LineCraft
         public Line Line { get; }
         public Vector3 Position => _place.Position;
         /// <summary>
-        /// Where the line goes on to from here. On a corner it is halfway between both legs.
+        /// Where the line goes on to from here. On a corner, or a bend of a curve, it is halfway between both legs.
         /// </summary>
         public Vector3 Direction => _place.Direction;
         /// <summary>
@@ -20,7 +20,7 @@ namespace BlackThunder.LineCraft
         /// </summary>
         public float Distance => _place.Distance;
         /// <summary>
-        /// Whether the line changes its direction here.
+        /// Whether the line changes its direction at a Node here. The bends of a curve are no corners.
         /// </summary>
         public bool IsCorner => _place.IsCorner;
 

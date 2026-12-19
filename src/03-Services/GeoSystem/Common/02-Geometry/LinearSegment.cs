@@ -2,8 +2,7 @@ using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    public abstract class LinearSegment<TPosition, TRotation>
-        : Segment<TPosition, TRotation>, ILinearSegment<TPosition, TRotation>
+    public abstract class LinearSegment<TPosition, TRotation> : Segment<TPosition, TRotation>
     {
         protected override int OnNodeConnected(INavNode node)
         {

@@ -174,6 +174,8 @@ namespace BlackThunder.UniEngine.Tests
             "0,0-4,0 0,2-4,2 0,0-0,2 1,0-1,2 2,0-2,2 4,0-4,2")]
         [TestCase("DIVIDE m FROM h.points x WHERE 1 < x.index <= last",
             "0,0-4,0 0,2-4,2 0,0-0,2 2,0-2,2 3,0-3,2 4,0-4,2")]
+        [TestCase("DIVIDE m FROM h.points x WHERE 1 < x.index",
+            "0,0-4,0 0,2-4,2 0,0-0,2 2,0-2,2 3,0-3,2 4,0-4,2")]
         [TestCase(Both + "DROP x.index % 2 != 0 AND y.index BETWEEN 1 AND 2",
             "0,0-4,0 0,1-4,1 0,2-4,2 0,0-0,2 1,0-1,1 2,0-2,2 3,0-3,1 4,0-4,2")]
         [TestCase(Both + "DROP x.index = 2 AND y.index BETWEEN 0 AND 1",
@@ -192,6 +194,8 @@ namespace BlackThunder.UniEngine.Tests
         // Without a word about the other side, a range goes all the way there.
         [TestCase(Both + "DROP 1 < x.index < 3",
             "0,0-4,0 0,1-1,1 3,1-4,1 0,2-4,2 0,0-0,2 1,0-1,2 3,0-3,2 4,0-4,2")]
+        // With nothing on its right side, a range goes on to the last point.
+        [TestCase(Both + "DROP 1 < x.index", "0,0-4,0 0,1-1,1 0,2-4,2 0,0-0,2 1,0-1,2 4,0-4,2")]
         // The frame stays, and nothing is between points that do not exist.
         [TestCase(Both + "DROP x.index BETWEEN first AND last", "0,0-4,0 0,2-4,2 0,0-0,2 4,0-4,2")]
         [TestCase(Both + "DROP x.index BETWEEN 1 AND 9", All)]

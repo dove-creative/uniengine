@@ -58,13 +58,14 @@ namespace BlackThunder.UniEngine.Tests
 
 
         [Test]
-        public void PublicContractsDoNotExposeHingeStorageOrConstruction()
+        public void PublicContractsReadHingesButDoNotExposeTheirConstruction()
         {
-            Assert.That(typeof(Hinge<Vector2, float>).IsVisible, Is.False);
-            Assert.That(typeof(IPolySegment<Vector2, float>).GetProperty("Hinges"), Is.Null);
+            Assert.That(typeof(Hinge<Vector2, float>).IsVisible, Is.True);
+            Assert.That(typeof(Hinge<Vector2, float>).GetProperties().Any(property => property.CanWrite), Is.False);
+            Assert.That(typeof(IReadOnlySegment<Vector2, float>).GetProperty("Hinges"), Is.Not.Null);
             foreach (var type in new[] { typeof(PolySegment<Vector2, float>), typeof(Planar.PolySegment) })
             {
-                Assert.That(type.GetProperty("Hinges"), Is.Null);
+                Assert.That(type.GetProperty("Hinges").CanWrite, Is.False);
                 var builder = type.GetMethod("TryBuildHinges", BindingFlags.Instance | BindingFlags.NonPublic);
                 Assert.That(builder, Is.Not.Null);
                 Assert.That(builder.IsFamilyAndAssembly, Is.True);

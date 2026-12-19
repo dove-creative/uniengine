@@ -254,8 +254,8 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             {
                 _play.Content = _scene.IsPlaying ? "Ⅱ  일시정지" : "▶  재생";
                 _progress.Value = _scene.Progress;
-                _start.Value = _scene.ClipStart.Location.Distance;
-                _end.Value = _scene.ClipEnd.Location.Distance;
+                _start.Value = _scene.ClipStart.Location.Value;
+                _end.Value = _scene.ClipEnd.Location.Value;
                 _speed.Value = _scene.Speed;
                 _reverse.IsChecked = !_scene.IsForward;
                 _progressLabel.Text = $"진행 위치  {_scene.Progress:P0}";

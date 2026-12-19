@@ -34,7 +34,7 @@ namespace BlackThunder.LineCraft
         private readonly HashSet<Line> _lines = new();
         private readonly List<Follower> _followers = new();
         private readonly List<Prop> _props = new();
-        private readonly HashSet<Shape> _changed = new();
+        private readonly HashSet<IDrawing> _changed = new();
         private readonly List<Element> _removed = new();
         private bool _hasNewProps;
         private bool _isSettling;
@@ -127,9 +127,9 @@ namespace BlackThunder.LineCraft
             });
         }
 
-        internal void Redraw(Shape shape)
+        internal void Redraw(IDrawing drawing)
         {
-            _changed.Add(shape);
+            _changed.Add(drawing);
             Settle();
         }
 
@@ -186,7 +186,7 @@ namespace BlackThunder.LineCraft
                     _changed.Clear();
                     _removed.Clear();
 
-                    foreach (var shape in changed.Where(shape => !shape.IsDisposed)) shape.Draw();
+                    foreach (var drawing in changed.Where(drawing => !drawing.IsDisposed)) drawing.Draw();
                     foreach (var element in removed) element.Dispose();
                 }
             }

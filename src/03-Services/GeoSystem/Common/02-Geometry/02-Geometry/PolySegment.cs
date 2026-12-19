@@ -50,6 +50,9 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         }
 
         // Shape
+        private protected override bool CanMove(INode<Vector2> node) => node is Node;
+        private protected override void Move(INode<Vector2> node, Vector2 position) => ((Node)node).Position = position;
+
         private protected override bool TryBuildHinges(
             IReadOnlyList<Vector2> positions,
             List<Hinge<Vector2, float>> hinges,

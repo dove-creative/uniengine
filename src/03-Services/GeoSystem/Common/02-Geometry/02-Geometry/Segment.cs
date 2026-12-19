@@ -14,6 +14,10 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         public new INode From => (INode)base.From;
         public new INode To => (INode)base.To;
         public new IEnumerable<INode> Nodes => base.Nodes.Cast<INode>();
+        /// <summary>
+        /// Both ends of the segment. One that is not straight has to add the places where it turns.
+        /// </summary>
+        public virtual IReadOnlyList<Hinge<Vector2, float>> Hinges => HingeReader.ReadEnds(this);
         public IDictionary<string, float> Values => EmptySegmentInputs<Vector2>.Values;
         public IList<ControlHandle<Vector2>> Handles => EmptySegmentInputs<Vector2>.Handles;
         public float Epsilon

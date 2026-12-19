@@ -15,6 +15,10 @@ namespace BlackThunder.GeoSystem.Geometry
         IReadOnlyNode<TPosition> IReadOnlySegment<TPosition>.From => From;
         IReadOnlyNode<TPosition> IReadOnlySegment<TPosition>.To => To;
         IEnumerable<IReadOnlyNode<TPosition>> IReadOnlySegment<TPosition>.Nodes => Nodes;
+        /// <summary>
+        /// Both ends of the segment. One that is not straight has to add the places where it turns.
+        /// </summary>
+        public virtual IReadOnlyList<Hinge<TPosition, TRotation>> Hinges => HingeReader.ReadEnds(this);
         public virtual IDictionary<string, float> Values => EmptySegmentInputs<TPosition>.Values;
         public virtual IList<ControlHandle<TPosition>> Handles => EmptySegmentInputs<TPosition>.Handles;
 

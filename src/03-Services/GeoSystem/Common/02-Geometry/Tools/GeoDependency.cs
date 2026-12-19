@@ -35,10 +35,19 @@ namespace BlackThunder.GeoSystem.Geometry
                     pending.Push(route.From);
                     pending.Push(route.To);
                 }
+                else if (candidate is ISourceShaper shaper) pending.Push(shaper.Source);
+                else if (candidate is IShapedSegment { MovesEnds: true } moving) pending.Push(moving.Shaper);
                 else if (candidate is Geometry.IReadOnlySegment segment)
                 {
                     pending.Push(segment.From);
                     pending.Push(segment.To);
+                    if (segment is IShapedSegment shaped) pending.Push(shaped.Shaper);
+                }
+                else if (candidate is IReadOnlyNode node)
+                {
+                    // An ordinary Node lies where a segment that moves its ends puts it.
+                    foreach (var each in node.Segments)
+                        if (each is IShapedSegment { MovesEnds: true }) pending.Push(each);
                 }
             }
         }
