@@ -1,4 +1,5 @@
 {
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
   "version": 6,
   "pages": [
@@ -927,8 +928,8 @@
           "x": 1700,
           "y": 1820,
           "width": 170,
-          "height": 160,
-          "rows": [20, 140],
+          "height": 140,
+          "rows": [20, 120],
           "cells": [
             {
               "row": 0,
@@ -945,23 +946,11 @@
           ],
           "children": [
             {
-              "id": "zkqlyNOoIplnSSdf9GlZ-101",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "ILinear Segment<P, R>",
-              "x": 1710,
-              "y": 1860,
-              "width": 140,
-              "height": 20,
-              "bold": true,
-              "fontSize": 12
-            },
-            {
               "id": "zkqlyNOoIplnSSdf9GlZ-102",
               "type": "box",
               "cell": [1, 0],
               "x": 1710,
-              "y": 1900,
+              "y": 1860,
               "width": 140,
               "height": 60,
               "rows": [20, 40],
@@ -987,7 +976,7 @@
                   "cell": [1, 0],
                   "text": "IShaper",
                   "x": 1745,
-                  "y": 1930,
+                  "y": 1890,
                   "width": 70,
                   "height": 20,
                   "bold": true,
@@ -1479,7 +1468,7 @@
           "type": "box",
           "text": "Linear Segment<P, R>",
           "x": 2100,
-          "y": 1860,
+          "y": 1830,
           "width": 140,
           "height": 20,
           "bold": true,
@@ -1489,7 +1478,7 @@
           "id": "KSKm4uyg8fw7TS1vTVmP-5",
           "type": "box",
           "x": 2100,
-          "y": 1900,
+          "y": 1870,
           "width": 140,
           "height": 60,
           "rows": [20, 40],
@@ -1515,7 +1504,7 @@
               "cell": [1, 0],
               "text": "Hinges",
               "x": 2120,
-              "y": 1930,
+              "y": 1900,
               "width": 100,
               "height": 20,
               "fontSize": 12
@@ -1526,7 +1515,7 @@
           "id": "KSKm4uyg8fw7TS1vTVmP-9",
           "type": "box",
           "x": 2060,
-          "y": 1990,
+          "y": 1960,
           "width": 220,
           "height": 60,
           "rows": [20, 40],
@@ -1552,7 +1541,7 @@
               "cell": [1, 0],
               "text": "Position",
               "x": 2070,
-              "y": 2020,
+              "y": 1990,
               "width": 60,
               "height": 20,
               "fontSize": 12
@@ -1563,7 +1552,7 @@
               "cell": [1, 0],
               "text": "Rotation",
               "x": 2140,
-              "y": 2020,
+              "y": 1990,
               "width": 60,
               "height": 20,
               "fontSize": 12
@@ -1574,7 +1563,7 @@
               "cell": [1, 0],
               "text": "Distance",
               "x": 2210,
-              "y": 2020,
+              "y": 1990,
               "width": 60,
               "height": 20,
               "fontSize": 12
@@ -1584,8 +1573,8 @@
         {
           "id": "KSKm4uyg8fw7TS1vTVmP-29",
           "type": "box",
-          "x": 1910,
-          "y": 1930,
+          "x": 1930,
+          "y": 1980,
           "width": 100,
           "height": 180,
           "rows": [20, 160],
@@ -1609,8 +1598,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Bezier2",
-              "x": 1920,
-              "y": 1990,
+              "x": 1940,
+              "y": 2040,
               "width": 80,
               "height": 20,
               "bold": true,
@@ -1621,8 +1610,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Bezier3",
-              "x": 1920,
-              "y": 2020,
+              "x": 1940,
+              "y": 2070,
               "width": 80,
               "height": 20,
               "bold": true,
@@ -1633,8 +1622,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "FreeHandle",
-              "x": 1920,
-              "y": 1960,
+              "x": 1940,
+              "y": 2010,
               "width": 80,
               "height": 20,
               "bold": true,
@@ -1645,8 +1634,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Circular",
-              "x": 1920,
-              "y": 2050,
+              "x": 1940,
+              "y": 2100,
               "width": 80,
               "height": 20,
               "bold": true,
@@ -1657,8 +1646,8 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Offset",
-              "x": 1920,
-              "y": 2080,
+              "x": 1940,
+              "y": 2130,
               "width": 80,
               "height": 20,
               "bold": true,
@@ -2336,21 +2325,6 @@
           ]
         },
         {
-          "id": "KSKm4uyg8fw7TS1vTVmP-25",
-          "from": "zkqlyNOoIplnSSdf9GlZ-101",
-          "fromCell": [0, 0],
-          "to": "KSKm4uyg8fw7TS1vTVmP-1",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [1850, 1870],
-            [2100, 1870]
-          ]
-        },
-        {
           "id": "KSKm4uyg8fw7TS1vTVmP-26",
           "from": "zkqlyNOoIplnSSdf9GlZ-102",
           "fromCell": [0, 0],
@@ -2360,8 +2334,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [1850, 1910],
-            [2100, 1910]
+            [1850, 1875],
+            [2100, 1875]
           ]
         },
         {
@@ -2706,8 +2680,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [2170, 1950],
-            [2170, 1990]
+            [2170, 1920],
+            [2170, 1960]
           ]
         },
         {
@@ -2728,15 +2702,18 @@
           "id": "KSKm4uyg8fw7TS1vTVmP-34",
           "from": "KSKm4uyg8fw7TS1vTVmP-22",
           "fromCell": [0, 0],
+          "fromSide": "bottom",
           "to": "KSKm4uyg8fw7TS1vTVmP-29",
           "toCell": [0, 0],
-          "toSide": "left",
+          "toSide": "top",
           "startMarker": "none",
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [1815, 1940],
-            [1910, 1940]
+            [1780, 1910],
+            [1780, 1945],
+            [1980, 1945],
+            [1980, 1980]
           ]
         },
         {

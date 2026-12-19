@@ -35,7 +35,10 @@ namespace BlackThunder.GeoSystem.Geometry
                     pending.Push(route.From);
                     pending.Push(route.To);
                 }
-                else if (candidate is ISourceShaper shaper) pending.Push(shaper.Source);
+                else if (candidate is ISourceShaper shaper)
+                {
+                    foreach (var each in shaper.Sources) pending.Push(each);
+                }
                 else if (candidate is IShapedSegment { MovesEnds: true } moving) pending.Push(moving.Shaper);
                 else if (candidate is Geometry.IReadOnlySegment segment)
                 {

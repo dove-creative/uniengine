@@ -144,6 +144,18 @@ foreach (var hinge in border.Hinges) Draw(hinge.Position);
 
 Draw는 소비자가 제공하는 함수이다. 여러 선이 끝 노드를 함께 쓰는 규칙은 [Geometry](Geometry.md#끝-노드)를 따른다.
 
+두 구간의 끝을 매끄럽게 잇는 곡선은 JoinShaper로 만든다. 곡선의 양끝 노드는 직접 정한다.
+
+```csharp
+using var west = new LinearSegment(new Node(new Vector2(-20f, 0f)), new Node(new Vector2(-5f, 0f)));
+using var north = new LinearSegment(new Node(new Vector2(0f, 5f)), new Node(new Vector2(0f, 20f)));
+using var join = new JoinShaper(west, ConnectionSide.To, north, ConnectionSide.From);
+
+using var turn = new PolySegment((Node)west.To, (Node)north.From, join);
+join.TryGetCorner(west.To.Position, north.From.Position, out var corner);
+// The curve turns at corner = (0, 0): a quadratic Bezier curve from (-5, 0) to (0, 5).
+```
+
 객체의 결과를 관찰할 때는 해당 객체의 EventHub에 리스너를 등록한다. GeoEvents는 복합 값이므로 마스크로 확인한다.
 
 ```csharp

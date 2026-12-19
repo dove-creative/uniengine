@@ -34,8 +34,13 @@ namespace BlackThunder.UniTraffic
             _cells.Insert(index < 0 ? _cells.Count : index, cell);
         }
 
-        // The cell without a diagonal that holds a stretch clear of its ends, if there is one.
-        internal Cell Find(float from, float to) =>
-            _cells.Find(cell => cell.Slant == null && cell.From < from && to < cell.To);
+        internal void Remove(Cell cell) => _cells.Remove(cell);
+
+        // The cell without a diagonal that holds a stretch, if there is one. It has to go on at each side of the
+        // stretch where the stretch has a transition.
+        internal Cell Find(float from, float to, bool hasStart, bool hasEnd) => _cells.Find(cell =>
+            cell.Slant == null
+            && (hasStart ? cell.From < from : cell.From <= from)
+            && (hasEnd ? to < cell.To : to <= cell.To));
     }
 }

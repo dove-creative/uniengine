@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace BlackThunder.UniTraffic
 {
@@ -38,6 +39,8 @@ namespace BlackThunder.UniTraffic
         public Piece Previous { get; internal set; }
 
         // Internal
+        // The ways that go on from here across junctions.
+        internal List<LaneLink> Links { get; } = new();
         private readonly List<Cell> _cells = new(2);
 
 
@@ -74,6 +77,28 @@ namespace BlackThunder.UniTraffic
             piece.Next = next;
             next.Previous = piece;
         }
+
+        // Hands the links at the end of the road over to the piece that lies there now.
+        internal void GiveLinks(Piece other)
+        {
+            foreach (var link in FindLinks(RoadSide.End))
+            {
+                if (link.From == this) link.From = other;
+                else link.To = other;
+                Links.Remove(link);
+                other.Links.Add(link);
+            }
+        }
+
+        // Ends the links at an end of the road that the lane does not reach any more.
+        internal void RemoveLinks(RoadSide side)
+        {
+            foreach (var link in FindLinks(side)) link.FromArm.Junction.Disconnect(link);
+        }
+
+        // A lane comes into a junction at one end of the road and leaves one at the other.
+        private LaneLink[] FindLinks(RoadSide side) =>
+            Links.Where(link => (link.From == this ? link.FromArm : link.ToArm).Side == side).ToArray();
     }
 
     public enum PieceKind

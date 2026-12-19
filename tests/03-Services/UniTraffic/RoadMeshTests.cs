@@ -118,7 +118,10 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var mesh = new RoadMesh(new Model(), CreateRoad("Cover"), CreateBaseline());
 
-            var heights = Enum.GetValues(typeof(RoadMaterial)).Cast<RoadMaterial>().Select(material =>
+            // Guides are only in junctions.
+            var materials = Enum.GetValues(typeof(RoadMaterial)).Cast<RoadMaterial>()
+                .Except(new[] { RoadMaterial.WhiteGuide });
+            var heights = materials.Select(material =>
                 GetElements(mesh, material).SelectMany(GetVertices)
                     .Select(vertex => MathF.Round(vertex.Position.Y, 5)).Distinct().Single());
             Assert.That(heights, Is.EqualTo(new[] { 0f, 0.005f, 0.01f, 0.01f, 0.012f }).Within(1e-5f));

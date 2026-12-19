@@ -8,6 +8,7 @@ Geometry는 Navigation 연결을 공간 구간으로 확장하고, Location을 �
 - 3차원 직선
 - 편집 데이터와 Shaper
 - OffsetShaper
+- JoinShaper
 - Hinge와 PolySegment
 - Location
 - 형상과 조회 실패
@@ -71,6 +72,7 @@ Shaper 구현은 `BlackThunder.GeoSystem.Geometry.Planar` 네임스페이스에 
 | QuadraticBezierShaper | 양끝점과 Handle 1개로 이차 베지어 생성 |
 | CubicBezierShaper | 양끝점과 Handle 2개로 삼차 베지어 생성 |
 | OffsetShaper | 다른 구간을 따라가며 그 옆으로 떨어진 선 생성. [OffsetShaper](#offsetshaper)에서 다룬다. |
+| JoinShaper | 한 구간의 끝에서 다른 구간의 끝으로 매끄럽게 이어지는 곡선 생성. [JoinShaper](#joinshaper)에서 다룬다. |
 
 모든 Shaper는 `ShaperValues.TargetSegmentLength`를 공통 키로 사용한다. 값은 인접 Hinge 사이의 목표 길이이며 미지정 기본값은 1이다. 0 이하·NaN·무한대 설정은 변경 전에 ArgumentOutOfRangeException으로 거부한다. 키를 제거하면 기본값으로 돌아간다. PolylineShaper는 모든 제어점 위치를 보존하고 긴 간격을 세분화한다. Bezier는 제어 다각형 길이를 기준으로 반복 이분할하며, 위치열을 직선으로 연결한 근사를 제공한다.
 
@@ -117,6 +119,27 @@ SegmentPin이나 NodePin처럼 스스로 자리를 정하는 노드는 옮길 �
 기준 구간의 Shape는 OffsetShaper가 받고, OffsetShaper가 자기 EventHub로 다시 알린다. PolySegment는 IEventSubject인 Shaper를 구독하므로 기준 구간을 옮기면 선이 따라온다. 직접 만든 Shaper도 같은 방법으로 알릴 수 있다.
 
 OffsetShaper는 만든 쪽이 폐기한다. 폐기하거나 기준 구간이 폐기되면, 그것을 쓰던 선은 폐기되지 않고 형상만 잃는다. 기준 구간이 자기를 따라가는 선이나 그 선의 노드에 기대는 순환은 변경 전에 거부한다.
+
+## JoinShaper
+
+JoinShaper는 두 구간의 끝을 받아, 한쪽에서 그대로 나가 다른 쪽으로 그대로 들어가는 곡선을 만든다. 두 구간에서 읽는 것은 방향뿐이고, 곡선이 시작하고 끝나는 자리는 PolySegment의 양끝 노드가 정한다. 그래서 나란한 여러 선이 Shaper 하나를 함께 쓴다.
+
+```csharp
+using var join = new JoinShaper(west, ConnectionSide.To, north, ConnectionSide.From);
+using var curve = new PolySegment(from, to, join);      // leaves west at its end and goes into north
+```
+
+곡선은 두 방향이 만나는 자리에 따라 정해진다. 만나는 자리는 시작에서 앞으로 곧게 나아간 선과, 끝에서 뒤로 곧게 되짚은 선이 만나는 점이다. TryGetCorner로 읽을 수 있다.
+
+| 두 방향 | 곡선 |
+| --- | --- |
+| 한 직선 위에 있음 | 직선 |
+| 앞에서 만남 | 만나는 점을 Handle로 하는 2차 베지어 |
+| 만나는 점이 양 끝의 사이 거리보다 멀거나, 앞에서 만나지 않음 | 3차 베지어. 양 끝에서 각자의 방향으로 나간 자리에 Handle을 둔다. |
+
+만나는 점이 멀어져도 Handle은 양 끝의 사이 거리만큼만 나간다. 그래서 유턴처럼 만나는 점이 한없이 멀어지는 곡선도 양 끝 가까이에 머물고, 구간을 돌리는 동안 모양이 튀지 않는다. 나란히 어긋난 두 구간 사이는 S자로 옮겨 간다.
+
+두 구간 중 하나에 형상이 없거나 양 끝이 같은 자리이면 형상이 없다. Handle은 받지 않는다. JoinShaper는 OffsetShaper와 달리 끝 노드를 옮기지 않는다. 두 구간이 바뀌면 곡선을 다시 만들고, 두 구간 중 하나가 폐기되면 함께 폐기된다. 나머지 수명 규칙은 OffsetShaper와 같다.
 
 ## Hinge와 PolySegment
 

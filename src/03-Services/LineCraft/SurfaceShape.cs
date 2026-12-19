@@ -7,14 +7,9 @@ namespace BlackThunder.LineCraft
 {
     // Works out where the mesh between two lines is. Both sides get a point wherever one of them has a bend, at the
     // same distance along the third line, so that the triangles never fold over each other.
-    internal class SurfaceShape
+    internal class SurfaceShape : PatchShape
     {
-        // Front
-        public static SurfaceShape Empty { get; } = new();
-        public IReadOnlyList<(Vector3 Position, Vector2 UV)> Points { get; }
-            = Array.Empty<(Vector3 Position, Vector2 UV)>();
-        public IReadOnlyList<(int A, int B, int C)> Triangles { get; } = Array.Empty<(int A, int B, int C)>();
-
+        // Internal
         // A place on one of the sides.
         private readonly struct Mark
         {
@@ -37,7 +32,6 @@ namespace BlackThunder.LineCraft
 
         // Content --------------------
         // Construction
-        private SurfaceShape() { }
         public SurfaceShape(Line left, Line right, Line along, float height)
         {
             var ruler = new LineRuler(along.Path);

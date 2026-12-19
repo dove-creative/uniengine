@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace BlackThunder.GeoSystem.Geometry
 {
     // What a shape depends on apart from its ends, so that a cycle can be found.
@@ -10,6 +12,6 @@ namespace BlackThunder.GeoSystem.Geometry
 
     internal interface ISourceShaper
     {
-        IReadOnlySegment Source { get; }
+        IEnumerable<IReadOnlySegment> Sources { get; }
     }
 }

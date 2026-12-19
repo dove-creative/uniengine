@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
@@ -16,7 +17,7 @@ namespace BlackThunder.UniEngine.Tests
         private const float LineWidth = 0.15f;
 
         // A triangle on the ground.
-        private readonly struct Tile
+        public readonly struct Tile
         {
             public RoadMaterial Material { get; }
 
@@ -49,28 +50,41 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
-        public static IEnumerable<Element> GetElements(RoadMesh mesh)
+        public static IEnumerable<Element> GetElements(Structure structure)
         {
-            var blueprint = mesh.Structure.Blueprint;
+            var blueprint = structure.Blueprint;
             return blueprint.Surfaces.Select(surface => surface.Element)
+                .Concat(blueprint.Areas.Select(area => area.Element))
                 .Concat(blueprint.Shapes.Select(shape => shape.Element));
         }
 
-        public static Element[] GetElements(RoadMesh mesh, RoadMaterial material) => GetElements(mesh)
+        public static IEnumerable<Element> GetElements(RoadMesh mesh) => GetElements(mesh.Structure);
+
+        public static Element[] GetElements(Structure structure, RoadMaterial material) => GetElements(structure)
             .Where(element => GetFaces(element).Any(face => face.Material == (int)material)).ToArray();
+
+        public static Element[] GetElements(RoadMesh mesh, RoadMaterial material) =>
+            GetElements(mesh.Structure, material);
+
+        public static Tile[] GetTiles(Structure structure) =>
+            GetElements(structure).SelectMany(GetFaces).Select(face => new Tile(face)).ToArray();
 
         // As it is seen from above.
         private static float GetArea(Face face) => Vector3.Cross(
             face.Vertices[1].Position - face.Vertices[0].Position,
             face.Vertices[2].Position - face.Vertices[0].Position).Y / 2f;
 
-        public static float GetArea(RoadMesh mesh, RoadMaterial material) =>
-            GetElements(mesh, material).SelectMany(GetFaces).Sum(GetArea);
+        public static float GetArea(Structure structure, RoadMaterial material) =>
+            GetElements(structure, material).SelectMany(GetFaces).Sum(GetArea);
+
+        public static float GetArea(RoadMesh mesh, RoadMaterial material) => GetArea(mesh.Structure, material);
+
+        public static void CheckSeenFromAbove(RoadMesh mesh) => CheckSeenFromAbove(mesh.Structure);
 
         // Triangles without a width may lie either way.
-        public static void CheckSeenFromAbove(RoadMesh mesh)
+        public static void CheckSeenFromAbove(Structure structure)
         {
-            foreach (var face in GetElements(mesh).SelectMany(GetFaces))
+            foreach (var face in GetElements(structure).SelectMany(GetFaces))
                 Assert.That(GetArea(face), Is.GreaterThan(-1e-3f), () =>
                     $"{(RoadMaterial)face.Material}: {string.Join(", ", face.Vertices.Select(each => each.Position))},"
                     + $" {string.Join(", ", face.UVs)}");
@@ -82,7 +96,7 @@ namespace BlackThunder.UniEngine.Tests
             RoadMesh mesh, Func<float, float, Vector2> getPlace, IEnumerable<float> distances)
         {
             var borders = mesh.Road.Borders;
-            var tiles = GetElements(mesh).SelectMany(GetFaces).Select(face => new Tile(face)).ToArray();
+            var tiles = GetTiles(mesh.Structure);
 
             foreach (var distance in distances)
             {
@@ -93,7 +107,7 @@ namespace BlackThunder.UniEngine.Tests
                     .Select(piece => piece.GetSides(distance)).ToArray();
 
                 // The middle and both outer lines at each border, and places over the whole width.
-                var (first, last) = (offsets.Min() - 1f, offsets.Max() + 1f);
+                var (first, last) = (offsets.Min() - 1f - mesh.Road.Shoulder, offsets.Max() + 1f + mesh.Road.Shoulder);
                 var sides = offsets
                     .SelectMany(offset => new[] { offset - LineWidth / 2f, offset, offset + LineWidth / 2f })
                     .Concat(Enumerable.Range(0, 20).Select(i => first + (last - first) * i / 19f));
@@ -103,7 +117,8 @@ namespace BlackThunder.UniEngine.Tests
                     var point = getPlace(distance, side);
                     var found = tiles.Where(tile => tile.Covers(point)).Select(tile => tile.Material).ToHashSet();
 
-                    Check(RoadMaterial.Pavement, IsIn((offsets.Min(), offsets.Max())));
+                    var shoulder = beside.Length > 0 ? mesh.Road.Shoulder : 0f;
+                    Check(RoadMaterial.Pavement, IsIn((offsets.Min() - shoulder, offsets.Max() + shoulder)));
                     Check(RoadMaterial.Zone, zones.Length == 0 ? false : Combine(zones.Select(IsIn)));
                     Check(RoadMaterial.White, IsOn(border => border.Left == null || border.Right == null));
                     Check(RoadMaterial.WhiteDashed, IsOn(border => border.Kind == LineKind.Dashed));

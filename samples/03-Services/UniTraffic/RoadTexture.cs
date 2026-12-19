@@ -11,6 +11,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Internal
         private const int Resolution = 64;
         private const float DashLength = 3f;
+        private const float GuideLength = 1f;
         private const float HatchGap = 1.2f;
         private const float HatchWidth = 0.15f;
         private static readonly Vector3 _white = new(0.91f, 0.91f, 0.9f);
@@ -37,15 +38,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             RoadMaterial.Pavement => CreatePlain(new Vector3(0.2f)),
             RoadMaterial.Zone => CreateHatching(),
             RoadMaterial.White => CreatePlain(_white),
-            RoadMaterial.WhiteDashed => CreateDashes(),
+            RoadMaterial.WhiteDashed => CreateDashes(DashLength),
+            RoadMaterial.WhiteGuide => CreateDashes(GuideLength),
             _ => CreatePlain(_yellow),
         };
 
         private static RoadTexture CreatePlain(Vector3 color) => new(1f, 1f, 1, 1, _ => new Vector4(color, 1f));
 
         // Painted for one length and left out for another one.
-        private static RoadTexture CreateDashes() => new(1f, DashLength * 2f, 1, Resolution * 2,
-            place => new Vector4(_white, place.Y < DashLength ? 1f : 0f));
+        private static RoadTexture CreateDashes(float length) => new(1f, length * 2f, 1, Resolution * 2,
+            place => new Vector4(_white, place.Y < length ? 1f : 0f));
 
         // Stripes that run along the road and away from its left side by the same length.
         private static RoadTexture CreateHatching() => new(HatchGap, HatchGap, Resolution, Resolution, place =>

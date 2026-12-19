@@ -7,21 +7,22 @@ using BlackThunder.GeoSystem.Geometry;
 namespace BlackThunder.LineCraft
 {
     /// <summary>
-    /// What a Rule makes of some lines: Support Lines beside them, Shapes along them, Surfaces between them, Props and
-    /// further Blueprints. All of it belongs to the Blueprint and follows the lines.
+    /// What a Rule makes of some lines: Support Lines beside them, Shapes along them, Surfaces between them, Areas
+    /// inside of them, Props and further Blueprints. All of it belongs to the Blueprint and follows the lines.
     /// </summary>
     public class Blueprint : IDisposable
     {
         // Front --------------------
         // Contents
         /// <summary>
-        /// The lines that the Blueprint was given. The first one is at its own place. The others count from their start,
-        /// which is put on the start of the first one.
+        /// The lines that the Blueprint was given. The first one is at its own place. The others count from their
+        /// start, which is put on the start of the first one.
         /// </summary>
         public IReadOnlyList<Line> BaseLines { get; }
         public IReadOnlyList<Line> SupportLines { get; }
         public IReadOnlyList<Shape> Shapes { get; }
         public IReadOnlyList<Surface> Surfaces { get; }
+        public IReadOnlyList<Area> Areas { get; }
         public IReadOnlyList<Prop> Props { get; }
         public IReadOnlyList<Blueprint> Children { get; }
 
@@ -51,6 +52,7 @@ namespace BlackThunder.LineCraft
         private readonly List<Line> _supportLines = new();
         private readonly List<Shape> _shapes = new();
         private readonly List<Surface> _surfaces = new();
+        private readonly List<Area> _areas = new();
         private readonly List<Prop> _props = new();
         private readonly List<Blueprint> _children = new();
         private Rule _rule;
@@ -68,6 +70,7 @@ namespace BlackThunder.LineCraft
             SupportLines = _supportLines.AsReadOnly();
             Shapes = _shapes.AsReadOnly();
             Surfaces = _surfaces.AsReadOnly();
+            Areas = _areas.AsReadOnly();
             Props = _props.AsReadOnly();
             Children = _children.AsReadOnly();
 
@@ -95,8 +98,8 @@ namespace BlackThunder.LineCraft
         }
 
         /// <summary>
-        /// Makes a line beside another one, through all of the given points together: the ways from the start of each Base
-        /// Line to its point add up. It follows the points of the parent, and is always as long.
+        /// Makes a line beside another one, through all of the given points together: the ways from the start of each
+        /// Base Line to its point add up. It follows the points of the parent, and is always as long.
         /// </summary>
         public Line AddLine(Line parent, params Point[] points)
         {
@@ -105,8 +108,9 @@ namespace BlackThunder.LineCraft
         }
 
         /// <summary>
-        /// Makes a line like AddLine, but only for the part of the parent between two of its points. It follows the points
-        /// of the parent that lie between them, and has no length while the second one does not lie behind the first.
+        /// Makes a line like AddLine, but only for the part of the parent between two of its points. It follows the
+        /// points of the parent that lie between them, and has no length while the second one does not lie behind the
+        /// first.
         /// </summary>
         public Line AddPart(Line parent, Point from, Point to, params Point[] points)
         {
@@ -166,8 +170,8 @@ namespace BlackThunder.LineCraft
             static Vector3 GetStart(Line line) => line.Path.Stops[0].Position;
         }
 
-        // How a bar beside a line lies, in the direction that it has somewhere. The first two Base Lines span the front,
-        // and X points out of it. The others are seen together with the first one.
+        // How a bar beside a line lies, in the direction that it has somewhere. The first two Base Lines span the
+        // front, and X points out of it. The others are seen together with the first one.
         internal Frame GetFrame(Line line, Vector3 along, IEnumerable<Point> through)
         {
             if (BaseLines.Count > 1 && BaseLines.Contains(line))
@@ -183,8 +187,8 @@ namespace BlackThunder.LineCraft
             return Frame.Upright(along, line.Up);
         }
 
-        // How far a bar along one of the Base Lines has to go on at an end of it, to fill the corners with those along the
-        // others. The points say where the bar stands on each of them.
+        // How far a bar along one of the Base Lines has to go on at an end of it, to fill the corners with those along
+        // the others. The points say where the bar stands on each of them.
         internal float GetReach(int index, Point[] points, Point end, float side, Func<int, Section> getSection)
         {
             var crossing = points.ToArray();
@@ -201,7 +205,7 @@ namespace BlackThunder.LineCraft
             return reach;
         }
 
-        // Shapes, surfaces, props and children --------------------
+        // Shapes, sheets, props and children --------------------
         /// <summary>
         /// Makes a bar along a line.
         /// </summary>
@@ -227,6 +231,19 @@ namespace BlackThunder.LineCraft
             _structure.Redraw(surface);
 
             return surface;
+        }
+
+        /// <summary>
+        /// Fills the inside of a line that comes back to its start, as it is seen from above. A route around several
+        /// segments makes such a line.
+        /// </summary>
+        public Area AddArea(Line border)
+        {
+            Check(border, nameof(border));
+            var area = Add(new Area(_structure, this, border), _areas);
+            _structure.Redraw(area);
+
+            return area;
         }
 
         /// <summary>
@@ -289,8 +306,8 @@ namespace BlackThunder.LineCraft
 
         // Changes --------------------
         /// <summary>
-        /// Runs the code for each point that the line has, and for each one that it gets later. What the code makes for a
-        /// point ends when the line does not have the point any more.
+        /// Runs the code for each point that the line has, and for each one that it gets later. What the code makes
+        /// for a point ends when the line does not have the point any more.
         /// </summary>
         public void ForEach(Line line, Action<Point> action)
         {
@@ -312,8 +329,8 @@ namespace BlackThunder.LineCraft
         }
 
         /// <summary>
-        /// Runs the code after each change, when all lines are at their places and before the Shapes are drawn. The first
-        /// time comes after the Rule.
+        /// Runs the code after each change, when all lines are at their places and before the Shapes are drawn. The
+        /// first time comes after the Rule.
         /// </summary>
         public void OnSettled(Action action)
         {
@@ -335,6 +352,7 @@ namespace BlackThunder.LineCraft
         internal void Remove(Line line) => _supportLines.Remove(line);
         internal void Remove(Shape shape) => _shapes.Remove(shape);
         internal void Remove(Surface surface) => _surfaces.Remove(surface);
+        internal void Remove(Area area) => _areas.Remove(area);
         internal void Remove(Prop prop) => _props.Remove(prop);
         private void Remove(Blueprint child) => _children.Remove(child);
 

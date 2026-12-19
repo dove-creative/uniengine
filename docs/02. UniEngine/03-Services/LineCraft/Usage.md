@@ -176,6 +176,29 @@ var mesh = strip.Blueprint.Surfaces[0].Element;                  // one Poly tha
 using (strip.Edit()) road.Handles[0].Position = new Vector2(22f, -2f);
 ```
 
+선 하나가 시작으로 돌아오면 그 안쪽을 AddArea로 채운다. 선은 구간 여러 개를 이은 경로로 만든다.
+
+```csharp
+var corners = new[] { Vector2.Zero, new Vector2(0f, 8f), new Vector2(6f, 8f), new Vector2(10f, 0f) }
+    .Select(position => new Planar.Node(position)).ToArray();
+var around = new Route<Vector2, float>();
+for (int i = 0; i < corners.Length; i++)
+    around.Append(new SegmentView(new Planar.LinearSegment(corners[i], corners[(i + 1) % corners.Length]), true));
+var border = new Line(around);
+```
+
+```csharp
+public class FloorRule : Rule
+{
+    protected override void Build(Blueprint blueprint) => blueprint.AddArea(blueprint.BaseLines[0]).Material = 2;
+}
+```
+
+```csharp
+var floor = new Structure(model, new FloorRule(), border);
+var sheet = floor.Blueprint.Areas[0].Element;                    // follows the corners
+```
+
 ## Rule 쓰기
 
 Rule을 상속하여 Build에서 무엇을 만들지 정한다. 다음 Rule은 세로 선의 점마다 얇은 가로대를, 가로 선의 점마다 기둥을 놓는다.

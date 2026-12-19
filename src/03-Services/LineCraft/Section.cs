@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using BlackThunder.UniEngine.Mathematics;
-using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.LineCraft
 {
@@ -84,15 +83,10 @@ namespace BlackThunder.LineCraft
         // Every end of every bar is filled in the same way, so it is worked out once.
         private (int A, int B, int C)[] Triangulate()
         {
-            var element = new Model().CreateElement();
-            var vertices = Outline.Select(point => element.CreateVertex(new Vector3(point, 0f))).ToArray();
-            if (!element.TryCreateFaces(vertices, out var faces))
+            if (!Filling.TryFill(Outline.Select(point => new Vector3(point, 0f)), out var triangles))
                 throw new ArgumentException("The outline crosses itself or has no area.", nameof(Outline));
 
-            return faces.Select(face => (
-                Array.IndexOf(vertices, face.Vertices[0]),
-                Array.IndexOf(vertices, face.Vertices[1]),
-                Array.IndexOf(vertices, face.Vertices[2]))).ToArray();
+            return triangles;
         }
 
         // Query

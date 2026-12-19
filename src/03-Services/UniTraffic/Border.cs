@@ -38,10 +38,13 @@ namespace BlackThunder.UniTraffic
         internal Border(Piece left, Piece right, float from, float to, Cap cap)
         {
             (Left, Right, From, To, Cap) = (left, right, from, to, cap);
-            Kind = left?.Kind != PieceKind.Lane || right?.Kind != PieceKind.Lane ? LineKind.Solid
+            Kind = GetKind(left, right);
+        }
+
+        internal static LineKind GetKind(Piece left, Piece right) =>
+            left?.Kind != PieceKind.Lane || right?.Kind != PieceKind.Lane ? LineKind.Solid
                 : left.Direction == right.Direction ? LineKind.Dashed
                 : LineKind.Center;
-        }
 
         /// <summary>
         /// From the baseline to the line, to the right, at a place along the road.

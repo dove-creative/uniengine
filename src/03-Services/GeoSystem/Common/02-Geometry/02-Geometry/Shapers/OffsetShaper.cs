@@ -60,7 +60,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // A sharper turn of the source would put its corner without end.
         private const double LongestCorner = 4d;
         private readonly EventHub<int> _eventHub;
-        Geometry.IReadOnlySegment ISourceShaper.Source => Source;
+        IEnumerable<Geometry.IReadOnlySegment> ISourceShaper.Sources => new[] { Source };
 
 
         // Content --------------------

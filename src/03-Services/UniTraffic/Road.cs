@@ -25,6 +25,16 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public float LaneWidth { get; }
         /// <summary>
+        /// How far the pavement goes on outside of the outer lines, on both sides. It is 0 unless it is set.
+        /// </summary>
+        public float Shoulder
+        {
+            get => _shoulder;
+            set => _shoulder = value >= 0f && !float.IsInfinity(value)
+                ? value
+                : throw new ArgumentOutOfRangeException(nameof(value), value, "A shoulder is not narrower than 0.");
+        }
+        /// <summary>
         /// The lines beside the pieces that are not empty, from the left: along the side of each row, cut wherever a
         /// cell on either side of it ends, and after each side the diagonals of its row. They are made again on each
         /// call.
@@ -49,6 +59,7 @@ namespace BlackThunder.UniTraffic
 
         // Internal
         private readonly List<Row> _rows = new();
+        private float _shoulder;
 
 
         // Content --------------------
@@ -80,26 +91,38 @@ namespace BlackThunder.UniTraffic
         /// Covers the lane in a row with a zone from <paramref name="from"/> to <paramref name="to"/>. The lane ends in
         /// a transition cell at the start of the stretch and starts again in one at its end, and the road keeps its
         /// width. It ends away from the baseline while the row there has a lane all through the transition, and
-        /// toward it otherwise, and starts again in the same way.
+        /// toward it otherwise, and starts again in the same way. A stretch from 0 or to the length of the road has no
+        /// transition there, and the lane is not there at that end.
         /// </summary>
         public void Cover(int row, float from, float to, float transition, Cap start = Cap.Smooth, Cap end = Cap.Smooth)
         {
-            CheckStretch(row, from, to, transition);
-            var cell = Find(row, from, to);
+            var (hasStart, hasEnd) = (from != 0f, to != Length);
+            CheckStretch(row, from, to, transition, hasStart, hasEnd);
+            var cell = Find(row, from, to, hasStart, hasEnd);
             var lane = cell.Left;
             if (lane.Kind != PieceKind.Lane) throw new InvalidOperationException("No lane is there.");
 
             var ends = LeansRight(row, from, from + transition);
             var starts = LeansRight(row, to - transition, to);
-            var (last, rest) = (cell.To, Cut(cell, from));
             var zone = new Piece(PieceKind.Zone, lane.Direction);
-            Place(_rows[row], from + transition, to - transition, zone);
-            Place(_rows[row], to, last, rest);
+            var (last, rest) = (cell.To, Cut(cell, from));
+            if (!hasStart)
+            {
+                _rows[row].Remove(cell);
+                lane.RemoveLinks(RoadSide.Start);
+            }
+            if (!hasEnd) rest.RemoveLinks(RoadSide.End);
+            Place(_rows[row], hasStart ? from + transition : from, hasEnd ? to - transition : to, zone);
+            if (hasEnd) Place(_rows[row], to, last, rest);
 
             // A lane that ends toward the right side of its row is the right piece of a diagonal from the left side to
             // the right one, and one that starts there is the right piece of a diagonal the other way.
-            Join(row, from, from + transition, ends ? Slant.Right : Slant.Left, start, new[] { lane }, new[] { zone });
-            Join(row, to - transition, to, starts ? Slant.Left : Slant.Right, end, new[] { zone }, new[] { rest });
+            if (hasStart)
+                Join(
+                    row, from, from + transition, ends ? Slant.Right : Slant.Left, start,
+                    new[] { lane }, new[] { zone });
+            if (hasEnd)
+                Join(row, to - transition, to, starts ? Slant.Left : Slant.Right, end, new[] { zone }, new[] { rest });
         }
 
         /// <summary>
@@ -169,8 +192,7 @@ namespace BlackThunder.UniTraffic
 
             var right = Pivot.HasOnRight(row);
             var (first, last) = right ? (row, _rows.Count - 1) : (0, row);
-            var cells = Enumerable.Range(first, last - first + 1)
-                .Select(index => _rows[index].Cells[_rows[index].Cells.Count - 1]).ToArray();
+            var cells = GetEnd(RoadSide.End).Skip(first).Take(last - first + 1).ToArray();
             if (cells.Any(cell => cell.Slant != null || !(cell.From < from && from + transition < cell.To)))
                 throw new InvalidOperationException(
                     "A drop lies inside the last cells of the rows that move, clear of their ends.");
@@ -182,8 +204,7 @@ namespace BlackThunder.UniTraffic
             var rests = cells.Select(cell => Cut(cell, from)).ToArray();
 
             // The dropped lane goes on nowhere, and every row beyond it takes what the next one out had.
-            var dropped = rests[row - first];
-            if (dropped.Next != null) dropped.Next.Previous = null;
+            rests[row - first].RemoveLinks(RoadSide.End);
 
             var after = new Piece[count];
             for (int i = 0; i < count; i++)
@@ -197,13 +218,14 @@ namespace BlackThunder.UniTraffic
         }
 
         // Checks --------------------
-        private void CheckStretch(int row, float from, float to, float transition)
+        private void CheckStretch(
+            int row, float from, float to, float transition, bool hasStart = true, bool hasEnd = true)
         {
             CheckRow(row);
             CheckTransition(from, transition);
             if (!float.IsFinite(to)) throw new ArgumentOutOfRangeException(nameof(to), to, "A place is finite.");
-            if (!(from + transition < to - transition && to - transition < to))
-                throw new ArgumentException("A stretch is longer than both of its transitions.", nameof(to));
+            if (!((hasStart ? from + transition : from) < (hasEnd ? to - transition : to) && to - transition < to))
+                throw new ArgumentException("A stretch is longer than its transitions.", nameof(to));
         }
 
         private void CheckRow(int row)
@@ -219,8 +241,10 @@ namespace BlackThunder.UniTraffic
                 throw new ArgumentOutOfRangeException(nameof(transition), transition, "A transition is longer than 0.");
         }
 
-        // The cell of a row without a diagonal that holds a stretch clear of its ends.
-        private Cell Find(int row, float from, float to) => _rows[row].Find(from, to)
+        // The cell of a row without a diagonal that holds a stretch clear of its ends, or up to an end of the road
+        // where the stretch has no transition.
+        private Cell Find(int row, float from, float to, bool hasStart = true, bool hasEnd = true) =>
+            _rows[row].Find(from, to, hasStart, hasEnd)
             ?? throw new InvalidOperationException(
                 "A stretch lies inside a cell without a diagonal, clear of its ends.");
 
@@ -251,7 +275,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // Ends a cell without a diagonal at a place, and returns a copy of its piece for what comes after it. The copy
-        // takes over where the piece went on.
+        // takes over where the piece went on, in the road or at a junction at the end of it.
         private static Piece Cut(Cell cell, float at)
         {
             var piece = cell.Left;
@@ -262,6 +286,7 @@ namespace BlackThunder.UniTraffic
                 piece.Next = null;
             }
 
+            piece.GiveLinks(rest);
             cell.To = at;
             return rest;
         }
@@ -353,5 +378,11 @@ namespace BlackThunder.UniTraffic
 
         // The line that lies at an offset, or nearest to it.
         internal int FindLine(float offset) => (int)MathF.Round(offset / LaneWidth + Pivot.Row + Pivot.Ratio);
+
+        internal float GetMiddle(int row) => (GetLine(row) + GetLine(row + 1)) / 2f;
+
+        // The cells at an end of the road, from the left. None of them has a diagonal.
+        internal IEnumerable<Cell> GetEnd(RoadSide side) =>
+            _rows.Select(row => row.Cells[side == RoadSide.Start ? 0 : row.Cells.Count - 1]);
     }
 }

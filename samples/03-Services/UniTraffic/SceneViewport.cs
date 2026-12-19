@@ -7,16 +7,17 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Draws the written mesh of a road, and turns its baseline by the ends.
+    // Draws the written mesh of a scene, and turns its baselines by their ends.
     internal class SceneViewport : Control
     {
         // Front
-        public DemoScene Scene { get; private set; } = new(RoadEdit.Cover, BaselineShape.Straight);
+        public DemoScene Scene { get; private set; } = new RoadScene(RoadEdit.Cover, BaselineShape.Straight);
         public bool ShowsTriangles
         {
             get => _showsTriangles;
@@ -26,10 +27,20 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 InvalidateVisual();
             }
         }
+        public bool ShowsWays
+        {
+            get => _showsWays;
+            set
+            {
+                _showsWays = value;
+                InvalidateVisual();
+            }
+        }
         public event Action Changed;
 
         // Internal --------------------
         private bool _showsTriangles;
+        private bool _showsWays;
 
         // View, from straight above when the pitch is a right angle
         private const float StartDistance = 90f;
@@ -52,6 +63,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IBrush _background = new SolidColorBrush(Color.Parse("#111315"));
         private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
         private static readonly IPen _baselinePen = new Pen(new SolidColorBrush(Color.Parse("#2ED3E6")), 2d);
+        // By the names of the roads that the vehicles come from.
+        private static readonly Dictionary<char, IPen> _wayPens = new[]
+        {
+            ("W", "#6F80F2"), ("NA", "#F4F06A"), ("EB", "#E560DA"), ("C", "#F59A52"), ("SD", "#6BEE8A"),
+        }.SelectMany(pair => pair.Item1.Select(name => (name, pair.Item2))).ToDictionary(
+            pair => pair.name, pair => (IPen)new Pen(new SolidColorBrush(Color.Parse(pair.Item2)), 1.8d));
         private DepthImage _image;
         private PixelSize _imageSize;
 
@@ -65,10 +82,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             ResetView();
         }
 
-        public void Show(RoadEdit edit, BaselineShape shape)
+        // It ends the scene before it.
+        public void Show(DemoScene scene)
         {
             Scene.Dispose();
-            Scene = new DemoScene(edit, shape);
+            Scene = scene;
             Refresh();
         }
 
@@ -88,7 +106,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // View --------------------
-        private float FocalLength => (float)Math.Min(Bounds.Width / 66d, Bounds.Height / 33d) * StartDistance;
+        private float FocalLength =>
+            (float)Math.Min(Bounds.Width / Scene.Size.X, Bounds.Height / Scene.Size.Y) * StartDistance;
 
         private void UpdateRotation() =>
             _rotation = Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateRotationX(-_pitch);
@@ -130,12 +149,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var area = new Rect(Bounds.Size);
             context.FillRectangle(_background, area);
 
-            if (TryDrawRoad(out var image))
+            if (TryDrawMesh(out var image))
                 using (image) context.DrawImage(image, area);
-            DrawBaseline(context);
+            if (ShowsWays)
+                foreach (var (road, path) in Scene.Ways) DrawWay(context, path, _wayPens[road]);
+            DrawBaselines(context);
         }
 
-        private bool TryDrawRoad(out WriteableBitmap bitmap)
+        private bool TryDrawMesh(out WriteableBitmap bitmap)
         {
             bitmap = null;
             var scale = (float)((TopLevel.GetTopLevel(this)?.RenderScaling ?? 1d) * Sharpness);
@@ -184,14 +205,40 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static bool IsFacing(Vector3 a, Vector3 b, Vector3 c) =>
             MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
 
-        // The line itself would hide the one that is painted there, and only comes while an end is held.
-        private void DrawBaseline(DrawingContext context)
+        // With an arrow at its end.
+        private void DrawWay(DrawingContext context, PolySegment path, IPen pen)
+        {
+            var places = DrawLine(context, path.Hinges, pen);
+            if (places.Length < 2) return;
+
+            var (before, tip) = (places[^2], places[^1]);
+            var way = (tip - before) / Math.Max(Point.Distance(before, tip), 1e-6d);
+            var side = new Avalonia.Vector(-way.Y, way.X);
+            var head = new StreamGeometry();
+            using (var drawing = head.Open())
+            {
+                drawing.BeginFigure(tip, true);
+                drawing.LineTo(tip - way * 9d + side * 4d);
+                drawing.LineTo(tip - way * 9d - side * 4d);
+                drawing.EndFigure(true);
+            }
+
+            context.DrawGeometry(pen.Brush, null, head);
+        }
+
+        private Point[] DrawLine(DrawingContext context, IEnumerable<Hinge<Vector2, float>> hinges, IPen pen)
+        {
+            var places = hinges.Select(hinge => ToScreen(hinge.Position)).ToArray();
+            for (int i = 1; i < places.Length; i++) context.DrawLine(pen, places[i - 1], places[i]);
+
+            return places;
+        }
+
+        // The lines themselves would hide the ones that are painted there, and only come while an end is held.
+        private void DrawBaselines(DrawingContext context)
         {
             if (_hovered != null)
-            {
-                var places = Scene.Baseline.Hinges.Select(hinge => ToScreen(hinge.Position)).ToArray();
-                for (int i = 1; i < places.Length; i++) context.DrawLine(_baselinePen, places[i - 1], places[i]);
-            }
+                foreach (var baseline in Scene.Baselines) DrawLine(context, baseline.Hinges, _baselinePen);
 
             foreach (var node in Scene.Nodes)
                 context.DrawEllipse(

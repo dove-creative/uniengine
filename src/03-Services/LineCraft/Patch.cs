@@ -4,7 +4,7 @@ using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.LineCraft
 {
-    // The mesh of one surface. Like a Bar it is filled again only when its points or triangles are others, or when
+    // The mesh of one sheet. Like a Bar it is filled again only when its points or triangles are others, or when
     // somebody else changed more of it than positions.
     internal class Patch
     {
@@ -12,7 +12,7 @@ namespace BlackThunder.LineCraft
         public Element Element { get; }
 
         // Internal
-        private SurfaceShape _shape = SurfaceShape.Empty;
+        private PatchShape _shape = PatchShape.Empty;
         private Vertex[] _vertices = Array.Empty<Vertex>();
         private Face[] _faces = Array.Empty<Face>();
 
@@ -20,7 +20,7 @@ namespace BlackThunder.LineCraft
         // Content
         public Patch(Element element) => Element = element;
 
-        public void Update(SurfaceShape shape, int material)
+        public void Update(PatchShape shape, int material)
         {
             using (Element.Edit())
             {
@@ -45,12 +45,12 @@ namespace BlackThunder.LineCraft
                 && each.Face.Vertices.SequenceEqual(each.Corners.Select(corner => _vertices[corner]))
                 && each.Face.Edges.All(edge => edge.IsSmooth));
 
-        private void Move(SurfaceShape shape)
+        private void Move(PatchShape shape)
         {
             for (int i = 0; i < _vertices.Length; i++) _vertices[i].Position = shape.Points[i].Position;
         }
 
-        private void Fill(SurfaceShape shape)
+        private void Fill(PatchShape shape)
         {
             // A Poly that lost its last Vertex is still there until the edit ends.
             foreach (var poly in Element.Polys.Where(poly => poly.Vertices.Count > 0).ToArray()) poly.Dispose();
@@ -59,7 +59,7 @@ namespace BlackThunder.LineCraft
             _faces = shape.Triangles
                 .Select(each => Element.CreateFace(_vertices[each.A], _vertices[each.B], _vertices[each.C])).ToArray();
 
-            // The surface goes on smoothly between its triangles.
+            // The sheet goes on smoothly between its triangles.
             foreach (var edge in _faces.SelectMany(face => face.Edges)) edge.IsSmooth = true;
         }
 
@@ -70,7 +70,7 @@ namespace BlackThunder.LineCraft
                     _faces[i].SetUV(_vertices[corner], _shape.Points[corner].UV);
         }
 
-        private static int[] GetCorners(SurfaceShape shape, int triangle)
+        private static int[] GetCorners(PatchShape shape, int triangle)
         {
             var (a, b, c) = shape.Triangles[triangle];
             return new[] { a, b, c };

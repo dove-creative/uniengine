@@ -219,61 +219,37 @@ namespace BlackThunder.UniEngine.Tests
                 .Select(x => x * W)).Within(Tolerance));
         }
 
+        // A zone that reaches an end of the road has no transition there, and the lane is not there any more.
         [Test]
-        public void TheEndOfARoadGoesOnIntoTwoRoads()
+        public void AZoneCanReachAnEndOfTheRoad()
         {
-            var road = CreateFourLanes();
-            var left = new Road(40f, W, new Pivot(0, 0.5f), B);
-            var right = new Road(40f, W, new Pivot(1), B, F, F);
-            var junction = new Junction();
-            var ends = GetEnds(road);
+            var start = CreateFourLanes();
+            start.Cover(2, 0f, 30f, 5f);
+            Assert.That(GetTable(start)[2], Is.EqualTo("▒ | ╱▒■/■→ | →"));
+            Assert.That(start.Rows[2].Cells.Select(cell => (cell.From, cell.To)),
+                Is.EqualTo(new[] { (0f, 25f), (25f, 30f), (30f, 100f) }));
+            Assert.That(start.Rows[2].Cells[2].Left.Previous.Previous, Is.Null);
 
-            junction.Connect(ends[0], GetStarts(left)[0]);
-            for (int i = 1; i < 4; i++) junction.Connect(ends[i], GetStarts(right)[i - 1]);
+            var end = CreateFourLanes();
+            end.Cover(3, 70f, 100f, 5f);
+            Assert.That(GetTable(end)[3], Is.EqualTo("→ | ╱→■/■▒ | ▒"));
+            Assert.That(end.Rows[3].Cells.Select(cell => (cell.From, cell.To)),
+                Is.EqualTo(new[] { (0f, 70f), (70f, 75f), (75f, 100f) }));
+            Assert.That(end.Rows[3].Cells[0].Left.Next.Next, Is.Null);
 
-            Assert.That(junction.Ends, Is.EqualTo(ends));
-            Assert.That(ends.Select(piece => piece.Next.Cells[0].Row.Road),
-                Is.EqualTo(new[] { left, right, right, right }));
-            Assert.That(GetStarts(right).Select(piece => piece.Previous), Is.EqualTo(ends.Skip(1)));
-            Assert.That(GetStarts(left)[0].GetOffset(0f), Is.EqualTo(0f).Within(Tolerance));
-            Assert.That(GetOffsets(right, 0f), Is.EqualTo(new[] { -0.5f * W, 0.5f * W, 1.5f * W }).Within(Tolerance));
-            Assert.That(right.Borders.Select(border => border.Kind),
-                Is.EqualTo(new[] { Solid, Center, Dashed, Solid }));
+            // The other rows stay, and a zone can take the whole row.
+            Assert.That(GetTable(end).Take(3), Is.EqualTo(new[] { "←", "←", "→" }));
+            end.Cover(0, 0f, 100f, 5f);
+            Assert.That(GetTable(end)[0], Is.EqualTo("▒"));
+            Assert.That(end.Borders.Count(border => border.Left == null && border.Right.Kind == PieceKind.Zone),
+                Is.EqualTo(1));
 
-            // Edits carry the ends over to the new last cells, and a dropped lane goes on nowhere.
-            road.Cover(3, 60f, 90f, 5f);
-            Assert.That(junction.Ends, Is.EqualTo(GetEnds(road)));
-            Assert.That(GetStarts(right)[2].Previous, Is.SameAs(road.Rows[3].Cells[4].Left));
-
-            road.Drop(3, 95f, 2f);
-            Assert.That(GetStarts(right)[2].Previous, Is.Null);
-            Assert.That(junction.Ends.Select(piece => piece.Next),
-                Is.EqualTo(new[] { GetStarts(left)[0] }.Concat(GetStarts(right).Take(2))));
-        }
-
-        [Test]
-        public void OnlyLanesAtRoadEndsConnectTheSameWay()
-        {
-            var road = CreateFourLanes();
-            var other = new Road(10f, W, new Pivot(0), F, B);
-            var junction = new Junction();
-
-            Assert.That(() => junction.Connect(GetEnds(road)[2], GetStarts(other)[1]), Throws.ArgumentException);
-            Assert.That(() => junction.Connect(null, GetStarts(other)[0]), Throws.ArgumentNullException);
-
-            road.Drop(3, 50f, 5f);
-            Assert.That(() => junction.Connect(road.Rows[3].Cells[0].Left, GetStarts(other)[0]),
-                Throws.ArgumentException);
-            Assert.That(() => junction.Connect(GetEnds(road)[3], GetStarts(other)[0]), Throws.ArgumentException);
-            Assert.That(() => junction.Connect(GetEnds(road)[2], road.Rows[3].Cells[1].Left),
-                Throws.ArgumentException);
-
-            junction.Connect(GetEnds(road)[2], GetStarts(other)[0]);
-            var third = new Road(10f, W, new Pivot(0), F);
-            Assert.That(() => junction.Connect(GetEnds(road)[2], GetStarts(other)[0]),
-                Throws.InvalidOperationException);
-            Assert.That(() => junction.Connect(GetEnds(third)[0], GetStarts(other)[0]),
-                Throws.InvalidOperationException);
+            // One transition has to fit, and nothing reaches beyond the road.
+            Assert.That(() => CreateFourLanes().Cover(2, 0f, 5f, 5f), Throws.ArgumentException);
+            Assert.That(() => CreateFourLanes().Cover(2, 0f, 8f, 5f), Throws.Nothing);
+            Assert.That(() => CreateFourLanes().Cover(2, 80f, 101f, 5f), Throws.InvalidOperationException);
+            Assert.That(() => CreateFourLanes().Cover(2, -1f, 20f, 5f), Throws.InvalidOperationException);
+            Assert.That(() => end.Cover(3, 80f, 100f, 5f), Throws.InvalidOperationException);
         }
 
         [Test]
@@ -283,6 +259,10 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(() => new Road(10f, float.NaN, new Pivot(0), F),
                 Throws.InstanceOf<ArgumentOutOfRangeException>());
             Assert.That(() => new Road(10f, W, new Pivot(0)), Throws.ArgumentException);
+            Assert.That(() => new Road(10f, W, new Pivot(0), F) { Shoulder = -1f },
+                Throws.InstanceOf<ArgumentOutOfRangeException>());
+            Assert.That(() => new Road(10f, W, new Pivot(0), F) { Shoulder = float.NaN },
+                Throws.InstanceOf<ArgumentOutOfRangeException>());
             Assert.That(() => new Road(10f, W, new Pivot(1), F), Throws.InstanceOf<ArgumentOutOfRangeException>());
             Assert.That(() => new Pivot(-1), Throws.InstanceOf<ArgumentOutOfRangeException>());
             Assert.That(() => new Pivot(0, 1.5f), Throws.InstanceOf<ArgumentOutOfRangeException>());
@@ -363,9 +343,6 @@ namespace BlackThunder.UniEngine.Tests
             road.Borders.Where(border => border.From < distance && distance < border.To).ToArray();
 
         private static Piece[] GetStarts(Road road) => road.Rows.Select(row => row.Cells[0].Left).ToArray();
-
-        private static Piece[] GetEnds(Road road) =>
-            road.Rows.Select(row => row.Cells[row.Cells.Count - 1].Right).ToArray();
 
         private static IEnumerable<Piece> Follow(Piece piece)
         {

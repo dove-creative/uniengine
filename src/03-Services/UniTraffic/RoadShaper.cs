@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
@@ -12,8 +14,8 @@ namespace BlackThunder.UniTraffic
     internal class RoadShaper : IShaper<Vector2>, IEventSubject<int>
     {
         // Front
-        // The meshes that follow the lines, as soon as there are any.
-        public Structure Structure { get; set; }
+        // The meshes that follow the lines.
+        public List<Structure> Structures { get; } = new();
         public bool MovesEnds => _shaper.MovesEnds;
 
         // Property
@@ -35,7 +37,16 @@ namespace BlackThunder.UniTraffic
 
         private void Tell(int events)
         {
-            using (Structure?.Edit()) _eventHub.Update(events);
+            var edits = Structures.Select(structure => structure.Edit()).ToArray();
+
+            try
+            {
+                _eventHub.Update(events);
+            }
+            finally
+            {
+                foreach (var edit in edits) edit.Dispose();
+            }
         }
 
         public bool TryShape(

@@ -29,11 +29,15 @@ namespace BlackThunder.UniEngine.Tests
             private const LaneDirection B = LaneDirection.Backward;
 
             private readonly Road _road;
+            // Both ends of the road lie at one junction, with another road of one lane for each direction.
             private readonly Junction _junction = new();
+            private readonly Arm _start;
+            private readonly Arm _end;
+            private readonly Arm _other;
             // The directions of the lanes at the start and at the end of each row, and null for something else.
             private readonly List<LaneDirection?> _first;
             private readonly List<LaneDirection?> _last;
-            private readonly HashSet<int> _connected = new();
+            private readonly HashSet<(RoadSide Side, int Row)> _connected = new();
             private Pivot _pivot;
             private Random _random = new(0);
 
@@ -51,6 +55,9 @@ namespace BlackThunder.UniEngine.Tests
                 (_road, _pivot) = (new Road(Length, Width, pivot, lanes), pivot);
                 _first = lanes.Select(lane => (LaneDirection?)lane).ToList();
                 _last = _first.ToList();
+                _start = _junction.Add(_road, RoadSide.Start, 0f);
+                _end = _junction.Add(_road, RoadSide.End, 180f);
+                _other = _junction.Add(new Road(10f, Width, new Pivot(1), B, F), RoadSide.End, 90f);
             }
 
             public void Verify(string[] history)
@@ -74,7 +81,11 @@ namespace BlackThunder.UniEngine.Tests
             private void Cover()
             {
                 var (row, from, to, transition) = PickStretch();
-                var valid = IsStretch(row, from, to, transition) && HoldsLane(row, from, to);
+                var lane = row >= 0 && row < _road.Rows.Count ? Hold(row, from, to) : null;
+                if (lane?.From == 0f && _random.Next(4) == 0) from = 0f;
+                if (lane?.To == Length && _random.Next(4) == 0) to = Length;
+                var (hasStart, hasEnd) = (from != 0f, to != Length);
+                var valid = IsStretch(row, from, to, transition) && lane?.Left.Kind == PieceKind.Lane;
                 var (start, end) = (PickCap(), PickCap());
                 var ends = valid && LeansRight(row, from, from + transition);
                 var starts = valid && LeansRight(row, to - transition, to);
@@ -82,13 +93,22 @@ namespace BlackThunder.UniEngine.Tests
                 if (!valid) return;
 
                 // The lane ends toward the side that the rule says, the zone lies between, and the lane starts again.
+                // At an end of the road it is not there any more.
                 var cells = _road.Rows[row].Cells.Where(cell => from <= cell.From && cell.To <= to);
                 Assert.That(cells.Select(cell => (cell.From, cell.To, cell.Slant, cell.Cap)), Is.EqualTo(new[]
                 {
                     (from, from + transition, (Slant?)(ends ? Slant.Right : Slant.Left), start),
-                    (from + transition, to - transition, null, Cap.Smooth),
+                    (hasStart ? from + transition : 0f, hasEnd ? to - transition : Length, null, Cap.Smooth),
                     (to - transition, to, starts ? Slant.Left : Slant.Right, end),
-                }));
+                }.Where((_, i) => i == 1 || (i == 0 ? hasStart : hasEnd))));
+                if (!hasStart) Disconnect(RoadSide.Start, _first);
+                if (!hasEnd) Disconnect(RoadSide.End, _last);
+
+                void Disconnect(RoadSide side, List<LaneDirection?> lanes)
+                {
+                    lanes[row] = null;
+                    _connected.Remove((side, row));
+                }
                 Assert.That(Find(row, (from + to) / 2f).Left.Kind, Is.EqualTo(PieceKind.Zone));
             }
 
@@ -118,7 +138,8 @@ namespace BlackThunder.UniEngine.Tests
 
                 _first.Insert(0, null);
                 _last.Insert(0, null);
-                Shift(_ => true, 1);
+                Shift(RoadSide.Start, _ => true, 1);
+                Shift(RoadSide.End, _ => true, 1);
                 _pivot = new Pivot(_pivot.Row + 1, _pivot.Ratio);
             }
 
@@ -149,28 +170,36 @@ namespace BlackThunder.UniEngine.Tests
                 var right = HasOnRight(row);
                 _last.RemoveAt(row);
                 _last.Insert(right ? _last.Count : 0, null);
-                _connected.Remove(row);
-                if (right) Shift(connected => connected > row, -1);
-                else Shift(connected => connected < row, 1);
+                _connected.Remove((RoadSide.End, row));
+                if (right) Shift(RoadSide.End, connected => connected > row, -1);
+                else Shift(RoadSide.End, connected => connected < row, 1);
             }
 
+            // Mostly the way that the lane goes there, and sometimes the other one.
             private void Connect()
             {
                 var row = _road.Rows[_random.Next(_road.Rows.Count)];
-                var end = row.Cells[row.Cells.Count - 1].Right;
-                var direction = _random.Next(4) > 0 ? end.Direction : end.Direction == F ? B : F;
-                var other = new Road(10f, Width, new Pivot(0), direction);
-                var start = other.Rows[0].Cells[0].Left;
+                var side = _random.Next(2) == 0 ? RoadSide.Start : RoadSide.End;
+                var piece = row.Cells[side == RoadSide.Start ? 0 : row.Cells.Count - 1].Left;
+                var isInbound = side == RoadSide.End == (piece.Direction == F);
+                var comesIn = _random.Next(4) > 0 ? isInbound : !isInbound;
+                var (from, to) = comesIn ? (piece, _other.Outbound[0]) : (_other.Inbound[0], piece);
 
-                if (end.Kind == PieceKind.Lane && end.Direction == direction && end.Next == null)
+                // A lane of one piece goes into the junction at its other end.
+                var isWhole = row.Cells.Count == 1;
+                if (piece.Kind == PieceKind.Lane && comesIn != isInbound && isWhole)
+                    side = side == RoadSide.Start ? RoadSide.End : RoadSide.Start;
+                if (piece.Kind == PieceKind.Lane && (comesIn == isInbound || isWhole)
+                    && !_connected.Contains((side, row.Index)))
                 {
-                    _junction.Connect(end, start);
-                    _connected.Add(row.Index);
+                    var link = _junction.Connect(from, to);
+                    Assert.That(comesIn ? link.FromArm : link.ToArm, Is.SameAs(side == RoadSide.End ? _end : _start));
+                    _connected.Add((side, row.Index));
                     return;
                 }
 
                 var before = Describe();
-                Assert.That(() => _junction.Connect(end, start),
+                Assert.That(() => _junction.Connect(from, to),
                     Throws.InstanceOf<ArgumentException>().Or.InstanceOf<InvalidOperationException>());
                 Assert.That(Describe(), Is.EqualTo(before));
             }
@@ -241,7 +270,8 @@ namespace BlackThunder.UniEngine.Tests
             // Rules --------------------
             private bool IsStretch(int row, float from, float to, float transition) =>
                 row >= 0 && row < _road.Rows.Count && from < from + transition
-                && from + transition < to - transition && to - transition < to;
+                && (from == 0f ? 0f : from + transition) < (to == Length ? Length : to - transition)
+                && to - transition < to;
 
             private Cell Hold(int row, float from, float to) => _road.Rows[row].Cells
                 .FirstOrDefault(cell => cell.Slant == null && cell.From < from && to < cell.To);
@@ -267,11 +297,11 @@ namespace BlackThunder.UniEngine.Tests
             private static IEnumerable<int> Range(int first, int last) =>
                 first > last ? Enumerable.Empty<int>() : Enumerable.Range(first, last - first + 1);
 
-            private void Shift(Func<int, bool> moves, int by)
+            private void Shift(RoadSide side, Func<int, bool> moves, int by)
             {
-                var rows = _connected.ToList();
-                _connected.Clear();
-                foreach (var row in rows) _connected.Add(moves(row) ? row + by : row);
+                var rows = _connected.Where(each => each.Side == side && moves(each.Row)).ToList();
+                foreach (var row in rows) _connected.Remove(row);
+                foreach (var row in rows) _connected.Add((side, row.Row + by));
             }
 
             // Checks --------------------
@@ -313,9 +343,13 @@ namespace BlackThunder.UniEngine.Tests
                 foreach (var piece in pieces) CheckPiece(piece);
                 CheckPlaces();
 
-                var ends = _junction.Ends;
-                Assert.That(ends.Select(end => end.Cells[0].Row.Index), Is.EquivalentTo(_connected));
-                Assert.That(ends.All(end => end.Next.Previous == end && IsLast(end)));
+                // Each link is where its lane is now.
+                Assert.That(_junction.Links.Select(link =>
+                {
+                    var (arm, lane) = link.FromArm == _other ? (link.ToArm, link.To) : (link.FromArm, link.From);
+                    Assert.That(link.FromArm == _other ? arm.Outbound : arm.Inbound, Does.Contain(lane));
+                    return (arm.Side, lane.Cells[0].Row.Index);
+                }), Is.EquivalentTo(_connected));
             }
 
             private void CheckPiece(Piece piece)
@@ -347,19 +381,16 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(piece.Next.Previous, Is.SameAs(piece));
                     Assert.That(piece.Next.Kind, Is.EqualTo(piece.Kind));
                     Assert.That(piece.Next.Direction, Is.EqualTo(piece.Direction));
-                    if (IsLast(piece)) Assert.That(piece.Next.Cells[0].Row.Road, Is.Not.SameAs(_road));
-                    else
-                    {
-                        // It goes on where it ends.
-                        Assert.That(piece.Next.From, Is.EqualTo(piece.To));
-                        AssertSides(piece.Next.GetSides(piece.To), piece.GetSides(piece.To));
-                    }
+                    // It goes on where it ends.
+                    Assert.That(piece.Next.Cells[0].Row.Road, Is.SameAs(_road));
+                    Assert.That(piece.Next.From, Is.EqualTo(piece.To));
+                    AssertSides(piece.Next.GetSides(piece.To), piece.GetSides(piece.To));
                 }
 
                 if (piece.Previous != null)
                 {
                     Assert.That(piece.Previous.Next, Is.SameAs(piece));
-                    if (piece.From > 0f) Assert.That(piece.Previous.To, Is.EqualTo(piece.From));
+                    Assert.That(piece.Previous.To, Is.EqualTo(piece.From));
                 }
 
                 // Pieces start and end only in triangles, where they grow from nothing or shrink to it.
@@ -448,12 +479,6 @@ namespace BlackThunder.UniEngine.Tests
                 return pieces;
             }
 
-            private static bool IsLast(Piece piece)
-            {
-                var row = piece.Cells[0].Row;
-                return piece.Cells.Count == 1 && row.Cells[row.Cells.Count - 1] == piece.Cells[0];
-            }
-
             private static LaneDirection? GetDirection(Piece piece) =>
                 piece.Kind == PieceKind.Lane ? piece.Direction : null;
 
@@ -463,7 +488,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(sides.Right, Is.EqualTo(expected.Right).Within(Tolerance));
             }
 
-            private string Describe() => $"{_road.Pivot} {_junction.Ends.Count} " + string.Join(" / ",
+            private string Describe() => $"{_road.Pivot} {_junction.Links.Count} " + string.Join(" / ",
                 _road.Rows.Select(row => string.Join(",", row.Cells.Select(cell =>
                     $"{cell.From}-{cell.To}{cell.Slant}{cell.Cap}{Describe(cell.Left)}{Describe(cell.Right)}"))));
 
