@@ -22,8 +22,10 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 | 어셈블리 | 폴더 | 내용 |
 | --- | --- | --- |
 | BlackThunder.UniEngine.Unity | Runtime | Spatial System·Selection System의 Unity 구현. UniEngine.dll만 참조한다. |
-| BlackThunder.UniEngine.Unity.Editor | Editor | Agency 인스펙터. Editor에서만 컴파일한다. |
+| BlackThunder.UniEngine.Unity.Editor | Editor | Agency 인스펙터와 EventStream.Editor의 발행. Editor에서만 컴파일한다. |
 | BlackThunder.UniEngine.Unity.Entities | Entities | GeoSystem의 Unity ECS 구현과 Burst 시스템. com.unity.entities 1.3 이상이 있는 프로젝트에서만 컴파일한다. |
+
+Editor 어셈블리는 게임이 재생되지 않는 동안 Unity Editor가 갱신될 때마다 EventStream.Editor에 경과 시간을 발행한다. 소비 프로젝트는 구독만 하면 된다. 재생 중의 틱인 EventStream.Main은 소비 프로젝트가 발행한다.
 
 Entities 어셈블리는 선택이다. 어댑터 패키지는 com.unity.entities를 의존성으로 선언하지 않으므로, GeoSystem의 World 구조를 Unity ECS로 쓰려는 프로젝트가 직접 추가한다. 패키지가 있으면 어셈블리의 versionDefines가 UNIENGINE_ENTITIES를 정의하여 컴파일을 켠다.
 

@@ -146,6 +146,36 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        // Editor
+        [Test]
+        public void EditorIsSeparateFromMain()
+        {
+            var calls = new List<(string Stream, float DeltaTime)>();
+            using var main = EventStream.Main.Subscribe(value => calls.Add(("Main", value)));
+            using var editor = EventStream.Editor.Subscribe(value => calls.Add(("Editor", value)));
+
+            EventStream.Editor.OnNext(0.01f);
+            EventStream.Main.OnNext(0.02f);
+
+            Assert.That(EventStream.Editor, Is.Not.SameAs(EventStream.Main));
+            Assert.That(calls, Is.EqualTo(new[] { ("Editor", 0.01f), ("Main", 0.02f) }));
+        }
+
+        [Test]
+        public void ResetMainKeepsEditorSubscriptions()
+        {
+            var editor = EventStream.Editor;
+            var values = new List<float>();
+            using var subscription = (Handle)editor.Subscribe(values.Add);
+
+            EventStream.ResetMain();
+            EventStream.Editor.OnNext(0.01f);
+
+            Assert.That(EventStream.Editor, Is.SameAs(editor));
+            Assert.That(subscription.IsDisposed, Is.False);
+            Assert.That(values, Is.EqualTo(new[] { 0.01f }));
+        }
+
         // Dispatch boundaries
         [TestCase(false, false)]
         [TestCase(false, true)]

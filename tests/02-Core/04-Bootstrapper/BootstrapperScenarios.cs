@@ -66,6 +66,8 @@ namespace BlackThunder.UniEngine.Tests
                     var ticks = new List<float>();
                     var oldSubscription = (Handle)previousMain.Subscribe(
                         _ => Assert.Fail("Old subscription survived."));
+                    var editorTicks = new List<float>();
+                    EventStream.Editor.Subscribe(editorTicks.Add);
                     Bootstrapper.Initialize(
                         Path.Combine(installationPath, "..", "installation"),
                         (message, _) => calls.Add(message),
@@ -83,6 +85,8 @@ namespace BlackThunder.UniEngine.Tests
                             EventStream.Main.Subscribe(ticks.Add);
                         });
 
+                    EventStream.Editor.OnNext(0.01f);
+                    Assert.That(editorTicks, Is.EqualTo(new[] { 0.01f }));
                     Assert.That(Bootstrapper.IsInitialized, Is.True);
                     Assert.That(calls, Is.EqualTo(new[] { "initializer" }));
                     Assert.That(oldSubscription.IsDisposed, Is.True);
