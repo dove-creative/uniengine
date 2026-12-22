@@ -261,7 +261,7 @@ namespace BlackThunder.UniEngine.Tests
             using var route = new PlanarRoute();
             using var node = new Planar.Node();
             using var generic = new Node<int>();
-            using var genericSegment = new ScalarSegment();
+            using var genericSegment = new ShapelessSegment<int, int>();
             using var raw = new NavNode();
             using var disposed = new Planar.Node();
             disposed.Dispose();
@@ -284,7 +284,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new EqualNode(0);
             using var to = new EqualNode(1);
-            using var segment = new ScalarSegment();
+            using var segment = new ShapelessSegment<int, int>();
             segment.ConnectNode(ConnectionSide.From, from);
             segment.ConnectNode(ConnectionSide.To, to);
             using var route = new Route();
@@ -438,6 +438,9 @@ namespace BlackThunder.UniEngine.Tests
 
         private class WeightedSegment : Planar.Segment
         {
+            public override IReadOnlyList<Hinge<Vector2, float>> Hinges => Array.Empty<Hinge<Vector2, float>>();
+
+
             public WeightedSegment(Planar.INode from, Planar.INode to, float length)
             {
                 Length = length;
@@ -445,56 +448,6 @@ namespace BlackThunder.UniEngine.Tests
                 ConnectNode(ConnectionSide.To, to);
             }
 
-
-            public override bool TryGetLocation(
-                Vector2 position,
-                float startDistance,
-                float endDistance,
-                out Location location,
-                out double errorSquared,
-                bool isForward = true,
-                LocationKind kind = LocationKind.Distance,
-                float? epsilon = null)
-            {
-                location = default;
-                errorSquared = default;
-                return false;
-            }
-
-            public override bool TryGetTransform(Location location, out Transform2D transform, float? epsilon = null)
-            {
-                transform = default;
-                return false;
-            }
-        }
-
-        private class ScalarSegment : Segment<int, int>
-        {
-            public ScalarSegment() => Length = 1f;
-
-            public override bool TryGetLocation(
-                int position,
-                float startDistance,
-                float endDistance,
-                out Location location,
-                out double errorSquared,
-                bool isForward = true,
-                LocationKind kind = LocationKind.Distance,
-                float? epsilon = null)
-            {
-                location = default;
-                errorSquared = default;
-                return false;
-            }
-            public override bool TryGetTransform(
-                Location location,
-                out int position,
-                out int rotation,
-                float? epsilon = null)
-            {
-                position = rotation = 0;
-                return false;
-            }
         }
 
         private class EqualNode : Node<int>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
@@ -110,6 +111,91 @@ namespace BlackThunder.UniEngine.Tests
             CheckHinges(clip, (4f, 0f, 90f, 0f), (4f, 3f, 90f, 3f));
             end.Location = new Location(4f);
             Assert.That(clip.Hinges, Is.Empty);
+        }
+
+        [Test]
+        public void ClipsAndRoutesKeepTheirHingesUntilTheyChange()
+        {
+            using var from = new Planar.Node(Vector2.Zero);
+            using var to = new Planar.Node(new Vector2(10f, 0f));
+            using var line = new Planar.LinearSegment(from, to);
+            using var start = new SegmentPin(line, new Location(2f));
+            using var end = new SegmentPin(line, new Location(8f));
+            using var clip = new Clip(start, end);
+            using var inner = new Route();
+            inner.Append(new SegmentView(clip));
+            using var outer = new Route();
+            outer.Append(new SegmentView(inner, false));
+            var targets = new IReadOnlySegment<Vector2, float>[] { clip, inner, outer };
+
+            // An observer that reads during the change gets the new hinges too.
+            var seen = new List<float>();
+            outer.EventHub.Connect(new object()).OnUpdated(_ => seen.Add(outer.Hinges.LastOrDefault().Distance));
+
+            CheckChange(() => to.Position = new Vector2(20f, 0f), 6f);
+            CheckChange(() => from.Position = new Vector2(-5f, 0f), 6f);
+            CheckChange(() => end.Location = new Location(12f), 10f);
+            CheckChange(() => inner.Epsilon = 0.01f, 10f, inner, outer);
+            Assert.That(seen, Is.Not.Empty);
+            Assert.That(seen.Last(), Is.EqualTo(10f));
+
+            line.Dispose();
+            Assert.That(targets.All(target => target.Hinges.Count == 0), Is.True);
+
+            void CheckChange(System.Action change, float length, params IReadOnlySegment<Vector2, float>[] changed)
+            {
+                var before = targets.Select(target => target.Hinges).ToArray();
+                var copies = before.Select(hinges => hinges.ToArray()).ToArray();
+                for (int i = 0; i < targets.Length; i++) Assert.That(targets[i].Hinges, Is.SameAs(before[i]));
+
+                change();
+
+                for (int i = 0; i < targets.Length; i++)
+                {
+                    var isChanged = changed.Length == 0 || changed.Contains(targets[i]);
+                    Assert.That(ReferenceEquals(targets[i].Hinges, before[i]), Is.EqualTo(!isChanged));
+                    Assert.That(before[i], Is.EqualTo(copies[i]));
+                    Assert.That(targets[i].Hinges.Last().Distance, Is.EqualTo(length).Within(1e-4f));
+                }
+            }
+        }
+
+        [Test]
+        public void AnyHintLeadsToTheSamePlace()
+        {
+            using var from = new Planar.Node(Vector2.Zero);
+            using var to = new Planar.Node(new Vector2(4f, 6f));
+            using var handle = new Planar.ControlHandle(new Vector2(4f, 0f));
+            using var line = new Planar.LinearSegment(from, to);
+            using var poly = new Planar.PolySegment(from, to);
+            poly.Values[ShaperValues.TargetSegmentLength] = 1f;
+            poly.Handles.Add(handle);
+
+            foreach (var segment in new Segment<Vector2, float>[] { line, poly })
+            {
+                var pieces = segment.Hinges.Count - 1;
+                var places = Enumerable.Range(0, 41).Select(i => segment.Length * i / 40f)
+                    .Concat(segment.Hinges.Select(hinge => hinge.Distance));
+                foreach (var distance in places)
+                foreach (var isForward in new[] { true, false })
+                {
+                    var location = new Location(distance, isForward: isForward);
+                    Assert.That(segment.TryGetTransform(location, out Vector2 position, out var rotation), Is.True);
+                    for (int start = -2; start < pieces + 2; start++)
+                    {
+                        var hint = start;
+                        Assert.That(segment.TryGetTransform(
+                            location, ref hint, out var actual, out var actualRotation, null), Is.True);
+                        Assert.That(actual, Is.EqualTo(position));
+                        Assert.That(actualRotation, Is.EqualTo(rotation));
+                        Assert.That(hint, Is.InRange(0, pieces - 1));
+
+                        var kept = hint;
+                        segment.TryGetTransform(location, ref hint, out _, out _, null);
+                        Assert.That(hint, Is.EqualTo(kept));
+                    }
+                }
+            }
         }
     }
 }

@@ -83,10 +83,10 @@ Geometry의 Network Creator는 외부 감지 결과와 Factory를 받아 노드�
 
 ## 구현 범위
 
-Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 직선·PolySegment, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer와 PolyTracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. PolySegment의 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper는 입력을 Hinge 점열로 바꾸고, OffsetShaper는 다른 구간의 옆을 따라가는 점열을, JoinShaper는 두 구간의 끝을 매끄럽게 잇는 점열을 만든다. 조회는 점열의 직선 조각을 사용하며, 점열은 Hinges로 공개한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
+Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 직선·PolySegment, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. PolySegment의 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper는 입력을 Hinge 점열로 바꾸고, OffsetShaper는 다른 구간의 옆을 따라가는 점열을, JoinShaper는 두 구간의 끝을 매끄럽게 잇는 점열을 만든다. 모든 구간은 Hinge의 점열이며, 조회는 그 직선 조각을 사용한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
 
 Solid는 노드와 직선만 제공한다. 경로와 Pin·Clip은 좌표 형식과 무관한 공통 `Route<P, R>`·`SegmentPin<P, R>`·`Clip<P, R>`을 그대로 쓴다.
 
-IPolySegment는 제네릭과 Planar 계약을 제공한다. 공통 추상 클래스는 연결·편집·갱신을 관리하고 Planar는 거리·각도·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular Shaper, 3차원 곡선, 원본 변경에 따른 자동 재탐색은 후속 범위이다.
+IPolySegment는 제네릭과 Planar 계약을 제공한다. 공통 추상 클래스는 연결·편집·갱신과 점열의 조회를 맡고, 공간마다 있는 ISegmentSpace 구현이 거리·회전·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular Shaper, 3차원 곡선, 원본 변경에 따른 자동 재탐색은 후속 범위이다.
 
 World 구조는 ECS World와 두 Agency, Adaptor를, 저장은 Save System을 제공한다. 내장 Kind는 위의 평면 객체 전부와 3차원 노드·직선·Handle이며, 3차원 Hold·Route·Tracer의 Kind와 Geometry `Path<P>`의 저장은 후속 범위이다.

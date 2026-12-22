@@ -36,7 +36,7 @@ namespace BlackThunder.UniEngine.Tests
 
         // Content --------------------
         // Construction
-        public TracerScene(bool isPoly = false)
+        public TracerScene()
         {
             (Nodes, Segments, Routes) = Create();
             var (nodes, segments, routes) = Create();
@@ -45,8 +45,8 @@ namespace BlackThunder.UniEngine.Tests
             SegmentIds = ids[Nodes.Count..(Nodes.Count + Segments.Count)];
             RouteIds = ids[(Nodes.Count + Segments.Count)..];
 
-            Tracer = isPoly ? new PolyTracer<Vector2, float>() : new Tracer<Vector2, float>();
-            TracerId = Adaptor.CreateTracer(isPoly ? GeoKinds.PlanarPolyTracer : GeoKinds.PlanarTracer);
+            Tracer = new Tracer<Vector2, float>();
+            TracerId = Adaptor.CreateTracer(GeoKinds.PlanarTracer);
         }
 
         public void Dispose()

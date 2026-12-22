@@ -167,68 +167,33 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(rotation, Is.Zero);
         }
 
+        // It only says where its hinges are.
         private class ScalarSegment : Segment<float, bool>
         {
+            public override IReadOnlyList<Hinge<float, bool>> Hinges => _hinges;
+
+            private readonly List<Hinge<float, bool>> _hinges = new();
+
+
+            public ScalarSegment() : base(ScalarSpace.Instance) { }
+
             protected override int OnNodeConnected(INavNode node)
             {
                 node.EventHub.Connect(this).OnUpdatedWhere(
-                    events => (events & (int)GeoEvents.Shape) != 0, UpdateLength);
-                UpdateLength();
+                    events => (events & (int)GeoEvents.Shape) != 0, UpdateShape);
+                UpdateShape();
                 return (int)GeoEvents.Shape;
             }
 
             protected override int OnNodeDisconnected(INavNode node)
             {
                 node.EventHub.Disconnect(this);
-                UpdateLength();
+                UpdateShape();
                 return (int)GeoEvents.Shape;
             }
 
-            private void UpdateLength() =>
-                Length = From == null || To == null ? 0f : Math.Abs(To.Position - From.Position);
-
-
-            public override bool TryGetLocation(
-                float position,
-                float startDistance,
-                float endDistance,
-                out Location location,
-                out double errorSquared,
-                bool isForward = true,
-                LocationKind kind = LocationKind.Distance,
-                float? epsilon = null)
-            {
-                ThrowIfDisposed();
-                var query = new LocationQuery(Length, startDistance, endDistance,
-                    isForward, kind, epsilon ?? Epsilon);
-                if (query.HasValidLength && From != null && To != null && Location.IsFinite(position))
-                {
-                    var direction = To.Position >= From.Position ? 1 : -1;
-                    var distance = Math.Clamp(((double)position - From.Position) * direction,
-                        query.MinDistance, query.MaxDistance);
-                    var error = position - (From.Position + direction * distance);
-                    query.Consider(distance, error * error);
-                }
-                return query.TryGetResult(out location, out errorSquared);
-            }
-
-            public override bool TryGetTransform(
-                Location location,
-                out float position,
-                out bool rotation,
-                float? epsilon = null)
-            {
-                ThrowIfDisposed();
-                var tolerance = epsilon ?? Epsilon;
-                Location.ValidateEpsilon(tolerance);
-                position = default;
-                rotation = default;
-                if (From == null || To == null || Length <= tolerance
-                    || !location.TryResolve(Length, tolerance, out var distance)) return false;
-                position = From.Position + (To.Position - From.Position) * distance / Length;
-                rotation = location.IsForward;
-                return true;
-            }
+            private void UpdateShape() => Length = BuildHinges(
+                From == null || To == null ? Array.Empty<float>() : new[] { From.Position, To.Position }, _hinges);
         }
 
         private class NamedSegment : NavSegment, ISegment<string>

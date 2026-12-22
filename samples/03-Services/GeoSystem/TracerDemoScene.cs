@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public Planar.ControlHandle Bend { get; } = new(new Vector2(3.5f, 3.5f));
         public Planar.PolySegment Branch { get; }
         public Tracer<Vector2, float> RouteTracer { get; private set; }
-        public PolyTracer<Vector2, float> SegmentTracer { get; private set; }
+        public Tracer<Vector2, float> SegmentTracer { get; private set; }
         public (bool Success, float Remaining)? RouteMove { get; private set; }
         public (bool Success, float Remaining)? SegmentMove { get; private set; }
         public event Action Changed;
@@ -31,7 +31,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         {
             var policy = SegmentTracer?.Wheel.MoveFailureOption ?? MoveFailureOption.Derailed;
             RouteTracer = new Tracer<Vector2, float>();
-            SegmentTracer = new PolyTracer<Vector2, float>();
+            SegmentTracer = new Tracer<Vector2, float>();
             SegmentTracer.Wheel.MoveFailureOption = policy;
             var middle = new Location(Graph.Segments[0].Length + Graph.Segments[1].Length / 2f);
             RouteTracer.PlaceOnRoute(Graph.Route, middle, LocationBasis.Route);

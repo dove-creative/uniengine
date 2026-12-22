@@ -13,52 +13,10 @@ namespace BlackThunder.UniEngine.Tests
     {
         internal class ScalarSegment : LinearSegment<float, bool>
         {
-            public ScalarSegment(INode<float> from, INode<float> to)
+            public ScalarSegment(INode<float> from, INode<float> to) : base(ScalarSpace.Instance)
             {
                 ConnectNode(ConnectionSide.From, from);
                 ConnectNode(ConnectionSide.To, to);
-            }
-
-            protected override void UpdateShape() =>
-                Length = From == null || To == null ? 0f : Math.Abs(To.Position - From.Position);
-
-
-            public override bool TryGetLocation(
-                float position,
-                float startDistance,
-                float endDistance,
-                out Location location,
-                out double errorSquared,
-                bool isForward = true,
-                LocationKind kind = LocationKind.Distance,
-                float? epsilon = null)
-            {
-                ThrowIfDisposed();
-                var query = new LocationQuery(Length, startDistance, endDistance,
-                    isForward, kind, epsilon ?? Epsilon);
-                if (query.HasValidLength && From != null && To != null && Location.IsFinite(position))
-                {
-                    var direction = To.Position >= From.Position ? 1 : -1;
-                    var distance = Math.Clamp(((double)position - From.Position) * direction,
-                        query.MinDistance, query.MaxDistance);
-                    var error = position - (From.Position + direction * distance);
-                    query.Consider(distance, error * error);
-                }
-                return query.TryGetResult(out location, out errorSquared);
-            }
-
-            public override bool TryGetTransform(
-                Location location, out float position, out bool rotation, float? epsilon = null)
-            {
-                ThrowIfDisposed();
-                position = default;
-                rotation = default;
-                var tolerance = epsilon ?? Epsilon;
-                Location.ValidateEpsilon(tolerance);
-                if (Length <= tolerance || !location.TryResolve(Length, tolerance, out var distance)) return false;
-                position = From.Position + (To.Position - From.Position) * distance / Length;
-                rotation = location.IsForward;
-                return true;
             }
         }
 

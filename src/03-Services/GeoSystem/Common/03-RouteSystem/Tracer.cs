@@ -45,6 +45,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private Location _local;
         private TerminalSpan _occurrence;
         private int _index = -1;
+        private int _hinge = -1;
         private float? TrackEpsilon => PathSource == null ? null : TerminalPath.For(PathSource).Epsilon;
         // The pose that stays when the tracer derails.
         private TPosition _position;
@@ -206,12 +207,15 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 (_position, _rotation, _hasPose) = (position, rotation, true);
         }
 
-        protected virtual bool HasPosition(IReadOnlySegment<TPosition, TRotation> segment, Location location,
-            float? epsilon) => segment.TryGetPosition(location, out _, epsilon);
+        private bool HasPosition(IReadOnlySegment<TPosition, TRotation> segment, Location location, float? epsilon) =>
+            ReadTransform(segment, location, out _, out _, epsilon);
 
-        protected virtual bool ReadTransform(IReadOnlySegment<TPosition, TRotation> segment, Location location,
+        // It is mostly between the same hinges as before.
+        private bool ReadTransform(IReadOnlySegment<TPosition, TRotation> segment, Location location,
             out TPosition position, out TRotation rotation, float? epsilon) =>
-            segment.TryGetTransform(location, out position, out rotation, epsilon);
+            segment is Segment<TPosition, TRotation> own
+                ? own.TryGetTransform(location, ref _hinge, out position, out rotation, epsilon)
+                : segment.TryGetTransform(location, out position, out rotation, epsilon);
 
         // Movement
         public bool Move(float distance, out TracerState endState, out float remaining)

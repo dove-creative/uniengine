@@ -148,34 +148,36 @@ namespace BlackThunder.GeoSystem.RouteSystem
             var tolerance = epsilon ?? Epsilon;
             var query = new LocationQuery(_source.Length, startDistance, endDistance,
                 isForward, kind, tolerance);
-            if (query.HasValidLength)
-            {
-                foreach (var span in _spans)
-                {
-                    var low = Math.Max(query.MinDistance, span.Start);
-                    var high = Math.Min(query.MaxDistance, span.End);
-                    if (low > high) continue;
-
-                    double Map(double distance) => distance <= span.Start ? span.SegmentStart
-                        : distance >= span.End ? span.SegmentEnd
-                        : Math.Clamp(span.SegmentStart
-                            + (span.IsForward ? distance - span.Start : span.Start - distance),
-                            Math.Min(span.SegmentStart, span.SegmentEnd), Math.Max(span.SegmentStart, span.SegmentEnd));
-                    var start = (float)Map(query.SearchForward ? low : high);
-                    var end = (float)Map(query.SearchForward ? high : low);
-                    var segment = (IReadOnlySegment<TPosition>)span.Segment;
-                    if (!segment.TryGetLocation(position, start, end, out var local, out var error,
-                        epsilon: tolerance)) continue;
-
-                    var absolute = local.ToDistance(segment.Length);
-                    var distance = absolute == span.SegmentStart ? span.Start
-                        : absolute == span.SegmentEnd ? span.End
-                        : span.Start + (span.IsForward ? absolute - span.SegmentStart : span.SegmentStart - absolute);
-                    // Float child coordinates can round slightly beyond their double parent interval.
-                    query.Consider(Math.Clamp(distance, low, high), error);
-                }
-            }
+            if (query.HasValidLength) FindLocation(ref query, position, tolerance);
             return query.TryGetResult(out location, out errorSquared);
+        }
+
+        public void FindLocation<TPosition>(ref LocationQuery query, TPosition position, float epsilon)
+        {
+            foreach (var span in _spans)
+            {
+                var low = Math.Max(query.MinDistance, span.Start);
+                var high = Math.Min(query.MaxDistance, span.End);
+                if (low > high) continue;
+
+                double Map(double distance) => distance <= span.Start ? span.SegmentStart
+                    : distance >= span.End ? span.SegmentEnd
+                    : Math.Clamp(span.SegmentStart
+                        + (span.IsForward ? distance - span.Start : span.Start - distance),
+                        Math.Min(span.SegmentStart, span.SegmentEnd), Math.Max(span.SegmentStart, span.SegmentEnd));
+                var start = (float)Map(query.SearchForward ? low : high);
+                var end = (float)Map(query.SearchForward ? high : low);
+                var segment = (IReadOnlySegment<TPosition>)span.Segment;
+                if (!segment.TryGetLocation(position, start, end, out var local, out var error,
+                    epsilon: epsilon)) continue;
+
+                var absolute = local.ToDistance(segment.Length);
+                var distance = absolute == span.SegmentStart ? span.Start
+                    : absolute == span.SegmentEnd ? span.End
+                    : span.Start + (span.IsForward ? absolute - span.SegmentStart : span.SegmentStart - absolute);
+                // Float child coordinates can round slightly beyond their double parent interval.
+                query.Consider(Math.Clamp(distance, low, high), error);
+            }
         }
 
         public int FindOccurrence(TerminalSpan occurrence, int hint)

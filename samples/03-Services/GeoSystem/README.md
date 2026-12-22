@@ -53,7 +53,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.csproj -c Release -- tracer
 ```
 
-초록색 원은 Route 기준 Tracer, 주황색 화살표는 Segment 기준 PolyTracer이다. 둘 다 B–C의 중간에서 출발한다. A를 왼쪽으로 드래그하면 초록색 원이 Route 기준 거리를 유지하며 옮겨가고 주황색 화살표는 B–C 위의 위치를 유지한다.
+초록색 원은 Route 기준 Tracer, 주황색 화살표는 Segment 기준 Tracer이다. 둘 다 B–C의 중간에서 출발한다. A를 왼쪽으로 드래그하면 초록색 원이 Route 기준 거리를 유지하며 옮겨가고 주황색 화살표는 B–C 위의 위치를 유지한다.
 
 1. 'B–C 중간에 다시 배치'를 눌러 두 Tracer를 모은다.
 2. '다음 분기 1번 예약'과 '두 Tracer의 Route 해제'를 누른다. Route 기준은 Derailed, Segment 기준은 Rolling이 된다.

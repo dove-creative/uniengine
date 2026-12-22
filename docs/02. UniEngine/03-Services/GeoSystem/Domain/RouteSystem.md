@@ -87,7 +87,7 @@ TryConnectNode가 false를 반환하거나 탐색·결과 검증이 실패하면
 
 Route의 TryGetTerminalSegment는 Route 기준 Location을 실제 말단 Segment와 그 Segment 기준 Location으로 변환한다. 중첩 Route의 View 방향과 Clip의 시작·끝을 모두 반영한다. 힌트를 받는 오버로드의 hintIndex와 반환 index는 Route의 From에서부터 세는 말단 구간 순번이다. 같은 Segment가 여러 번 등장하면 각각 다른 순번을 갖는다. 힌트가 오래되었거나 범위를 벗어나도 일반 조회와 같은 결과를 반환한다. 빈 경로나 범위 밖 위치에서는 false, null Segment, 기본 Location, index -1을 반환한다.
 
-`ITracer<TPosition, TRotation>`은 Route, 현재 말단 Segment, Location, IsForward, Wheel과 상태를 제공한다. PlaceOnRoute는 Route 기준 위치에서 시작하고, PlaceOnSegment는 지정한 말단 위치에서 Segment 기준 주행을 시작한다. 배치가 실패하면 기존 위치를 보존한다. RouteLocation은 위치 기준과 관계없이 Route에서의 자리이다. TryGetTransform으로 현재 위치와 회전을 읽는다. PolyTracer는 연속 조회에서 Hinge 인덱스를 내부적으로 재사용한다.
+`ITracer<TPosition, TRotation>`은 Route, 현재 말단 Segment, Location, IsForward, Wheel과 상태를 제공한다. PlaceOnRoute는 Route 기준 위치에서 시작하고, PlaceOnSegment는 지정한 말단 위치에서 Segment 기준 주행을 시작한다. 배치가 실패하면 기존 위치를 보존한다. RouteLocation은 위치 기준과 관계없이 Route에서의 자리이다. TryGetTransform으로 현재 위치와 회전을 읽는다. 모든 구간이 Hinge의 점열이므로 Tracer는 마지막에 있던 직선 조각을 기억하고 다음 조회에서 그 조각을 먼저 확인한다. 같은 조각 안에서 이어지는 조회는 점열의 길이와 관계없이 바로 답을 얻는다.
 
 | 위치 기준(LocationBasis) | Route를 추적할 때 | Route 폐기 또는 현재 뷰 제거 |
 | --- | --- | --- |

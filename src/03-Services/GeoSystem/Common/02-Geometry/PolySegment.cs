@@ -41,10 +41,6 @@ namespace BlackThunder.GeoSystem.Geometry
         object IShapedSegment.Shaper => _shaper;
         bool IShapedSegment.MovesEnds => _shaper.MovesEnds;
 
-        internal virtual bool TryGetTransformWithHint(Location location, ref int index,
-            out TPosition position, out TRotation rotation, float? epsilon) =>
-            TryGetTransform(location, out position, out rotation, epsilon);
-
         private IShaper<TPosition> _shaper;
         private readonly SegmentValues _values;
         private readonly HandleCollection _handles;
@@ -106,7 +102,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
         // Content --------------------
         // Construction
-        protected PolySegment(IShaper<TPosition> shaper)
+        protected PolySegment(ISegmentSpace<TPosition, TRotation> space, IShaper<TPosition> shaper) : base(space)
         {
             _shaper = shaper ?? throw new ArgumentNullException(nameof(shaper));
             _values = new SegmentValues(ThrowIfNotEditable, OnInputsChanged);
@@ -228,11 +224,8 @@ namespace BlackThunder.GeoSystem.Geometry
             var (start, end) = (positions[0], positions[positions.Count - 1]);
             if (!CanStart(From, start) || !CanStart(To, end)) return;
 
-            var hinges = new List<Hinge<TPosition, TRotation>>();
-            if (!TryBuildHinges(positions, hinges, out var length)
-                || hinges.Count < 2 || !Location.IsFinite(length) || length <= 0f) return;
-            _hinges.AddRange(hinges);
-            Length = length;
+            Length = BuildHinges(positions, _hinges);
+            if (_hinges.Count == 0) return;
             _takenEnds.Clear();
 
             // Others hear of the Nodes when this shape is complete. They may also change the segment, which then has a
@@ -276,11 +269,6 @@ namespace BlackThunder.GeoSystem.Geometry
                 _isMovingEnds = wasMoving;
             }
         }
-
-        private protected abstract bool TryBuildHinges(
-            IReadOnlyList<TPosition> positions,
-            List<Hinge<TPosition, TRotation>> hinges,
-            out float length);
 
         // Lifetime
         protected override void OnDisposing()

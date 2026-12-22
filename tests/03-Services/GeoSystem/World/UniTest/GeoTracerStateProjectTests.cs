@@ -24,11 +24,10 @@ namespace BlackThunder.UniEngine.Tests
 
         private class TracerProject : CompactProject<TracerModel>, IDisposable
         {
-            private readonly bool _isPoly;
             private readonly SceneKeeper<TracerScene> _scenes = new();
 
 
-            public TracerProject(bool isPoly) : base(ExecutionMode.Inline) => _isPoly = isPoly;
+            public TracerProject() : base(ExecutionMode.Inline) { }
 
             public void Dispose() => _scenes.Dispose();
 
@@ -37,7 +36,7 @@ namespace BlackThunder.UniEngine.Tests
                 if (model.ExecutionCount == 0)
                 {
                     yield return Operation("Create", (m, _) =>
-                        m.Subject = _scenes.Add(new TracerScene(_isPoly)));
+                        m.Subject = _scenes.Add(new TracerScene()));
                     yield break;
                 }
 
@@ -81,21 +80,9 @@ namespace BlackThunder.UniEngine.Tests
         // Unity ends an async test after three minutes otherwise.
         [Timeout(1800000)]
 #endif
-        public Task RandomDrives(int seed) => RunAsync(false, seed);
-
-        [Category("RandomContinuous")]
-        [TestCase(0)]
-        [TestCase(1)]
-        [TestCase(2)]
-#if UNITY_2022_3_OR_NEWER
-        // Unity ends an async test after three minutes otherwise.
-        [Timeout(1800000)]
-#endif
-        public Task RandomDrivesOfAPolyTracer(int seed) => RunAsync(true, seed);
-
-        private static async Task RunAsync(bool isPoly, int seed)
+        public async Task RandomDrives(int seed)
         {
-            using var project = new TracerProject(isPoly);
+            using var project = new TracerProject();
             await RandomContinuousTest.RunAsync(project, seed);
         }
     }

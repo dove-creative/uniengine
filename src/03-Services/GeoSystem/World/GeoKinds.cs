@@ -31,7 +31,6 @@ namespace BlackThunder.GeoSystem.World
         // Others
         public const string Path = "Path";
         public const string PlanarTracer = "Planar.Tracer";
-        public const string PlanarPolyTracer = "Planar.PolyTracer";
         public const string Group = "Group";
     }
 }

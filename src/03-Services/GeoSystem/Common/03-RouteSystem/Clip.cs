@@ -15,28 +15,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public bool IsForward { get; private set; } = true;
         public bool IsValid { get; private set; }
         /// <summary>
-        /// The hinges of the source between both pins, and both ends. They are read again on each call.
+        /// The hinges of the source between both pins, and both ends. A change of the clip leaves the list as it is and
+        /// makes a new one.
         /// </summary>
-        public override IReadOnlyList<Hinge<TPosition, TRotation>> Hinges
-        {
-            get
-            {
-                var ends = base.Hinges;
-                if (ends.Count == 0) return ends;
-
-                var hinges = new List<Hinge<TPosition, TRotation>> { ends[0] };
-                foreach (var each in IsForward ? SegmentSource.Hinges : SegmentSource.Hinges.Reverse())
-                {
-                    var distance = (each.Distance - _startDistance) * (IsForward ? 1f : -1f);
-                    if (distance > Epsilon && distance < Length - Epsilon
-                        && HingeReader.TryRead(this, distance, true, distance, out var hinge))
-                        hinges.Add(hinge);
-                }
-
-                hinges.Add(ends[1]);
-                return hinges.AsReadOnly();
-            }
-        }
+        public override IReadOnlyList<Hinge<TPosition, TRotation>> Hinges => _hinges ??= CutHinges();
         ISegmentPin IClip.From => From;
         ISegmentPin IClip.To => To;
         Geometry.IReadOnlySegment IClip.SegmentSource => SegmentSource;
@@ -44,6 +26,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         // Internal
         private readonly object _sourceListener = new();
         private float _startDistance;
+        private IReadOnlyList<Hinge<TPosition, TRotation>> _hinges;
 
 
         // Content
@@ -97,8 +80,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             OnUpdated((int)GeoEvents.Shape);
         }
 
+        // Shape
         private void UpdateShape()
         {
+            _hinges = null;
             if (SegmentSource != null && SegmentSource.IsDisposed)
             {
                 Dispose();
@@ -134,40 +119,49 @@ namespace BlackThunder.GeoSystem.RouteSystem
             IsValid = true;
         }
 
-        public override bool TryGetLocation(
-            TPosition position,
-            float startDistance,
-            float endDistance,
-            out Location location,
-            out double errorSquared,
-            bool isForward = true,
-            LocationKind kind = LocationKind.Distance,
-            float? epsilon = null) =>
-            TerminalPath.For(this).TryGetLocation(position, startDistance, endDistance,
-                out location, out errorSquared, isForward, kind, epsilon);
-
-        public override bool TryGetTransform(
-            Location location, out TPosition position, out TRotation rotation, float? epsilon = null)
+        private IReadOnlyList<Hinge<TPosition, TRotation>> CutHinges()
         {
-            ThrowIfDisposed();
-            var tolerance = epsilon ?? Epsilon;
-            Location.ValidateEpsilon(tolerance);
+            if (!IsValid || !HingeReader.TryRead(this, 0f, true, 0f, out var start)
+                || !HingeReader.TryRead(this, Length, true, Length, out var end))
+                return Array.Empty<Hinge<TPosition, TRotation>>();
+
+            var hinges = new List<Hinge<TPosition, TRotation>> { start };
+            foreach (var each in IsForward ? SegmentSource.Hinges : SegmentSource.Hinges.Reverse())
+            {
+                var distance = (each.Distance - _startDistance) * (IsForward ? 1f : -1f);
+                if (distance > Epsilon && distance < Length - Epsilon
+                    && HingeReader.TryRead(this, distance, true, distance, out var hinge))
+                    hinges.Add(hinge);
+            }
+
+            hinges.Add(end);
+            return hinges.AsReadOnly();
+        }
+
+        // Queries, which the source answers
+        private protected override bool ReadTransform(
+            Location location, ref int hint, out TPosition position, out TRotation rotation, float epsilon)
+        {
             position = default;
             rotation = default;
-            if (!IsValid || !location.TryResolve(Length, tolerance, out var distance)) return false;
+            if (!IsValid || !location.TryResolve(Length, epsilon, out var distance)) return false;
 
             var sourceDistance = _startDistance + (IsForward ? distance : -distance);
             var sourceForward = IsForward == location.IsForward;
             var directedDistance = sourceForward ? sourceDistance : SegmentSource.Length - sourceDistance;
             return SegmentSource.TryGetTransform(
                 new Location(directedDistance, LocationKind.Distance, sourceForward),
-                out position, out rotation, tolerance);
+                out position, out rotation, epsilon);
         }
+
+        private protected override void FindLocation(ref LocationQuery query, TPosition position, float epsilon) =>
+            TerminalPath.For(this).FindLocation(ref query, position, epsilon);
 
         public void Clear() => ClearNodes();
 
         protected override void OnDisposing()
         {
+            _hinges = null;
             SegmentSource?.EventHub.Disconnect(_sourceListener);
             SegmentSource = null;
             IsValid = false;

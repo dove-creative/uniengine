@@ -17,19 +17,6 @@ namespace BlackThunder.UniEngine.Tests
     {
         private static Planar.Node Node(float x, float y = 0f) => new(new Vector2(x, y));
 
-        private class PositionOnlySegment : Planar.LinearSegment, IReadOnlySegment<Vector2, float>
-        {
-            public PositionOnlySegment(Planar.Node from, Planar.Node to) : base(from, to) { }
-
-            bool IReadOnlySegment<Vector2, float>.TryGetTransform(Location location,
-                out Vector2 position, out float rotation, float? epsilon)
-            {
-                position = default;
-                rotation = default;
-                return false;
-            }
-        }
-
         private static void CheckMove(ITracer<Vector2, float> tracer, float distance, bool success,
             TracerState state, float remaining)
         {
@@ -37,6 +24,15 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(actualState, Is.EqualTo(state));
             Assert.That(tracer.State, Is.EqualTo(state));
             Assert.That(actualRemaining, Is.EqualTo(remaining).Within(0.00001f));
+        }
+
+        private static void CheckTransformOf(Tracer<Vector2, float> tracer, IReadOnlySegment<Vector2, float> way)
+        {
+            var location = tracer.Route != null ? tracer.RouteLocation : tracer.Location;
+            Assert.That(way.TryGetTransform(location, out var position, out var rotation), Is.True);
+            Assert.That(tracer.TryGetTransform(out var actual, out var actualRotation), Is.True);
+            Assert.That(Vector2.Distance(actual, position), Is.LessThan(0.00001f));
+            Assert.That(actualRotation, Is.EqualTo(rotation).Within(0.001f));
         }
 
         private static void CheckPosition(ITracer<Vector2, float> tracer, float x, float y = 0f)
@@ -139,21 +135,6 @@ namespace BlackThunder.UniEngine.Tests
             tracer.PlaceOnSegment(first);
             CheckMove(tracer, 1.5f, true, TracerState.Rolling, 0f);
             Assert.That(tracer.Segment, Is.SameAs(a));
-        }
-
-        [Test]
-        public void RollingCanLeaveASegmentWithNoHeading()
-        {
-            using var joint = Node(2f);
-            using var incoming = new PositionOnlySegment(Node(0f), joint);
-            using var first = new Planar.LinearSegment(joint, Node(2f, 2f));
-            using var straight = new Planar.LinearSegment(joint, Node(4f));
-            var tracer = new Tracer<Vector2, float>();
-            Assert.That(tracer.PlaceOnSegment(incoming), Is.True);
-            Assert.That(tracer.TryGetTransform(out _, out _), Is.False);
-            CheckMove(tracer, 3f, true, TracerState.Rolling, 0f);
-            Assert.That(tracer.Segment, Is.SameAs(first));
-            CheckPosition(tracer, 2f, 1f);
         }
 
         [Test]
@@ -340,25 +321,54 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void PolyHintSurvivesReversalAndReplacementShape()
+        public void TheKeptHingeSurvivesReversalAndReplacementShape()
         {
             using var poly = new Planar.PolySegment(Node(0f), Node(4f, 4f));
             using var corner = new Planar.ControlHandle(new Vector2(4f, 0f));
             poly.Handles.Add(corner);
-            var regular = new Tracer<Vector2, float>();
-            var hinted = new PolyTracer<Vector2, float>();
-            regular.PlaceOnSegment(poly);
-            hinted.PlaceOnSegment(poly);
-            foreach (var distance in new[] { 4f, 1f, 1f, 2f })
+            var tracer = new Tracer<Vector2, float>();
+            tracer.PlaceOnSegment(poly);
+            foreach (var (distance, pieceLength) in new[] { (4f, 0.5f), (1f, 10f), (1f, 0.7f), (2f, 10f) })
             {
-                CheckMove(regular, distance, true, TracerState.Rolling, 0f);
-                CheckMove(hinted, distance, true, TracerState.Rolling, 0f);
-                regular.TryGetTransform(out var expected, out var rotation);
-                Assert.That(hinted.TryGetTransform(out var actual, out var actualRotation), Is.True);
-                Assert.That(actual, Is.EqualTo(expected));
-                Assert.That(actualRotation, Is.EqualTo(rotation));
-                regular.IsForward = hinted.IsForward = false;
-                poly.Values[ShaperValues.TargetSegmentLength] = 10f;
+                CheckMove(tracer, distance, true, TracerState.Rolling, 0f);
+                CheckTransformOf(tracer, poly);
+                tracer.IsForward = !tracer.IsForward;
+                CheckTransformOf(tracer, poly);
+                poly.Values[ShaperValues.TargetSegmentLength] = pieceLength;
+                CheckTransformOf(tracer, poly);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATracerIsWhereTheRouteOfStraightBentAndCutSegmentsIs(bool isForward)
+        {
+            using var joint = Node(4f);
+            using var end = Node(8f, 4f);
+            using var straight = new Planar.LinearSegment(Node(0f), joint);
+            using var bent = new Planar.PolySegment(end, joint);
+            using var corner = new Planar.ControlHandle(new Vector2(8f, 0f));
+            bent.Handles.Add(corner);
+            using var source = new Planar.PolySegment(end, Node(8f, 12f));
+            using var start = new SegmentPin(source, new Location(0f));
+            using var stop = new SegmentPin(source, new Location(5f));
+            using var clip = new Clip(start, stop);
+
+            using var route = new Route();
+            route.Append(new SegmentView(straight));
+            route.Append(new SegmentView(bent, false));
+            using var tail = new Route();
+            tail.Append(new SegmentView(clip));
+
+            foreach (var way in new[] { route, tail })
+            {
+                var tracer = new Tracer<Vector2, float>();
+                Assert.That(tracer.PlaceOnRoute(way, new Location(0f, isForward: isForward)), Is.True);
+                for (var distance = 0.3f; distance < way.Length; distance += 0.3f)
+                {
+                    CheckMove(tracer, 0.3f, true, TracerState.Tracking, 0f);
+                    CheckTransformOf(tracer, way);
+                }
             }
         }
 

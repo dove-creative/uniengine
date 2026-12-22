@@ -102,7 +102,6 @@ namespace BlackThunder.GeoSystem.Storage
         public static Dictionary<string, GeoKindFormat> CreateBuiltIns()
         {
             var shaper = CreateBuiltIn(GeoEntity.Shaper, Shaper);
-            var tracer = CreateBuiltIn(GeoEntity.Tracer, Tracer, TracerPlace);
             var shape = Segment.Append(GeometrySerializers.SegmentEpsilon);
 
             return new Dictionary<string, GeoKindFormat>
@@ -126,8 +125,7 @@ namespace BlackThunder.GeoSystem.Storage
                 [GeoKinds.Join] = shaper,
                 [GeoKinds.ShaperEntry] = CreateBuiltIn(GeoEntity.ShaperEntry, Entry),
                 [GeoKinds.Path] = CreateBuiltIn(GeoEntity.Path, Path),
-                [GeoKinds.PlanarTracer] = tracer,
-                [GeoKinds.PlanarPolyTracer] = tracer,
+                [GeoKinds.PlanarTracer] = CreateBuiltIn(GeoEntity.Tracer, Tracer, TracerPlace),
                 [GeoKinds.Group] = CreateBuiltIn(GeoEntity.Group, Group),
             };
 

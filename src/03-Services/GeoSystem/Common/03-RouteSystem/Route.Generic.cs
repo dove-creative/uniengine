@@ -17,23 +17,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
         IReadOnlyNode<TPosition> IReadOnlySegment<TPosition>.To => To;
         IEnumerable<IReadOnlyNode<TPosition>> IReadOnlySegment<TPosition>.Nodes => Nodes;
         /// <summary>
-        /// The hinges of all views in the direction of the route. They are put together again on each call.
+        /// The hinges of all views in the direction of the route. A change of the route leaves the list as it is and
+        /// makes a new one.
         /// </summary>
-        public IReadOnlyList<Hinge<TPosition, TRotation>> Hinges
-        {
-            get
-            {
-                var hinges = new List<Hinge<TPosition, TRotation>>();
-                var start = 0f;
-                foreach (var view in Views)
-                {
-                    AddHinges((IReadOnlySegment<TPosition, TRotation>)view.Source, view.IsForward, start, hinges);
-                    start += view.Source.Length;
-                }
-
-                return hinges.AsReadOnly();
-            }
-        }
+        public IReadOnlyList<Hinge<TPosition, TRotation>> Hinges => _hinges ??= JoinHinges();
         public IDictionary<string, float> Values => EmptySegmentInputs<TPosition>.Values;
         public IList<ControlHandle<TPosition>> Handles => EmptySegmentInputs<TPosition>.Handles;
 
@@ -53,6 +40,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         // Internal
         private float _epsilon = UniMath.Epsilon;
+        private IReadOnlyList<Hinge<TPosition, TRotation>> _hinges;
         internal override float TerminalEpsilon => Epsilon;
 
 
@@ -87,27 +75,43 @@ namespace BlackThunder.GeoSystem.RouteSystem
             base.ValidateSource(source);
         }
 
-        private static void AddHinges(
-            IReadOnlySegment<TPosition, TRotation> source,
-            bool isForward,
-            float start,
-            List<Hinge<TPosition, TRotation>> hinges)
+        // Shape
+        private protected override void OnShapeChanged()
         {
-            var isFirst = true;
+            base.OnShapeChanged();
+            _hinges = null;
+        }
 
-            foreach (var each in isForward ? source.Hinges : source.Hinges.Reverse())
+        private IReadOnlyList<Hinge<TPosition, TRotation>> JoinHinges()
+        {
+            var hinges = new List<Hinge<TPosition, TRotation>>();
+            var start = 0f;
+            foreach (var view in Views)
             {
-                var along = isForward ? each.Distance : source.Length - each.Distance;
-                var hinge = each;
-                if (!isForward && !HingeReader.TryRead(source, along, false, along, out hinge)) continue;
+                Add((IReadOnlySegment<TPosition, TRotation>)view.Source, view.IsForward);
+                start += view.Source.Length;
+            }
 
-                // Where two views meet, the way to the next hinge counts.
-                if (isFirst && hinges.Count > 0) hinges.RemoveAt(hinges.Count - 1);
-                isFirst = false;
-                hinges.Add(new Hinge<TPosition, TRotation>(hinge.Position, hinge.Rotation, start + along));
+            return hinges.AsReadOnly();
+
+            void Add(IReadOnlySegment<TPosition, TRotation> source, bool isForward)
+            {
+                var isFirst = true;
+                foreach (var each in isForward ? source.Hinges : source.Hinges.Reverse())
+                {
+                    var along = isForward ? each.Distance : source.Length - each.Distance;
+                    var hinge = each;
+                    if (!isForward && !HingeReader.TryRead(source, along, false, along, out hinge)) continue;
+
+                    // Where two views meet, the way to the next hinge counts.
+                    if (isFirst && hinges.Count > 0) hinges.RemoveAt(hinges.Count - 1);
+                    isFirst = false;
+                    hinges.Add(new Hinge<TPosition, TRotation>(hinge.Position, hinge.Rotation, start + along));
+                }
             }
         }
 
+        // Queries
         public bool TryGetPosition(Location location, out TPosition position, float? epsilon = null)
         {
             position = default;

@@ -44,7 +44,7 @@ if (segment.TryGetTransform(new Location(1f), out var point, out var rotation))
 }
 ```
 
-`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 자체 공간 계산을 추가할 때는 Segment의 TryGetTransform과 범위 TryGetLocation을 구현하거나 구간 인터페이스를 직접 구현한다. 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
+`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 모양을 스스로 정하는 구간은 Segment를 상속하여 Hinges를 만들고, 새로운 좌표계는 ISegmentSpace를 구현하여 생성자로 넘긴다. 조회는 Segment가 Hinges에서 계산한다. 구간 인터페이스를 직접 구현할 수도 있으며, 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
 
 3차원에서도 같은 방식으로 직선을 만들고 경로로 잇는다. 경로와 Pin은 공통 제네릭 구현을 쓴다.
 
@@ -251,7 +251,7 @@ using var common = new BlackThunder.GeoSystem.RouteSystem.Route(); // Defaults t
 앞 예제의 Planar Route와 제네릭 RouteSystem 타입을 함께 사용한다. Segment 기준은 Route가 정리되어도 현재 말단을 보관한다. 분기 예약 1은 다음 분기의 두 번째 출구를 뜻한다.
 
 ```csharp
-var tracer = new BlackThunder.GeoSystem.RouteSystem.PolyTracer<Vector2, float>();
+var tracer = new BlackThunder.GeoSystem.RouteSystem.Tracer<Vector2, float>();
 var basis = BlackThunder.GeoSystem.RouteSystem.LocationBasis.Segment;
 if (tracer.PlaceOnRoute(journey, new Location(0f), basis))
 {

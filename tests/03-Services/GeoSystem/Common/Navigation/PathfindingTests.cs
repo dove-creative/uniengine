@@ -511,7 +511,7 @@ namespace BlackThunder.UniEngine.Tests
         private class Graph : IDisposable
         {
             public List<Node<int>> Nodes { get; } = new();
-            public List<TestSegment> Edges { get; } = new();
+            public List<ShapelessSegment<int, int>> Edges { get; } = new();
 
 
             public Graph(int count, bool equalNodes = false)
@@ -519,13 +519,13 @@ namespace BlackThunder.UniEngine.Tests
                 for (int i = 0; i < count; i++) Nodes.Add(equalNodes ? new EqualNode(i) : new Node<int>(i));
             }
 
-            public TestSegment Connect(
+            public ShapelessSegment<int, int> Connect(
                 int from,
                 int to,
                 float length = 1,
                 TraversalOptions options = TraversalOptions.Both)
             {
-                var segment = new TestSegment(length) { TraversalOptions = options };
+                var segment = new ShapelessSegment<int, int>(length) { TraversalOptions = options };
                 Edges.Add(segment);
                 segment.ConnectNode(ConnectionSide.From, Nodes[from]);
                 segment.ConnectNode(ConnectionSide.To, Nodes[to]);
@@ -536,38 +536,6 @@ namespace BlackThunder.UniEngine.Tests
             {
                 foreach (var segment in Edges) segment.Dispose();
                 foreach (var node in Nodes) node.Dispose();
-            }
-        }
-
-        private class TestSegment : Segment<int, int>
-        {
-            public TestSegment(float length) => Length = length;
-            public void SetLength(float length) => Length = length;
-
-            public override bool TryGetLocation(
-                int position,
-                float startDistance,
-                float endDistance,
-                out Location location,
-                out double errorSquared,
-                bool isForward = true,
-                LocationKind kind = LocationKind.Distance,
-                float? epsilon = null)
-            {
-                location = default;
-                errorSquared = default;
-                return false;
-            }
-
-            public override bool TryGetTransform(
-                Location location,
-                out int position,
-                out int rotation,
-                float? epsilon = null)
-            {
-                position = default;
-                rotation = default;
-                return false;
             }
         }
     }

@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace BlackThunder.GeoSystem.Geometry
 {
     /// <summary>
-    /// A place of a segment where its way can turn, or one of its ends. Between two of them the segment is straight.
+    /// A point of a segment, which is one of its ends or a place where its way can turn.
     /// </summary>
     public readonly struct Hinge<TPosition, TRotation> : IEquatable<Hinge<TPosition, TRotation>>
     {

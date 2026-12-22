@@ -67,8 +67,6 @@ namespace BlackThunder.GeoSystem.World
             AddConverter(new PathConverter());
             AddConverter(new PlanarTracerConverter<Tracer<Vector2, float>>(
                 GeoKinds.PlanarTracer, () => new Tracer<Vector2, float>()));
-            AddConverter(new PlanarTracerConverter<PolyTracer<Vector2, float>>(
-                GeoKinds.PlanarPolyTracer, () => new PolyTracer<Vector2, float>()));
             _builtInKinds = new HashSet<string>(_byKind.Keys) { GeoKinds.ShaperEntry };
         }
 

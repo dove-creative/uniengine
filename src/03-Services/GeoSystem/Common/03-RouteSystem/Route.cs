@@ -372,9 +372,12 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         protected void Notify(int events)
         {
-            if ((events & (int)(GeoEvents.AnyConnection | GeoEvents.Shape)) != 0) _terminalPath = null;
+            if ((events & (int)(GeoEvents.AnyConnection | GeoEvents.Shape)) != 0) OnShapeChanged();
             if (!IsDisposed) _eventHub.Update(events);
         }
+
+        // Before others hear of it, so that they do not read what was kept of the old shape.
+        private protected virtual void OnShapeChanged() => _terminalPath = null;
 
         protected void ThrowIfDisposed()
         {

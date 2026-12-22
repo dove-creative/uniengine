@@ -65,8 +65,8 @@ namespace BlackThunder.GeoSystem.Geometry
     public interface IReadOnlySegment<TPosition, TRotation> : IReadOnlySegment<TPosition>
     {
         /// <summary>
-        /// Both ends and the places between them where the segment can turn, from its start. Empty as long as it has no
-        /// shape.
+        /// The points that the segment is made of, from its start to its end. It is straight between two of them, so
+        /// that they are its whole shape. Empty as long as it has none.
         /// </summary>
         IReadOnlyList<Hinge<TPosition, TRotation>> Hinges { get; }
 

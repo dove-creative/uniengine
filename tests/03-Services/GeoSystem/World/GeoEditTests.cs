@@ -115,9 +115,9 @@ namespace BlackThunder.UniEngine.Tests
                 return tracer;
             }, "Rolling");
             foreach (LocationBasis basis in Enum.GetValues(typeof(LocationBasis)))
-                yield return Case(GeoKinds.PlanarPolyTracer, () =>
+                yield return Case(GeoKinds.PlanarTracer, () =>
                 {
-                    var tracer = new PolyTracer<Vector2, float>();
+                    var tracer = new Tracer<Vector2, float>();
                     tracer.Wheel.MoveFailureOption = MoveFailureOption.TrackingFailure;
                     tracer.Wheel.ReservedRoutes.Enqueue(2);
                     tracer.Wheel.ReservedRoutes.Enqueue(0);
