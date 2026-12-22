@@ -366,9 +366,8 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.Storage;
 using BlackThunder.GeoSystem.World;
-using BlackThunder.GeoSystem.World.Friflo;
 
-using var world = new GeoAgencyFriflo();       // in Unity: new GeoAgencyUnity()
+using var world = new GeoAgencyBasic();        // on Unity ECS: new GeoAgencyUnity()
 var adaptor = new GeoAdaptor(world);
 world.EventHub.Connect(world).OnUpdated(change => Redraw(change.Created, change.Changed, change.Deleted));
 
@@ -409,7 +408,7 @@ var saveSystem = new GeoSaveSystem(world);
 var group = adaptor.CreateGroup(lineId, next, tracer);
 var (worldJson, groupJson) = (saveSystem.SaveWorld(), saveSystem.Save(group));
 
-using var restored = new GeoAgencyFriflo();
+using var restored = new GeoAgencyBasic();
 var loader = new GeoSaveSystem(restored);
 loader.LoadWorld(worldJson);
 loader.Load(groupJson);

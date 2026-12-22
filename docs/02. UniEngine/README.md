@@ -33,7 +33,7 @@ Infrastructure는 공통 데이터·진단 기능과 외부 엔진을 감싼 공
 
 | 계층 | 개요 | 설명 범위 |
 | --- | --- | --- |
-| 0 | [Foundations](00-Foundations/README.md) | 외부 Blackbox System·UniTest·Friflo.Engine.ECS의 역할과 연결 |
+| 0 | [Foundations](00-Foundations/README.md) | 외부 Blackbox System·UniTest의 역할과 연결 |
 | 1 | [Infrastructure](01-Infrastructure/README.md) | 설정·값 형식·유틸리티·예외·로그·Spatial System |
 | 2 | [UniEngine Core](02-Core/README.md) | 객체 계약·순회·풀링·페이로드·이벤트 |
 | 3 | [Services](03-Services/README.md) | USM 실행·Scp 초안과 응용 서비스의 설계 범위 |

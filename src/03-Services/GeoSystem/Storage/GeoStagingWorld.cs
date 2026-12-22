@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using System.Linq;
 using BlackThunder.GeoSystem.World;
 
 namespace BlackThunder.GeoSystem.Storage
@@ -8,16 +8,15 @@ namespace BlackThunder.GeoSystem.Storage
     /// Holds the entities of one file in memory, on their way into an ECS World or out of it. So everything can be
     /// checked before that world changes.
     /// </summary>
-    internal class GeoStagingWorld : GeoAgency
+    internal class GeoStagingWorld : GeoAgencyBasic
     {
         // Front
-        public override int Count => _entities.Count;
-        public IReadOnlyDictionary<ulong, GeoData> Entities => _entities;
+        /// <summary>
+        /// The entities in the order of their ids.
+        /// </summary>
+        public IReadOnlyList<KeyValuePair<ulong, GeoData>> Entities => All.OrderBy(each => each.Key).ToArray();
 
         // Internal
-        private readonly SortedDictionary<ulong, GeoData> _entities = new();
-        private readonly Dictionary<(ulong Id, Type Type, bool IsBuffer), Array> _extras = new();
-        private readonly HashSet<ulong> _withExtras = new();
         private readonly IGeoEcsWorld _world;
         private readonly bool _readsExtras;
 
@@ -29,58 +28,18 @@ namespace BlackThunder.GeoSystem.Storage
         /// </summary>
         public GeoStagingWorld(IGeoEcsWorld world, bool readsExtras) => (_world, _readsExtras) = (world, readsExtras);
 
-        // Entities
-        public override bool TryGetKind(ulong id, out GeoEntity entity, out string kind)
-        {
-            var exists = _entities.TryGetValue(id, out var data);
-            (entity, kind) = exists ? (data.Entity, data.Kind) : default;
-            return exists;
-        }
-
-        public override bool TryGet<T>(ulong id, out T data)
-        {
-            data = _entities.TryGetValue(id, out var found) ? found as T : null;
-            return data != null;
-        }
-
-        protected override void Write(ulong id, GeoData data, bool isNew) => _entities[id] = data;
-        protected override void Remove(ulong id) => _entities.Remove(id);
-
         // Data of user Kinds
         public override bool CanHaveExtra<T>(bool isBuffer) => _world.CanHaveExtra<T>(isBuffer);
-        public override bool HasExtra(ulong id) => _readsExtras ? _world.HasExtra(id) : _withExtras.Contains(id);
+        public override bool HasExtra(ulong id) => _readsExtras ? _world.HasExtra(id) : base.HasExtra(id);
 
         protected override bool TryReadExtra<T>(ulong id, bool isBuffer, out GeoList<T> values)
         {
-            values = default;
-            if (_readsExtras && isBuffer) return _world.TryGetExtraBuffer(id, out values);
-            if (_readsExtras)
-            {
-                var exists = _world.TryGetExtra<T>(id, out var value);
-                if (exists) values = new[] { value };
-                return exists;
-            }
+            if (!_readsExtras) return base.TryReadExtra(id, isBuffer, out values);
+            if (isBuffer) return _world.TryGetExtraBuffer(id, out values);
 
-            if (!_extras.TryGetValue((id, typeof(T), isBuffer), out var items)) return false;
-            values = (T[])items;
-            return true;
+            var exists = _world.TryGetExtra<T>(id, out var value);
+            values = exists ? new[] { value } : default(GeoList<T>);
+            return exists;
         }
-
-        protected override void WriteExtra<T>(ulong id, bool isBuffer, GeoList<T> values)
-        {
-            _extras[(id, typeof(T), isBuffer)] = values.AsSpan().ToArray();
-            _withExtras.Add(id);
-        }
-
-        // Nobody looks for referrers or moves Tracers on the way.
-        public override void CollectIds(GeoEntity entity, ICollection<ulong> ids, string kind = null)
-        {
-            foreach (var (id, data) in _entities)
-                if (data.Entity == entity && (kind == null || data.Kind == kind)) ids.Add(id);
-        }
-        public override void CollectReferrers(
-            ISet<ulong> ids, GeoReferences references, ICollection<ulong> referrers) =>
-            throw new NotSupportedException();
-        protected override void Move(Span<TracerMove> moves) => throw new NotSupportedException();
     }
 }

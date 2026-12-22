@@ -62,7 +62,7 @@ GeoSystem은 망 전체를 ECS World에 두고, 편집이 필요한 부분만 Ad
 | OOP World | 열린 편집이 꺼낸 부분의 도메인 객체. id 없이 참조로만 가리킨다. |
 | Adaptor | 엔티티와 도메인 객체를 Kind별 변환 함수로 서로 바꾸고, 한 번에 끝나는 편집은 ECS World에서 바로 한다. |
 | ECS World | 망 전체의 원본. id를 주고 메인 Event Hub로 변경을 알린다. |
-| Agency | ECS World의 구현. 우리쪽은 Friflo.Engine.ECS를 감싸고, 유니티쪽은 Unity ECS와 Burst 시스템을 쓴다. |
+| Agency | ECS World의 구현. 본체의 기본 Agency는 C# 객체로 담고, 유니티쪽은 Unity ECS와 Burst 시스템을 쓴다. |
 | Save System | ECS World의 컴포넌트를 JSON으로 읽고 쓴다. |
 
 구성과 일의 분담은 [World 구조](World/01.%20Structure.md)를, 꺼내는 범위와 잠금, Apply, 여러 편집의 규칙은 [편집](World/02.%20Editing.md)을 따른다.

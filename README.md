@@ -90,4 +90,4 @@ BlackThunder Conventions는 guidelines/blackthunder-conventions 경로의 Git �
 
 ## 라이선스
 
-이 프로젝트는 MIT 라이선스로 배포된다. 자세한 내용은 [LICENSE.md](LICENSE.md)를 참고한다.
+이 프로젝트는 MIT 라이선스로 배포된다. 자세한 내용은 [LICENSE.md](LICENSE.md)를 참고한다. 외부 라이브러리의 라이선스는 [패키지 안내](packages/README.md)에 정리되어 있다.

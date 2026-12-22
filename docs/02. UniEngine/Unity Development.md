@@ -37,7 +37,6 @@ Entities 어셈블리는 선택이다. 어댑터 패키지는 com.unity.entities
 
     - BlackThunder.BlackboxSystem
     - System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web
-    - Friflo.Engine.ECS와 그 의존 DLL인 Friflo.Json.Burst, Friflo.Json.Fliox, Friflo.Json.Fliox.Annotation, System.ComponentModel.Annotations
 
     UniEngine.xml을 UniEngine.dll 옆에 두면 IDE가 API 설명을 표시한다. NuGetForUnity는 패키지의 samples 폴더를 Assets 아래에 풀어 Unity가 예제 소스를 컴파일하게 하므로, 이 도구를 쓸 때는 풀린 samples 폴더를 지운다.
 2. Packages/manifest.json에 어댑터 패키지를 추가한다. 커밋을 고정할 때는 Git URL에 패키지 경로와 커밋 또는 태그를 지정한다.

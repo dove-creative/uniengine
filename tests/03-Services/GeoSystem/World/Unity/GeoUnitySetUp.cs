@@ -9,7 +9,7 @@ using Unity.Mathematics;
 namespace BlackThunder.UniEngine.Tests
 {
     /// <summary>
-    /// Runs all tests of the GeoSystem worlds on Unity ECS instead of Friflo.
+    /// Runs all tests of the GeoSystem worlds on Unity ECS instead of the basic agency.
     /// </summary>
     [SetUpFixture]
     public class GeoUnitySetUp
