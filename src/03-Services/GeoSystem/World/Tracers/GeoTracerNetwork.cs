@@ -10,7 +10,7 @@ namespace BlackThunder.GeoSystem.World
     /// Reads the network of a TracerMotion from entity data, wherever that comes from. It keeps what it read, so it
     /// has to be cleared when a Node or a Segment changes.
     /// </summary>
-    internal readonly struct GeoTracerNetwork : ITracerNetwork
+    public readonly struct GeoTracerNetwork : ITracerNetwork
     {
         // Internal
         private readonly Func<ulong, GeoData> _find;

@@ -2,7 +2,7 @@
 
 ## 구성
 
-`UniEngine.Tests.csproj`는 본체를 ProjectReference로 참조하는 단일 .NET 10·C# 9 테스트 프로젝트이다. 로컬 `BlackThunder.UniTest` 0.4.2 패키지와 NUnit 3을 사용한다. 테스트 코드는 `src`의 계층·모듈 폴더에 대응하도록 배치하며, 모든 테스트를 하나의 `UniEngine.Tests.dll`로 빌드한다.
+`UniEngine.Tests.csproj`는 본체와 Friflo 연결 패키지를 ProjectReference로 참조하는 단일 .NET 10·C# 9 테스트 프로젝트이다. 로컬 `BlackThunder.UniTest` 0.4.2 패키지와 NUnit 3을 사용한다. 테스트 코드는 `src`의 계층·모듈 폴더에 대응하도록 배치하며, 모든 테스트를 하나의 `UniEngine.Tests.dll`로 빌드한다.
 
 ```text
 tests/
@@ -140,16 +140,16 @@ tests/
 
 Plans에는 검증 범위·절차·실행 명령·기대값을, Results에는 해당 계획의 실행 결과·실측값·실패·한계와 원본 기록을 둔다. 구현 변경 설명이나 커밋·파일 정리 같은 작업 이력은 결과 문서에 넣지 않는다. 계획에서 참조하는 현재 소스에 없는 코드는 Plans와 같은 폴더의 `Historical Code.md` 같은 별도 Markdown 부록에 출처와 함께 보존하고 링크로 연결한다. 부록 파일명에는 번호를 붙이지 않는다.
 
-프로젝트는 본체 `src/UniEngine.csproj`와 테스트 `tests/UniEngine.Tests.csproj` 두 개이다. 테스트만 본체를 참조하므로 본체 빌드·배포에 테스트 어셈블리가 포함되지 않는다. 솔루션 `src/UniEngine.sln`에는 본체만 들어 있으므로 테스트 프로젝트는 별도로 실행한다.
+프로젝트는 본체 `src/UniEngine.csproj`, 선택 패키지 `friflo/BlackThunder.UniEngine.Friflo.csproj`, 테스트 `tests/UniEngine.Tests.csproj` 세 개이다. 테스트가 나머지 둘을, 선택 패키지가 본체를 참조하므로 본체 빌드·배포에 테스트 어셈블리와 Friflo가 포함되지 않는다. 솔루션 `src/UniEngine.sln`에는 본체와 선택 패키지만 들어 있으므로 테스트 프로젝트는 별도로 실행한다.
 
-두 프로젝트는 [플랫폼 기준 - C#](../guidelines/blackthunder-conventions/instructions/플랫폼%20기준%20-%20CSharp.md)을 따른다.
+세 프로젝트는 [플랫폼 기준 - C#](../guidelines/blackthunder-conventions/instructions/플랫폼%20기준%20-%20CSharp.md)을 따른다.
 
 | 프로젝트 | 대상 프레임워크 | 이유 |
 | --- | --- | --- |
-| 본체 | `netstandard2.1` 라이브러리 | Unity 등 .NET Standard 환경에서 DLL로 불러올 수 있게 한다. |
+| 본체·선택 패키지 | `netstandard2.1` 라이브러리 | Unity 등 .NET Standard 환경에서 DLL로 불러올 수 있게 한다. |
 | 테스트 | `net10.0` 실행 프로젝트 | 테스트는 실행할 런타임이 필요하므로 현재 .NET LTS를 대상으로 한다. |
 
-언어 버전 C# 9, nullable 해제, ImplicitUsings 해제는 저장소 루트의 `Directory.Build.props`가 두 프로젝트에 함께 적용한다. 프로젝트 파일에는 LangVersion을 따로 적지 않는다. netstandard2.1에는 System.Text.Json이 포함되어 있지 않으므로, 본체는 JSON 변환을 위해 System.Text.Json NuGet 패키지를 참조한다.
+언어 버전 C# 9, nullable 해제, ImplicitUsings 해제는 저장소 루트의 `Directory.Build.props`가 세 프로젝트에 함께 적용한다. 프로젝트 파일에는 LangVersion을 따로 적지 않는다. netstandard2.1에는 System.Text.Json이 포함되어 있지 않으므로, 본체는 JSON 변환을 위해 System.Text.Json NuGet 패키지를 참조한다.
 
 본체는 `InternalsVisibleTo("UniEngine.Tests")`로 테스트 어셈블리에 internal 접근 권한을 허용한다. 이 선언은 역방향 프로젝트 참조를 만들지 않으며 private 접근은 허용하지 않는다. 현재 Infrastructure 테스트는 공개 API를 사용한다.
 
