@@ -19,6 +19,5 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../src/UniEngine.csproj" />
-    <ProjectReference Include="../friflo/BlackThunder.UniEngine.Friflo.csproj" />
   </ItemGroup>
 </Project>

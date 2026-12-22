@@ -357,7 +357,7 @@ foreach (var node in group.Nodes.ToArray()) node.Dispose();
 
 ## World에서 편집하고 저장
 
-망 전체를 ECS World에 두고, 필요한 부분만 도메인 객체로 꺼내 고친다. GeoAgencyFriflo는 [Friflo 연결](../../../../friflo/README.md) 패키지에, GeoAgencyUnity는 Unity 어댑터 패키지에 있다. 구성과 규칙은 [World 구조](World/01.%20Structure.md)와 [편집](World/02.%20Editing.md)을 따른다.
+망 전체를 ECS World에 두고, 필요한 부분만 도메인 객체로 꺼내 고친다. 구성과 규칙은 [World 구조](World/01.%20Structure.md)와 [편집](World/02.%20Editing.md)을 따른다.
 
 ```csharp
 using System.Numerics;
@@ -366,9 +366,8 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.Storage;
 using BlackThunder.GeoSystem.World;
-using BlackThunder.GeoSystem.World.Friflo;
 
-using var world = new GeoAgencyFriflo();       // in Unity: new GeoAgencyUnity()
+using var world = new GeoAgencyBasic();        // on Unity ECS: new GeoAgencyUnity()
 var adaptor = new GeoAdaptor(world);
 world.EventHub.Connect(world).OnUpdated(change => Redraw(change.Created, change.Changed, change.Deleted));
 
@@ -409,7 +408,7 @@ var saveSystem = new GeoSaveSystem(world);
 var group = adaptor.CreateGroup(lineId, next, tracer);
 var (worldJson, groupJson) = (saveSystem.SaveWorld(), saveSystem.Save(group));
 
-using var restored = new GeoAgencyFriflo();
+using var restored = new GeoAgencyBasic();
 var loader = new GeoSaveSystem(restored);
 loader.LoadWorld(worldJson);
 loader.Load(groupJson);

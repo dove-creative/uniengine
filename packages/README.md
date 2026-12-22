@@ -19,16 +19,11 @@ UniEngine이 복원·실행에 사용하는 패키지를 보관한다. 자사 Nu
 
 ## 외부 NuGet 패키지
 
-공개 NuGet 피드에서 복원하는 외부 라이브러리는 이 폴더에 보관하지 않고 사용하는 프로젝트 파일에 버전만 고정한다. 함께 복원되는 의존 패키지도 배포에 포함되므로 라이선스를 같이 적는다.
+공개 NuGet 피드에서 복원하는 외부 라이브러리는 이 폴더에 보관하지 않고 본체의 프로젝트 파일에 버전만 고정한다. 함께 복원되는 의존 패키지도 배포에 포함되므로 라이선스를 같이 적는다.
 
 | 패키지 | 버전 | 라이선스 | 사용처 |
 | --- | --- | --- | --- |
-| System.Text.Json | 10.0.16 | MIT | 본체의 JSON 변환 |
-| Friflo.Engine.ECS | 3.6.0 | MIT | [Friflo 연결 패키지](../friflo/README.md)의 ECS World |
-| Friflo.Json.Fliox · Friflo.Json.Fliox.Annotation · Friflo.Json.Burst | 1.0.4 | LGPL-3.0-only | Friflo.Engine.ECS의 의존 패키지 |
-| System.ComponentModel.Annotations | 5.0.0 | MIT | Friflo.Json.Fliox의 의존 패키지 |
-
-본체와 Unity 어댑터는 Friflo를 참조하지 않는다. LGPL 라이브러리는 Friflo 연결 패키지를 추가한 프로젝트에만 들어간다.
+| System.Text.Json | 10.0.16 | MIT, 의존 패키지도 MIT | 본체의 JSON 변환 |
 
 ## 자사 NuGet 패키지 현재 버전
 

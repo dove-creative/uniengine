@@ -13,7 +13,6 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using EcsWorld = Unity.Entities.World;
-using GeoAgencyFriflo = BlackThunder.GeoSystem.World.Friflo.GeoAgencyFriflo;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -156,7 +155,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             const int Count = 5000;
             using var agency = new GeoAgencyUnity();
-            using var single = new GeoAgencyFriflo();
+            using var single = new GeoAgencyBasic();
             var moves = new TracerMove[Count];
             foreach (var world in new GeoAgency[] { agency, single })
             {

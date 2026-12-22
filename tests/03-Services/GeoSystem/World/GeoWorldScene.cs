@@ -5,7 +5,6 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.World;
-using BlackThunder.GeoSystem.World.Friflo;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -21,7 +20,7 @@ namespace BlackThunder.UniEngine.Tests
         /// <summary>
         /// Makes the agency of every test, so that the same tests run on each engine.
         /// </summary>
-        public static Func<GeoAgency> CreateAgency { get; set; } = () => new GeoAgencyFriflo();
+        public static Func<GeoAgency> CreateAgency { get; set; } = () => new GeoAgencyBasic();
 
 
         // Content --------------------

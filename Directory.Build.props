@@ -4,7 +4,7 @@
     <Nullable>disable</Nullable>
     <ImplicitUsings>disable</ImplicitUsings>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UniEngine' Or '$(MSBuildProjectName)' == 'BlackThunder.UniEngine.Friflo' Or '$(MSBuildProjectName)' == 'BlackThunder.Rapier.Native'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'UniEngine' Or '$(MSBuildProjectName)' == 'BlackThunder.Rapier.Native'">
     <!-- Keep generated code and binaries outside the source and package trees. -->
     <BaseOutputPath>$(MSBuildThisFileDirectory).artifacts/$(MSBuildProjectName)/bin/</BaseOutputPath>
     <BaseIntermediateOutputPath>$(MSBuildThisFileDirectory).artifacts/$(MSBuildProjectName)/obj/</BaseIntermediateOutputPath>

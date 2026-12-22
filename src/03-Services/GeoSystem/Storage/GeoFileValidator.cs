@@ -217,7 +217,7 @@ namespace BlackThunder.GeoSystem.Storage
         {
             var isDone = new Dictionary<ulong, bool>();
             var open = new Stack<ulong>();
-            foreach (var start in _file.Entities.Entities.Keys)
+            foreach (var (start, _) in _file.Entities.Entities)
             {
                 open.Push(start);
                 while (open.Count > 0)
