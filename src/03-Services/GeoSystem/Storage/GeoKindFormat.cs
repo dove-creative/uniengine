@@ -87,8 +87,8 @@ namespace BlackThunder.GeoSystem.Storage
                 GeoEntity.Node => (Node, new[] { PositionSerializer.Any, RouteSerializers.HoldPin }),
                 GeoEntity.Segment => (Segment, new[]
                 {
-                    GeometrySerializers.SegmentEpsilon, GeometrySerializers.SegmentHinges,
-                    GeometrySerializers.SegmentUp, RouteSerializers.RouteViews,
+                    NavigationSerializers.SegmentCost, GeometrySerializers.SegmentEpsilon,
+                    GeometrySerializers.SegmentHinges, GeometrySerializers.SegmentUp, RouteSerializers.RouteViews,
                 }),
                 GeoEntity.Handle => (Array.Empty<IGeoComponentSerializer>(), new[] { PositionSerializer.Any }),
                 GeoEntity.Shaper => (Shaper, Array.Empty<IGeoComponentSerializer>()),
@@ -112,14 +112,11 @@ namespace BlackThunder.GeoSystem.Storage
                 [GeoKinds.SolidNode] = CreateBuiltIn(GeoEntity.Node, Node.Append(PositionSerializer.Solid)),
                 [GeoKinds.PlanarHold] = CreateBuiltIn(
                     GeoEntity.Node, Node.Append(PositionSerializer.Planar).Append(RouteSerializers.HoldPin)),
-                [GeoKinds.NavSegment] = CreateBuiltIn(GeoEntity.Segment, Segment),
-                [GeoKinds.PlanarLinearSegment] = CreateBuiltIn(GeoEntity.Segment, shape),
-                [GeoKinds.SolidLinearSegment] = CreateBuiltIn(
-                    GeoEntity.Segment, shape.Append(GeometrySerializers.SegmentUp)),
-                [GeoKinds.PlanarPolySegment] = CreateBuiltIn(
-                    GeoEntity.Segment, shape.Append(GeometrySerializers.SegmentHinges)),
-                [GeoKinds.PlanarRoute] = CreateBuiltIn(
-                    GeoEntity.Segment, shape.Append(RouteSerializers.RouteViews)),
+                [GeoKinds.NavSegment] = CreateSegment(Segment),
+                [GeoKinds.PlanarLinearSegment] = CreateSegment(shape),
+                [GeoKinds.SolidLinearSegment] = CreateSegment(shape.Append(GeometrySerializers.SegmentUp)),
+                [GeoKinds.PlanarPolySegment] = CreateSegment(shape.Append(GeometrySerializers.SegmentHinges)),
+                [GeoKinds.PlanarRoute] = CreateSegment(shape.Append(RouteSerializers.RouteViews)),
                 [GeoKinds.PlanarHandle] = CreateBuiltIn(GeoEntity.Handle, new[] { PositionSerializer.Planar }),
                 [GeoKinds.SolidHandle] = CreateBuiltIn(GeoEntity.Handle, new[] { PositionSerializer.Solid }),
                 [GeoKinds.Polyline] = shaper,
@@ -133,6 +130,9 @@ namespace BlackThunder.GeoSystem.Storage
                 [GeoKinds.PlanarPolyTracer] = tracer,
                 [GeoKinds.Group] = CreateBuiltIn(GeoEntity.Group, Group),
             };
+
+            static GeoKindFormat CreateSegment(IEnumerable<IGeoComponentSerializer> required) =>
+                CreateBuiltIn(GeoEntity.Segment, required, NavigationSerializers.SegmentCost);
         }
 
         // Empty entities

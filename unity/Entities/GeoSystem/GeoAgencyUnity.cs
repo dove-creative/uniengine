@@ -161,6 +161,7 @@ namespace BlackThunder.GeoSystem.World.Unity
                         To = ends.To,
                         Length = ends.Length,
                         TraversalOptions = ends.TraversalOptions,
+                        CostPerUnit = ends.CostPerUnit,
                         Epsilon = Find<SegmentEpsilon>(target)?.Value,
                         Hinges = FindList<PlanarHinge, Hinge<N.Vector2, float>>(target, hinge =>
                             new Hinge<N.Vector2, float>(ToBody(hinge.Position), hinge.Rotation, hinge.Distance)),
@@ -295,6 +296,7 @@ namespace BlackThunder.GeoSystem.World.Unity
                         To = segment.To,
                         Length = segment.Length,
                         TraversalOptions = segment.TraversalOptions,
+                        CostPerUnit = segment.CostPerUnit,
                     });
                     Put(target, segment.Epsilon, epsilon => new SegmentEpsilon { Value = epsilon });
                     Put(target, segment.Up, up => new SolidUp { Value = ToUnity(up) });

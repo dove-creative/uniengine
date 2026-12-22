@@ -58,7 +58,7 @@ namespace BlackThunder.UniEngine.Tests
 
             yield return Case(GeoKinds.NavSegment, () => new NavSegment(new NavNode(), new NavNode(), 7)
             {
-                TraversalOptions = TraversalOptions.Backward,
+                TraversalOptions = TraversalOptions.Backward, CostPerUnit = 0.5f,
             });
             yield return Case(GeoKinds.PlanarLinearSegment, () => new LinearSegment(), "Isolated");
             yield return Case(GeoKinds.PlanarLinearSegment, () => Line());

@@ -57,6 +57,11 @@ namespace BlackThunder.UniEngine.Tests
                 var segment = new NavSegment();
                 return (segment, () => segment.TraversalOptions = TraversalOptions.Forward);
             });
+            yield return Case("NavSegment.CostPerUnit", () =>
+            {
+                var segment = new NavSegment();
+                return (segment, () => segment.CostPerUnit = 2f);
+            });
             yield return Case("NavSegment.Dispose", () =>
             {
                 var segment = new NavSegment();

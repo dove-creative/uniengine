@@ -23,6 +23,7 @@ namespace BlackThunder.GeoSystem.World
         {
             var segment = _create(data);
             segment.TraversalOptions = data.TraversalOptions;
+            segment.CostPerUnit = data.CostPerUnit;
             return segment;
         }
         protected override SegmentData Write(GeoObjectWriter writer, ulong id, TSegment segment) => new()
@@ -32,6 +33,7 @@ namespace BlackThunder.GeoSystem.World
             To = writer.GetId(segment.To),
             Length = segment.Length,
             TraversalOptions = segment.TraversalOptions,
+            CostPerUnit = segment.CostPerUnit,
         };
     }
 

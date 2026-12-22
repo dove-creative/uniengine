@@ -60,6 +60,19 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 Notify((int)GeoEvents.Traversal);
             }
         }
+        public float CostPerUnit
+        {
+            get => _costPerUnit;
+            set
+            {
+                ThrowIfNotEditable();
+                if (float.IsNaN(value) || float.IsInfinity(value) || value < 0f)
+                    throw new ArgumentOutOfRangeException(nameof(value));
+                if (_costPerUnit == value) return;
+                _costPerUnit = value;
+                Notify((int)GeoEvents.Traversal);
+            }
+        }
         public bool IsLocked { get; set; }
 
         // Internal
@@ -77,6 +90,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private INode _to;
         private PropertyBag _properties;
         private TraversalOptions _traversalOptions = TraversalOptions.Both;
+        private float _costPerUnit = 1f;
         private bool _disposeRequested;
 
         private class ReferenceComparer<T> : IEqualityComparer<T> where T : class

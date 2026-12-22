@@ -11,6 +11,10 @@ namespace BlackThunder.GeoSystem.Navigation
         bool IsIsolated { get; }
         float Length { get; }
         TraversalOptions TraversalOptions { get; }
+        /// <summary>
+        /// What a weighted search counts for each unit of Length. It does not change the distance to travel.
+        /// </summary>
+        float CostPerUnit { get; }
         bool IsFromNode(IReadOnlyNavNode node);
         IReadOnlyNavNode GetCounterNode(IReadOnlyNavNode node);
         string FormatLogMessage(string message);
@@ -20,6 +24,8 @@ namespace BlackThunder.GeoSystem.Navigation
     {
         new TraversalOptions TraversalOptions { get; set; }
         TraversalOptions IReadOnlyNavSegment.TraversalOptions => TraversalOptions;
+        new float CostPerUnit { get; set; }
+        float IReadOnlyNavSegment.CostPerUnit => CostPerUnit;
         new INavNode From { get; }
         new INavNode To { get; }
         new IEnumerable<INavNode> Nodes { get; }

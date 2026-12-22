@@ -48,7 +48,7 @@ Planar의 Route와 Clip은 `ISegment<Vector2, float>`로 조회할 수 있다. N
 
 Views가 있으면 From·To는 첫 View와 마지막 View의 방향에서 결정된다. Nodes는 원본 구간들의 노드를 참조 기준으로 중복 없이 열거한다. 수동 View 편집 후에는 이 목록에서 끝점을 다시 유도하며 마지막 View를 제거하면 양끝도 비운다. 목록 순서와 연결 가능성은 호출자가 구성하며 Append는 인접 View의 연속성을 강제하지 않는다. 정확한 구간 경계에서는 현재 조회 방향으로 먼저 도달한 View의 회전을 반환한다.
 
-Clip과 Route는 TraversalOptions를 기본값 Both로 독립 보관한다. 자신의 From→To가 Forward이며 원본 옵션이나 SegmentView·Clip의 원본 방향에서 자동 환산하지 않는다. 원본이 Blocked이어도 Clip·Route의 공간 조회는 가능하고, Clip을 통한 탐색은 Clip 자신의 옵션을 따른다. Route는 원본 노드의 Segments에 자동 등록하지 않으므로 Views에 넣는 것만으로 탐색 가능한 새 간선이 생기지는 않는다.
+Clip과 Route는 TraversalOptions를 기본값 Both로, CostPerUnit을 기본값 1로 독립 보관한다. 자신의 From→To가 Forward이며 원본 옵션이나 SegmentView·Clip의 원본 방향에서 자동 환산하지 않는다. 원본이 Blocked이어도 Clip·Route의 공간 조회는 가능하고, Clip을 통한 탐색은 Clip 자신의 옵션을 따른다. Route는 원본 노드의 Segments에 자동 등록하지 않으므로 Views에 넣는 것만으로 탐색 가능한 새 간선이 생기지는 않는다.
 
 ## Route 끝점 편집
 
@@ -63,7 +63,7 @@ IRoute는 `bool TryConnectNode(ConnectionSide side, INavNode node)`를 제공한
 | RouteSystem.Route(IPathfinder) | Navigation 탐색기 |
 | RouteSystem.Planar.Route(IPathfinder&lt;Vector2&gt;) | 위치 타입이 지정된 탐색기 또는 PathfinderAdapter&lt;Vector2&gt; |
 
-기본 제공자는 생성자에서 선택하며 노드 타입을 보고 실행 중 탐색기를 바꾸지 않는다. Planar 기본 A*의 최단 경로 보장에는 거리 휴리스틱이 실제 남은 비용을 과대평가하지 않아야 한다는 조건이 있다. 거리보다 작은 비용의 사용자 구간을 사용하면 조건에 맞는 탐색기나 DijkstraPathfinder를 명시적으로 전달한다.
+기본 제공자는 생성자에서 선택하며 노드 타입을 보고 실행 중 탐색기를 바꾸지 않는다. Planar 기본 A*의 최단 경로 보장에는 거리 휴리스틱이 실제 남은 비용을 과대평가하지 않아야 한다는 조건이 있다. CostPerUnit이 1보다 작은 구간처럼 거리보다 비용이 작은 구간을 사용하면 조건에 맞는 탐색기나 DijkstraPathfinder를 명시적으로 전달한다.
 
 | 상태와 요청 | 결과 |
 | --- | --- |

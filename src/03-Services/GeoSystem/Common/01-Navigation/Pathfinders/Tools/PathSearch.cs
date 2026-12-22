@@ -76,7 +76,11 @@ namespace BlackThunder.GeoSystem.Navigation
             var length = segment.Length;
             if (float.IsNaN(length) || float.IsInfinity(length) || length < 0f)
                 throw new InvalidOperationException("A traversable segment must have a finite, nonnegative length.");
-            return length;
+
+            var costPerUnit = segment.CostPerUnit;
+            if (float.IsNaN(costPerUnit) || float.IsInfinity(costPerUnit) || costPerUnit < 0f)
+                throw new InvalidOperationException("A traversable segment must have a finite, nonnegative cost.");
+            return (double)length * costPerUnit;
         }
 
         public static Path CreatePath(Record last)

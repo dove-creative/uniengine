@@ -81,6 +81,7 @@ namespace BlackThunder.GeoSystem.Storage
             if (segment.Length < 0f) throw Broken(id, "has a negative Length");
             if ((segment.TraversalOptions & ~TraversalOptions.Both) != 0)
                 throw Broken(id, "has unknown TraversalOptions");
+            if (segment.CostPerUnit < 0f) throw Broken(id, "has a negative CostPerUnit");
             if (segment.Epsilon < 0f) throw Broken(id, "has a negative Epsilon");
             if (segment.Up == Vector3.Zero) throw Broken(id, "has an Up without a direction");
             if (segment.Hinges is { } hinges && !AreInOrder(hinges.Select(hinge => hinge.Distance)))

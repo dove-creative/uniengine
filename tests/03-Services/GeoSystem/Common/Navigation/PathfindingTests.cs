@@ -211,6 +211,46 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(PathCost(path), Is.EqualTo((double)float.MaxValue * 2));
         }
 
+        [TestCase(0, 1)]
+        [TestCase(1, 1)]
+        [TestCase(2, 2)]
+        [TestCase(3, 2)]
+        public void WeightedSearchCountsTheCostOfEachUnitOfLength(int algorithm, int count)
+        {
+            using var graph = new Graph(3);
+            var straight = graph.Connect(0, 2, 10);
+            graph.Connect(0, 1, 8).CostPerUnit = 0.5f;
+            graph.Connect(1, 2, 8).CostPerUnit = 0.5f;
+            var search = CreateSearch(algorithm);
+            Assert.That(search.TryPathfind(graph.Nodes[0], new[] { graph.Nodes[2] }, out var path), Is.True);
+            Assert.That(path.Arrows.Count, Is.EqualTo(count));
+            Assert.That(straight.Length, Is.EqualTo(10));
+
+            straight.CostPerUnit = 0.1f;
+            Assert.That(search.TryPathfind(graph.Nodes[0], new[] { graph.Nodes[2] }, out path), Is.True);
+            Assert.That(path.Arrows.Single().Segment, Is.SameAs(straight));
+            Assert.That(straight.Length, Is.EqualTo(10));
+        }
+
+        [Test]
+        public void CostPerUnitRejectsInvalidValuesAndNotifiesOnlyChanges()
+        {
+            using var segment = new NavSegment(3f);
+            var events = new List<int>();
+            segment.EventHub.Connect(new object()).OnUpdated(events.Add);
+            Assert.That(segment.CostPerUnit, Is.EqualTo(1f));
+            foreach (var invalid in new[] { -1f, float.NaN, float.PositiveInfinity })
+                Assert.Throws<ArgumentOutOfRangeException>(() => segment.CostPerUnit = invalid);
+
+            segment.CostPerUnit = 1f;
+            Assert.That(events, Is.Empty);
+            segment.CostPerUnit = 0f;
+            Assert.That(events, Is.EqualTo(new[] { (int)GeoEvents.Traversal }));
+            Assert.That(segment.Length, Is.EqualTo(3f));
+            segment.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => segment.CostPerUnit = 2f);
+        }
+
         [Test]
         public void AStarReopensNodesForAnAdmissibleInconsistentHeuristic()
         {
@@ -408,6 +448,7 @@ namespace BlackThunder.UniEngine.Tests
             public bool IsIsolated => From == null && To == null;
             public float Length => IsDisposed ? throw new ObjectDisposedException(nameof(ReadOnlySegment)) : 1f;
             public TraversalOptions TraversalOptions => TraversalOptions.Both;
+            public float CostPerUnit => 1f;
 
 
             public ReadOnlySegment(IReadOnlyNode<int> from, IReadOnlyNode<int> to)

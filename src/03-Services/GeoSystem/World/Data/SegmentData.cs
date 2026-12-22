@@ -14,6 +14,7 @@ namespace BlackThunder.GeoSystem.World
         public ulong To { get; init; }
         public float Length { get; init; }
         public TraversalOptions TraversalOptions { get; init; } = TraversalOptions.Both;
+        public float CostPerUnit { get; init; } = 1f;
         public float? Epsilon { get; init; }
         /// <summary>
         /// The shape of a planar Segment that is not simply straight. It follows from the entry of its Shaper.

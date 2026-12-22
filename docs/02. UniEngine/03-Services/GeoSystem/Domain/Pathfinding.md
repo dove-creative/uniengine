@@ -39,12 +39,12 @@ Arrow는 실제 구간 이동 한 번을 나타낸다. Segment와 To는 필수�
 | --- | --- | --- |
 | Navigation.BfsPathfinder | 구간 수가 최소인 경로 | 구간마다 1 |
 | Navigation.DfsPathfinder | 인접 열거 순서상 처음 발견한 경로 | 비용 비교 없음 |
-| Navigation.DijkstraPathfinder | Length 합이 최소인 경로 | 구간 Length |
-| Geometry.AStarPathfinder&lt;TPosition&gt; | 허용적 휴리스틱 아래 최소 비용 경로 | 구간 Length + 남은 비용 추정 |
+| Navigation.DijkstraPathfinder | 비용 합이 최소인 경로 | 구간 Length × CostPerUnit |
+| Geometry.AStarPathfinder&lt;TPosition&gt; | 허용적 휴리스틱 아래 최소 비용 경로 | 구간 Length × CostPerUnit + 남은 비용 추정 |
 
 BFS는 큐를 사용하고 DFS는 반복형 깊이 우선 탐색으로 인접 열거 순서를 유지한다. DijkstraPathfinder와 A*는 double로 비용을 누적하고 .NET Standard 2.1 호환 내부 최소 힙을 사용한다. 우선순위가 같으면 삽입 순서로 처리하고 같은 비용으로 다시 발견한 경로는 기존 경로를 교체하지 않는다.
 
-Length는 가중 탐색에서 음수·NaN·무한대가 아니어야 하며 길이 0은 허용한다. BFS·DFS는 Length를 비용으로 읽지 않는다. 모든 알고리즘은 현재 노드가 구간의 From인지 To인지 확인하고 해당 방향의 TraversalOptions를 검사한다. 옵션 변경 후 새 호출은 변경된 값을 사용한다.
+Length와 CostPerUnit은 가중 탐색에서 음수·NaN·무한대가 아니어야 하며 0은 허용한다. BFS·DFS는 두 값을 읽지 않는다. 모든 알고리즘은 현재 노드가 구간의 From인지 To인지 확인하고 해당 방향의 TraversalOptions를 검사한다. 옵션 변경 후 새 호출은 변경된 값을 사용한다.
 
 ## Geometry와 휴리스틱
 
@@ -52,7 +52,7 @@ Length는 가중 탐색에서 음수·NaN·무한대가 아니어야 하며 길�
 
 AStarPathfinder&lt;TPosition&gt;의 생성자에는 `Func<TPosition, TPosition, float>` 휴리스틱이 필수이다. 여러 목표에 대한 추정값 중 최솟값을 사용하며, 목표 노드의 추정값은 콜백을 호출하지 않고 0으로 처리한다. 휴리스틱은 순수한 비용 추정 함수로 사용하며 음수·NaN·무한대를 반환해서는 안 된다.
 
-최단 경로 보장을 위해 휴리스틱은 실제 남은 최소 비용을 과대평가하지 않아야 한다. 평면 직선의 Length가 유클리드 거리일 때 Vector2.Distance를 사용할 수 있다. 임의로 짧은 비용을 부여한 구간에서는 같은 거리 함수가 조건을 만족하지 않을 수 있다. 0을 반환하면 DijkstraPathfinder와 같은 비용 기준으로 탐색한다. A*는 더 낮은 비용을 발견하면 이미 처리한 노드도 다시 탐색하므로 일관되지 않은 허용적 휴리스틱을 지원한다.
+최단 경로 보장을 위해 휴리스틱은 실제 남은 최소 비용을 과대평가하지 않아야 한다. 평면 직선의 Length가 유클리드 거리일 때 Vector2.Distance를 사용할 수 있다. CostPerUnit이 1보다 작은 구간이 있으면 같은 거리 함수가 조건을 만족하지 않을 수 있으므로, 추정값에 가장 작은 CostPerUnit을 곱한다. 0을 반환하면 DijkstraPathfinder와 같은 비용 기준으로 탐색한다. A*는 더 낮은 비용을 발견하면 이미 처리한 노드도 다시 탐색하므로 일관되지 않은 허용적 휴리스틱을 지원한다.
 
 ## 실행과 실패
 
@@ -62,7 +62,7 @@ AStarPathfinder&lt;TPosition&gt;의 생성자에는 `Func<TPosition, TPosition, 
 | 폐기된 출발점 | ObjectDisposedException |
 | null·폐기된 목표 원소 | ArgumentException |
 | 탐색 도중 발견한 끝점 누락·폐기 구간·폐기 끝점 | 해당 이동을 건너뜀 |
-| 가중 탐색이 읽은 음수·비유한 Length | InvalidOperationException |
+| 가중 탐색이 읽은 음수·비유한 Length나 CostPerUnit | InvalidOperationException |
 | A*가 받은 음수·비유한 추정값 | InvalidOperationException |
 | A* 그래프의 이동 대상 위치 타입 불일치 | InvalidOperationException |
 

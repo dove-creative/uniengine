@@ -32,7 +32,9 @@ IReadOnlyNavSegment는 TraversalOptions를 조회하고 INavSegment는 이를 �
 
 미정의 비트는 ArgumentOutOfRangeException이고 폐기 이후 설정은 ObjectDisposedException이다. 같은 값의 재설정에는 알리지 않는다. 옵션은 연결 편집이나 TryGetPosition·TryGetTransform을 제한하지 않는다. Clip·Route는 원본과 독립된 옵션을 가진다.
 
-IPathfinder.TryPathfind는 출발 노드와 목표 목록을 받아 목표 중 하나까지의 Path를 반환한다. Navigation.BfsPathfinder는 최소 구간 수, DfsPathfinder는 인접 열거 순서의 첫 경로, DijkstraPathfinder는 최소 Length 합을 선택한다. 각 탐색은 현재 끝점 관계와 통행 옵션을 확인한다. 결과·예외·실행 계약은 [경로 탐색](Pathfinding.md)을 따른다.
+CostPerUnit은 가중 탐색이 Length 1마다 매기는 비용이며 기본값은 1이다. 이동 거리인 Length는 그대로 두고 다니기 쉬운 길과 어려운 길을 구분할 때 바꾼다. 음수나 비유한 값은 ArgumentOutOfRangeException이고, 폐기 검사·알림과 Clip·Route의 독립성은 TraversalOptions와 같다.
+
+IPathfinder.TryPathfind는 출발 노드와 목표 목록을 받아 목표 중 하나까지의 Path를 반환한다. Navigation.BfsPathfinder는 최소 구간 수, DfsPathfinder는 인접 열거 순서의 첫 경로, DijkstraPathfinder는 Length × CostPerUnit의 최소 합을 선택한다. 각 탐색은 현재 끝점 관계와 통행 옵션을 확인한다. 결과·예외·실행 계약은 [경로 탐색](Pathfinding.md)을 따른다.
 
 ## 변경과 알림
 
@@ -43,9 +45,9 @@ IPathfinder.TryPathfind는 출발 노드와 목표 목록을 받아 목표 중 �
 | Connect | 연결 추가 |
 | Disconnect | 연결 해제 |
 | Shape | 형상·조회 결과 변경 |
-| Traversal = 16 | 통행 옵션 변경 |
+| Traversal = 16 | 통행 옵션이나 CostPerUnit 변경 |
 | AnyConnection | Connect 또는 Disconnect |
-| All | 연결·형상·통행 옵션 전체 |
+| All | 연결·형상·통행 옵션·CostPerUnit 전체 |
 
 플래그는 복합 값으로 전달될 수 있으므로 구독자는 비트 마스크로 검사한다. 외부 관찰자 예외가 발생해도 이미 완료된 연결 상태는 되돌리지 않으며 예외를 호출자에게 전달한다. Node의 전체 해제는 한 관찰자가 실패해도 나머지 연결을 정리한 뒤 예외를 모아 전달한다.
 
@@ -64,7 +66,7 @@ Dispose는 자신의 연결을 해제하고 EventHub 수명을 끝낸다. 상대
 
 외부 구현에서 상호 연결 기능을 확장하려면 NavNode·NavSegment를 상속하고 제공된 연결 훅을 사용한다. INavNode만 별도로 구현한 객체는 어셈블리 내부 연결 계약을 구현할 수 없어 기본 NavSegment의 연결 대상이 될 수 없다. Planar 객체는 대응하는 Planar 노드·구간만 연결한다.
 
-읽기 전용 그래프를 직접 구현하면 기본 연결 구현에 의존하지 않고 탐색할 수 있다. 기존 직접 구현자는 IReadOnlyNavNode·IReadOnlyNavSegment의 IPropertySubject.Properties와 구간의 TraversalOptions 조회를 추가해야 한다. INavSegment 구현자는 옵션 설정도 제공하며, 기본 구현과 같은 유효 비트·폐기 검사·변경 알림 계약을 지킨다.
+읽기 전용 그래프를 직접 구현하면 기본 연결 구현에 의존하지 않고 탐색할 수 있다. 기존 직접 구현자는 IReadOnlyNavNode·IReadOnlyNavSegment의 IPropertySubject.Properties와 구간의 TraversalOptions·CostPerUnit 조회를 추가해야 한다. INavSegment 구현자는 두 값의 설정도 제공하며, 기본 구현과 같은 유효 값·폐기 검사·변경 알림 계약을 지킨다.
 
 ## 외부 속성
 

@@ -28,6 +28,7 @@ namespace BlackThunder.GeoSystem.World
         {
             var route = _create();
             route.TraversalOptions = data.TraversalOptions;
+            route.CostPerUnit = data.CostPerUnit;
             if (data.Epsilon is { } epsilon) route.Epsilon = epsilon;
 
             var views = data.Views ?? default;
@@ -56,6 +57,7 @@ namespace BlackThunder.GeoSystem.World
             To = GetEnd(writer, route.To),
             Length = route.Length,
             TraversalOptions = route.TraversalOptions,
+            CostPerUnit = route.CostPerUnit,
             Epsilon = route.Epsilon,
             Views = route.Views.Select(view => GetView(writer, view)).ToArray(),
         };
@@ -70,9 +72,10 @@ namespace BlackThunder.GeoSystem.World
             if (clip.SegmentSource == null) throw new NotSupportedException("A clip needs a Segment to be written.");
             if (clip.From.Segments.Count() > 1 || clip.To.Segments.Count() > 1)
                 throw new NotSupportedException("The pin of a clip cannot be the end of another Segment.");
-            if (view.Source.TraversalOptions != TraversalOptions.Both
+            if (view.Source.TraversalOptions != TraversalOptions.Both || view.Source.CostPerUnit != 1f
                 || view.Source is Segment<Vector2, float> { Epsilon: not UniMath.Epsilon })
-                throw new NotSupportedException("A clip has no Epsilon or TraversalOptions of its own in the world.");
+                throw new NotSupportedException(
+                    "A clip has no Epsilon, TraversalOptions or CostPerUnit of its own in the world.");
 
             return new ViewData(
                 writer.GetId(clip.SegmentSource), view.IsForward, clip.From.Location, clip.To.Location);

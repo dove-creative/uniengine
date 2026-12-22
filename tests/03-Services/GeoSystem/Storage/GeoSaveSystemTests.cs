@@ -250,6 +250,8 @@ namespace BlackThunder.UniEngine.Tests
             yield return Case("Pin", "Nodes", network => network.Hold, node => node["Pin"]["Location"]["Value"] = 3);
             yield return Case("TraversalOptions", "Segments", network => network.Line,
                 segment => segment["TraversalOptions"] = 1);
+            yield return Case("CostPerUnit", "Segments", network => network.Line,
+                segment => segment["CostPerUnit"] = 0.5);
             yield return Case("Epsilon", "Segments", network => network.Curve, segment => segment["Epsilon"] = 1);
             yield return Case("Handle", "Handles", network => network.Handle, handle => handle["Position"]["Y"] = 99);
             yield return Case("Values", "ShaperEntries", network => network.Entry,
@@ -425,6 +427,8 @@ namespace BlackThunder.UniEngine.Tests
                 (file, network) => Find(file, "Segments", network.Line)["Length"] = 1e99);
             yield return Case("UnknownTraversalOptions",
                 (file, network) => Find(file, "Segments", network.Line)["TraversalOptions"] = 4);
+            yield return Case("NegativeCostPerUnit",
+                (file, network) => Find(file, "Segments", network.Line)["CostPerUnit"] = -1);
             yield return Case("NegativeEpsilon",
                 (file, network) => Find(file, "Segments", network.Line)["Epsilon"] = -1);
             yield return Case("NoEpsilon", (file, network) => Remove(Find(file, "Segments", network.Line), "Epsilon"));

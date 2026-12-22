@@ -29,6 +29,15 @@ namespace BlackThunder.GeoSystem.Storage
                 (segment, options) => segment with { TraversalOptions = options },
                 (writer, options) => writer.WriteNumberValue((int)options),
                 element => (TraversalOptions)GeoJson.ReadInteger(element));
+        // Files without it, as those from before it existed, have the usual cost.
+        public static readonly IGeoComponentSerializer SegmentCost = new DataSerializer<SegmentData, float>(
+            nameof(SegmentData.CostPerUnit),
+            (SegmentData segment, out float cost) =>
+            {
+                cost = segment.CostPerUnit;
+                return cost != 1f;
+            },
+            (segment, cost) => segment with { CostPerUnit = cost }, GeoJson.WriteSingle, GeoJson.ReadSingle);
 
         // Paths
         public static readonly IGeoComponentSerializer PathFrom = new DataSerializer<PathData, ulong>(

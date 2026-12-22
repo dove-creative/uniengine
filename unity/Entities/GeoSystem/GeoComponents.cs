@@ -33,6 +33,7 @@ namespace BlackThunder.GeoSystem.World.Unity
         public ulong To;
         public float Length;
         public TraversalOptions TraversalOptions;
+        public float CostPerUnit;
     }
 
     public struct SegmentEpsilon : IComponentData { public float Value; }
