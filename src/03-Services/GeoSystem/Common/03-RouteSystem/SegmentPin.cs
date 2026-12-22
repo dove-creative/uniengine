@@ -10,8 +10,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
     {
         // Front
         public TPosition Position { get; protected set; }
-        public new IEnumerable<ISegment<TPosition>> Segments => base.Segments.Cast<ISegment<TPosition>>();
-        IEnumerable<IReadOnlySegment<TPosition>> IReadOnlyNode<TPosition>.Segments => Segments;
+        public new IEnumerable<IReadOnlySegment<TPosition>> Segments =>
+            base.Segments.Cast<IReadOnlySegment<TPosition>>();
         public IReadOnlySegment<TPosition, TRotation> AnchorSegment { get; private set; }
         public bool IsValid { get; private set; }
         public Location Location
@@ -38,7 +38,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         protected override void OnSegmentConnecting(INavSegment segment)
         {
-            if (segment is not ISegment<TPosition>)
+            if (segment is not IReadOnlySegment<TPosition>)
                 throw new ArgumentException("The segment must use the node's position type.", nameof(segment));
         }
 

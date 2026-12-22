@@ -14,7 +14,7 @@ namespace BlackThunder.UniEngine.Tests
 {
     [Category("GeoSystem")]
     [Category("GeoSystemPlanar")]
-    [Category("PolySegment")]
+    [Category("Segment")]
     public class JoinShaperStateProjectTests
     {
         private const int StepAngle = 15;
@@ -31,25 +31,26 @@ namespace BlackThunder.UniEngine.Tests
         private class Scene : IDisposable
         {
             public Planar.Node[] Nodes { get; } = { new(), new(), new(), new() };
-            public Planar.LinearSegment Source { get; }
-            public Planar.LinearSegment Target { get; }
+            public Planar.Segment Source { get; }
+            public Planar.Segment Target { get; }
             public JoinShaper Shaper { get; }
             public JoinShaper Reversed { get; }
             public Planar.Node Start { get; } = new();
             public Planar.Node End { get; } = new(new Vector2(8f, 5f));
-            public Planar.PolySegment Curve { get; }
-            public Planar.PolySegment Back { get; }
+            public Planar.Segment Curve { get; }
+            public Planar.Segment Back { get; }
 
 
             public Scene()
             {
-                Source = new Planar.LinearSegment(Nodes[0], Nodes[1]);
-                Target = new Planar.LinearSegment(Nodes[2], Nodes[3]);
+                Source = new Planar.Segment(Nodes[0], Nodes[1]);
+                Target = new Planar.Segment(Nodes[2], Nodes[3]);
                 Shaper = new JoinShaper(Source, ConnectionSide.To, Target, ConnectionSide.From);
                 Reversed = new JoinShaper(Target, ConnectionSide.From, Source, ConnectionSide.To);
-                Curve = new Planar.PolySegment(Start, End, Shaper);
-                Back = new Planar.PolySegment(End, Start, Reversed);
-                foreach (var curve in new[] { Curve, Back }) curve.Values[ShaperValues.TargetSegmentLength] = 0.01f;
+                Curve = new Planar.Segment(Start, End, Shaper.CreateEntry());
+                Back = new Planar.Segment(End, Start, Reversed.CreateEntry());
+                foreach (var curve in new[] { Curve, Back })
+                    curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.01f;
             }
 
             public void Dispose()
@@ -123,8 +124,8 @@ namespace BlackThunder.UniEngine.Tests
                 yield return Checked("ChangeShaper", state =>
                 {
                     state.IsStraight = !state.IsStraight;
-                    state.Scene.Curve.Shaper = state.IsStraight ? new PolylineShaper() : state.Scene.Shaper;
-                    state.Scene.Back.Shaper = state.IsStraight ? new PolylineShaper() : state.Scene.Reversed;
+                    ChangeShaper(state.Scene.Curve, state.IsStraight ? null : state.Scene.Shaper);
+                    ChangeShaper(state.Scene.Back, state.IsStraight ? null : state.Scene.Reversed);
                 });
             }
 
@@ -137,6 +138,14 @@ namespace BlackThunder.UniEngine.Tests
                 nodes[1].Position = state.IsBroken ? origin : origin + GetDirection(state.Leaving) * Reach;
                 nodes[2].Position = -origin;
                 nodes[3].Position = -origin + GetDirection(state.Arriving) * Reach;
+            }
+
+            // Null makes the segment straight.
+            private static void ChangeShaper(Planar.Segment segment, JoinShaper shaper)
+            {
+                var entry = shaper?.CreateEntry();
+                if (entry != null) entry.Values[ShaperValues.TargetSegmentLength] = 0.01f;
+                segment.ShaperEntry = entry;
             }
 
             private static Vector2 GetDirection(int degrees) =>
@@ -167,7 +176,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(Vector2.Dot(first, GetDirection(state.Leaving)), Is.GreaterThan(0.99f));
             }
 
-            private static Vector2[] GetPositions(Planar.PolySegment segment) =>
+            private static Vector2[] GetPositions(Planar.Segment segment) =>
                 segment.Hinges.Select(hinge => hinge.Position).ToArray();
         }
 

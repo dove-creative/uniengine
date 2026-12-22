@@ -86,7 +86,7 @@ namespace BlackThunder.UniEngine.Tests
             var to = new Node(new Vector3(4f, 0f, 0f));
             using var line = CreateLine(new Node(), to);
             var point = line.AddPoint(new Location(0.25f, LocationKind.Rate));
-            using var brace = new LinearSegment(point.Hold, new Node(new Vector3(1f, 2f, 0f)));
+            using var brace = new Segment(point.Hold, new Node(new Vector3(1f, 2f, 0f)));
             Assert.That(brace.Length, Is.EqualTo(2f));
 
             to.Position = new Vector3(8f, 0f, 0f);
@@ -172,8 +172,8 @@ namespace BlackThunder.UniEngine.Tests
             var nodes = new[] { new Node(), new Node(new Vector3(2f, 0f, 0f)), new Node(new Vector3(2f, 0f, 1f)) };
             var inner = new Route<Vector3, Quaternion>();
             // The second segment was drawn the other way round.
-            inner.Append(new SegmentView(new LinearSegment(nodes[0], nodes[1]), true));
-            inner.Append(new SegmentView(new LinearSegment(nodes[2], nodes[1]), false));
+            inner.Append(new SegmentView(new Segment(nodes[0], nodes[1]), true));
+            inner.Append(new SegmentView(new Segment(nodes[2], nodes[1]), false));
             var outer = new Route<Vector3, Quaternion>();
             outer.Append(new SegmentView(inner, false));
 
@@ -193,10 +193,10 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(line.Points, Is.Empty);
             Assert.That(line.Length, Is.Zero);
 
-            route.Append(new SegmentView(new LinearSegment(new Node(), corner), true));
+            route.Append(new SegmentView(new Segment(new Node(), corner), true));
             Assert.That(line.Length, Is.EqualTo(2f));
 
-            var second = new LinearSegment(corner, new Node(new Vector3(2f, 3f, 0f)));
+            var second = new Segment(corner, new Node(new Vector3(2f, 3f, 0f)));
             route.Append(new SegmentView(second, true));
             Assert.That(line.Length, Is.EqualTo(5f));
 
@@ -225,7 +225,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var parent = CreateLine(Vector3.Zero, new Vector3(6f, 0f, 0f)).AddPoints(2f);
             using var child = new Line(
-                new LinearSegment(new Node(new Vector3(0f, 1f, 0f)), new Node(new Vector3(0f, 7f, 0f))), parent);
+                new Segment(new Node(new Vector3(0f, 1f, 0f)), new Node(new Vector3(0f, 7f, 0f))), parent);
             Assert.That(child.Points.Cast<FollowPoint>().Select(point => point.Parent), Is.EqualTo(parent.Points));
             Assert.That(child.Points[1].Position, Is.EqualTo(new Vector3(0f, 3f, 0f)));
 
@@ -271,7 +271,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var parent = CreateLine(Vector3.Zero, new Vector3(6f, 0f, 0f)).AddPoints(1f, 4f);
             var nodes = new[] { Vector3.Zero, new Vector3(0f, 4f, 0f), new Vector3(2f, 4f, 0f) };
-            using var child = new Line((ISegment<Vector3, Quaternion>)CreateLine(nodes).Segment, parent);
+            using var child = new Line((IReadOnlySegment<Vector3, Quaternion>)CreateLine(nodes).Segment, parent);
             Assert.That(child.Points.Select(point => (point.Distance, point.IsCorner)), Is.EqualTo(new[]
             {
                 (0f, false), (1f, false), (4f, true), (6f, false),
@@ -293,7 +293,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ArgumentException>(() => CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f), parent));
 
             // Only the first one moves with the parent.
-            using var child = new Line(new LinearSegment(to, from), parent);
+            using var child = new Line(new Segment(to, from), parent);
             using var other = CreateLine(Vector3.UnitY, new Vector3(3f, 1f, 0f), parent);
             var errors = new List<Exception>();
             ExceptionHandler.SetHandler(errors.Add);
@@ -338,7 +338,7 @@ namespace BlackThunder.UniEngine.Tests
             line.Divide(1);
             Assert.That(events.Count, Is.EqualTo(4));
 
-            ((Route<Vector3, Quaternion>)line.Segment).Views.Select(view => view.Source).Cast<LinearSegment>().First()
+            ((Route<Vector3, Quaternion>)line.Segment).Views.Select(view => view.Source).Cast<Segment>().First()
                 .Up = Vector3.UnitZ;
             Assert.That(events.Count, Is.EqualTo(6));
             Assert.That(line.Up, Is.EqualTo(Vector3.UnitZ));
@@ -366,7 +366,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void LinesEndWithTheirSegmentAndTheirParent()
         {
-            var segment = new LinearSegment(new Node(), new Node(Vector3.UnitX));
+            var segment = new Segment(new Node(), new Node(Vector3.UnitX));
             var line = new Line(segment);
             var other = new Line(segment);
             var child = CreateLine(Vector3.Zero, Vector3.UnitY, other);
@@ -385,9 +385,10 @@ namespace BlackThunder.UniEngine.Tests
             segment.Dispose();
             Assert.That((other.IsDisposed, child.IsDisposed, child.Segment.IsDisposed), Is.EqualTo((true, true, false)));
             Assert.Throws<ArgumentException>(() => new Line(segment));
-            Assert.Throws<ArgumentException>(() => new Line((ISegment<Vector3, Quaternion>)child.Segment, other));
-            Assert.Throws<ArgumentNullException>(() => new Line((ISegment<Vector3, Quaternion>)null));
-            Assert.Throws<ArgumentNullException>(() => new Line((ISegment<Vector2, float>)null));
+            Assert.Throws<ArgumentException>(
+                () => new Line((IReadOnlySegment<Vector3, Quaternion>)child.Segment, other));
+            Assert.Throws<ArgumentNullException>(() => new Line((IReadOnlySegment<Vector3, Quaternion>)null));
+            Assert.Throws<ArgumentNullException>(() => new Line((IReadOnlySegment<Vector2, float>)null));
         }
 
         [Test]

@@ -38,7 +38,7 @@ namespace BlackThunder.LineCraft
             {
                 if (IsDisposed) throw new ObjectDisposedException(nameof(ActualPoint));
                 if (_hold is { IsDisposed: false }) return _hold;
-                if (Line.Segment is not ISegment<Vector3, Quaternion> segment)
+                if (Line.Segment is not IReadOnlySegment<Vector3, Quaternion> segment)
                     throw new InvalidOperationException("A point on a planar segment has no Hold.");
 
                 _hold = new Hold<Vector3, Quaternion>();
@@ -74,7 +74,8 @@ namespace BlackThunder.LineCraft
             if (_location == location) return;
 
             _location = location;
-            if (_hold is { IsDisposed: false }) _hold.MoveTo((ISegment<Vector3, Quaternion>)Line.Segment, location);
+            if (_hold is { IsDisposed: false })
+                _hold.MoveTo((IReadOnlySegment<Vector3, Quaternion>)Line.Segment, location);
         }
 
         // Lifetime

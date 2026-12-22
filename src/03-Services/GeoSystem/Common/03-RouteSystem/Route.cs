@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
@@ -11,11 +12,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
     {
         // Front
         public IReadOnlyList<ISegmentView> Views { get; }
-        public INode From => _views.Count == 0 ? _from
-            : (_views[0].IsForward ? _views[0].Source.From : _views[0].Source.To);
-        public INode To => _views.Count == 0 ? _to
-            : (_views[^1].IsForward
-                ? _views[^1].Source.To : _views[^1].Source.From);
+        public INode From => _views.Count == 0 ? _from : GetEnd(_views[0], true);
+        public INode To => _views.Count == 0 ? _to : GetEnd(_views[^1], false);
 
         public IEnumerable<INode> Nodes
         {
@@ -30,7 +28,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 else
                 {
                     foreach (var view in _views)
-                        foreach (var node in view.Source.Nodes)
+                        foreach (var node in view.Source.Nodes.Cast<INode>())
                             if (node != null && nodes.Add(node)) yield return node;
                 }
             }
@@ -83,7 +81,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private readonly FindPath _findPath;
         private readonly EventHub<int> _eventHub;
         private readonly List<ISegmentView> _views = new();
-        private Dictionary<ISegment, int> _sources = new(new ReferenceComparer<ISegment>());
+        private Dictionary<IReadOnlySegment, int> _sources = new(new ReferenceComparer<IReadOnlySegment>());
         private HashSet<INode> _anchors = new(new ReferenceComparer<INode>());
         private readonly object _anchorListener = new();
         private INode _from;
@@ -101,11 +99,11 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         private readonly struct StoredView : ISegmentView
         {
-            public ISegment Source { get; }
+            public IReadOnlySegment Source { get; }
             public bool IsForward { get; }
 
 
-            public StoredView(ISegment source, bool isForward)
+            public StoredView(IReadOnlySegment source, bool isForward)
             {
                 Source = source;
                 IsForward = isForward;
@@ -133,6 +131,9 @@ namespace BlackThunder.GeoSystem.RouteSystem
         }
 
         // Endpoints
+        private static INode GetEnd(ISegmentView view, bool isStart) =>
+            (INode)(view.IsForward == isStart ? view.Source.From : view.Source.To);
+
         public bool TryConnectNode(ConnectionSide side, INavNode node)
         {
             ThrowIfNotEditable();
@@ -217,7 +218,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             GeoDependency.Validate(this, node);
         }
 
-        protected virtual void ValidateSource(ISegment source)
+        protected virtual void ValidateSource(IReadOnlySegment source)
         {
             if (source == null || source.IsDisposed)
                 throw new ArgumentException("A view must reference a live geometry segment.", nameof(source));
@@ -233,7 +234,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             var current = from;
             foreach (var arrow in path.Arrows)
             {
-                if (arrow.Segment is not ISegment source || arrow.To is not INode next)
+                if (arrow.Segment is not IReadOnlySegment source || arrow.To is not INode next)
                     throw new InvalidOperationException("The path must contain geometry segments and nodes.");
                 ValidateSource(source);
                 ValidateNode(next);
@@ -278,7 +279,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             Replace(views, null, null, (int)(GeoEvents.Connect | GeoEvents.Shape));
         }
 
-        public void Remove(ISegment segment)
+        public void Remove(IReadOnlySegment segment)
         {
             ThrowIfNotEditable();
             if (_views.Count == 0) return;
@@ -292,7 +293,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         private void Replace(List<ISegmentView> views, INode from, INode to, int events)
         {
-            var sources = new Dictionary<ISegment, int>(new ReferenceComparer<ISegment>());
+            var sources = new Dictionary<IReadOnlySegment, int>(new ReferenceComparer<IReadOnlySegment>());
             double length = 0;
             foreach (var view in views)
             {
@@ -308,7 +309,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 if (to != null) anchors.Add(to);
             }
 
-            var addedSources = new List<ISegment>();
+            var addedSources = new List<IReadOnlySegment>();
             var addedAnchors = new List<INode>();
             try
             {

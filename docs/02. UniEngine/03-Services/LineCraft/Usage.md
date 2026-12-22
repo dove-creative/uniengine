@@ -14,6 +14,7 @@ using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
+using Segment = BlackThunder.GeoSystem.Geometry.Solid.Segment;   // MEP has a Segment as well
 ```
 
 ## 창살
@@ -24,8 +25,8 @@ using BlackThunder.UniEngine.Mep;
 var corner = new Node(Vector3.Zero);
 var right = new Node(new Vector3(7f, 0f, 0f));
 var top = new Node(new Vector3(0f, 3f, 0f));
-var bottomSegment = new LinearSegment(corner, right);
-var sideSegment = new LinearSegment(corner, top);
+var bottomSegment = new Segment(corner, right);
+var sideSegment = new Segment(corner, top);
 
 var across = new Line(bottomSegment);
 across.Divide(7);                                                // 6 points between 7 equal parts
@@ -89,7 +90,7 @@ var nodes = new[]
 {
     new Vector3(0f, 5f, 3f), new Vector3(0f, 5f, 0f), new Vector3(6f, 5f, 0f), new Vector3(6f, 5f, 3f),
 }.Select(position => new Node(position)).ToArray();
-var legs = nodes.Skip(1).Zip(nodes, (to, from) => new LinearSegment(from, to)).ToArray();
+var legs = nodes.Skip(1).Zip(nodes, (to, from) => new Segment(from, to)).ToArray();
 
 var path = new Route<Vector3, Quaternion>();
 foreach (var leg in legs) path.Append(new SegmentView(leg, true));
@@ -127,25 +128,26 @@ using Planar = BlackThunder.GeoSystem.Geometry.Planar;
 기준선 하나와, 그 옆을 따라가는 선 둘을 만든다. 옆의 선은 GeoSystem의 OffsetShaper가 만든다.
 
 ```csharp
-var road = new Planar.PolySegment(
-    new Planar.Node(), new Planar.Node(new Vector2(20f, 20f)), new Planar.QuadraticBezierShaper());
-road.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-road.Handles.Add(new Planar.ControlHandle(new Vector2(20f, 0f)));
+var bend = new Planar.ControlHandle(new Vector2(20f, 0f));
+var curve = new Planar.QuadraticBezierShaper().CreateEntry();
+curve.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+curve.Handles.Add(bend);
+var road = new Planar.Segment(new Planar.Node(), new Planar.Node(new Vector2(20f, 20f)), curve);
 
 var offset = new Planar.OffsetShaper(road);
 var baseline = new Line(road);                                   // on the ground: (x, y) becomes (x, 0, y)
 var left = new Line(CreateWay(-3f));
 var rightSide = new Line(CreateWay(3f));
 
-Planar.PolySegment CreateWay(float side)
+Planar.Segment CreateWay(float side)
 {
-    var way = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), offset);
+    var way = offset.CreateEntry();                              // each line has its own entry
     way.Values[Planar.OffsetShaper.From] = 0f;
     way.Values[Planar.OffsetShaper.To] = road.Length;
     way.Values[Planar.OffsetShaper.FromSide] = side;
     way.Values[Planar.OffsetShaper.ToSide] = side;
     way.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-    return way;
+    return new Planar.Segment(new Planar.Node(), new Planar.Node(), way);
 }
 ```
 
@@ -173,7 +175,7 @@ var mesh = strip.Blueprint.Surfaces[0].Element;                  // one Poly tha
 기준선을 움직이면 옆의 선과 면이 함께 따라온다. 선이 여러 개 움직이므로 Edit로 묶으면 한 번만 그린다. 옆의 선은 정한 거리까지 가므로, 기준선이 그보다 짧아지면 없어졌다가 길이가 돌아오면 다시 생긴다.
 
 ```csharp
-using (strip.Edit()) road.Handles[0].Position = new Vector2(22f, -2f);
+using (strip.Edit()) bend.Position = new Vector2(22f, -2f);
 ```
 
 선 하나가 시작으로 돌아오면 그 안쪽을 AddArea로 채운다. 선은 구간 여러 개를 이은 경로로 만든다.
@@ -183,7 +185,7 @@ var corners = new[] { Vector2.Zero, new Vector2(0f, 8f), new Vector2(6f, 8f), ne
     .Select(position => new Planar.Node(position)).ToArray();
 var around = new Route<Vector2, float>();
 for (int i = 0; i < corners.Length; i++)
-    around.Append(new SegmentView(new Planar.LinearSegment(corners[i], corners[(i + 1) % corners.Length]), true));
+    around.Append(new SegmentView(new Planar.Segment(corners[i], corners[(i + 1) % corners.Length]), true));
 var border = new Line(around);
 ```
 
@@ -369,7 +371,7 @@ nodes[0].Position += Vector3.UnitZ;                              // all pillars,
 ```csharp
 var origin = new Node(new Vector3(20f, 0f, 0f));
 var edges = new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ }
-    .Select(way => new LinearSegment(origin, new Node(origin.Position + way * 4f))).ToArray();
+    .Select(way => new Segment(origin, new Node(origin.Position + way * 4f))).ToArray();
 var axes = edges.Select(edge => new Line(edge)).ToArray();
 foreach (var axis in axes) axis.Divide(2);
 
@@ -400,7 +402,7 @@ var shell = new Structure(model, new SdlRule(@"
 다른 자리에 있는 선이 같은 점을 쓰게 하려면 부모를 정한다. 길이가 같아야 하며, 다르면 ArgumentException이 발생한다.
 
 ```csharp
-var front = new LinearSegment(new Node(new Vector3(0f, 0f, 5f)), new Node(new Vector3(7f, 0f, 5f)));
+var front = new Segment(new Node(new Vector3(0f, 0f, 5f)), new Node(new Vector3(7f, 0f, 5f)));
 var follower = new Line(front, across);                          // has a point for each one of across
 ```
 

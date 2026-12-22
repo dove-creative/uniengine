@@ -112,13 +112,11 @@ namespace BlackThunder.GeoSystem.Storage
                 [GeoKinds.PlanarHold] = CreateBuiltIn(
                     GeoEntity.Node, Node.Append(PositionSerializer.Planar).Append(RouteSerializers.HoldPin)),
                 [GeoKinds.NavSegment] = CreateSegment(Segment),
-                [GeoKinds.PlanarLinearSegment] = CreateSegment(shape),
-                [GeoKinds.SolidLinearSegment] = CreateSegment(shape.Append(GeometrySerializers.SegmentUp)),
-                [GeoKinds.PlanarPolySegment] = CreateSegment(shape.Append(GeometrySerializers.SegmentHinges)),
+                [GeoKinds.PlanarSegment] = CreateSegment(shape, GeometrySerializers.SegmentHinges),
+                [GeoKinds.SolidSegment] = CreateSegment(shape.Append(GeometrySerializers.SegmentUp)),
                 [GeoKinds.PlanarRoute] = CreateSegment(shape.Append(RouteSerializers.RouteViews)),
                 [GeoKinds.PlanarHandle] = CreateBuiltIn(GeoEntity.Handle, new[] { PositionSerializer.Planar }),
                 [GeoKinds.SolidHandle] = CreateBuiltIn(GeoEntity.Handle, new[] { PositionSerializer.Solid }),
-                [GeoKinds.Polyline] = shaper,
                 [GeoKinds.QuadraticBezier] = shaper,
                 [GeoKinds.CubicBezier] = shaper,
                 [GeoKinds.Offset] = shaper,
@@ -129,8 +127,10 @@ namespace BlackThunder.GeoSystem.Storage
                 [GeoKinds.Group] = CreateBuiltIn(GeoEntity.Group, Group),
             };
 
-            static GeoKindFormat CreateSegment(IEnumerable<IGeoComponentSerializer> required) =>
-                CreateBuiltIn(GeoEntity.Segment, required, NavigationSerializers.SegmentCost);
+            static GeoKindFormat CreateSegment(
+                IEnumerable<IGeoComponentSerializer> required, params IGeoComponentSerializer[] optional) =>
+                CreateBuiltIn(
+                    GeoEntity.Segment, required, optional.Prepend(NavigationSerializers.SegmentCost).ToArray());
         }
 
         // Empty entities

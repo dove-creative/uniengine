@@ -77,10 +77,11 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
                 && scene.SegmentTracer.Wheel.ReservedRoutes.Count == 1, "only the rolling tracer moves before the junction");
             scene.Move(2f);
             Require(ReferenceEquals(scene.SegmentTracer.Segment, scene.Branch) && scene.SegmentTracer.Wheel.ReservedRoutes.Count == 0,
-                "crossing C consumes index one and enters the polyline");
+                "crossing C consumes index one and enters the curve");
             scene.Move(20f);
             Require(scene.SegmentMove.Value.Remaining > 0f && scene.SegmentTracer.TryGetTransform(out var end, out _)
-                && Vector2.Distance(end, scene.BranchEnd.Position) < 0.0001f, "the polyline ends at E with excess distance");
+                && Vector2.Distance(end, scene.BranchEnd.Position) < 0.0001f,
+                "the curve ends at E with excess distance");
             scene.Place();
             scene.Detach();
             scene.Move(3f);

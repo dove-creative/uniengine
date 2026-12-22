@@ -11,7 +11,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public GeoDemoScene Graph { get; } = new();
         public Planar.Node BranchEnd { get; } = new(new Vector2(6f, 3.5f));
         public Planar.ControlHandle Bend { get; } = new(new Vector2(3.5f, 3.5f));
-        public Planar.PolySegment Branch { get; }
+        public Planar.Segment Branch { get; }
         public Tracer<Vector2, float> RouteTracer { get; private set; }
         public Tracer<Vector2, float> SegmentTracer { get; private set; }
         public (bool Success, float Remaining)? RouteMove { get; private set; }
@@ -21,8 +21,9 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
 
         public TracerDemoScene()
         {
-            Branch = new Planar.PolySegment(Graph.Nodes[2], BranchEnd);
-            Branch.Handles.Add(Bend);
+            var bezier = new Planar.QuadraticBezierShaper().CreateEntry();
+            bezier.Handles.Add(Bend);
+            Branch = new Planar.Segment(Graph.Nodes[2], BranchEnd, bezier);
             Graph.Changed += Notify;
             Place();
         }

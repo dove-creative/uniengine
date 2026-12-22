@@ -7,6 +7,7 @@ using BlackThunder.UniEngine.Mep;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -21,7 +22,7 @@ namespace BlackThunder.UniEngine.Tests
         private static Road CreateRoad() => new(Length, W, new Pivot(2), B, B, F, F);
 
         // Along the x-axis, where the right side of the road has a negative y.
-        private static LinearSegment CreateBaseline() => new(new Node(), new Node(new Vector2(Length, 0f)));
+        private static Segment CreateBaseline() => new(new Node(), new Node(new Vector2(Length, 0f)));
 
         // Paths --------------------
         [Test]
@@ -80,17 +81,17 @@ namespace BlackThunder.UniEngine.Tests
         public void ARoadIsSeenFromBothEnds()
         {
             // A quarter of a circle from the east to the north.
-            using var baseline = new PolySegment(
-                new Node(), new Node(new Vector2(40f, 40f)), new QuadraticBezierShaper());
-            baseline.Values[ShaperValues.TargetSegmentLength] = 0.25f;
-            baseline.Handles.Add(new ControlHandle(new Vector2(40f, 0f)));
+            using var baseline = new Segment(
+                new Node(), new Node(new Vector2(40f, 40f)), new QuadraticBezierShaper().CreateEntry());
+            baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.25f;
+            baseline.ShaperEntry.Handles.Add(new ControlHandle(new Vector2(40f, 0f)));
             var lines = new RoadLines(new Road(baseline.Length, W, new Pivot(0), F, F), baseline);
 
             Assert.That(Turn(lines.GetAngle(RoadSide.Start), 0f), Is.LessThan(1f));
             Assert.That(Turn(lines.GetAngle(RoadSide.End), 270f), Is.LessThan(1f));
 
             ((Node)baseline.To).Position = Vector2.Zero;
-            baseline.Handles[0].Position = Vector2.Zero;
+            baseline.ShaperEntry.Handles[0].Position = Vector2.Zero;
             Assert.Throws<InvalidOperationException>(() => lines.GetAngle(RoadSide.End));
 
             static float Turn(float angle, float other) => MathF.Abs(((angle - other) % 360f + 540f) % 360f - 180f);

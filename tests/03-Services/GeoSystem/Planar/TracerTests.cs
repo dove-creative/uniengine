@@ -47,8 +47,8 @@ namespace BlackThunder.UniEngine.Tests
             using var start = Node(0f);
             using var joint = Node(4f);
             using var end = Node(10f);
-            using var b = new Planar.LinearSegment(start, joint);
-            using var a = new Planar.LinearSegment(joint, end);
+            using var b = new Planar.Segment(start, joint);
+            using var a = new Planar.Segment(joint, end);
             using var route = new Route();
             route.Append(new SegmentView(b));
             route.Append(new SegmentView(a));
@@ -85,11 +85,11 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var start = Node(0f);
             using var joint = Node(1f);
-            using var lead = new Planar.LinearSegment(start, joint);
-            using var blocked = new Planar.LinearSegment(joint, Node(1f, -2f));
+            using var lead = new Planar.Segment(start, joint);
+            using var blocked = new Planar.Segment(joint, Node(1f, -2f));
             blocked.TraversalOptions = TraversalOptions.Backward;
-            using var turn = new Planar.LinearSegment(joint, Node(1f, 3f));
-            using var straight = new Planar.LinearSegment(Node(5f), joint);
+            using var turn = new Planar.Segment(joint, Node(1f, 3f));
+            using var straight = new Planar.Segment(Node(5f), joint);
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnSegment(lead);
             tracer.Wheel.ReservedRoutes.Enqueue(reservation);
@@ -107,12 +107,12 @@ namespace BlackThunder.UniEngine.Tests
             using var joint = Node(1f);
             using var single = Node(2f);
             using var fork = Node(3f);
-            using var first = new Planar.LinearSegment(Node(0f), joint);
-            using var spare = new Planar.LinearSegment(joint, Node(1f, 5f));
-            using var middle = new Planar.LinearSegment(joint, single);
-            using var next = new Planar.LinearSegment(single, fork);
-            using var turn = new Planar.LinearSegment(fork, Node(3f, 2f));
-            using var straight = new Planar.LinearSegment(fork, Node(6f));
+            using var first = new Planar.Segment(Node(0f), joint);
+            using var spare = new Planar.Segment(joint, Node(1f, 5f));
+            using var middle = new Planar.Segment(joint, single);
+            using var next = new Planar.Segment(single, fork);
+            using var turn = new Planar.Segment(fork, Node(3f, 2f));
+            using var straight = new Planar.Segment(fork, Node(6f));
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnSegment(first);
             tracer.Wheel.ReservedRoutes.Enqueue(1);
@@ -128,9 +128,9 @@ namespace BlackThunder.UniEngine.Tests
         public void EqualOrUnmeasurableAnglesChooseFirstCandidate(bool measurable)
         {
             using var joint = Node(1f);
-            using var first = new Planar.LinearSegment(Node(0f), joint);
-            using var a = new Planar.LinearSegment(joint, Node(2f, 1f));
-            using var b = new Planar.LinearSegment(joint, Node(2f, -1f));
+            using var first = new Planar.Segment(Node(0f), joint);
+            using var a = new Planar.Segment(joint, Node(2f, 1f));
+            using var b = new Planar.Segment(joint, Node(2f, -1f));
             var tracer = new Tracer<Vector2, float>(measurable ? null : (_, _) => float.NaN);
             tracer.PlaceOnSegment(first);
             CheckMove(tracer, 1.5f, true, TracerState.Rolling, 0f);
@@ -140,7 +140,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ATransformThatIsSetDerailsTheTracerThereUntilItIsPlacedAgain()
         {
-            using var segment = new Planar.LinearSegment(Node(0f), Node(10f));
+            using var segment = new Planar.Segment(Node(0f), Node(10f));
             using var route = new Route();
             route.Append(new SegmentView(segment));
             var tracer = new Tracer<Vector2, float>();
@@ -167,7 +167,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(false)]
         public void DerailedTracersKeepThePoseTheyHadLast(bool isOnRoute)
         {
-            using var segment = new Planar.LinearSegment(Node(0f), Node(10f));
+            using var segment = new Planar.Segment(Node(0f), Node(10f));
             using var route = new Route();
             route.Append(new SegmentView(segment));
             var tracer = new Tracer<Vector2, float>();
@@ -180,7 +180,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(tracer.State, Is.EqualTo(TracerState.Derailed));
             CheckPosition(tracer, 5f);
 
-            using var other = new Planar.LinearSegment(Node(0f, 1f), Node(10f, 1f));
+            using var other = new Planar.Segment(Node(0f, 1f), Node(10f, 1f));
             Assert.That(tracer.PlaceOnSegment(other, new Location(1f)), Is.True);
             CheckPosition(tracer, 1f, 1f);
         }
@@ -188,12 +188,12 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void RollingUsesClipEndpointsAndExposesTheUnderlyingSegment()
         {
-            using var source = new Planar.LinearSegment(Node(0f), Node(10f));
+            using var source = new Planar.Segment(Node(0f), Node(10f));
             using var from = new SegmentPin(source, new Location(8f));
             using var to = new SegmentPin(source, new Location(2f));
             using var clip = new Clip(from, to);
-            using var lead = new Planar.LinearSegment(Node(10f), from);
-            using var exit = new Planar.LinearSegment(to, Node(2f, 4f));
+            using var lead = new Planar.Segment(Node(10f), from);
+            using var exit = new Planar.Segment(to, Node(2f, 4f));
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnSegment(lead);
             CheckMove(tracer, 4f, true, TracerState.Rolling, 0f);
@@ -208,7 +208,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void DetachRouteIsLocalToTheTracer()
         {
-            using var edge = new Planar.LinearSegment(Node(0f), Node(8f));
+            using var edge = new Planar.Segment(Node(0f), Node(8f));
             using var route = new Route();
             route.Append(new SegmentView(edge, false));
             var segmentTracer = new Tracer<Vector2, float>();
@@ -232,9 +232,9 @@ namespace BlackThunder.UniEngine.Tests
             using var origin = Node(0f);
             using var east = Node(3f);
             using var top = Node(3f, 4f);
-            using var first = new Planar.LinearSegment(origin, east);
-            using var second = new Planar.LinearSegment(east, top);
-            using var third = new Planar.LinearSegment(top, origin);
+            using var first = new Planar.Segment(origin, east);
+            using var second = new Planar.Segment(east, top);
+            using var third = new Planar.Segment(top, origin);
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnSegment(first);
             CheckMove(tracer, distance, true, TracerState.Rolling, 0f);
@@ -245,7 +245,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void SegmentBasisTracksOccurrenceAcrossPrependAndRemoval()
         {
-            using var edge = new Planar.LinearSegment(Node(0f), Node(5f));
+            using var edge = new Planar.Segment(Node(0f), Node(5f));
             using var route = new Route();
             route.Append(new SegmentView(edge));
             route.Append(new SegmentView(edge, false));
@@ -266,8 +266,8 @@ namespace BlackThunder.UniEngine.Tests
         public void NestedClippedJoinUsesTravelDirectionWithEveryHint()
         {
             using var joint = Node(4f);
-            using var a = new Planar.LinearSegment(Node(0f), joint);
-            using var b = new Planar.LinearSegment(joint, Node(4f, 6f));
+            using var a = new Planar.Segment(Node(0f), joint);
+            using var b = new Planar.Segment(joint, Node(4f, 6f));
             using var inner = new Route();
             inner.Append(new SegmentView(a));
             inner.Append(new SegmentView(b));
@@ -298,8 +298,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var joint = Node(0f);
             using var end = Node(0f, lastLength);
-            using var first = new Planar.LinearSegment(Node(-16f), joint);
-            using var last = new Planar.LinearSegment(joint, end);
+            using var first = new Planar.Segment(Node(-16f), joint);
+            using var last = new Planar.Segment(joint, end);
             using var route = new Route();
             route.Append(new SegmentView(first));
             route.Append(new SegmentView(last));
@@ -323,9 +323,9 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void TheKeptHingeSurvivesReversalAndReplacementShape()
         {
-            using var poly = new Planar.PolySegment(Node(0f), Node(4f, 4f));
+            using var poly = new Planar.Segment(Node(0f), Node(4f, 4f), new LegShaper().CreateEntry());
             using var corner = new Planar.ControlHandle(new Vector2(4f, 0f));
-            poly.Handles.Add(corner);
+            poly.ShaperEntry.Handles.Add(corner);
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnSegment(poly);
             foreach (var (distance, pieceLength) in new[] { (4f, 0.5f), (1f, 10f), (1f, 0.7f), (2f, 10f) })
@@ -334,7 +334,7 @@ namespace BlackThunder.UniEngine.Tests
                 CheckTransformOf(tracer, poly);
                 tracer.IsForward = !tracer.IsForward;
                 CheckTransformOf(tracer, poly);
-                poly.Values[ShaperValues.TargetSegmentLength] = pieceLength;
+                poly.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = pieceLength;
                 CheckTransformOf(tracer, poly);
             }
         }
@@ -345,11 +345,11 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var joint = Node(4f);
             using var end = Node(8f, 4f);
-            using var straight = new Planar.LinearSegment(Node(0f), joint);
-            using var bent = new Planar.PolySegment(end, joint);
+            using var straight = new Planar.Segment(Node(0f), joint);
+            using var bent = new Planar.Segment(end, joint, new LegShaper().CreateEntry());
             using var corner = new Planar.ControlHandle(new Vector2(8f, 0f));
-            bent.Handles.Add(corner);
-            using var source = new Planar.PolySegment(end, Node(8f, 12f));
+            bent.ShaperEntry.Handles.Add(corner);
+            using var source = new Planar.Segment(end, Node(8f, 12f), new LegShaper().CreateEntry());
             using var start = new SegmentPin(source, new Location(0f));
             using var stop = new SegmentPin(source, new Location(5f));
             using var clip = new Clip(start, stop);
@@ -375,7 +375,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void FailedPlacementAndInvalidDistancePreserveCurrentSegment()
         {
-            using var edge = new Planar.LinearSegment(Node(0f), Node(4f));
+            using var edge = new Planar.Segment(Node(0f), Node(4f));
             using var route = new Route();
             var tracer = new Tracer<Vector2, float>();
             Assert.That(tracer.PlaceOnSegment(edge, new Location(.5f, LocationKind.Rate)), Is.True);

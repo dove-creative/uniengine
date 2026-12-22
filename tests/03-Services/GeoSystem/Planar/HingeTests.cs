@@ -39,7 +39,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.One);
             using var to = new Planar.Node(new Vector2(1f, 4f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             CheckHinges(line, (1f, 1f, 90f, 0f), (1f, 4f, 90f, 3f));
 
             to.Position = Vector2.One;
@@ -53,7 +53,7 @@ namespace BlackThunder.UniEngine.Tests
 
             using var start = new Solid.Node(Vector3.Zero);
             using var end = new Solid.Node(new Vector3(0f, 0f, 2f));
-            using var solid = new Solid.LinearSegment(start, end);
+            using var solid = new Solid.Segment(start, end);
             Assert.That(solid.Hinges.Select(hinge => (hinge.Position, hinge.Distance)), Is.EqualTo(new[]
             {
                 (Vector3.Zero, 0f), (new Vector3(0f, 0f, 2f), 2f),
@@ -67,11 +67,11 @@ namespace BlackThunder.UniEngine.Tests
             using var b = new Planar.Node(new Vector2(4f, 0f));
             using var c = new Planar.Node(new Vector2(4f, 6f));
             using var handle = new Planar.ControlHandle(new Vector2(4f, 2f));
-            using var first = new Planar.LinearSegment(a, b);
+            using var first = new Planar.Segment(a, b);
             // It goes back from the end of the route.
-            using var second = new Planar.PolySegment(c, b);
-            second.Values[ShaperValues.TargetSegmentLength] = 100f;
-            second.Handles.Add(handle);
+            using var second = new Planar.Segment(c, b, new LegShaper().CreateEntry());
+            second.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
+            second.ShaperEntry.Handles.Add(handle);
 
             using var route = new Route();
             Assert.That(route.Hinges, Is.Empty);
@@ -95,9 +95,9 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(4f, 6f));
             using var handle = new Planar.ControlHandle(new Vector2(4f, 0f));
-            using var segment = new Planar.PolySegment(from, to);
-            segment.Values[ShaperValues.TargetSegmentLength] = 100f;
-            segment.Handles.Add(handle);
+            using var segment = new Planar.Segment(from, to, new LegShaper().CreateEntry());
+            segment.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
+            segment.ShaperEntry.Handles.Add(handle);
             using var start = new SegmentPin(segment, new Location(1f));
             using var end = new SegmentPin(segment, new Location(7f));
 
@@ -118,7 +118,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             using var start = new SegmentPin(line, new Location(2f));
             using var end = new SegmentPin(line, new Location(8f));
             using var clip = new Clip(start, end);
@@ -166,10 +166,10 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(4f, 6f));
             using var handle = new Planar.ControlHandle(new Vector2(4f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
-            using var poly = new Planar.PolySegment(from, to);
-            poly.Values[ShaperValues.TargetSegmentLength] = 1f;
-            poly.Handles.Add(handle);
+            using var line = new Planar.Segment(from, to);
+            using var poly = new Planar.Segment(from, to, new LegShaper().CreateEntry());
+            poly.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1f;
+            poly.ShaperEntry.Handles.Add(handle);
 
             foreach (var segment in new Segment<Vector2, float>[] { line, poly })
             {

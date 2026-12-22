@@ -29,6 +29,6 @@ namespace BlackThunder.GeoSystem.RouteSystem
     {
         IPin Anchor { get; }
         void MoveTo(INode node);
-        void MoveTo(ISegment segment, Location location);
+        void MoveTo(IReadOnlySegment segment, Location location);
     }
 }

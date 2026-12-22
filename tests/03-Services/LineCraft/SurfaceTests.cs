@@ -25,12 +25,13 @@ namespace BlackThunder.UniEngine.Tests
 
         private static Surface GetSurface(Structure structure) => structure.Blueprint.Surfaces.Single();
 
-        private static Planar.PolySegment CreatePolyline(params Vector2[] points)
+        private static Planar.Segment CreatePolyline(params Vector2[] points)
         {
-            var line = new Planar.PolySegment(new Planar.Node(points[0]), new Planar.Node(points[points.Length - 1]));
-            line.Values[ShaperValues.TargetSegmentLength] = 1000f;
+            var line = new Planar.Segment(
+                new Planar.Node(points[0]), new Planar.Node(points[points.Length - 1]), new LegShaper().CreateEntry());
+            line.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1000f;
             foreach (var point in points.Skip(1).Take(points.Length - 2))
-                line.Handles.Add(new Planar.ControlHandle(point));
+                line.ShaperEntry.Handles.Add(new Planar.ControlHandle(point));
 
             return line;
         }
@@ -146,8 +147,8 @@ namespace BlackThunder.UniEngine.Tests
                 var baseline = CreatePolyline(Vector2.Zero, new Vector2(20f, 0f), end);
                 if (isCurved)
                 {
-                    baseline.Values[ShaperValues.TargetSegmentLength] = 1f;
-                    baseline.Shaper = new Planar.QuadraticBezierShaper();
+                    baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1f;
+                    baseline.ShaperEntry = new Planar.QuadraticBezierShaper().CreateEntry();
                 }
 
                 using var shaper = new Planar.OffsetShaper(baseline);
@@ -169,13 +170,14 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(turn.Select(uv => MathF.Round(uv.X, 3)).Distinct(),
                         Is.EquivalentTo(new[] { leftSide, rightSide }));
 
-                Planar.PolySegment CreateWay(float side)
+                Planar.Segment CreateWay(float side)
                 {
-                    var way = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), shaper);
-                    way.Values[Planar.OffsetShaper.From] = 0f;
-                    way.Values[Planar.OffsetShaper.To] = baseline.Length;
-                    way.Values[Planar.OffsetShaper.FromSide] = way.Values[Planar.OffsetShaper.ToSide] = side;
-                    way.Values[ShaperValues.TargetSegmentLength] = 0.9f;
+                    var way = new Planar.Segment(new Planar.Node(), new Planar.Node(), shaper.CreateEntry());
+                    way.ShaperEntry.Values[Planar.OffsetShaper.From] = 0f;
+                    way.ShaperEntry.Values[Planar.OffsetShaper.To] = baseline.Length;
+                    way.ShaperEntry.Values[Planar.OffsetShaper.FromSide] = side;
+                    way.ShaperEntry.Values[Planar.OffsetShaper.ToSide] = side;
+                    way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.9f;
                     return way;
                 }
             }
@@ -251,7 +253,7 @@ namespace BlackThunder.UniEngine.Tests
             surface.Dispose();
             Assert.That((structure.Blueprint.Surfaces.Count, element.IsDisposed), Is.EqualTo((0, true)));
             Assert.Throws<ObjectDisposedException>(() => surface.Height = 1f);
-            Assert.DoesNotThrow(() => ((Planar.PolySegment)structure.Axes[0].Segment).Handles.Add(
+            Assert.DoesNotThrow(() => ((Planar.Segment)structure.Axes[0].Segment).ShaperEntry.Handles.Add(
                 new Planar.ControlHandle(new Vector2(5f, 3f))));
         }
 
@@ -259,7 +261,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ASurfaceFollowsItsLines()
         {
-            var baseline = new Planar.LinearSegment(new Planar.Node(), new Planar.Node(new Vector2(10f, 0f)));
+            var baseline = new Planar.Segment(new Planar.Node(), new Planar.Node(new Vector2(10f, 0f)));
             using var shaper = new Planar.OffsetShaper(baseline);
             using var structure = CreateSurface(CreateWay(-2f), CreateWay(3f), new Line(baseline));
             var element = GetSurface(structure).Element;
@@ -285,11 +287,12 @@ namespace BlackThunder.UniEngine.Tests
 
             Line CreateWay(float side)
             {
-                var way = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), shaper);
-                way.Values[Planar.OffsetShaper.From] = 0f;
-                way.Values[Planar.OffsetShaper.To] = 10f;
-                way.Values[Planar.OffsetShaper.FromSide] = way.Values[Planar.OffsetShaper.ToSide] = side;
-                way.Values[ShaperValues.TargetSegmentLength] = 1000f;
+                var way = new Planar.Segment(new Planar.Node(), new Planar.Node(), shaper.CreateEntry());
+                way.ShaperEntry.Values[Planar.OffsetShaper.From] = 0f;
+                way.ShaperEntry.Values[Planar.OffsetShaper.To] = 10f;
+                way.ShaperEntry.Values[Planar.OffsetShaper.FromSide] = side;
+                way.ShaperEntry.Values[Planar.OffsetShaper.ToSide] = side;
+                way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1000f;
                 return new Line(way);
             }
         }

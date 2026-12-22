@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -26,5 +27,9 @@ namespace BlackThunder.UniEngine.Tests
 
         public ShapelessSegment(float length = 1f) : base(new NoSpace()) => Length = length;
         public void SetLength(float length) => Length = length;
+
+        // Its length does not come from the nodes.
+        protected override int OnNodeConnected(INavNode node) => 0;
+        protected override int OnNodeDisconnected(INavNode node) => 0;
     }
 }

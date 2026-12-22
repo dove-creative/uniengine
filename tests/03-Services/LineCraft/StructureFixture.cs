@@ -9,6 +9,7 @@ using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
 using NUnit.Framework;
+using Segment = BlackThunder.GeoSystem.Geometry.Solid.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -16,7 +17,7 @@ namespace BlackThunder.UniEngine.Tests
     {
         // Lines --------------------
         public static Line CreateLine(Vector3 from, Vector3 to, Line parent = null) =>
-            new(new LinearSegment(new Node(from), new Node(to)), parent);
+            new(new Segment(new Node(from), new Node(to)), parent);
 
         // A route through new Nodes, with a straight segment between each two of them.
         public static Line CreateLine(params Vector3[] points) =>
@@ -24,11 +25,11 @@ namespace BlackThunder.UniEngine.Tests
 
         public static Line CreateLine(params Node[] nodes)
         {
-            if (nodes.Length == 2) return new Line(new LinearSegment(nodes[0], nodes[1]));
+            if (nodes.Length == 2) return new Line(new Segment(nodes[0], nodes[1]));
 
             var route = new Route<Vector3, Quaternion>();
             for (int i = 1; i < nodes.Length; i++)
-                route.Append(new SegmentView(new LinearSegment(nodes[i - 1], nodes[i]), true));
+                route.Append(new SegmentView(new Segment(nodes[i - 1], nodes[i]), true));
 
             return new Line(route);
         }

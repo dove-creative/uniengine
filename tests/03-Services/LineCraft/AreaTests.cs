@@ -21,7 +21,7 @@ namespace BlackThunder.UniEngine.Tests
         private class Border
         {
             public Planar.Node[] Nodes { get; }
-            public Planar.LinearSegment[] Legs { get; }
+            public Planar.Segment[] Legs { get; }
             public Line Line { get; }
 
 
@@ -31,7 +31,7 @@ namespace BlackThunder.UniEngine.Tests
                 Legs = Nodes.Select((node, i) =>
                 {
                     var next = Nodes[(i + 1) % Nodes.Length];
-                    return i % 2 == 0 ? new Planar.LinearSegment(node, next) : new Planar.LinearSegment(next, node);
+                    return i % 2 == 0 ? new Planar.Segment(node, next) : new Planar.Segment(next, node);
                 }).ToArray();
 
                 var route = new PlanarRoute();
@@ -86,9 +86,10 @@ namespace BlackThunder.UniEngine.Tests
 
             for (int i = 0; i < 4; i++)
             {
-                var curve = new Planar.PolySegment(nodes[i], nodes[(i + 1) % 4], new Planar.QuadraticBezierShaper());
-                curve.Handles.Add(new Planar.ControlHandle(corners[i] + corners[(i + 1) % 4]));
-                curve.Values[ShaperValues.TargetSegmentLength] = 0.1f;
+                var curve = new Planar.Segment(
+                    nodes[i], nodes[(i + 1) % 4], new Planar.QuadraticBezierShaper().CreateEntry());
+                curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(corners[i] + corners[(i + 1) % 4]));
+                curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.1f;
                 route.Append(new PlanarView(curve, true));
             }
 
@@ -114,11 +115,11 @@ namespace BlackThunder.UniEngine.Tests
             var nodes = _hook.Take(4).Select(corner => new Planar.Node(corner)).ToArray();
             var route = new PlanarRoute();
             for (int i = 0; i < 3; i++)
-                route.Append(new PlanarView(new Planar.LinearSegment(nodes[i], nodes[i + 1]), true));
+                route.Append(new PlanarView(new Planar.Segment(nodes[i], nodes[i + 1]), true));
             using var structure = CreateArea(new Line(route));
             Assert.That(GetArea(structure).Element.Polys, Is.Empty);
 
-            var last = new Planar.LinearSegment(nodes[3], nodes[0]);
+            var last = new Planar.Segment(nodes[3], nodes[0]);
             route.Append(new PlanarView(last, true));
             CheckArea(GetArea(structure).Element, 8d * 6d - 8d * 4d / 2d);
 

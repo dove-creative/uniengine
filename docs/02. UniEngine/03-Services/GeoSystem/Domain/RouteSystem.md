@@ -16,9 +16,9 @@ RouteSystem은 원본 그래프의 특정 위치와 부분 구간을 참조하�
 
 ## 공통 제네릭 구현
 
-`IPin<P>`는 위치 조회를 제공하며 `NodePin<P>`, `SegmentPin<P, R>`, `Hold<P, R>`는 같은 P의 Geometry 노드로 연결할 수 있다. `Clip<P, R>`와 `Route<P, R>`는 `ISegment<P, R>`를 구현한다. 원본의 위치·회전 조회에 위임하므로 공통 구현은 Vector2나 각도 표현에 의존하지 않는다. Hold의 Anchor는 `IPin<P>`이다.
+`IPin<P>`는 위치 조회를 제공하며 `NodePin<P>`, `SegmentPin<P, R>`, `Hold<P, R>`는 같은 P의 Geometry 노드로 연결할 수 있다. `Clip<P, R>`와 `Route<P, R>`는 읽기 전용 계약인 `IReadOnlySegment<P, R>`를 구현한다. 둘의 모양은 원본에서 나오므로 Shaper의 항목을 갖지 않는다. 원본의 위치·회전 조회에 위임하므로 공통 구현은 Vector2나 각도 표현에 의존하지 않는다. Hold의 Anchor는 `IPin<P>`이다.
 
-Planar의 NodePin·SegmentPin·Hold·Clip·Route는 이 공통 구현에 Vector2·float를 지정하여 상속한다. 평면 입력 검사, 평면 Pin 생성과 Transform2D 조회를 유지한다. Planar.Clip은 이제 공통 `Clip<Vector2, float>`를 상속하므로 Planar.Segment 기반 참조가 필요한 기존 소비자는 Planar.ISegment로 받는다.
+Planar의 NodePin·SegmentPin·Hold·Clip·Route는 이 공통 구현에 Vector2·float를 지정하여 상속한다. 평면 입력 검사, 평면 Pin 생성과 Transform2D 조회를 유지한다. Planar.Segment와 Planar.Clip을 함께 받는 소비자는 Planar.IReadOnlySegment로 받는다.
 
 비제네릭 IHold·IRoute·INodePin·ISegmentPin·IClip은 공통 참조·의존성 검사·말단 조회와 기존 소비자를 위해 유지한다. 별도의 제네릭 IHold·IRoute는 추가하지 않는다. 그룹에서 구체 구현체를 받는 규칙은 [그룹 컨테이너](Groups.md)를 따른다.
 
@@ -38,13 +38,13 @@ Clip을 정방향으로 조회하면 자신의 From Pin에서 To Pin을 향하�
 
 ## SegmentView와 Route
 
-공통 SegmentView는 Geometry.ISegment 타입의 Source와 IsForward를 보유하는 불변 값이다. 기존 Planar.SegmentView도 유지하며 Source를 Planar.ISegment로 제한한다. 두 네임스페이스를 함께 가져오면 별칭이나 전체 이름으로 구분한다. IsForward는 Source의 방향을 따를지를 나타낸다. EventHub나 별도 수명이 없으며 경로 편집 기능도 없다.
+공통 SegmentView는 Geometry.IReadOnlySegment 타입의 Source와 IsForward를 보유하는 불변 값이다. 기존 Planar.SegmentView도 유지하며 Source를 Planar.IReadOnlySegment로 제한한다. 두 네임스페이스를 함께 가져오면 별칭이나 전체 이름으로 구분한다. IsForward는 Source의 방향을 따를지를 나타낸다. EventHub나 별도 수명이 없으며 경로 편집 기능도 없다.
 
-비제네릭 RouteSystem.Route는 Geometry의 Segment 계약과 View 관리·끝점 편집·구독·수명·Properties·TraversalOptions를 제공한다. `Route<P, R>`는 이를 상속하여 P·R 타입 검사와 위치·회전 조회를 추가한다. Planar.Route는 제네릭 구현을 상속하며 평면 타입 검사와 기본 A* 탐색기를 제공한다. Views는 IReadOnlyList<ISegmentView>이며 입력 View의 Source·IsForward를 스냅샷으로 저장한다.
+비제네릭 RouteSystem.Route는 Geometry의 읽기 전용 구간 계약과 View 관리·끝점 편집·구독·수명·Properties·TraversalOptions를 제공한다. `Route<P, R>`는 이를 상속하여 P·R 타입 검사와 위치·회전 조회를 추가한다. Planar.Route는 제네릭 구현을 상속하며 평면 타입 검사와 기본 A* 탐색기를 제공한다. Views는 IReadOnlyList<ISegmentView>이며 입력 View의 Source·IsForward를 스냅샷으로 저장한다.
 
 Append는 앞이나 뒤에 View를 추가하고 입력의 Source·IsForward를 불변 스냅샷으로 저장한다. Remove는 지정한 Source가 경로의 맨 앞 또는 맨 뒤에 있을 때 한 View를 제거한다. 양쪽 모두 같은 Source이면 앞쪽을 먼저 제거한다. 경로 길이는 각 View의 길이를 합산하고, 같은 Source가 반복되어도 하나의 구독을 유지하여 한 번의 원본 갱신으로 다시 계산한다.
 
-Planar의 Route와 Clip은 `ISegment<Vector2, float>`로 조회할 수 있다. NodePin·SegmentPin·Hold도 `INode<Vector2>`로 사용할 수 있으므로 소비자가 구체 클래스에 의존하지 않고 위치와 연결을 조회할 수 있다.
+Planar의 Route와 Clip은 `IReadOnlySegment<Vector2, float>`로 조회할 수 있다. NodePin·SegmentPin·Hold도 `INode<Vector2>`로 사용할 수 있으므로 소비자가 구체 클래스에 의존하지 않고 위치와 연결을 조회할 수 있다.
 
 Views가 있으면 From·To는 첫 View와 마지막 View의 방향에서 결정된다. Nodes는 원본 구간들의 노드를 참조 기준으로 중복 없이 열거한다. 수동 View 편집 후에는 이 목록에서 끝점을 다시 유도하며 마지막 View를 제거하면 양끝도 비운다. 목록 순서와 연결 가능성은 호출자가 구성하며 Append는 인접 View의 연속성을 강제하지 않는다. 정확한 구간 경계에서는 현재 조회 방향으로 먼저 도달한 View의 회전을 반환한다.
 

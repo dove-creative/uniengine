@@ -26,8 +26,8 @@ GeoSystem은 노드와 구간의 연결을 모델링하고, 그 위에서 위치
 | --- | --- | --- |
 | Navigation | 노드·구간 연결, 통행 옵션, BFS·DFS·DijkstraPathfinder 탐색 | [Navigation](Domain/Navigation.md) · [경로 탐색](Domain/Pathfinding.md) |
 | Geometry | 제네릭 노드·구간 계약, 구간 내 Location, AStarPathfinder&lt;TPosition&gt; 탐색 | [Geometry](Domain/Geometry.md) |
-| Geometry.Planar | Vector2 위치와 도 단위 Transform2D, 직선·PolySegment와 Shaper 계산 | [Geometry](Domain/Geometry.md) |
-| Geometry.Solid | Vector3 위치와 Quaternion 회전, 직선 계산 | [Geometry](Domain/Geometry.md#3차원-직선) |
+| Geometry.Planar | Vector2 위치와 도 단위 Transform2D, 구간과 Shaper 계산 | [Geometry](Domain/Geometry.md) |
+| Geometry.Solid | Vector3 위치와 Quaternion 회전, 구간 계산 | [Geometry](Domain/Geometry.md#3차원-구간) |
 | RouteSystem·RouteSystem.Planar | 앵커 위치, 부분 구간, Route와 말단 조회, Tracer의 경로 추적과 Wheel 분기 선택 | [RouteSystem](Domain/RouteSystem.md) |
 
 공통 Geometry는 위치 타입 TPosition와 회전 타입 TRotation을 받는 제네릭 계약을 제공한다. 위치만 필요한 계약은 TPosition만 받고, 변환 조회 계약에서 TRotation을 추가한다. `IPositioned<TPosition>`는 위치 조회 계약이며, 연결 변경은 Navigation의 가변 계약에 둔다. Planar는 Vector2 위치와 float 회전으로, Solid는 Vector3 위치와 Quaternion 회전으로 이 계약을 구현한다. 제네릭 없는 기존 공통 계약은 좌표 형식과 무관한 연결 참조에 사용한다. 각 이름 앞에는 `BlackThunder.GeoSystem` 네임스페이스가 붙는다.
@@ -75,7 +75,7 @@ GeoSystem의 표준 저장 스키마는 ECS World가 담는 엔티티와 컴포�
 
 Geometry의 Network Creator는 외부 감지 결과와 Factory를 받아 노드·구간 생성을 진행한다. Linear 구현은 새 노드 배치와 기존 노드 선택을 이어서 직선 구간을 만들며, Bezier·Route는 공통 계약을 확장하는 인터페이스를 제공한다. 입력 감지와 그룹 등록은 외부에서 담당한다. 상세 규칙은 [Network Creator](Domain/NetworkCreators.md)를 따른다.
 
-객체는 자신이 의존하는 원본을 참조하고 원본의 EventHub를 구독한다. Node의 위치가 바뀌면 LinearSegment·PolySegment가 형상을 갱신하고, SegmentPin·Clip·Route가 그 변화를 전달받는다. PolySegment의 Values·Handles·Shaper 편집과 Shaper 스스로의 변경도 같은 Shape 갱신 흐름을 따른다. 연결 요청은 직접 메서드로 수행하고, 알림은 변경된 상태를 관찰하는 용도로 사용한다.
+객체는 자신이 의존하는 원본을 참조하고 원본의 EventHub를 구독한다. Node의 위치가 바뀌면 Segment가 형상을 갱신하고, SegmentPin·Clip·Route가 그 변화를 전달받는다. Shaper 항목의 교체와 Values·Handles 편집, Shaper 스스로의 변경도 같은 Shape 갱신 흐름을 따른다. 연결 요청은 직접 메서드로 수행하고, 알림은 변경된 상태를 관찰하는 용도로 사용한다.
 
 연결 양쪽의 상태는 연결 알림 전에 일치해야 한다. 공간 계산 객체도 자신의 상태를 먼저 갱신한 뒤 알린다. 모든 통신은 동기 방식이며, 최상위 원본의 알림 도중에 의존 그래프 전체의 갱신이 이미 끝났다고 보장하지 않는다. 소비자는 필요한 계산 결과를 소유한 객체의 알림을 구독한다. 알림 중 동일 객체를 다시 변경하는 흐름과 다중 스레드 편집은 지원 범위가 아니다.
 
@@ -83,10 +83,10 @@ Geometry의 Network Creator는 외부 감지 결과와 Factory를 받아 노드�
 
 ## 구현 범위
 
-Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 직선·PolySegment, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. PolySegment의 PolylineShaper·QuadraticBezierShaper·CubicBezierShaper는 입력을 Hinge 점열로 바꾸고, OffsetShaper는 다른 구간의 옆을 따라가는 점열을, JoinShaper는 두 구간의 끝을 매끄럽게 잇는 점열을 만든다. 모든 구간은 Hinge의 점열이며, 조회는 그 직선 조각을 사용한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
+Project-Index의 연결·앵커·경로 모델을 기준으로 Navigation, 평면 구간, NodePin·SegmentPin·Hold·Clip·SegmentView·Route를 제공한다. Tracer는 Route 추적과 연결 구간 주행을 지원하고, Wheel은 분기 예약과 이동 실패 기준을 관리한다. 구간은 Shaper의 항목이 없으면 직선이다. QuadraticBezierShaper·CubicBezierShaper는 항목의 Handle을 Hinge 점열로 바꾸고, OffsetShaper는 다른 구간의 옆을 따라가는 점열을, JoinShaper는 두 구간의 끝을 매끄럽게 잇는 점열을 만든다. 모든 구간은 Hinge의 점열이며, 조회는 그 직선 조각을 사용한다. Unity에 의존하지 않으며 System.Numerics의 벡터·쿼터니언과 Infrastructure의 Transform2D·Transform3D를 사용한다.
 
-Solid는 노드와 직선만 제공한다. 경로와 Pin·Clip은 좌표 형식과 무관한 공통 `Route<P, R>`·`SegmentPin<P, R>`·`Clip<P, R>`을 그대로 쓴다.
+Solid는 노드와 구간만 제공하며, 3차원용 Shaper는 아직 없으므로 내장 기능으로는 직선만 만든다. 경로와 Pin·Clip은 좌표 형식과 무관한 공통 `Route<P, R>`·`SegmentPin<P, R>`·`Clip<P, R>`을 그대로 쓴다.
 
-IPolySegment는 제네릭과 Planar 계약을 제공한다. 공통 추상 클래스는 연결·편집·갱신과 점열의 조회를 맡고, 공간마다 있는 ISegmentSpace 구현이 거리·회전·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular Shaper, 3차원 곡선, 원본 변경에 따른 자동 재탐색은 후속 범위이다.
+공통 `Segment<P, R>`는 연결·편집·갱신과 점열의 조회를 맡고, 공간마다 있는 ISegmentSpace 구현이 거리·회전·보간을 계산한다. 경로 탐색은 Navigation의 BFS·DFS·DijkstraPathfinder와 Geometry의 AStarPathfinder&lt;TPosition&gt;를 제공한다. 공통 Route와 `Route<P, R>`는 DijkstraPathfinder를 기본으로 끝점 사이의 경로를 구성하고, Planar.Route는 제네릭 구현을 상속하면서 기본 탐색기를 A*로 지정한다. Pin·Hold·Clip·Route의 공통 제네릭 구현이 원본 Geometry 계약에 공간 조회를 위임하며 Planar 타입은 평면 입력 제한과 편의 API를 제공한다. 노드·구간은 외부 속성 저장소 IPropertySubject를 지원한다. Circular Shaper, 3차원 곡선, 원본 변경에 따른 자동 재탐색은 후속 범위이다.
 
 World 구조는 ECS World와 두 Agency, Adaptor를, 저장은 Save System을 제공한다. 내장 Kind는 위의 평면 객체 전부와 3차원 노드·직선·Handle이며, 3차원 Hold·Route·Tracer의 Kind와 Geometry `Path<P>`의 저장은 후속 범위이다.

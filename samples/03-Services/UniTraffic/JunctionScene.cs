@@ -36,7 +36,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _arms.Select(arm => arm.Baseline).ToArray();
         // The outer ends.
         public override IReadOnlyList<Node> Nodes => _arms.Select(arm => (Node)arm.Baseline.From).ToArray();
-        public override IReadOnlyList<(char Road, PolySegment Path)> Ways => Junction.Links
+        public override IReadOnlyList<(char Road, Segment Path)> Ways => Junction.Links
             .Select(link => (_arms.First(arm => arm.Lines.Road == link.FromArm.Road).Name, Lines.GetPath(link)))
             .ToArray();
         public override IReadOnlyList<Structure> Structures { get; }
@@ -59,7 +59,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             public float Distance;
             public int In;
             public int Out;
-            public LinearSegment Baseline;
+            public Segment Baseline;
             public RoadLines Lines;
             public float Half => (In + Out) * LaneWidth / 2f + Shoulder;
         }
@@ -147,7 +147,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (Kind == JunctionKind.Zone && arm.Name == 'E')
                 road.Cover(arm.Out - 1, RoadLength - 9f, RoadLength, 3f);
 
-            arm.Baseline = new LinearSegment(new Node(), new Node());
+            arm.Baseline = new Segment(new Node(), new Node());
             Place(arm);
             arm.Lines = new RoadLines(road, arm.Baseline);
             Junction.Add(road, RoadSide.End, arm.Lines.GetAngle(RoadSide.End));

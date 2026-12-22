@@ -57,7 +57,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 
 1. 'B–C 중간에 다시 배치'를 눌러 두 Tracer를 모은다.
 2. '다음 분기 1번 예약'과 '두 Tracer의 Route 해제'를 누른다. Route 기준은 Derailed, Segment 기준은 Rolling이 된다.
-3. '두 Tracer 1 unit 이동'을 세 번 누른다. 초기 그래프에서 Segment 기준은 C를 지나 꺾인 C–E 구간으로 들어가고 예약을 한 개 소비한다. 재배치한 뒤 예약 없이 반복하면 가장 적게 꺾이는 C–D로 간다.
+3. '두 Tracer 1 unit 이동'을 세 번 누른다. 초기 그래프에서 Segment 기준은 C를 지나 굽은 C–E 구간으로 들어가고 예약을 한 개 소비한다. 재배치한 뒤 예약 없이 반복하면 가장 적게 꺾이는 C–D로 간다.
 4. Rolling 중 'TrackingFailure로 이동 제한'을 켜고 이동하면 위치가 유지되고 실패와 남은 거리 1이 표시된다.
 
 오른쪽 패널에는 현재 말단, 위치·회전, 직전 이동 결과와 잔여 거리, FIFO 예약 순서가 표시된다. 그래프에 포커스를 두고 Space를 누르면 1 unit씩 이동한다.
@@ -70,7 +70,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | [GraphViewport.cs](GraphViewport.cs) | 화면 좌표 변환, 그리기, 노드 드래그·확대·이동 입력을 맡는다. |
 | [DemoWindow.cs](DemoWindow.cs) | 버튼·슬라이더를 시나리오에 연결하고 타이머와 표시 상태를 관리한다. |
 | [SceneVerification.cs](SceneVerification.cs) | 창 없이 실제 시나리오의 결과를 검사한다. |
-| [TracerDemoScene.cs](TracerDemoScene.cs) · [TracerWindow.cs](TracerWindow.cs) | 두 Tracer의 배치·이동, PolySegment 분기, Wheel 정책과 예약을 비교하는 장면과 창이다. |
+| [TracerDemoScene.cs](TracerDemoScene.cs) · [TracerWindow.cs](TracerWindow.cs) | 두 Tracer의 배치·이동, 곡선 분기, Wheel 정책과 예약을 비교하는 장면과 창이다. |
 
 UniEngine 본체는 기존 POCO 라이브러리이며 예제가 `ProjectReference`로 참조한다. Avalonia 의존성은 이 실행 프로젝트에만 있다. UI는 입력에 따라 시나리오 메서드를 호출하고, 동기 변경 전파가 끝난 뒤 `Changed`를 받아 결과를 다시 그린다. 창을 닫거나 초기화할 때 시나리오가 자신이 만든 객체와 구독을 정리한다.
 

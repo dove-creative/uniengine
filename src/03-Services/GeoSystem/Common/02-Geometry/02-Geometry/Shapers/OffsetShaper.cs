@@ -9,9 +9,9 @@ using BlackThunder.UniEngine.Mathematics;
 namespace BlackThunder.GeoSystem.Geometry.Planar
 {
     /// <summary>
-    /// Makes the way beside another segment, from one place along it to a later one. The values of the PolySegment say
-    /// how far to the right it lies at both ends, and it moves over between them. The shaper follows its source and
-    /// puts the ends of the PolySegment to their places, so any number of PolySegments can share one.
+    /// Makes the way beside another segment, from one place along it to a later one. The values of an entry say how far
+    /// to the right it lies at both ends, and it moves over between them. The shaper follows its source and puts the
+    /// ends of the shaped segments to their places. It can have entries for any number of them.
     /// </summary>
     public class OffsetShaper : IShaper<Vector2>, IEventSubject<int>, ISourceShaper, IGeoLockable
     {
@@ -237,7 +237,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 
         // Lifetime --------------------
         /// <summary>
-        /// Ends the shaper. The PolySegments that use it lose their shape until they get another one.
+        /// Ends the shaper. The segments with an entry of it have no shape until they get another one.
         /// </summary>
         public void Dispose()
         {

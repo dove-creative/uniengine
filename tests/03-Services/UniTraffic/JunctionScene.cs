@@ -6,6 +6,7 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniEngine.Mep;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 using static BlackThunder.UniEngine.Tests.JunctionFixture;
 using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
 
@@ -103,7 +104,7 @@ namespace BlackThunder.UniEngine.Tests
             road.Shoulder = place.Shoulder;
             _places.Add(place.Name, place);
             _roads.Add(place.Name, new RoadLines(
-                road, place.IsReversed ? new LinearSegment(near, far) : new LinearSegment(far, near)));
+                road, place.IsReversed ? new Segment(near, far) : new Segment(far, near)));
         }
 
         public JunctionScene Build()
@@ -116,7 +117,7 @@ namespace BlackThunder.UniEngine.Tests
         // Roads --------------------
         public void Move(char name, float angle, float distance)
         {
-            var baseline = (LinearSegment)_roads[name].Baseline;
+            var baseline = (Segment)_roads[name].Baseline;
             (_places[name].Angle, _places[name].Distance) = (angle, distance);
             var place = _places[name];
             var (near, far) = place.IsReversed ? (baseline.From, baseline.To) : (baseline.To, baseline.From);

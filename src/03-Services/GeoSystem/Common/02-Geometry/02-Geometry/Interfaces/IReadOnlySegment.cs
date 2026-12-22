@@ -27,17 +27,4 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             return success;
         }
     }
-
-    public interface ISegment : Geometry.ISegment<Vector2, float>, IReadOnlySegment
-    {
-        new INode From { get; }
-        new INode To { get; }
-        new IEnumerable<INode> Nodes { get; }
-        IReadOnlyNode IReadOnlySegment.From => From;
-        IReadOnlyNode IReadOnlySegment.To => To;
-        IEnumerable<IReadOnlyNode> IReadOnlySegment.Nodes => Nodes;
-        Geometry.INode<Vector2> Geometry.ISegment<Vector2>.From => From;
-        Geometry.INode<Vector2> Geometry.ISegment<Vector2>.To => To;
-        IEnumerable<Geometry.INode<Vector2>> Geometry.ISegment<Vector2>.Nodes => Nodes;
-    }
 }

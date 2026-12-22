@@ -5,9 +5,9 @@ using BlackThunder.UniEngine.Objects;
 namespace BlackThunder.GeoSystem.Geometry.Solid
 {
     /// <summary>
-    /// A straight line between two nodes. X of its rotation points along the line, and Y as near to Up as it can.
+    /// A segment between two nodes in space. X of its rotation points along the way, and Y as near to Up as it can.
     /// </summary>
-    public class LinearSegment : LinearSegment<Vector3, Quaternion>
+    public class Segment : Segment<Vector3, Quaternion>
     {
         // Control
         public Vector3 Up
@@ -20,7 +20,6 @@ namespace BlackThunder.GeoSystem.Geometry.Solid
 
                 _space.Up = value;
                 UpdateShape();
-                OnUpdated((int)GeoEvents.Shape);
             }
         }
 
@@ -29,21 +28,11 @@ namespace BlackThunder.GeoSystem.Geometry.Solid
 
 
         // Content
-        public LinearSegment() : this(new SegmentSpace()) { }
-        private LinearSegment(SegmentSpace space) : base(space) => _space = space;
-        public LinearSegment(INode<Vector3> from, INode<Vector3> to) : this()
-        {
-            try
-            {
-                if (from != null) ConnectNode(ConnectionSide.From, from);
-                if (to != null) ConnectNode(ConnectionSide.To, to);
-            }
-            catch
-            {
-                Dispose();
-                throw;
-            }
-        }
+        public Segment(ShaperEntry<Vector3> shaperEntry = null) : this(null, null, shaperEntry) { }
+        public Segment(INode<Vector3> from, INode<Vector3> to, ShaperEntry<Vector3> shaperEntry = null)
+            : this(new SegmentSpace(), from, to, shaperEntry) { }
+        private Segment(SegmentSpace space, INode<Vector3> from, INode<Vector3> to, ShaperEntry<Vector3> shaperEntry)
+            : base(space, from, to, shaperEntry) => _space = space;
 
         public bool TryGetTransform(Location location, out Transform3D transform, float? epsilon = null)
         {

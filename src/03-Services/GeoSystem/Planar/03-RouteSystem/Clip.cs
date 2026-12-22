@@ -6,23 +6,21 @@ using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.UniEngine.Objects;
 using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
-using ISegment = BlackThunder.GeoSystem.Geometry.Planar.ISegment;
+using IReadOnlyNode = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlyNode;
 using IReadOnlySegment = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlySegment;
 
 namespace BlackThunder.GeoSystem.RouteSystem.Planar
 {
-    public class Clip : RouteSystem.Clip<Vector2, float>, ISegment
+    public class Clip : RouteSystem.Clip<Vector2, float>, IReadOnlySegment
     {
         // Front
         public new SegmentPin From => (SegmentPin)base.From;
         public new SegmentPin To => (SegmentPin)base.To;
         public new IReadOnlySegment SegmentSource => (IReadOnlySegment)base.SegmentSource;
         public new IEnumerable<INode> Nodes => base.Nodes.Cast<INode>();
-        INode ISegment.From => From;
-        INode ISegment.To => To;
-        Geometry.IReadOnlyNode<Vector2> Geometry.IReadOnlySegment<Vector2>.From => From;
-        Geometry.IReadOnlyNode<Vector2> Geometry.IReadOnlySegment<Vector2>.To => To;
-        IEnumerable<Geometry.IReadOnlyNode<Vector2>> Geometry.IReadOnlySegment<Vector2>.Nodes => Nodes;
+        IReadOnlyNode IReadOnlySegment.From => From;
+        IReadOnlyNode IReadOnlySegment.To => To;
+        IEnumerable<IReadOnlyNode> IReadOnlySegment.Nodes => Nodes;
 
 
         // Content

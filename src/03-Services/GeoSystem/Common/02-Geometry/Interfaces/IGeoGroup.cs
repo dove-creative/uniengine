@@ -24,15 +24,12 @@ namespace BlackThunder.GeoSystem.Geometry
     public interface IGeoGroup<TPosition, TRotation> : IReadOnlyGeoGroup<TPosition, TRotation>
     {
         new IReadOnlyList<INode<TPosition>> Nodes { get; }
-        new IReadOnlyList<ISegment<TPosition, TRotation>> Segments { get; }
         IReadOnlyList<IReadOnlyNode<TPosition>> IReadOnlyGeoGroup<TPosition>.Nodes => Nodes;
-        IReadOnlyList<IReadOnlySegment<TPosition, TRotation>>
-            IReadOnlyGeoGroup<TPosition, TRotation>.Segments => Segments;
 
         bool AddNode(INode<TPosition> node);
         bool RemoveNode(INode<TPosition> node);
-        bool AddSegment(ISegment<TPosition, TRotation> segment);
-        bool RemoveSegment(ISegment<TPosition, TRotation> segment);
+        bool AddSegment(IReadOnlySegment<TPosition, TRotation> segment);
+        bool RemoveSegment(IReadOnlySegment<TPosition, TRotation> segment);
         bool AddGroup(IReadOnlyGeoGroup<TPosition, TRotation> group);
         bool RemoveGroup(IReadOnlyGeoGroup<TPosition, TRotation> group);
         void Clear();

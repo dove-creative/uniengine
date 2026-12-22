@@ -22,7 +22,6 @@ namespace BlackThunder.GeoSystem.Storage
         // The names that the Shapers of GeoSystem have
         private static readonly Dictionary<string, (string[] References, string[] Values)> ShaperInputs = new()
         {
-            [GeoKinds.Polyline] = (Array.Empty<string>(), Array.Empty<string>()),
             [GeoKinds.QuadraticBezier] = (Array.Empty<string>(), Array.Empty<string>()),
             [GeoKinds.CubicBezier] = (Array.Empty<string>(), Array.Empty<string>()),
             [GeoKinds.Offset] = (new[] { "Source" }, Array.Empty<string>()),
@@ -86,8 +85,9 @@ namespace BlackThunder.GeoSystem.Storage
             if (segment.Up == Vector3.Zero) throw Broken(id, "has an Up without a direction");
             if (segment.Hinges is { } hinges && !AreInOrder(hinges.Select(hinge => hinge.Distance)))
                 throw Broken(id, "has Hinges out of order");
-            if (segment.Kind == GeoKinds.PlanarPolySegment && !_entries.ContainsKey(id))
-                throw Broken(id, "has no entry of a Shaper");
+            if (segment.Kind == GeoKinds.PlanarSegment && segment.Hinges.HasValue != _entries.ContainsKey(id))
+                throw Broken(id, segment.Hinges.HasValue
+                    ? "has Hinges without an entry of a Shaper" : "has an entry of a Shaper without Hinges");
 
             ValidateEnd(id, segment, segment.From);
             ValidateEnd(id, segment, segment.To);
@@ -145,7 +145,7 @@ namespace BlackThunder.GeoSystem.Storage
                 || !shaper.Values.Select(each => each.Name).SequenceEqual(inputs.Values))
                 throw Broken(id, "does not have the inputs of its Kind");
             foreach (var (_, reference) in shaper.References)
-                ValidateDimension(id, GeoKinds.PlanarPolySegment, Get<SegmentData>(id, reference));
+                ValidateDimension(id, GeoKinds.PlanarSegment, Get<SegmentData>(id, reference));
             // Both values of a Join are sides.
             if (shaper.Values.Any(each => each.Value != 0f && each.Value != 1f))
                 throw Broken(id, "has an unknown side");
@@ -156,7 +156,7 @@ namespace BlackThunder.GeoSystem.Storage
             Get<ShaperData>(id, entry.Shaper);
             var segment = Get<SegmentData>(id, entry.Segment);
             if (_system.TryGetFormat(segment.Kind, out var format) && format.IsBuiltIn
-                && segment.Kind != GeoKinds.PlanarPolySegment)
+                && segment.Kind != GeoKinds.PlanarSegment)
                 throw Broken(id, $"is for a {segment.Kind}, which has no Shaper");
             foreach (var handle in entry.Handles) ValidateDimension(id, segment.Kind, Get<HandleData>(id, handle));
         }

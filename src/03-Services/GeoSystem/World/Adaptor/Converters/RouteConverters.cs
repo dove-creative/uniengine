@@ -42,9 +42,9 @@ namespace BlackThunder.GeoSystem.World
             return route;
         }
 
-        private Planar.ISegment CreateSource(GeoObjectReader reader, ViewData view)
+        private Planar.IReadOnlySegment CreateSource(GeoObjectReader reader, ViewData view)
         {
-            var source = reader.Get<Planar.ISegment>(view.Source);
+            var source = reader.Get<Planar.IReadOnlySegment>(view.Source);
             return !view.IsClip ? source : reader.Own(new PlanarRoutes.Clip(
                 reader.Own(new PlanarRoutes.SegmentPin(source, view.From)),
                 reader.Own(new PlanarRoutes.SegmentPin(source, view.To))));
@@ -73,7 +73,7 @@ namespace BlackThunder.GeoSystem.World
             if (clip.From.Segments.Count() > 1 || clip.To.Segments.Count() > 1)
                 throw new NotSupportedException("The pin of a clip cannot be the end of another Segment.");
             if (view.Source.TraversalOptions != TraversalOptions.Both || view.Source.CostPerUnit != 1f
-                || view.Source is Segment<Vector2, float> { Epsilon: not UniMath.Epsilon })
+                || clip is RouteSystem.Clip<Vector2, float> { Epsilon: not UniMath.Epsilon })
                 throw new NotSupportedException(
                     "A clip has no Epsilon, TraversalOptions or CostPerUnit of its own in the world.");
 

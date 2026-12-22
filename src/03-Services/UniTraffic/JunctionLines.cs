@@ -7,7 +7,7 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mathematics;
-using ISegment = BlackThunder.GeoSystem.Geometry.Planar.ISegment;
+using IReadOnlySegment = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlySegment;
 
 namespace BlackThunder.UniTraffic
 {
@@ -28,20 +28,20 @@ namespace BlackThunder.UniTraffic
         // All lines go around the junction counterclockwise.
         internal IReadOnlyList<Corner> Corners { get; private set; }
         // The ends of the roads and the edges of the corners, which go on into each other.
-        internal IReadOnlyList<ISegment> Edges { get; private set; }
+        internal IReadOnlyList<IReadOnlySegment> Edges { get; private set; }
         // Across the lanes that come in, with the road on the right.
-        internal IReadOnlyList<LinearSegment> Stops { get; private set; }
-        internal IReadOnlyList<PolySegment> Guides { get; private set; }
+        internal IReadOnlyList<Segment> Stops { get; private set; }
+        internal IReadOnlyList<Segment> Guides { get; private set; }
         // What goes on along the road through the junction.
-        internal IReadOnlyList<PolySegment> Dashed { get; private set; }
-        internal IReadOnlyList<PolySegment> Yellow { get; private set; }
+        internal IReadOnlyList<Segment> Dashed { get; private set; }
+        internal IReadOnlyList<Segment> Yellow { get; private set; }
 
         // Between two neighboring roads, from the left side of one to the right side of the next.
         internal class Corner
         {
-            public PolySegment Outline;
+            public Segment Outline;
             // Where the pavement ends.
-            public PolySegment Edge;
+            public Segment Edge;
             public JoinShaper Shaper;
         }
 
@@ -60,8 +60,8 @@ namespace BlackThunder.UniTraffic
         private const float FarAway = 10f;
         private readonly RoadLines[] _roads;
         private readonly Dictionary<(End From, End To), JoinShaper> _shapers = new();
-        private readonly List<ISegment> _segments = new();
-        private readonly Dictionary<LaneLink, PolySegment> _paths = new();
+        private readonly List<IReadOnlySegment> _segments = new();
+        private readonly Dictionary<LaneLink, Segment> _paths = new();
         // What was made of the lines, which ends before them.
         private readonly List<IDisposable> _followers = new();
 
@@ -87,11 +87,11 @@ namespace BlackThunder.UniTraffic
             {
                 var ends = SortEnds(junction.Arms.Select(CreateEnd).ToArray());
                 Corners = ends.Select((end, i) => CreateCorner(end, ends[(i + 1) % ends.Length])).ToArray();
-                Edges = ends.SelectMany((end, i) => new ISegment[] { CreateEdge(end), Corners[i].Edge }).ToArray();
+                Edges = ends.SelectMany((end, i) => new[] { CreateEdge(end), Corners[i].Edge }).ToArray();
                 foreach (var link in junction.Links) _paths.Add(link, CreatePath(link, ends));
 
                 Stops = ends.Length > 2 ? ends.Where(end => !GoesThrough(end)).SelectMany(CreateStops).ToArray()
-                    : Array.Empty<LinearSegment>();
+                    : Array.Empty<Segment>();
                 Guides = junction.Guides.Select(guide => (Find(ends, guide.From), Find(ends, guide.To)))
                     .Where(pair => pair.Item1.Arm.Inbound.Count > 0 && pair.Item2.Arm.Outbound.Count > 0)
                     .Select(pair => CreateGuide(pair.Item1, pair.Item2)).ToArray();
@@ -165,7 +165,7 @@ namespace BlackThunder.UniTraffic
             };
         }
 
-        private PolySegment CreatePath(LaneLink link, End[] ends)
+        private Segment CreatePath(LaneLink link, End[] ends)
         {
             var (from, to) = (Find(ends, link.FromArm), Find(ends, link.ToArm));
             return CreateCurve(from, GetNode(from, link.From), to, GetNode(to, link.To));
@@ -178,7 +178,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // The lanes on the far left for a driver, on both roads.
-        private PolySegment CreateGuide(End from, End to)
+        private Segment CreateGuide(End from, End to)
         {
             var (inbound, outbound) = (from.Arm.Inbound, to.Arm.Outbound);
             return CreateCurve(
@@ -187,9 +187,9 @@ namespace BlackThunder.UniTraffic
 
         // Every line between two lanes goes on into the line of the same kind at the same place, counted from the right
         // side in each direction.
-        private (PolySegment[] Dashed, PolySegment[] Yellow) CreateThrough(End[] ends)
+        private (Segment[] Dashed, Segment[] Yellow) CreateThrough(End[] ends)
         {
-            var (dashed, yellow) = (new List<PolySegment>(), new List<PolySegment>());
+            var (dashed, yellow) = (new List<Segment>(), new List<Segment>());
             if (Junction.Through is not { } arms) return (dashed.ToArray(), yellow.ToArray());
             var (one, other) = (Find(ends, arms.From), Find(ends, arms.To));
 
@@ -225,10 +225,12 @@ namespace BlackThunder.UniTraffic
             return neighbor == null || neighbor.Kind == PieceKind.Empty ? null : Border.GetKind(lane, neighbor);
         }
 
-        private PolySegment CreateCurve(End from, Node start, End to, Node end)
+        private Segment CreateCurve(End from, Node start, End to, Node end)
         {
-            var curve = new PolySegment(start, end, GetShaper(from, to));
-            curve.Values[ShaperValues.TargetSegmentLength] = RoadLines.HingeGap;
+            var entry = GetShaper(from, to).CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = RoadLines.HingeGap;
+
+            var curve = new Segment(start, end, entry);
             _segments.Add(curve);
 
             return curve;
@@ -242,16 +244,16 @@ namespace BlackThunder.UniTraffic
         }
 
         // Across the roads --------------------
-        private LinearSegment CreateEdge(End end)
+        private Segment CreateEdge(End end)
         {
-            var edge = new LinearSegment(end.Edge.Right, end.Edge.Left);
+            var edge = new Segment(end.Edge.Right, end.Edge.Left);
             _segments.Add(edge);
 
             return edge;
         }
 
         // One for all lanes that lie side by side.
-        private IEnumerable<LinearSegment> CreateStops(End end)
+        private IEnumerable<Segment> CreateStops(End end)
         {
             var (road, side) = (end.Arm.Road, end.Arm.Side);
             var rows = end.Arm.Inbound.Select(lane => lane.Cells[0].Row.Index).OrderBy(row => row);
@@ -272,7 +274,7 @@ namespace BlackThunder.UniTraffic
         /// The way of the vehicles along a link, from the path of the lane that comes in to the one of the lane that
         /// leaves. A link that was made after the lines has none.
         /// </summary>
-        public PolySegment GetPath(LaneLink link)
+        public Segment GetPath(LaneLink link)
         {
             if (link == null) throw new ArgumentNullException(nameof(link));
             return _paths.TryGetValue(link, out var path) ? path : null;

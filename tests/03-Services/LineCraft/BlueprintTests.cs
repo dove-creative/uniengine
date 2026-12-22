@@ -61,7 +61,7 @@ namespace BlackThunder.UniEngine.Tests
                 CheckNear(line.Points[line.Points.Count - 1].Position, to);
 
                 // Its segment is there as well, with the top at the same side.
-                var segment = (ISegment<Vector3, Quaternion>)line.Segment;
+                var segment = (IReadOnlySegment<Vector3, Quaternion>)line.Segment;
                 Assert.That(segment.TryGetTransform(new Location(0f), out var position, out var rotation), Is.True);
                 CheckNear(position, from);
                 CheckNear(Vector3.Transform(Vector3.UnitY, rotation), line.Up);

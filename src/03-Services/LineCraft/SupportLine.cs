@@ -18,7 +18,7 @@ namespace BlackThunder.LineCraft
         private readonly Point _to;
         private readonly Route<Vector3, Quaternion> _route;
         private readonly List<Node> _nodes = new();
-        private readonly List<LinearSegment> _legs = new();
+        private readonly List<Segment> _legs = new();
 
 
         // Content --------------------
@@ -71,7 +71,7 @@ namespace BlackThunder.LineCraft
 
                 for (int i = 1; i < _nodes.Count; i++)
                 {
-                    _legs.Add(new LinearSegment(_nodes[i - 1], _nodes[i]));
+                    _legs.Add(new Segment(_nodes[i - 1], _nodes[i]));
                     _route.Append(new SegmentView(_legs[i - 1], true));
                 }
             }

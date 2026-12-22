@@ -6,6 +6,7 @@ using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
@@ -20,7 +21,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The ends that can be dragged.
         public abstract IReadOnlyList<Node> Nodes { get; }
         // The ways of the vehicles through a junction, with the name of the road that each one comes from.
-        public virtual IReadOnlyList<(char Road, PolySegment Path)> Ways => Array.Empty<(char, PolySegment)>();
+        public virtual IReadOnlyList<(char Road, Segment Path)> Ways => Array.Empty<(char, Segment)>();
 
         // Mesh
         public Model Model { get; } = new();

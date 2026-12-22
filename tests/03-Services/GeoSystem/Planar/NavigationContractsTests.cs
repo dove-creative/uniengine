@@ -25,7 +25,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(from, to);
+            using var source = new Planar.Segment(from, to);
             using var nodePin = new NodePin(from);
             using var first = new SegmentPin(source, new Location(2f));
             using var last = new SegmentPin(source, new Location(8f));
@@ -127,7 +127,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(from, to);
+            using var source = new Planar.Segment(from, to);
             using var first = new SegmentPin(source, new Location(2f));
             using var last = new SegmentPin(source, new Location(8f));
             using var clip = new Clip(first, last) { TraversalOptions = TraversalOptions.Forward };
@@ -178,10 +178,10 @@ namespace BlackThunder.UniEngine.Tests
             using var near = new Planar.Node(Vector2.UnitX);
             using var far = new Planar.Node(new Vector2(0f, 10f));
             using var goal = new Planar.Node(new Vector2(2f, 0f));
-            using var a = new Planar.LinearSegment(from, far);
-            using var b = new Planar.LinearSegment(far, goal);
-            using var c = new Planar.LinearSegment(from, near);
-            using var d = new Planar.LinearSegment(near, goal);
+            using var a = new Planar.Segment(from, far);
+            using var b = new Planar.Segment(far, goal);
+            using var c = new Planar.Segment(from, near);
+            using var d = new Planar.Segment(near, goal);
             IPathfinder<Vector2> typed = new AStarPathfinder<Vector2>(Vector2.Distance);
             Assert.That(typed.TryPathfind(from, new[] { goal, far }, out var path), Is.True);
             Assert.That(path.Arrows.Select(arrow => arrow.Segment), Is.EqualTo(new[] { c, d }));
@@ -196,7 +196,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(Vector2.UnitX);
-            using var track = new Planar.LinearSegment(from, to);
+            using var track = new Planar.Segment(from, to);
             IPathfinder<Vector2>[] finders =
             {
                 new AStarPathfinder<Vector2>(Vector2.Distance),

@@ -4,7 +4,7 @@ using System.Linq;
 namespace BlackThunder.GeoSystem.World
 {
     /// <summary>
-    /// The inputs of a Shaper for a single Segment, which has one entry at most.
+    /// The inputs of a Shaper for a single Segment, which has one entry at most. Without one it is straight.
     /// </summary>
     public record ShaperEntryData : GeoData
     {

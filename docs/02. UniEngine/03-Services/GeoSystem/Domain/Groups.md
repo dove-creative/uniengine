@@ -19,7 +19,7 @@
 
 `IReadOnlyGeoGroup<P>`는 IReadOnlyNavGroup을, 위치·회전 그룹은 위치 전용 그룹을 확장한다. Route 그룹은 위치·회전 Geometry 조회 계약을 확장한다. Geometry의 편집 계약은 INavGroup을 상속하지 않고 Route의 편집 계약도 IGeoGroup을 상속하지 않으므로, 기반 타입을 통한 호환되지 않는 원소의 추가 경로가 없다.
 
-Nodes·Segments·NestedGroups는 직접 등록한 원소를 등록 순서대로 보여 주는 IReadOnlyList이다. NavGroup과 GeoGroup의 편집 계약은 가변 노드·구간 인터페이스로 원소를 제공하고, 조회 계약은 읽기 전용 원소 인터페이스를 제공한다. 캐스팅으로 목록 자체를 편집할 수 없으며, 인터페이스를 바꿔도 같은 목록과 원소를 조회한다.
+Nodes·Segments·NestedGroups는 직접 등록한 원소를 등록 순서대로 보여 주는 IReadOnlyList이다. NavGroup의 편집 계약은 가변 노드·구간 인터페이스로 원소를 제공하고, 조회 계약은 읽기 전용 원소 인터페이스를 제공한다. GeoGroup도 같지만, Geometry의 구간 계약은 읽기 전용뿐이므로 구간은 어느 쪽으로도 `IReadOnlySegment<P, R>`로 받는다. 캐스팅으로 목록 자체를 편집할 수 없으며, 인터페이스를 바꿔도 같은 목록과 원소를 조회한다.
 
 RouteGroup의 Holds·Routes는 `Hold<P, R>`·`Route<P, R>` 구현체를 직접 제공한다. Geometry의 Nodes·Segments에서는 동일한 목록을 각각 노드·구간으로 조회한다. 원본 그래프의 노드와 Route 내부의 Source를 자동으로 펼쳐 등록하지 않는다. 읽기 전용 Route 그룹에서 꺼낸 Hold·Route의 편집은 가능하다.
 

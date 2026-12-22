@@ -17,7 +17,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
     {
         // Front
         public IReadOnlyList<Node> Nodes { get; private set; } = Array.Empty<Node>();
-        public IReadOnlyList<LinearSegment> Segments { get; private set; } = Array.Empty<LinearSegment>();
+        public IReadOnlyList<Segment> Segments { get; private set; } = Array.Empty<Segment>();
         public SegmentPin ClipStart { get; private set; }
         public SegmentPin ClipEnd { get; private set; }
         public Clip Clip { get; private set; }
@@ -60,9 +60,9 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             Nodes = Array.AsReadOnly(nodes);
             var segments = new[]
             {
-                new LinearSegment(nodes[0], nodes[1]),
-                new LinearSegment(nodes[1], nodes[2]),
-                new LinearSegment(nodes[2], nodes[3])
+                new Segment(nodes[0], nodes[1]),
+                new Segment(nodes[1], nodes[2]),
+                new Segment(nodes[2], nodes[3])
             };
             Segments = Array.AsReadOnly(segments);
             ClipStart = new SegmentPin(segments[1], new Location(0.2f, LocationKind.Rate));

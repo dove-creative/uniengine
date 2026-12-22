@@ -10,6 +10,7 @@ using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.JunctionFixture;
 using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
 using static BlackThunder.UniEngine.Tests.StructureFixture;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -39,7 +40,7 @@ namespace BlackThunder.UniEngine.Tests
             return scene.Build();
         }
 
-        private static LinearSegment CreateBaseline(Vector2 from, Vector2 to) => new(new Node(from), new Node(to));
+        private static Segment CreateBaseline(Vector2 from, Vector2 to) => new(new Node(from), new Node(to));
 
         // Pictures --------------------
         [Test]
@@ -303,7 +304,7 @@ namespace BlackThunder.UniEngine.Tests
             model.EventHub.Connect(this).OnUpdated(() => reports++);
 
             // One Node moves, and the road, the junction and the box follow it. The other road has nothing to do.
-            var far = (Node)((LinearSegment)scene.Roads['N'].Baseline).From;
+            var far = (Node)((Segment)scene.Roads['N'].Baseline).From;
             far.Position += new Vector2(3f, 0f);
             Assert.That(reports, Is.EqualTo(3));
         }
@@ -329,7 +330,7 @@ namespace BlackThunder.UniEngine.Tests
         public void ThePavementWaitsForItsRoads()
         {
             using var scene = CreateScene("Crossing");
-            var end = (Node)((LinearSegment)scene.Roads['N'].Baseline).To;
+            var end = (Node)((Segment)scene.Roads['N'].Baseline).To;
             var place = end.Position;
 
             end.Position += new Vector2(0f, 5f);
@@ -346,7 +347,7 @@ namespace BlackThunder.UniEngine.Tests
             var scene = CreateScene("ThreeWay");
             var model = scene.Mesh.Structure.Model;
             var box = new CenterBox(model, scene.Lines);
-            var baselines = scene.Roads.Values.Select(lines => (LinearSegment)lines.Baseline).ToArray();
+            var baselines = scene.Roads.Values.Select(lines => (Segment)lines.Baseline).ToArray();
 
             if (end == "Mesh") scene.Mesh.Dispose();
             else if (end == "Structure") scene.Mesh.Structure.Dispose();

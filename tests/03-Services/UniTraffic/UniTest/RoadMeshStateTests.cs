@@ -10,6 +10,7 @@ using BlackThunder.UniEngine.Objects;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -32,7 +33,7 @@ namespace BlackThunder.UniEngine.Tests
             private const LaneDirection B = LaneDirection.Backward;
             private readonly Model _model = new();
             private readonly Road _road;
-            private readonly PolySegment _baseline;
+            private readonly Segment _baseline;
             private Random _random = new(0);
 
 
@@ -47,10 +48,10 @@ namespace BlackThunder.UniEngine.Tests
                 };
 
                 var bend = seed switch { 0 => 0f, 1 => 20f, _ => -20f };
-                _baseline = new PolySegment(
-                    new Node(), new Node(new Vector2(80f, 0f)), new QuadraticBezierShaper());
-                _baseline.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-                _baseline.Handles.Add(new ControlHandle(new Vector2(40f, bend)));
+                _baseline = new Segment(
+                    new Node(), new Node(new Vector2(80f, 0f)), new QuadraticBezierShaper().CreateEntry());
+                _baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+                _baseline.ShaperEntry.Handles.Add(new ControlHandle(new Vector2(40f, bend)));
                 _road = new Road(_baseline.Length, Width, pivot, lanes);
             }
 
@@ -100,7 +101,8 @@ namespace BlackThunder.UniEngine.Tests
                 var (from, to) = ((Node)_baseline.From, (Node)_baseline.To);
                 var center = from.Position;
                 var shift = new Vector2(_random.NextSingle(), _random.NextSingle()) * 10f;
-                (to.Position, _baseline.Handles[0].Position) = (Move(to.Position), Move(_baseline.Handles[0].Position));
+                var handle = _baseline.ShaperEntry.Handles[0];
+                (to.Position, handle.Position) = (Move(to.Position), Move(handle.Position));
                 from.Position = Move(center);
 
                 Vector2 Move(Vector2 position)

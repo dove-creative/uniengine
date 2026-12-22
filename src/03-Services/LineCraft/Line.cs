@@ -20,10 +20,10 @@ namespace BlackThunder.LineCraft
         /// The segment or route that the line follows and does not own. A planar one lies on the ground: its X and Y
         /// are the X and Z of the line.
         /// </summary>
-        public ISegment Segment { get; }
+        public IReadOnlySegment Segment { get; }
         public float Length => Path.Length;
         /// <summary>
-        /// Where the top of the line is. It is the Up of the first LinearSegment in space, and otherwise +Y.
+        /// Where the top of the line is. It is the Up of its first segment in space, and otherwise +Y.
         /// </summary>
         public Vector3 Up => Path.Up;
 
@@ -65,15 +65,17 @@ namespace BlackThunder.LineCraft
         /// <summary>
         /// Makes a line along a segment. With a parent it has to be as long as the parent, and follows its points.
         /// </summary>
-        public Line(ISegment<Vector3, Quaternion> segment, Line parent = null) : this((ISegment)segment, parent) { }
+        public Line(IReadOnlySegment<Vector3, Quaternion> segment, Line parent = null)
+            : this((IReadOnlySegment)segment, parent) { }
 
         /// <summary>
         /// Makes a line along a planar segment. What lies to the right of the segment lies to the right of the line,
         /// seen from above.
         /// </summary>
-        public Line(ISegment<Vector2, float> segment, Line parent = null) : this((ISegment)segment, parent) { }
+        public Line(IReadOnlySegment<Vector2, float> segment, Line parent = null)
+            : this((IReadOnlySegment)segment, parent) { }
 
-        private Line(ISegment segment, Line parent)
+        private Line(IReadOnlySegment segment, Line parent)
             : this(segment, parent, parent == null ? Array.Empty<Line>() : new[] { parent })
         {
             if (!HasLengthOfParent(new LinePath(segment)))
@@ -89,7 +91,7 @@ namespace BlackThunder.LineCraft
         }
 
         // The sources are the lines that this one has to follow.
-        private protected Line(ISegment segment, Line parent, Line[] sources)
+        private protected Line(IReadOnlySegment segment, Line parent, Line[] sources)
         {
             if (segment == null) throw new ArgumentNullException(nameof(segment));
             if (segment.IsDisposed) throw new ArgumentException("The segment is disposed.", nameof(segment));

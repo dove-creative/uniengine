@@ -13,9 +13,8 @@ using Clip = BlackThunder.GeoSystem.RouteSystem.Planar.Clip;
 using ControlHandle = BlackThunder.GeoSystem.Geometry.Planar.ControlHandle;
 using Hold = BlackThunder.GeoSystem.RouteSystem.Planar.Hold;
 using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
-using LinearSegment = BlackThunder.GeoSystem.Geometry.Planar.LinearSegment;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 using Node = BlackThunder.GeoSystem.Geometry.Planar.Node;
-using PolySegment = BlackThunder.GeoSystem.Geometry.Planar.PolySegment;
 using Route = BlackThunder.GeoSystem.RouteSystem.Planar.Route;
 using SegmentPin = BlackThunder.GeoSystem.RouteSystem.Planar.SegmentPin;
 using SegmentView = BlackThunder.GeoSystem.RouteSystem.Planar.SegmentView;
@@ -60,24 +59,22 @@ namespace BlackThunder.UniEngine.Tests
             {
                 TraversalOptions = TraversalOptions.Backward, CostPerUnit = 0.5f,
             });
-            yield return Case(GeoKinds.PlanarLinearSegment, () => new LinearSegment(), "Isolated");
-            yield return Case(GeoKinds.PlanarLinearSegment, () => Line());
-            yield return Case(GeoKinds.SolidLinearSegment,
-                () => new Solid.LinearSegment(new Solid.Node(), new Solid.Node(new Vector3(1, 2, 2)))
+            yield return Case(GeoKinds.PlanarSegment, () => new Segment(), "Isolated");
+            yield return Case(GeoKinds.PlanarSegment, () => Line());
+            yield return Case(GeoKinds.SolidSegment,
+                () => new Solid.Segment(new Solid.Node(), new Solid.Node(new Vector3(1, 2, 2)))
                 {
                     Up = Vector3.UnitZ, Epsilon = 0.01f,
                 });
-            yield return Case(GeoKinds.PlanarPolySegment,
-                () => Poly(new PolylineShaper(), new Vector2(2, 3)), "Polyline");
-            yield return Case(GeoKinds.PlanarPolySegment,
-                () => Poly(new QuadraticBezierShaper(), new Vector2(2, 3)), "Quadratic");
-            yield return Case(GeoKinds.PlanarPolySegment,
-                () => Poly(new CubicBezierShaper(), new Vector2(2, 3), new Vector2(6, 3)), "Cubic");
-            yield return Case(GeoKinds.PlanarPolySegment, () => Offset(Line(), 2f), "Offset");
-            yield return Case(GeoKinds.PlanarPolySegment, () =>
+            yield return Case(GeoKinds.PlanarSegment,
+                () => Curve(new QuadraticBezierShaper(), new Vector2(2, 3)), "Quadratic");
+            yield return Case(GeoKinds.PlanarSegment,
+                () => Curve(new CubicBezierShaper(), new Vector2(2, 3), new Vector2(6, 3)), "Cubic");
+            yield return Case(GeoKinds.PlanarSegment, () => Offset(Line(), 2f), "Offset");
+            yield return Case(GeoKinds.PlanarSegment, () =>
             {
                 var shaper = new JoinShaper(Line(), ConnectionSide.To, Line(20, 9), ConnectionSide.From);
-                return new PolySegment(new Node(new Vector2(8, 0)), new Node(new Vector2(20, 9)), shaper);
+                return new Segment(new Node(new Vector2(8, 0)), new Node(new Vector2(20, 9)), shaper.CreateEntry());
             }, "Join");
 
             yield return Case(GeoKinds.PlanarRoute, () => new Route(), "Isolated");
@@ -94,7 +91,7 @@ namespace BlackThunder.UniEngine.Tests
             yield return Case(GeoKinds.Path, () =>
             {
                 var line = Line();
-                var next = new LinearSegment(new Node(new Vector2(8, 8)), line.To);
+                var next = new Segment(new Node(new Vector2(8, 8)), line.To);
                 return new BlackThunder.GeoSystem.Navigation.Path(line.From, new[]
                 {
                     new BlackThunder.GeoSystem.Navigation.Arrow(line, line.To),
@@ -156,7 +153,7 @@ namespace BlackThunder.UniEngine.Tests
             var route = Route(out var clip);
             var end = clip.To.Location;
             var hold = new Hold();
-            hold.MoveTo((LinearSegment)route.Views[0].Source, new Location(2));
+            hold.MoveTo((Segment)route.Views[0].Source, new Location(2));
             var ids = _scene.Write(route, hold, route.Views[0].Source, route.From);
 
             var line = _scene.Get<SegmentData>(ids[2]);
@@ -184,7 +181,7 @@ namespace BlackThunder.UniEngine.Tests
             var line = Line();
             var hold = new Hold();
             hold.MoveTo(line, new Location(2));
-            _ = new LinearSegment((INode)hold.Anchor, new Node());
+            _ = new Segment((INode)hold.Anchor, new Node());
             edit.Include(hold);
             Assert.Throws<NotSupportedException>(() => edit.Apply());
 
@@ -204,16 +201,16 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(edit.TryGet<object>(lines[2], out _), Is.False);
             var node = edit.Get<Node>(center);
             Assert.That(node.IsLocked, Is.True);
-            Assert.That(edit.Get<LinearSegment>(lines[0]).IsLocked, Is.False);
+            Assert.That(edit.Get<Segment>(lines[0]).IsLocked, Is.False);
             Assert.Throws<InvalidOperationException>(() => node.Position = Vector2.One);
-            Assert.Throws<InvalidOperationException>(() => _ = new LinearSegment(node, new Node()));
+            Assert.Throws<InvalidOperationException>(() => _ = new Segment(node, new Node()));
             Assert.Throws<InvalidOperationException>(() => edit.Delete(node));
 
             edit.Add(center);
             Assert.That(edit.Get<Node>(center), Is.SameAs(node));
             Assert.That(node.IsLocked, Is.False);
             Assert.That(node.Segments.Select(GetId), Is.EqualTo(lines), "The Segments keep their order.");
-            Assert.That(edit.Get<LinearSegment>(lines[2]).IsLocked, Is.False);
+            Assert.That(edit.Get<Segment>(lines[2]).IsLocked, Is.False);
             Assert.That(edit.Get<Node>(ends[2]).IsLocked, Is.True);
 
             node.Position = new Vector2(0, 1);
@@ -230,7 +227,8 @@ namespace BlackThunder.UniEngine.Tests
         public void DependentsAreFollowedToTheEnd()
         {
             var (source, beside, next, route, hold) = Create();
-            var ids = _scene.Write(source, source.Handles[0], beside, beside.To, next, next.To, route, hold);
+            var ids = _scene.Write(
+                source, source.ShaperEntry.Handles[0], beside, beside.To, next, next.To, route, hold);
 
             // Handle -> source -> Shaper -> beside -> its moved Nodes -> next -> route -> hold.
             var edit = _scene.Adaptor.Open(ids[1]);
@@ -243,18 +241,18 @@ namespace BlackThunder.UniEngine.Tests
 
             // The same objects without a world between.
             (source, beside, next, route, hold) = Create();
-            source.Handles[0].Position = new Vector2(4, 8);
+            source.ShaperEntry.Handles[0].Position = new Vector2(4, 8);
             Assert.That(_scene.Get<NodeData>(ids[3]).PlanarPosition, Is.EqualTo(beside.To.Position));
             Assert.That(_scene.Get<SegmentData>(ids[2]).Hinges, Is.EqualTo(beside.Hinges));
             Assert.That(_scene.Get<SegmentData>(ids[4]).Length, Is.EqualTo(next.Length));
             Assert.That(_scene.Get<SegmentData>(ids[6]).Length, Is.EqualTo(route.Length));
             Assert.That(_scene.Get<NodeData>(ids[7]).PlanarPosition, Is.EqualTo(hold.Position));
 
-            (PolySegment, PolySegment, LinearSegment, Route, Hold) Create()
+            (Segment, Segment, Segment, Route, Hold) Create()
             {
-                var curve = Poly(new QuadraticBezierShaper(), new Vector2(4, 4));
+                var curve = Curve(new QuadraticBezierShaper(), new Vector2(4, 4));
                 var offset = Offset(curve, 2f);
-                var line = new LinearSegment(offset.To, new Node(new Vector2(20, 20)));
+                var line = new Segment(offset.To, new Node(new Vector2(20, 20)));
                 var way = new Route();
                 way.Append(new SegmentView(line));
                 var pinned = new Hold();
@@ -270,7 +268,7 @@ namespace BlackThunder.UniEngine.Tests
             var hold = new Hold();
             hold.MoveTo(route, new Location(1));
             var end = new Node(new Vector2(0, 9));
-            var ids = _scene.Write(route, hold, new LinearSegment(hold, end));
+            var ids = _scene.Write(route, hold, new Segment(hold, end));
 
             using var edit = _scene.Adaptor.Open(ids[2]);
             var pinned = edit.Get<Hold>(ids[1]);
@@ -286,7 +284,7 @@ namespace BlackThunder.UniEngine.Tests
         public void OnlyExistingEntitiesOfTheNetworkCanBeOpened()
         {
             var (_, _, lines) = AddJunction();
-            var curve = _scene.Write(Poly(new QuadraticBezierShaper(), Vector2.One))[0];
+            var curve = _scene.Write(Curve(new QuadraticBezierShaper(), Vector2.One))[0];
             var entries = new List<ulong>();
             _scene.World.CollectIds(GeoEntity.ShaperEntry, entries);
             var group = _scene.Adaptor.CreateGroup(lines);
@@ -315,7 +313,7 @@ namespace BlackThunder.UniEngine.Tests
 
             first.Cancel();
             second.Add(ends[0]);
-            Assert.That(second.Get<LinearSegment>(lines[0]).IsLocked, Is.False);
+            Assert.That(second.Get<Segment>(lines[0]).IsLocked, Is.False);
             second.Cancel();
             Assert.That(_scene.Adaptor.OpenEdits, Is.Empty);
             Assert.DoesNotThrow(() => _scene.Adaptor.Move(new[] { center }, Vector2.One));
@@ -328,7 +326,7 @@ namespace BlackThunder.UniEngine.Tests
             var lone = _scene.AddNode(50, 50);
             var first = _scene.Adaptor.Open(ends[0]);
             var second = _scene.Adaptor.Open(lone);
-            var line = new LinearSegment(first.Get<Node>(ends[0]), second.Get<Node>(lone));
+            var line = new Segment(first.Get<Node>(ends[0]), second.Get<Node>(lone));
 
             var before = _scene.GetAll();
             Assert.Throws<InvalidOperationException>(() => second.Apply());
@@ -345,7 +343,7 @@ namespace BlackThunder.UniEngine.Tests
             var (center, _, lines) = AddJunction();
             var edit = _scene.Adaptor.Open(center);
             var far = new Node(new Vector2(5, 5));
-            var line = new LinearSegment(edit.Get<Node>(center), far);
+            var line = new Segment(edit.Get<Node>(center), far);
             var lone = new Node(new Vector2(9, 9));
             _ = new Node(new Vector2(7, 7));
             edit.Include(lone);
@@ -387,13 +385,13 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void AFailedApplyWritesNothingAndLeavesTheEditOpen()
         {
-            var curve = Poly(new QuadraticBezierShaper(), new Vector2(4, 4));
-            var ids = _scene.Write(curve, curve.From, curve.Handles[0]);
+            var curve = Curve(new QuadraticBezierShaper(), new Vector2(4, 4));
+            var ids = _scene.Write(curve, curve.From, curve.ShaperEntry.Handles[0]);
             var before = _scene.GetAll();
             _scene.Changes.Clear();
 
             var edit = _scene.Adaptor.Open(ids);
-            var segment = edit.Get<PolySegment>(ids[0]);
+            var segment = edit.Get<Segment>(ids[0]);
             edit.Get<Node>(ids[1]).Position = new Vector2(-5, 0);
             edit.Get<ControlHandle>(ids[2]).Dispose();
             Assert.Throws<InvalidOperationException>(() => edit.Apply());
@@ -402,7 +400,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_scene.Changes, Is.Empty);
             Assert.That(edit.IsOpen, Is.True);
 
-            segment.Handles[0] = new ControlHandle(new Vector2(4, 8));
+            segment.ShaperEntry.Handles[0] = new ControlHandle(new Vector2(4, 8));
             var created = edit.Apply();
             Assert.That(_scene.Get<GeoData>(ids[2]), Is.Null);
             Assert.That(_scene.GetEntry(ids[0]).Handles, Is.EqualTo(created.Values));
@@ -468,7 +466,7 @@ namespace BlackThunder.UniEngine.Tests
             var anchor = Line(0, 5);
             var hold = new Hold();
             hold.MoveTo(anchor, new Location(3));
-            var line = new LinearSegment(hold, new Node(new Vector2(3, 0)));
+            var line = new Segment(hold, new Node(new Vector2(3, 0)));
             var ids = _scene.Write(hold, line, anchor.To);
 
             // The anchor is open without its end, so the pin has no place on it any more.
@@ -481,7 +479,7 @@ namespace BlackThunder.UniEngine.Tests
 
             edit = _scene.Adaptor.Open(ids[0]);
             Assert.That(edit.Get<Hold>(ids[0]).Position, Is.EqualTo(new Vector2(3, 5)));
-            Assert.That(edit.Get<LinearSegment>(ids[1]).Length, Is.EqualTo(5));
+            Assert.That(edit.Get<Segment>(ids[1]).Length, Is.EqualTo(5));
             edit.Apply();
             AssertSame(_scene.GetAll(), before);
         }
@@ -491,7 +489,7 @@ namespace BlackThunder.UniEngine.Tests
         public void DisposedObjectsAreDeletedWithAllThatCannotBeWithoutThem()
         {
             var line = Line();
-            var next = new LinearSegment(line.To, new Node(new Vector2(8, 8)));
+            var next = new Segment(line.To, new Node(new Vector2(8, 8)));
             var route = new Route();
             route.Append(new SegmentView(line));
             route.Append(new SegmentView(next));
@@ -500,7 +498,7 @@ namespace BlackThunder.UniEngine.Tests
             var ids = _scene.Write(line, line.From, line.To, next, route, hold);
 
             var edit = _scene.Adaptor.Open(ids[0], ids[1], ids[2]);
-            edit.Get<LinearSegment>(ids[0]).Dispose();
+            edit.Get<Segment>(ids[0]).Dispose();
             edit.Apply();
 
             Assert.That(_scene.Get<GeoData>(ids[0]), Is.Null);
@@ -519,47 +517,84 @@ namespace BlackThunder.UniEngine.Tests
             var (first, second) = (Create(), Create());
             var ids = _scene.Write(first, second, shaper, handle);
 
-            Change(ids[0], segment => segment.Shaper = new PolylineShaper());
-            Assert.That(_scene.Get<GeoData>(ids[2]), Is.Not.Null);
-            Change(ids[0], segment => segment.Handles.Clear());
+            Change(ids[0], segment => segment.ShaperEntry.Handles.Clear());
             Assert.That(_scene.Get<GeoData>(ids[3]), Is.Not.Null);
+            Change(ids[0], segment => segment.ShaperEntry = new CubicBezierShaper().CreateEntry());
+            Assert.That(_scene.Get<GeoData>(ids[2]), Is.Not.Null);
 
             // Both are listed in a group, which is not a use of them.
             var group = _scene.Adaptor.CreateGroup(ids);
-            var polyline = _scene.GetEntry(ids[0]).Shaper;
+            var cubic = _scene.GetEntry(ids[0]).Shaper;
             Change(ids[1], _ => { }, second: true);
             Assert.That(_scene.Get<GeoData>(ids[2]), Is.Null);
             Assert.That(_scene.Get<GeoData>(ids[3]), Is.Null);
-            Assert.That(_scene.Get<GeoData>(polyline), Is.Not.Null);
+            Assert.That(_scene.Get<GeoData>(cubic), Is.Not.Null);
             Assert.That(_scene.Get<GroupData>(group).Shapers, Is.Empty);
             Assert.That(_scene.Get<GroupData>(group).Handles, Is.Empty);
             Assert.That(_scene.Get<GroupData>(group).Segments, Is.EqualTo(new[] { (ids[0], 0) }));
 
-            PolySegment Create()
+            // A straight line has neither.
+            Change(ids[0], segment => segment.ShaperEntry = null);
+            Assert.That(_scene.Get<GeoData>(cubic), Is.Null);
+            Assert.That(_scene.GetAll().Values.OfType<ShaperEntryData>(), Is.Empty);
+            Assert.That(_scene.Get<SegmentData>(ids[0]).Hinges, Is.Null);
+
+            Segment Create()
             {
-                var segment = new PolySegment(new Node(), new Node(new Vector2(8, 0)), shaper);
-                segment.Handles.Add(handle);
+                var segment = new Segment(new Node(), new Node(new Vector2(8, 0)), shaper.CreateEntry());
+                segment.ShaperEntry.Handles.Add(handle);
                 return segment;
             }
 
-            void Change(ulong id, Action<PolySegment> change, bool second = false)
+            void Change(ulong id, Action<Segment> change, bool second = false)
             {
                 var data = _scene.Get<SegmentData>(id);
                 var edit = _scene.Adaptor.Open(id, data.From, data.To);
-                if (second) edit.Get<PolySegment>(id).Dispose();
-                else change(edit.Get<PolySegment>(id));
+                if (second) edit.Get<Segment>(id).Dispose();
+                else change(edit.Get<Segment>(id));
                 edit.Apply();
             }
         }
 
         [Test]
+        public void AStraightSegmentGetsItsHingesWithAnEntry()
+        {
+            var ids = _scene.Write(Line());
+            Assert.That(_scene.Get<SegmentData>(ids[0]).Hinges, Is.Null);
+            Assert.That(_scene.GetAll().Values.Select(data => data.Entity), Is.EquivalentTo(
+                new[] { GeoEntity.Node, GeoEntity.Node, GeoEntity.Segment }));
+
+            var edit = _scene.Adaptor.Open(ids[0]);
+            var entry = new QuadraticBezierShaper().CreateEntry();
+            entry.Handles.Add(new ControlHandle(new Vector2(4, 4)));
+            var segment = edit.Get<Segment>(ids[0]);
+            segment.ShaperEntry = entry;
+            var hinges = segment.Hinges.ToArray();
+            edit.Apply();
+
+            Assert.That(_scene.Get<SegmentData>(ids[0]).Hinges, Is.EqualTo(hinges));
+            Assert.That(_scene.GetEntry(ids[0]).Handles.Count, Is.EqualTo(1));
+            Assert.That(_scene.Get<ShaperData>(_scene.GetEntry(ids[0]).Shaper), Is.Not.Null);
+        }
+
+        // There is no shaper for solid segments to store yet.
+        [Test]
+        public void ASolidSegmentCannotBeWrittenWithAnEntry()
+        {
+            var segment = new Solid.Segment(new Solid.Node(), new Solid.Node(Vector3.UnitX));
+            segment.ShaperEntry = new SolidShaper().CreateEntry();
+            Assert.Throws<NotSupportedException>(() => _scene.Write(segment));
+            Assert.That(_scene.GetAll(), Is.Empty);
+        }
+
+        [Test]
         public void AnUnusedShaperStaysWhenItIsIncluded()
         {
-            var curve = Poly(new QuadraticBezierShaper(), new Vector2(4, 4));
-            var ids = _scene.Write(curve, curve.Shaper);
+            var curve = Curve(new QuadraticBezierShaper(), new Vector2(4, 4));
+            var ids = _scene.Write(curve, curve.ShaperEntry.Shaper);
             var edit = _scene.Adaptor.Open(ids[0]);
             edit.Include(edit.Get<QuadraticBezierShaper>(ids[1]));
-            edit.Get<PolySegment>(ids[0]).Shaper = new PolylineShaper();
+            edit.Get<Segment>(ids[0]).ShaperEntry = null;
             edit.Apply();
 
             Assert.That(_scene.Get<ShaperData>(ids[1]), Is.Not.Null);
@@ -589,8 +624,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             var (center, ends, lines) = AddJunction();
             var edit = _scene.Adaptor.Open(lines[0], lines[1]);
-            var first = edit.Get<LinearSegment>(lines[0]);
-            var second = edit.Get<LinearSegment>(lines[1]);
+            var first = edit.Get<Segment>(lines[0]);
+            var second = edit.Get<Segment>(lines[1]);
             var path = new BlackThunder.GeoSystem.Navigation.Path(second.From, new[]
             {
                 new BlackThunder.GeoSystem.Navigation.Arrow(second, second.To),
@@ -607,7 +642,7 @@ namespace BlackThunder.UniEngine.Tests
             var outer = _scene.Adaptor.CreateGroup(inner, paths[path], paths[both], ends[0]);
 
             edit = _scene.Adaptor.Open(center, ends[0]);
-            edit.Get<LinearSegment>(lines[0]).Dispose();
+            edit.Get<Segment>(lines[0]).Dispose();
             edit.Get<Node>(ends[0]).Dispose();
             edit.Apply();
 
@@ -621,7 +656,7 @@ namespace BlackThunder.UniEngine.Tests
 
             // A Path also goes when its Segments do not meet any more.
             edit = _scene.Adaptor.Open(center);
-            edit.Get<LinearSegment>(lines[1]).DisconnectNode(ConnectionSide.From);
+            edit.Get<Segment>(lines[1]).DisconnectNode(ConnectionSide.From);
             edit.Apply();
             Assert.That(_scene.Get<PathData>(paths[path]), Is.Null);
         }
@@ -668,7 +703,7 @@ namespace BlackThunder.UniEngine.Tests
         public void ATracerKeepsItsPlaceOnTheSegmentWhenTheRouteChangesBeforeIt()
         {
             var first = Line();
-            var second = new LinearSegment(first.To, new Node(new Vector2(18, 0)));
+            var second = new Segment(first.To, new Node(new Vector2(18, 0)));
             var route = new Route();
             route.Append(new SegmentView(first));
             route.Append(new SegmentView(second));
@@ -698,6 +733,20 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // User Kinds --------------------
+        private class SolidShaper : IShaper<Vector3>
+        {
+            public bool TryShape(
+                Vector3 from,
+                Vector3 to,
+                IReadOnlyDictionary<string, float> values,
+                IReadOnlyList<Vector3> handles,
+                ICollection<Vector3> positions)
+            {
+                foreach (var position in new[] { from, Vector3.UnitZ, to }) positions.Add(position);
+                return true;
+            }
+        }
+
         private class Freehand : Shaper
         {
             public List<Vector2> Points { get; } = new();
@@ -750,7 +799,7 @@ namespace BlackThunder.UniEngine.Tests
 
             var shaper = new Freehand { Guide = Line() };
             shaper.Points.AddRange(new[] { new Vector2(1, 3), new Vector2(5, 3) });
-            var segment = new PolySegment(new Node(), new Node(new Vector2(8, 0)), shaper);
+            var segment = new Segment(new Node(), new Node(new Vector2(8, 0)), shaper.CreateEntry());
             var hinges = segment.Hinges.ToArray();
             var ids = _scene.Write(segment, shaper, shaper.Guide);
             Assert.That(_scene.World.TryGetExtraBuffer<Vector2>(ids[1], out var points), Is.True);
@@ -759,9 +808,9 @@ namespace BlackThunder.UniEngine.Tests
 
             // The guide brings the Shaper that points to it, and the Segment that this one shapes.
             var edit = _scene.Adaptor.Open(ids[2]);
-            Assert.That(edit.Get<PolySegment>(ids[0]).IsLocked, Is.False);
-            Assert.That(edit.Get<Freehand>(ids[1]).Guide, Is.SameAs(edit.Get<LinearSegment>(ids[2])));
-            Assert.That(edit.Get<PolySegment>(ids[0]).Hinges, Is.EqualTo(hinges));
+            Assert.That(edit.Get<Segment>(ids[0]).IsLocked, Is.False);
+            Assert.That(edit.Get<Freehand>(ids[1]).Guide, Is.SameAs(edit.Get<Segment>(ids[2])));
+            Assert.That(edit.Get<Segment>(ids[0]).Hinges, Is.EqualTo(hinges));
             edit.Get<Freehand>(ids[1]).Points.RemoveAt(0);
             edit.Apply();
             Assert.That(_scene.World.TryGetExtraBuffer(ids[1], out points), Is.True);
@@ -769,26 +818,29 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Objects --------------------
-        private static LinearSegment Line(float x = 0f, float y = 0f) =>
+        private static Segment Line(float x = 0f, float y = 0f) =>
             new(new Node(new Vector2(x, y)), new Node(new Vector2(x + 8, y)));
 
-        private static PolySegment Poly(IShaper<Vector2> shaper, params Vector2[] handles)
+        private static Segment Curve(IShaper<Vector2> shaper, params Vector2[] handles)
         {
-            var segment = new PolySegment(shaper) { Epsilon = 0.0002f, TraversalOptions = TraversalOptions.Forward };
-            foreach (var handle in handles) segment.Handles.Add(new ControlHandle(handle));
-            segment.Values[ShaperValues.TargetSegmentLength] = 2f;
+            var segment = new Segment(shaper.CreateEntry())
+            {
+                Epsilon = 0.0002f, TraversalOptions = TraversalOptions.Forward,
+            };
+            foreach (var handle in handles) segment.ShaperEntry.Handles.Add(new ControlHandle(handle));
+            segment.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 2f;
             segment.ConnectNode(ConnectionSide.From, new Node());
             segment.ConnectNode(ConnectionSide.To, new Node(new Vector2(8, 0)));
             return segment;
         }
 
-        private static PolySegment Offset(IReadOnlySegment<Vector2, float> source, float side)
+        private static Segment Offset(IReadOnlySegment<Vector2, float> source, float side)
         {
-            var segment = new PolySegment(new Node(), new Node(), new OffsetShaper(source));
-            segment.Values[OffsetShaper.From] = 1f;
-            segment.Values[OffsetShaper.To] = 6f;
-            segment.Values[OffsetShaper.FromSide] = side;
-            segment.Values[OffsetShaper.ToSide] = side + 1f;
+            var segment = new Segment(new Node(), new Node(), new OffsetShaper(source).CreateEntry());
+            segment.ShaperEntry.Values[OffsetShaper.From] = 1f;
+            segment.ShaperEntry.Values[OffsetShaper.To] = 6f;
+            segment.ShaperEntry.Values[OffsetShaper.FromSide] = side;
+            segment.ShaperEntry.Values[OffsetShaper.ToSide] = side + 1f;
             return segment;
         }
 
@@ -796,7 +848,7 @@ namespace BlackThunder.UniEngine.Tests
         private static Route Route(out Clip clip)
         {
             var line = Line();
-            var next = new LinearSegment(line.To, new Node(new Vector2(8, 20)));
+            var next = new Segment(line.To, new Node(new Vector2(8, 20)));
             clip = new Clip(new SegmentPin(next, new Location(0)), new SegmentPin(next, new Location(5)));
             var route = new Route { TraversalOptions = TraversalOptions.Forward, Epsilon = 0.0003f };
             route.Append(new SegmentView(line));

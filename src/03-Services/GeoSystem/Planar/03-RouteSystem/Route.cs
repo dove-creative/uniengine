@@ -6,19 +6,20 @@ using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.UniEngine.Objects;
 using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
-using ISegment = BlackThunder.GeoSystem.Geometry.Planar.ISegment;
+using IReadOnlyNode = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlyNode;
+using IReadOnlySegment = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlySegment;
 
 namespace BlackThunder.GeoSystem.RouteSystem.Planar
 {
-    public class Route : RouteSystem.Route<Vector2, float>, ISegment
+    public class Route : RouteSystem.Route<Vector2, float>, IReadOnlySegment
     {
         // Front
         public new INode From => (INode)base.From;
         public new INode To => (INode)base.To;
         public new IEnumerable<INode> Nodes => base.Nodes.Cast<INode>();
-        Geometry.IReadOnlyNode<Vector2> Geometry.IReadOnlySegment<Vector2>.From => From;
-        Geometry.IReadOnlyNode<Vector2> Geometry.IReadOnlySegment<Vector2>.To => To;
-        IEnumerable<Geometry.IReadOnlyNode<Vector2>> Geometry.IReadOnlySegment<Vector2>.Nodes => Nodes;
+        IReadOnlyNode IReadOnlySegment.From => From;
+        IReadOnlyNode IReadOnlySegment.To => To;
+        IEnumerable<IReadOnlyNode> IReadOnlySegment.Nodes => Nodes;
 
 
         // Content
@@ -32,9 +33,9 @@ namespace BlackThunder.GeoSystem.RouteSystem.Planar
             base.ValidateNode(node);
         }
 
-        protected override void ValidateSource(Geometry.ISegment source)
+        protected override void ValidateSource(Geometry.IReadOnlySegment source)
         {
-            if (source is not ISegment)
+            if (source is not IReadOnlySegment)
                 throw new ArgumentException("A planar route requires a planar segment.", nameof(source));
             base.ValidateSource(source);
         }

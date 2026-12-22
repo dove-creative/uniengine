@@ -58,10 +58,10 @@ namespace BlackThunder.LineCraft
             }
         }
 
-        private GeoSystem.Geometry.ISegment<Vector3, Quaternion> MakeSegment(Node[] nodes)
+        private GeoSystem.Geometry.IReadOnlySegment<Vector3, Quaternion> MakeSegment(Node[] nodes)
         {
             var legs = Enumerable.Range(1, nodes.Length - 1)
-                .Select(i => Make(new LinearSegment(nodes[i - 1], nodes[i]))).ToArray();
+                .Select(i => Make(new Segment(nodes[i - 1], nodes[i]))).ToArray();
             if (legs.Length == 1) return legs[0];
 
             var route = Make(new Route<Vector3, Quaternion>());

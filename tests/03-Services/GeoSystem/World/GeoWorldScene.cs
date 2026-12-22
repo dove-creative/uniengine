@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.World;
+using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -48,12 +50,12 @@ namespace BlackThunder.UniEngine.Tests
         public ulong AddNode(float x, float y) => Write(new Node(new Vector2(x, y)))[0];
 
         public ulong AddLine(ulong from, ulong to) =>
-            AddSegment(from, to, (start, end) => new LinearSegment(start, end));
+            AddSegment(from, to, (start, end) => new Segment(start, end));
 
         public ulong AddCurve(ulong from, ulong to, Vector2 corner) => AddSegment(from, to, (start, end) =>
         {
-            var segment = new PolySegment(new QuadraticBezierShaper());
-            segment.Handles.Add(new ControlHandle(corner));
+            var segment = new Segment(new QuadraticBezierShaper().CreateEntry());
+            segment.ShaperEntry.Handles.Add(new ControlHandle(corner));
             segment.ConnectNode(ConnectionSide.From, start);
             segment.ConnectNode(ConnectionSide.To, end);
             return segment;

@@ -7,7 +7,7 @@ using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.GeoSystem.RouteSystem
 {
-    public class Route<TPosition, TRotation> : Route, ISegment<TPosition, TRotation>
+    public class Route<TPosition, TRotation> : Route, IReadOnlySegment<TPosition, TRotation>
     {
         // Front
         public new INode<TPosition> From => (INode<TPosition>)base.From;
@@ -21,8 +21,6 @@ namespace BlackThunder.GeoSystem.RouteSystem
         /// makes a new one.
         /// </summary>
         public IReadOnlyList<Hinge<TPosition, TRotation>> Hinges => _hinges ??= JoinHinges();
-        public IDictionary<string, float> Values => EmptySegmentInputs<TPosition>.Values;
-        public IList<ControlHandle<TPosition>> Handles => EmptySegmentInputs<TPosition>.Handles;
 
         // Control
         public float Epsilon
@@ -67,9 +65,9 @@ namespace BlackThunder.GeoSystem.RouteSystem
             base.ValidateNode(node);
         }
 
-        protected override void ValidateSource(ISegment source)
+        protected override void ValidateSource(IReadOnlySegment source)
         {
-            if (source is not ISegment<TPosition, TRotation>)
+            if (source is not IReadOnlySegment<TPosition, TRotation>)
                 throw new ArgumentException(
                     "The segment must use the route's position and rotation types.", nameof(source));
             base.ValidateSource(source);

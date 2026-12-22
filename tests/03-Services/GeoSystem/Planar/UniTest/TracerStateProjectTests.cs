@@ -19,7 +19,7 @@ namespace BlackThunder.UniEngine.Tests
     {
         private class Scene
         {
-            public Planar.LinearSegment Edge { get; } = new(
+            public Planar.Segment Edge { get; } = new(
                 new Planar.Node(Vector2.Zero), new Planar.Node(new Vector2(8, 0)));
             public Route Route { get; } = new();
             public Tracer<Vector2, float> Tracer { get; } = new();

@@ -6,12 +6,25 @@ namespace BlackThunder.GeoSystem.RouteSystem
 {
     public interface ISegmentView
     {
-        ISegment Source { get; }
+        IReadOnlySegment Source { get; }
         bool IsForward { get; }
     }
 
-    public interface IRoute : ISegment
+    /// <summary>
+    /// The way over other segments. To connect its ends means to look for a way between them.
+    /// </summary>
+    public interface IRoute : IReadOnlySegment, INavSegment
     {
+        new INode From { get; }
+        new INode To { get; }
+        new IEnumerable<INode> Nodes { get; }
+        IReadOnlyNode IReadOnlySegment.From => From;
+        IReadOnlyNode IReadOnlySegment.To => To;
+        IEnumerable<IReadOnlyNode> IReadOnlySegment.Nodes => Nodes;
+        INavNode INavSegment.From => From;
+        INavNode INavSegment.To => To;
+        IEnumerable<INavNode> INavSegment.Nodes => Nodes;
+
         IReadOnlyList<ISegmentView> Views { get; }
         bool TryGetTerminalSegment(Location location, out IReadOnlySegment segment, out Location terminalLocation,
             float? epsilon = null) =>
@@ -22,11 +35,11 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 location, hintIndex, out segment, out terminalLocation, out index, epsilon);
         bool TryConnectNode(ConnectionSide side, INavNode node);
         void Append(ISegmentView view, bool toTail = true);
-        void Remove(ISegment segment);
+        void Remove(IReadOnlySegment segment);
         void Clear();
     }
 
-    public interface IClip : ISegment
+    public interface IClip : IReadOnlySegment
     {
         new ISegmentPin From { get; }
         new ISegmentPin To { get; }

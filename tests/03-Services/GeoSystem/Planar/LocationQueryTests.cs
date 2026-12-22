@@ -21,7 +21,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             IReadOnlySegment<Vector2> query = line;
             Assert.That(query.TryGetLocation(new Vector2(2f, 0f), out var location, forward, kind), Is.True);
             Assert.That(location, Is.EqualTo(new Location(expected, kind, forward)));
@@ -39,7 +39,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             var position = new Vector2(1.875f, 0f);
             Assert.That(line.TryGetLocation(position, start, end, out var location, out var error,
                 epsilon: 0.125f), Is.True);
@@ -55,7 +55,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to) { Epsilon = 0.125f };
+            using var line = new Planar.Segment(from, to) { Epsilon = 0.125f };
             Assert.That(line.TryGetLocation(new Vector2(2f, 0.125f), out _), Is.True);
             Assert.That(line.TryGetLocation(new Vector2(2f, 0.126f), out _), Is.False);
             Assert.That(line.TryGetLocation(new Vector2(-0.125f, 0f), out var location), Is.True);
@@ -72,7 +72,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             foreach (var value in new[] { -1f, float.NaN, float.PositiveInfinity })
                 Assert.Throws<ArgumentOutOfRangeException>(() =>
                     line.TryGetLocation(Vector2.Zero, out _, epsilon: value));
@@ -110,7 +110,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(new Vector2(-1e20f, 0f));
             using var to = new Planar.Node(new Vector2(1e20f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             var position = new Vector2(0f, 1e18f);
             Assert.That(line.TryGetLocation(position, 0f, line.Length, out var location, out var error,
                 kind: LocationKind.Rate, epsilon: 2e18f), Is.True);
@@ -144,10 +144,10 @@ namespace BlackThunder.UniEngine.Tests
             using var to = new Planar.Node(new Vector2(2f, -2f));
             using var first = new Planar.ControlHandle(new Vector2(2f, 2f));
             using var second = new Planar.ControlHandle(new Vector2(-2f, 2f));
-            using var poly = new Planar.PolySegment(from, to);
-            poly.Values[ShaperValues.TargetSegmentLength] = 100f;
-            poly.Handles.Add(first);
-            poly.Handles.Add(second);
+            using var poly = new Planar.Segment(from, to, new LegShaper().CreateEntry());
+            poly.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
+            poly.ShaperEntry.Handles.Add(first);
+            poly.ShaperEntry.Handles.Add(second);
             Assert.That(poly.TryGetLocation(Vector2.Zero, out var location), Is.True);
             Assert.That(location.Value, Is.EqualTo(Math.Sqrt(8)).Within(0.00001));
             Assert.That(poly.TryGetLocation(Vector2.Zero, poly.Length, 0f, out location, out _), Is.True);
@@ -165,18 +165,18 @@ namespace BlackThunder.UniEngine.Tests
             using var lower = new Planar.Node(new Vector2(10f, 0f));
             using var upper = new Planar.Node(new Vector2(10f, 1f));
             using var to = new Planar.Node(new Vector2(0f, 1f));
-            using var first = new Planar.LinearSegment(from, lower);
-            using var middle = new Planar.LinearSegment(lower, upper);
-            using var last = new Planar.LinearSegment(upper, to);
+            using var first = new Planar.Segment(from, lower);
+            using var middle = new Planar.Segment(lower, upper);
+            using var last = new Planar.Segment(upper, to);
             using var route = new Route<Vector2, float>();
             route.Append(new SegmentView(first));
             route.Append(new SegmentView(middle));
             route.Append(new SegmentView(last));
             using var handle1 = new Planar.ControlHandle(lower.Position);
             using var handle2 = new Planar.ControlHandle(upper.Position);
-            using var poly = new Planar.PolySegment(from, to);
-            poly.Handles.Add(handle1);
-            poly.Handles.Add(handle2);
+            using var poly = new Planar.Segment(from, to, new LegShaper().CreateEntry());
+            poly.ShaperEntry.Handles.Add(handle1);
+            poly.ShaperEntry.Handles.Add(handle2);
             foreach (IReadOnlySegment<Vector2> query in new IReadOnlySegment<Vector2>[] { poly, route })
             {
                 Assert.That(query.TryGetLocation(new Vector2(5f, 0.75f), 0f, query.Length,
@@ -235,18 +235,20 @@ namespace BlackThunder.UniEngine.Tests
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
             using var handle = new Planar.ControlHandle(new Vector2(5f, 10f));
-            using var curve = new Planar.PolySegment(from, to, new Planar.QuadraticBezierShaper());
-            curve.Handles.Add(handle);
-            curve.Values[ShaperValues.TargetSegmentLength] = 100f;
+            using var curve = new Planar.Segment(from, to, new Planar.QuadraticBezierShaper().CreateEntry());
+            curve.ShaperEntry.Handles.Add(handle);
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
             Assert.That(curve.TryGetLocation(new Vector2(5f, 0f), out var location), Is.True);
             Assert.That(location.Value, Is.EqualTo(5f));
             Assert.That(curve.TryGetLocation(new Vector2(5f, 5f), out _), Is.False);
-            curve.Values[ShaperValues.TargetSegmentLength] = 1f;
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1f;
             Assert.That(curve.TryGetLocation(new Vector2(5f, 5f), out location), Is.True);
             Assert.That(location.Value, Is.EqualTo(curve.Length / 2f).Within(0.00001f));
             Assert.That(curve.TryGetPosition(location, out var point), Is.True);
             Assert.That(Vector2.Distance(point, new Vector2(5f, 5f)), Is.LessThan(0.00001f));
-            curve.Shaper = new Planar.PolylineShaper();
+            var legs = new LegShaper().CreateEntry();
+            legs.Handles.Add(handle);
+            curve.ShaperEntry = legs;
             Assert.That(curve.TryGetLocation(new Vector2(5f, 10f), out _), Is.True);
             curve.DisconnectNode(to);
             Assert.That(curve.TryGetLocation(Vector2.Zero, out _), Is.False);
@@ -263,7 +265,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(0.3f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             using var inner = new Route<Vector2, float>();
             using var outer = new Route<Vector2, float>();
             for (int i = 0; i < repetitions; i++) inner.Append(new SegmentView(line, i % 2 == 0));
@@ -354,15 +356,15 @@ namespace BlackThunder.UniEngine.Tests
             public Planar.Node To { get; } = new(new Vector2(10f, 0f));
             public Planar.ControlHandle First { get; } = new(new Vector2(10f, 0f));
             public Planar.ControlHandle Second { get; } = new(Vector2.Zero);
-            public Planar.PolySegment Segment { get; }
+            public Planar.Segment Segment { get; }
 
 
             public OverlapScene()
             {
-                Segment = new Planar.PolySegment(From, To);
-                Segment.Values[ShaperValues.TargetSegmentLength] = 100f;
-                Segment.Handles.Add(First);
-                Segment.Handles.Add(Second);
+                Segment = new Planar.Segment(From, To, new LegShaper().CreateEntry());
+                Segment.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
+                Segment.ShaperEntry.Handles.Add(First);
+                Segment.ShaperEntry.Handles.Add(Second);
             }
 
             public void Dispose()

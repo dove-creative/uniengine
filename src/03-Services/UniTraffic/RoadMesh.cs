@@ -50,7 +50,7 @@ namespace BlackThunder.UniTraffic
         /// <summary>
         /// Makes the meshes together with the lines of a road that nothing else needs.
         /// </summary>
-        public RoadMesh(Model model, Road road, ISegment<Vector2, float> baseline)
+        public RoadMesh(Model model, Road road, IReadOnlySegment<Vector2, float> baseline)
             : this(CheckModel(model), new RoadLines(road, baseline)) => _ownsLines = true;
 
         private static Model CheckModel(Model model)
@@ -82,7 +82,7 @@ namespace BlackThunder.UniTraffic
 
         // Makes one line of all the ways that go on into each other. Where the line splits, it goes on along the row.
         private Line[] CreateLines(
-            Func<Way, bool> isPart, Func<Way, GeoSystem.Geometry.Planar.ISegment> getSegment = null)
+            Func<Way, bool> isPart, Func<Way, GeoSystem.Geometry.Planar.IReadOnlySegment> getSegment = null)
         {
             var chains = new List<List<Way>>();
 

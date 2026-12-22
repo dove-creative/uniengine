@@ -17,13 +17,13 @@ namespace BlackThunder.UniEngine.Tests
     [TestFixture, Category("LineCraft")]
     public class PlanarLineTests
     {
-        private static Planar.PolySegment CreateCurve(IShaper<Vector2> shaper, float length, params Vector2[] points)
+        private static Planar.Segment CreateCurve(IShaper<Vector2> shaper, float length, params Vector2[] points)
         {
-            var curve = new Planar.PolySegment(
-                new Planar.Node(points[0]), new Planar.Node(points[points.Length - 1]), shaper);
-            curve.Values[ShaperValues.TargetSegmentLength] = length;
+            var curve = new Planar.Segment(
+                new Planar.Node(points[0]), new Planar.Node(points[points.Length - 1]), shaper.CreateEntry());
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = length;
             foreach (var point in points.Skip(1).Take(points.Length - 2))
-                curve.Handles.Add(new Planar.ControlHandle(point));
+                curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(point));
 
             return curve;
         }
@@ -33,7 +33,7 @@ namespace BlackThunder.UniEngine.Tests
         public void APlanarSegmentLiesOnTheGround()
         {
             var to = new Planar.Node(new Vector2(1f, 6f));
-            using var line = new Line(new Planar.LinearSegment(new Planar.Node(new Vector2(1f, 2f)), to));
+            using var line = new Line(new Planar.Segment(new Planar.Node(new Vector2(1f, 2f)), to));
             line.Divide(2);
 
             Assert.That(line.Points.Select(point => point.Position), Is.EqualTo(new[]
@@ -53,12 +53,13 @@ namespace BlackThunder.UniEngine.Tests
             var directions = new[] { Vector2.UnitX, Vector2.UnitY, new Vector2(-3f, 2f), new Vector2(1f, -5f) };
             foreach (var direction in directions)
             {
-                var segment = new Planar.LinearSegment(new Planar.Node(), new Planar.Node(direction * 4f));
+                var segment = new Planar.Segment(new Planar.Node(), new Planar.Node(direction * 4f));
                 using var shaper = new Planar.OffsetShaper(segment);
-                var beside = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), shaper);
-                beside.Values[Planar.OffsetShaper.From] = 0f;
-                beside.Values[Planar.OffsetShaper.To] = segment.Length;
-                beside.Values[Planar.OffsetShaper.FromSide] = beside.Values[Planar.OffsetShaper.ToSide] = 2f;
+                var beside = new Planar.Segment(new Planar.Node(), new Planar.Node(), shaper.CreateEntry());
+                beside.ShaperEntry.Values[Planar.OffsetShaper.From] = 0f;
+                beside.ShaperEntry.Values[Planar.OffsetShaper.To] = segment.Length;
+                beside.ShaperEntry.Values[Planar.OffsetShaper.FromSide] = 2f;
+                beside.ShaperEntry.Values[Planar.OffsetShaper.ToSide] = 2f;
 
                 // A bar whose section lies to the right is around the line beside it.
                 using var line = new Line(segment);
@@ -81,8 +82,8 @@ namespace BlackThunder.UniEngine.Tests
             var nodes = new[] { Vector2.Zero, new Vector2(3f, 0f), new Vector2(3f, 4f) }
                 .Select(position => new Planar.Node(position)).ToArray();
             var route = new PlanarRoute();
-            route.Append(new PlanarView(new Planar.LinearSegment(nodes[0], nodes[1]), true));
-            route.Append(new PlanarView(new Planar.LinearSegment(nodes[2], nodes[1]), false));
+            route.Append(new PlanarView(new Planar.Segment(nodes[0], nodes[1]), true));
+            route.Append(new PlanarView(new Planar.Segment(nodes[2], nodes[1]), false));
             using var line = new Line(route);
 
             Assert.That(line.Points.Select(point => (point.Position, point.IsCorner, point.Origin)), Is.EqualTo(new[]
@@ -95,7 +96,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void OnlyPointsInSpaceHaveAHold()
         {
-            using var line = new Line(new Planar.LinearSegment(new Planar.Node(), new Planar.Node(Vector2.UnitX)));
+            using var line = new Line(new Planar.Segment(new Planar.Node(), new Planar.Node(Vector2.UnitX)));
             var point = line.AddPoint(new Location(0.5f));
             Assert.Throws<InvalidOperationException>(() => _ = point.Hold);
             Assert.DoesNotThrow(() => point.Location = new Location(0.7f));
@@ -124,7 +125,7 @@ namespace BlackThunder.UniEngine.Tests
             // Only the curve between both ends changes.
             var updates = 0;
             line.EventHub.Connect(this).OnUpdatedWhen(LineEvents.Points, () => updates++);
-            curve.Handles[0].Position = new Vector2(0f, 5f);
+            curve.ShaperEntry.Handles[0].Position = new Vector2(0f, 5f);
             Assert.That(updates, Is.EqualTo(1));
         }
 
@@ -138,10 +139,10 @@ namespace BlackThunder.UniEngine.Tests
                     new Vector2(2f, 0f), new Vector2(5f, 1f), new Vector2(9f, 6f), new Vector2(9f, 8f),
                 };
                 var curve = CreateCurve(
-                    new Planar.PolylineShaper(), 100f, isForward ? points : points.Reverse().ToArray());
+                    new LegShaper(), 100f, isForward ? points : points.Reverse().ToArray());
                 var start = (Planar.Node)(isForward ? curve.From : curve.To);
                 var route = new PlanarRoute();
-                route.Append(new PlanarView(new Planar.LinearSegment(new Planar.Node(), start), true));
+                route.Append(new PlanarView(new Planar.Segment(new Planar.Node(), start), true));
                 route.Append(new PlanarView(curve, isForward));
                 using var line = new Line(route);
 
@@ -160,7 +161,7 @@ namespace BlackThunder.UniEngine.Tests
             const float Radius = 10f;
             var points = Enumerable.Range(0, 31).Select(i => MathF.PI / 2f * i / 30f)
                 .Select(angle => new Vector2(MathF.Sin(angle), -MathF.Cos(angle)) * Radius).ToArray();
-            var curve = CreateCurve(new Planar.PolylineShaper(), 100f, points);
+            var curve = CreateCurve(new LegShaper(), 100f, points);
             using var line = new Line(curve);
             using var structure = new Structure(
                 new Model(), new BeamRule(Section.Rectangle(0.4f, 0.2f), Corner.Block(0.1f)), line);
@@ -175,7 +176,7 @@ namespace BlackThunder.UniEngine.Tests
 
             // The curve goes back when the Handles do.
             var before = Describe(bar);
-            var handle = curve.Handles[14];
+            var handle = curve.ShaperEntry.Handles[14];
             var place = handle.Position;
             handle.Position *= 1.1f;
             Assert.That(Describe(bar), Is.Not.EqualTo(before));
@@ -198,11 +199,11 @@ namespace BlackThunder.UniEngine.Tests
             var end = bend + new Vector2(
                 direction.X * MathF.Cos(turn) - direction.Y * MathF.Sin(turn),
                 direction.X * MathF.Sin(turn) + direction.Y * MathF.Cos(turn)) * 5f;
-            var curve = new Planar.PolySegment(corner, new Planar.Node(end), new Planar.PolylineShaper());
-            curve.Values[ShaperValues.TargetSegmentLength] = 100f;
-            curve.Handles.Add(new Planar.ControlHandle(bend));
+            var curve = new Planar.Segment(corner, new Planar.Node(end), new LegShaper().CreateEntry());
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 100f;
+            curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(bend));
             var route = new PlanarRoute();
-            route.Append(new PlanarView(new Planar.LinearSegment(new Planar.Node(), corner), true));
+            route.Append(new PlanarView(new Planar.Segment(new Planar.Node(), corner), true));
             route.Append(new PlanarView(curve, true));
 
             using var line = new Line(route);
@@ -227,7 +228,7 @@ namespace BlackThunder.UniEngine.Tests
         public void LinesBesideACurveHaveTheSameBends()
         {
             var curve = CreateCurve(
-                new Planar.PolylineShaper(), 100f, Vector2.Zero, new Vector2(4f, 0f), new Vector2(4f, 6f));
+                new LegShaper(), 100f, Vector2.Zero, new Vector2(4f, 0f), new Vector2(4f, 6f));
             using var line = new Line(curve);
             line.AddPoints(2f, 6f);
             using var up = CreateLine(Vector3.Zero, new Vector3(0f, 3f, 0f));

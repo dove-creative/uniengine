@@ -27,7 +27,7 @@ namespace BlackThunder.UniEngine.Tests
 
         // The objects and the ids of the same things have the same places in the lists.
         public List<Planar.Node> Nodes { get; }
-        public List<Planar.ISegment> Segments { get; }
+        public List<Planar.IReadOnlySegment> Segments { get; }
         public List<PlanarRoutes.Route> Routes { get; }
         public ulong[] NodeIds { get; }
         public ulong[] SegmentIds { get; }
@@ -59,20 +59,20 @@ namespace BlackThunder.UniEngine.Tests
         // Two loops with a common side, and a dead end:  D - C - F
         //                                                |   |   |
         //                                            G - A - B - E
-        private static (List<Planar.Node>, List<Planar.ISegment>, List<PlanarRoutes.Route>) Create()
+        private static (List<Planar.Node>, List<Planar.IReadOnlySegment>, List<PlanarRoutes.Route>) Create()
         {
             var nodes = new[] { (0, 0), (10, 0), (11, 10), (0, 9), (20, 1), (21, 12), (-7, -3) }
                 .Select(at => new Planar.Node(new Vector2(at.Item1, at.Item2))).ToList();
-            var segments = new List<Planar.ISegment>
+            var segments = new List<Planar.IReadOnlySegment>
             {
-                new Planar.LinearSegment(nodes[0], nodes[1]),
-                new Planar.LinearSegment(nodes[1], nodes[2]),
+                new Planar.Segment(nodes[0], nodes[1]),
+                new Planar.Segment(nodes[1], nodes[2]),
                 Curve(nodes[3], nodes[2], new Planar.QuadraticBezierShaper(), new Vector2(5, 16)),
-                new Planar.LinearSegment(nodes[3], nodes[0]),
+                new Planar.Segment(nodes[3], nodes[0]),
                 Curve(nodes[1], nodes[4], new Planar.CubicBezierShaper(), new Vector2(13, 5), new Vector2(17, -6)),
-                new Planar.LinearSegment(nodes[4], nodes[5]) { TraversalOptions = TraversalOptions.Forward },
-                new Planar.LinearSegment(nodes[2], nodes[5]),
-                new Planar.LinearSegment(nodes[6], nodes[0]),
+                new Planar.Segment(nodes[4], nodes[5]) { TraversalOptions = TraversalOptions.Forward },
+                new Planar.Segment(nodes[2], nodes[5]),
+                new Planar.Segment(nodes[6], nodes[0]),
             };
 
             var around = Route((segments[0], true), (segments[1], true), (segments[2], false));
@@ -83,20 +83,20 @@ namespace BlackThunder.UniEngine.Tests
                 (Clip(segments[2], 0.75f, 0.25f), true), (Clip(segments[2], 0.25f, 0.5f), true), (around, false));
             return (nodes, segments, new List<PlanarRoutes.Route> { around, twice, nested, clip });
 
-            Planar.PolySegment Curve(
+            Planar.Segment Curve(
                 Planar.INode from, Planar.INode to, IShaper<Vector2> shaper, params Vector2[] handles)
             {
-                var curve = new Planar.PolySegment(from, to, shaper);
-                foreach (var handle in handles) curve.Handles.Add(new Planar.ControlHandle(handle));
+                var curve = new Planar.Segment(from, to, shaper.CreateEntry());
+                foreach (var handle in handles) curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(handle));
                 return curve;
             }
 
-            PlanarRoutes.Clip Clip(Planar.ISegment source, float from, float to) => new(
+            PlanarRoutes.Clip Clip(Planar.IReadOnlySegment source, float from, float to) => new(
                 new PlanarRoutes.SegmentPin(source, new Location(from, LocationKind.Rate)),
                 new PlanarRoutes.SegmentPin(source, new Location(to, LocationKind.Rate)));
         }
 
-        private static PlanarRoutes.Route Route(params (Planar.ISegment Source, bool IsForward)[] views)
+        private static PlanarRoutes.Route Route(params (Planar.IReadOnlySegment Source, bool IsForward)[] views)
         {
             var route = new PlanarRoutes.Route();
             foreach (var (source, isForward) in views) route.Append(new PlanarRoutes.SegmentView(source, isForward));
@@ -152,9 +152,9 @@ namespace BlackThunder.UniEngine.Tests
         /// </summary>
         public void ClearHandles(int segment)
         {
-            ((Planar.PolySegment)Segments[segment]).Handles.Clear();
+            ((Planar.Segment)Segments[segment]).ShaperEntry.Handles.Clear();
             using var edit = Adaptor.Open(SegmentIds[segment]);
-            edit.Get<Planar.PolySegment>(SegmentIds[segment]).Handles.Clear();
+            edit.Get<Planar.Segment>(SegmentIds[segment]).ShaperEntry.Handles.Clear();
             edit.Apply();
         }
 
@@ -175,7 +175,7 @@ namespace BlackThunder.UniEngine.Tests
             var expected = state switch
             {
                 TracerState.Tracking => (RouteIds[Routes.IndexOf((PlanarRoutes.Route)Tracer.Route)], 0UL),
-                TracerState.Rolling => (0UL, SegmentIds[Segments.IndexOf((Planar.ISegment)Tracer.Segment)]),
+                TracerState.Rolling => (0UL, SegmentIds[Segments.IndexOf((Planar.IReadOnlySegment)Tracer.Segment)]),
                 _ => (0UL, 0UL),
             };
             Assert.That((data.Route, data.Segment), Is.EqualTo(expected), state.ToString());

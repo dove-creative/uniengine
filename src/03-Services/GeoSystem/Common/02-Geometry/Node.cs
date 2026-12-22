@@ -20,8 +20,8 @@ namespace BlackThunder.GeoSystem.Geometry
                 OnUpdated((int)GeoEvents.Shape);
             }
         }
-        public new IEnumerable<ISegment<TPosition>> Segments => base.Segments.Cast<ISegment<TPosition>>();
-        IEnumerable<IReadOnlySegment<TPosition>> IReadOnlyNode<TPosition>.Segments => Segments;
+        public new IEnumerable<IReadOnlySegment<TPosition>> Segments =>
+            base.Segments.Cast<IReadOnlySegment<TPosition>>();
 
         // Internal
         private TPosition _position;
@@ -35,7 +35,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
         protected override void OnSegmentConnecting(INavSegment segment)
         {
-            if (segment is not ISegment<TPosition>)
+            if (segment is not IReadOnlySegment<TPosition>)
                 throw new ArgumentException(
                     "The segment must use the same position type as the node.", nameof(segment));
         }

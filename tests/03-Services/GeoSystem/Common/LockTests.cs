@@ -77,30 +77,30 @@ namespace BlackThunder.UniEngine.Tests
                 var node = new Solid.Node();
                 return (node, () => node.Position = Vector3.One);
             });
-            yield return Case("Solid.LinearSegment.Up", () =>
+            yield return Case("Solid.Segment.Up", () =>
             {
-                var segment = new Solid.LinearSegment();
+                var segment = new Solid.Segment();
                 return (segment, () => segment.Up = Vector3.UnitZ);
             });
-            yield return Case("LinearSegment.Epsilon", () =>
+            yield return Case("Segment.Epsilon", () =>
             {
-                var segment = new LinearSegment();
+                var segment = new Segment();
                 return (segment, () => segment.Epsilon = 1f);
             });
-            yield return Case("PolySegment.Shaper", () =>
+            yield return Case("Segment.ShaperEntry", () =>
             {
-                var segment = new PolySegment();
-                return (segment, () => segment.Shaper = new QuadraticBezierShaper());
+                var segment = new Segment();
+                return (segment, () => segment.ShaperEntry = new QuadraticBezierShaper().CreateEntry());
             });
-            yield return Case("PolySegment.Values", () =>
+            yield return Case("ShaperEntry.Values", () =>
             {
-                var segment = new PolySegment();
-                return (segment, () => segment.Values[ShaperValues.TargetSegmentLength] = 2f);
+                var segment = new Segment(new LegShaper().CreateEntry());
+                return (segment, () => segment.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 2f);
             });
-            yield return Case("PolySegment.Handles", () =>
+            yield return Case("ShaperEntry.Handles", () =>
             {
-                var segment = new PolySegment();
-                return (segment, () => segment.Handles.Add(new ControlHandle()));
+                var segment = new Segment(new LegShaper().CreateEntry());
+                return (segment, () => segment.ShaperEntry.Handles.Add(new ControlHandle()));
             });
             yield return Case("ControlHandle.Position", () =>
             {
@@ -114,12 +114,12 @@ namespace BlackThunder.UniEngine.Tests
             });
             yield return Case("OffsetShaper.Dispose", () =>
             {
-                var shaper = new OffsetShaper(new LinearSegment(new Node(), new Node(Vector2.One)));
+                var shaper = new OffsetShaper(new Segment(new Node(), new Node(Vector2.One)));
                 return (shaper, shaper.Dispose);
             });
             yield return Case("JoinShaper.Dispose", () =>
             {
-                var source = new LinearSegment(new Node(), new Node(Vector2.One));
+                var source = new Segment(new Node(), new Node(Vector2.One));
                 var shaper = new JoinShaper(source, ConnectionSide.To, source, ConnectionSide.From);
                 return (shaper, shaper.Dispose);
             });
@@ -132,22 +132,22 @@ namespace BlackThunder.UniEngine.Tests
             {
                 var hold = new Hold();
                 return (hold, () => hold.MoveTo(
-                    new LinearSegment(new Node(), new Node(Vector2.One)), new Location(0.5f)));
+                    new Segment(new Node(), new Node(Vector2.One)), new Location(0.5f)));
             });
             yield return Case("Hold.Anchor.Location", () =>
             {
                 var hold = new Hold();
-                hold.MoveTo(new LinearSegment(new Node(), new Node(Vector2.One)), new Location(0.5f));
+                hold.MoveTo(new Segment(new Node(), new Node(Vector2.One)), new Location(0.5f));
                 return (hold, () => ((ISegmentPin)hold.Anchor).Location = new Location(1f));
             });
             yield return Case("Route.Append", () =>
             {
                 var route = new Route();
-                return (route, () => route.Append(new SegmentView(new LinearSegment(new Node(), new Node()))));
+                return (route, () => route.Append(new SegmentView(new Segment(new Node(), new Node()))));
             });
             yield return Case("Route.Remove", () =>
             {
-                var source = new LinearSegment(new Node(), new Node());
+                var source = new Segment(new Node(), new Node());
                 var route = new Route();
                 route.Append(new SegmentView(source));
                 return (route, () => route.Remove(source));
@@ -155,7 +155,7 @@ namespace BlackThunder.UniEngine.Tests
             yield return Case("Route.Clear", () =>
             {
                 var route = new Route();
-                route.Append(new SegmentView(new LinearSegment(new Node(), new Node())));
+                route.Append(new SegmentView(new Segment(new Node(), new Node())));
                 return (route, route.Clear);
             });
             yield return Case("Route.TryConnectNode", () =>
@@ -198,13 +198,13 @@ namespace BlackThunder.UniEngine.Tests
         public void LockedNodesKeepTheirSegments()
         {
             var node = new Node();
-            var segment = new LinearSegment(node, new Node(Vector2.One));
+            var segment = new Segment(node, new Node(Vector2.One));
             node.IsLocked = true;
 
             Assert.That(segment.Dispose, Throws.InvalidOperationException);
             Assert.That(segment.ClearNodes, Throws.InvalidOperationException);
             Assert.That(() => segment.DisconnectNode(node), Throws.InvalidOperationException);
-            Assert.That(() => new LinearSegment(node, new Node()), Throws.InvalidOperationException);
+            Assert.That(() => new Segment(node, new Node()), Throws.InvalidOperationException);
             Assert.That(segment.IsDisposed, Is.False);
             Assert.That(node.Segments, Is.EqualTo(new[] { segment }));
             Assert.That(segment.To, Is.Not.Null);
@@ -217,7 +217,7 @@ namespace BlackThunder.UniEngine.Tests
         public void LockedSegmentsKeepTheirNodesAndStillFollowThem()
         {
             var (from, to) = (new Node(), new Node(new Vector2(4f, 0f)));
-            var segment = new LinearSegment(from, to) { IsLocked = true };
+            var segment = new Segment(from, to) { IsLocked = true };
 
             Assert.That(to.Dispose, Throws.InvalidOperationException);
             Assert.That(to.IsDisposed, Is.False);
@@ -228,26 +228,24 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ShapersCannotMoveLockedNodes()
         {
-            var source = new LinearSegment(new Node(), new Node(new Vector2(10f, 0f)));
-            var segment = new PolySegment(new Node(), new Node(new Vector2(10f, 0f)));
-            segment.Values[OffsetShaper.From] = 0f;
-            segment.Values[OffsetShaper.To] = 10f;
-            segment.Values[OffsetShaper.FromSide] = 1f;
-            segment.Values[OffsetShaper.ToSide] = 1f;
+            var source = new Segment(new Node(), new Node(new Vector2(10f, 0f)));
+            var segment = new Segment(new Node(), new Node(new Vector2(10f, 0f)));
+            var entry = new OffsetShaper(source).CreateEntry();
+            (entry.Values[OffsetShaper.From], entry.Values[OffsetShaper.To]) = (0f, 10f);
+            (entry.Values[OffsetShaper.FromSide], entry.Values[OffsetShaper.ToSide]) = (1f, 1f);
             ((Node)segment.From).IsLocked = true;
-            var before = segment.Shaper;
 
-            Assert.That(() => segment.Shaper = new OffsetShaper(source), Throws.InvalidOperationException);
-            Assert.That(segment.Shaper, Is.SameAs(before));
-            Assert.That(segment.Hinges.Count, Is.GreaterThan(1));
+            Assert.That(() => segment.ShaperEntry = entry, Throws.InvalidOperationException);
+            Assert.That(segment.ShaperEntry, Is.Null);
+            Assert.That(segment.Hinges.Count, Is.EqualTo(2));
 
             ((Node)segment.From).IsLocked = false;
-            segment.Shaper = new OffsetShaper(source);
+            segment.ShaperEntry = entry;
             Assert.That(segment.From.Position, Is.EqualTo(new Vector2(0f, -1f)));
 
             // The way lies elsewhere now, but the node stays.
             ((Node)segment.From).IsLocked = true;
-            segment.Values[OffsetShaper.FromSide] = 2f;
+            segment.ShaperEntry.Values[OffsetShaper.FromSide] = 2f;
             Assert.That(segment.From.Position, Is.EqualTo(new Vector2(0f, -1f)));
             Assert.That(segment.Hinges, Is.Empty);
         }

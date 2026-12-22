@@ -27,7 +27,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             public Planar.Node[] Nodes { get; } = Enumerable.Range(0, 3)
                 .Select(index => new Planar.Node(new Vector2(index, 0f))).ToArray();
-            public Planar.LinearSegment[] Edges { get; }
+            public Planar.Segment[] Edges { get; }
             public Route Route { get; } = new();
 
 
@@ -35,8 +35,8 @@ namespace BlackThunder.UniEngine.Tests
             {
                 Edges = new[]
                 {
-                    new Planar.LinearSegment(Nodes[0], Nodes[1]),
-                    new Planar.LinearSegment(Nodes[1], Nodes[2]),
+                    new Planar.Segment(Nodes[0], Nodes[1]),
+                    new Planar.Segment(Nodes[1], Nodes[2]),
                 };
                 Route.Properties.Add("marker", 7);
             }

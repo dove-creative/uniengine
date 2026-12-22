@@ -18,15 +18,14 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Node<float>(2f);
             using var to = new Node<float>(12f);
-            using var line = new ScalarSegment();
+            using var segment = new Segment<float, bool>(ScalarSpace.Instance);
             INode<float> node = from;
-            ISegment<float, bool> segment = line;
             node.ConnectSegment(segment, ConnectionSide.From);
             segment.ConnectNode(ConnectionSide.To, to);
 
             Assert.That(segment.From, Is.SameAs(from));
             Assert.That(((IReadOnlySegment<float>)segment).To, Is.SameAs(to));
-            Assert.That(((ISegment)segment).From, Is.SameAs(from));
+            Assert.That(((IReadOnlySegment)segment).From, Is.SameAs(from));
             Assert.That(((IReadOnlySegment)segment).To, Is.SameAs(to));
             Assert.That(((INavSegment)segment).From, Is.SameAs(from));
             Assert.That(((IReadOnlyNavSegment)segment).To, Is.SameAs(to));
@@ -95,7 +94,7 @@ namespace BlackThunder.UniEngine.Tests
             using var node = new Node<float>(1f);
             using var other = new Node<string>("other");
             using var raw = new NavSegment();
-            using var segment = new ScalarSegment();
+            using var segment = new Segment<float, bool>(ScalarSpace.Instance);
             Assert.Throws<ArgumentException>(() => segment.ConnectNode(ConnectionSide.From, other));
             Assert.Throws<ArgumentException>(() => raw.ConnectNode(ConnectionSide.From, node));
             Assert.That(other.Segments, Is.Empty);
@@ -110,7 +109,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Node<float>(0f);
             using var to = new Node<float>(10f);
-            using var segment = new ScalarSegment();
+            using var segment = new Segment<float, bool>(ScalarSpace.Instance);
             segment.ConnectNode(ConnectionSide.From, from);
             segment.ConnectNode(ConnectionSide.To, to);
             Assert.That(segment.TryGetTransform(new Location(11f), out var position, out var rotation), Is.False);
@@ -133,20 +132,20 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var line = new Planar.LinearSegment(from, to);
+            using var line = new Planar.Segment(from, to);
             using var start = new SegmentPin(line, new Location(0.2f, LocationKind.Rate));
             using var end = new SegmentPin(line, new Location(0.8f, LocationKind.Rate));
             using var clip = new Clip(start, end);
             using var route = new Route();
             route.Append(new SegmentView(clip));
 
-            ISegment<Vector2, float> linear = line;
+            IReadOnlySegment<Vector2, float> linear = line;
             INode<Vector2> pin = start;
             IReadOnlySegment<Vector2, float> query = route;
             Assert.That(linear.From, Is.SameAs(from));
             Assert.That(pin.Segments.Single(), Is.SameAs(clip));
             Assert.That(((IReadOnlyNode<Vector2>)from).Segments.Single(), Is.SameAs(line));
-            Assert.That(((ISegment<Vector2>)route).From, Is.SameAs(start));
+            Assert.That(((IReadOnlySegment<Vector2>)route).From, Is.SameAs(start));
             Assert.That(query.Nodes, Is.EqualTo(new[] { start, end }));
             var success = query.TryGetTransform(new Location(1f, isForward: false), out var position, out var rotation);
             Assert.That(success, Is.True);
@@ -167,36 +166,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(rotation, Is.Zero);
         }
 
-        // It only says where its hinges are.
-        private class ScalarSegment : Segment<float, bool>
-        {
-            public override IReadOnlyList<Hinge<float, bool>> Hinges => _hinges;
-
-            private readonly List<Hinge<float, bool>> _hinges = new();
-
-
-            public ScalarSegment() : base(ScalarSpace.Instance) { }
-
-            protected override int OnNodeConnected(INavNode node)
-            {
-                node.EventHub.Connect(this).OnUpdatedWhere(
-                    events => (events & (int)GeoEvents.Shape) != 0, UpdateShape);
-                UpdateShape();
-                return (int)GeoEvents.Shape;
-            }
-
-            protected override int OnNodeDisconnected(INavNode node)
-            {
-                node.EventHub.Disconnect(this);
-                UpdateShape();
-                return (int)GeoEvents.Shape;
-            }
-
-            private void UpdateShape() => Length = BuildHinges(
-                From == null || To == null ? Array.Empty<float>() : new[] { From.Position, To.Position }, _hinges);
-        }
-
-        private class NamedSegment : NavSegment, ISegment<string>
+        private class NamedSegment : NavSegment, IReadOnlySegment<string>
         {
             public new INode<string> From => (INode<string>)base.From;
             public new INode<string> To => (INode<string>)base.To;

@@ -11,8 +11,10 @@ namespace BlackThunder.GeoSystem.Geometry
 
     public interface INode : IReadOnlyNode, INavNode
     {
-        new IEnumerable<ISegment> Segments { get; }
-        IEnumerable<INavSegment> INavNode.Segments => Segments;
+        /// <summary>
+        /// The segments that end at the node. As an INavNode it has them as INavSegments, which can be connected.
+        /// </summary>
+        new IEnumerable<IReadOnlySegment> Segments { get; }
     }
 
     public interface IReadOnlyNode<TPosition> : IReadOnlyNode, IPositioned<TPosition>
@@ -23,7 +25,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
     public interface INode<TPosition> : IReadOnlyNode<TPosition>, INode
     {
-        new IEnumerable<ISegment<TPosition>> Segments { get; }
-        IEnumerable<ISegment> INode.Segments => Segments;
+        new IEnumerable<IReadOnlySegment<TPosition>> Segments { get; }
+        IEnumerable<IReadOnlySegment> INode.Segments => Segments;
     }
 }

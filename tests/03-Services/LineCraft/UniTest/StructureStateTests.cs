@@ -10,6 +10,7 @@ using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
 using NUnit.Framework;
+using Segment = BlackThunder.GeoSystem.Geometry.Solid.Segment;
 using static BlackThunder.UniEngine.Tests.StructureFixture;
 
 namespace BlackThunder.UniEngine.Tests
@@ -47,7 +48,7 @@ namespace BlackThunder.UniEngine.Tests
                 AddLeg(new Vector3(6f, 0f, 0f));
                 var ends = new[] { new Node(new Vector3(0f, 3f, 0f)), new Node(new Vector3(0f, 0f, 4f)) };
 
-                _axes = ends.Take(axisCount - 1).Select(end => new Line(new LinearSegment(_nodes[0], end)))
+                _axes = ends.Take(axisCount - 1).Select(end => new Line(new Segment(_nodes[0], end)))
                     .Prepend(new Line(_route)).ToArray();
                 _nodes.AddRange(ends.Take(axisCount - 1));
                 _structure = CreateStructure(new Model(), CreateRule(), _axes);
@@ -79,7 +80,7 @@ namespace BlackThunder.UniEngine.Tests
                 // Other lines through the same Nodes, with the same points.
                 var axes = _axes.Select(axis =>
                 {
-                    var copy = new Line((ISegment<Vector3, Quaternion>)axis.Segment);
+                    var copy = new Line((IReadOnlySegment<Vector3, Quaternion>)axis.Segment);
                     foreach (var point in _points.Where(point => point.Line == axis)) copy.AddPoint(point.Location);
                     return copy;
                 }).ToArray();
@@ -134,7 +135,7 @@ namespace BlackThunder.UniEngine.Tests
                 var last = _route.Views.Count == 0 ? _nodes[0] : (Node)_route.To;
                 var node = new Node(position);
                 _nodes.Add(node);
-                _route.Append(new SegmentView(new LinearSegment(last, node), true));
+                _route.Append(new SegmentView(new Segment(last, node), true));
             }
 
             private void RemoveLeg()

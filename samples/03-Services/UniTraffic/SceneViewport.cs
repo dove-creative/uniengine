@@ -206,7 +206,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
 
         // With an arrow at its end.
-        private void DrawWay(DrawingContext context, PolySegment path, IPen pen)
+        private void DrawWay(DrawingContext context, Segment path, IPen pen)
         {
             var places = DrawLine(context, path.Hinges, pen);
             if (places.Length < 2) return;

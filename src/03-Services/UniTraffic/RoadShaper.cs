@@ -28,7 +28,7 @@ namespace BlackThunder.UniTraffic
 
 
         // Content
-        public RoadShaper(ISegment<Vector2, float> baseline)
+        public RoadShaper(IReadOnlySegment<Vector2, float> baseline)
         {
             _eventHub = new EventHub<int>(this);
             _shaper = new OffsetShaper(baseline);

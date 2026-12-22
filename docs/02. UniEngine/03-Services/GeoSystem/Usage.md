@@ -12,7 +12,7 @@ using BlackThunder.GeoSystem.RouteSystem.Planar;
 
 using var from = new Node(Vector2.Zero);
 using var to = new Node(new Vector2(10f, 0f));
-using var line = new LinearSegment(from, to);
+using var line = new Segment(from, to);
 using var start = new SegmentPin(line, new Location(0.2f, LocationKind.Rate));
 using var end = new SegmentPin(line, new Location(0.8f, LocationKind.Rate));
 using var clip = new Clip(start, end);
@@ -37,14 +37,14 @@ route.ClearNodes();
 IReadOnlySegment<Vector2> positions = line;
 positions.TryGetPosition(new Location(0.5f, LocationKind.Rate), out var position);
 
-ISegment<Vector2, float> segment = line;
+IReadOnlySegment<Vector2, float> segment = line;
 if (segment.TryGetTransform(new Location(1f), out var point, out var rotation))
 {
     // point is Vector2; rotation is a float angle in degrees.
 }
 ```
 
-`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 모양을 스스로 정하는 구간은 Segment를 상속하여 Hinges를 만들고, 새로운 좌표계는 ISegmentSpace를 구현하여 생성자로 넘긴다. 조회는 Segment가 Hinges에서 계산한다. 구간 인터페이스를 직접 구현할 수도 있으며, 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다. `IPolySegment<TPosition, TRotation>`는 기본 구현 클래스 상속을 요구하지 않는다.
+`Node<TPosition>`와 `Segment<TPosition, TRotation>`는 공통 기본 구현이다. 새로운 좌표계는 ISegmentSpace를 구현하여 Segment의 생성자로 넘기고, 모양이 다른 구간은 Shaper를 구현하여 만든다. 조회는 Segment가 Hinges에서 계산한다. 구간 인터페이스를 직접 구현할 수도 있으며, 직접 구현자는 TryGetLocation의 두 오버로드를 모두 제공한다.
 
 3차원에서도 같은 방식으로 직선을 만들고 경로로 잇는다. 경로와 Pin은 공통 제네릭 구현을 쓴다.
 
@@ -58,8 +58,8 @@ using Solid = BlackThunder.GeoSystem.Geometry.Solid;
 using var start = new Solid.Node(Vector3.Zero);
 using var corner = new Solid.Node(new Vector3(4f, 0f, 0f));
 using var end = new Solid.Node(new Vector3(4f, 0f, 3f));
-using var first = new Solid.LinearSegment(start, corner);
-using var second = new Solid.LinearSegment(corner, end);
+using var first = new Solid.Segment(start, corner);
+using var second = new Solid.Segment(corner, end);
 
 using var path = new Route<Vector3, Quaternion>();
 path.ConnectNode(ConnectionSide.From, start);
@@ -76,7 +76,7 @@ end.Position = new Vector3(4f, 0f, 5f);
 ```csharp
 using var origin = new Node(Vector2.Zero);
 using var destination = new Node(new Vector2(10f, 0f));
-using var segment = new LinearSegment(origin, destination);
+using var segment = new Segment(origin, destination);
 var target = new Vector2(2f, 0f);
 
 segment.TryGetLocation(target, out var forward);
@@ -92,7 +92,7 @@ segment.TryGetLocation(new Vector2(1.875f, 0f), 2f, 8f,
 
 검색 범위는 항상 구간 From 기준 실제 거리이다. 시작·끝을 뒤집으면 같은 오차의 후보를 선택하는 검색 순서가 바뀐다. 결과의 isForward만 바꾸는 것은 후보 선택에 영향을 주지 않는다. Clip·Route에서도 해당 객체 자체의 범위와 Location을 사용한다.
 
-PolySegment의 형상을 편집할 때는 수치 설정과 절대 위치 Handle을 사용한다. 다음 예시는 이차 베지어를 만든 뒤 제어점을 이동하고 꺾은선으로 바꾼다.
+구간의 모양을 바꿀 때는 Shaper로 항목을 만들어 구간에 넣는다. 항목은 그 구간에만 쓰는 수치 설정과 절대 위치 Handle을 가진다. 다음 예시는 이차 베지어를 만든 뒤 제어점을 이동하고 직선으로 되돌린다.
 
 ```csharp
 using System.Numerics;
@@ -102,38 +102,39 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using var from = new Node(Vector2.Zero);
 using var to = new Node(new Vector2(6f, 0f));
 using var handle = new ControlHandle(new Vector2(3f, 4f));
-using var curve = new PolySegment(from, to, new QuadraticBezierShaper());
-curve.Values[ShaperValues.TargetSegmentLength] = 0.25f;
-curve.Handles.Add(handle);
+var entry = new QuadraticBezierShaper().CreateEntry();
+entry.Values[ShaperValues.TargetSegmentLength] = 0.25f;
+entry.Handles.Add(handle);
+using var curve = new Segment(from, to, entry);
 
 handle.Position = new Vector2(3f, 2f);
 // Length, spatial queries, and dependent pins are already updated here.
 curve.TryGetTransform(new Location(0.5f, LocationKind.Rate), out var pose);
 
-curve.Shaper = new PolylineShaper();
-// The same inputs now describe From -> handle -> To, with each leg subdivided.
-float length = curve.Length;
-bool hasEnd = curve.TryGetPosition(new Location(1f, LocationKind.Rate), out var endPosition);
-// hasEnd is true and endPosition matches to.Position for this valid curve.
+curve.ShaperEntry = null;
+// It is the straight line from (0, 0) to (6, 0) now, and its connections are still there.
+curve.ShaperEntry = entry;
+// The entry has kept its inputs, so the curve is back.
 ```
 
-인자 없는 PolySegment도 PolylineShaper를 기본으로 사용한다. CubicBezierShaper는 Handle 2개를 순서대로 받는다. 필요한 Handle 수가 맞지 않으면 Length는 0이고 Try 조회가 실패하며, 입력을 갖추면 즉시 회복한다. 분할한 자리는 Hinges로 읽는다. Handle의 소유권은 호출자에게 있으므로 여러 구간이 공유할 수 있다. 노드 이동은 형상의 끝점을 갱신하고 중간 Handle의 절대 위치는 유지한다. Linear·Clip·Route의 Values·Handles는 빈 읽기 전용 컬렉션이다.
+Shaper 하나로 항목을 여러 개 만들어 구간마다 하나씩 넣는다. 항목 하나를 두 구간에 넣을 수는 없다. CubicBezierShaper는 Handle 2개를 순서대로 받는다. 필요한 Handle 수가 맞지 않으면 Length는 0이고 Try 조회가 실패하며, 입력을 갖추면 즉시 회복한다. 나눈 자리는 Hinges로 읽는다. Handle의 소유권은 호출자에게 있으므로 여러 항목이 공유할 수 있다. 노드 이동은 형상의 끝점을 갱신하고 중간 Handle의 절대 위치는 유지한다.
 
 다른 구간의 옆을 따라가는 선은 OffsetShaper로 만든다. 거리는 기준 구간을 따라 재고, 옆 거리는 오른쪽이 양수이다.
 
 ```csharp
 using var start = new Node(Vector2.Zero);
 using var finish = new Node(new Vector2(10f, 0f));
-using var baseline = new LinearSegment(start, finish);
+using var baseline = new Segment(start, finish);
 using var offset = new OffsetShaper(baseline);
 
 using var left = new Node();
 using var right = new Node();
-using var border = new PolySegment(left, right, offset);
-border.Values[OffsetShaper.From] = 2f;
-border.Values[OffsetShaper.To] = 8f;
-border.Values[OffsetShaper.FromSide] = 1f;
-border.Values[OffsetShaper.ToSide] = 3f;
+var beside = offset.CreateEntry();
+beside.Values[OffsetShaper.From] = 2f;
+beside.Values[OffsetShaper.To] = 8f;
+beside.Values[OffsetShaper.FromSide] = 1f;
+beside.Values[OffsetShaper.ToSide] = 3f;
+using var border = new Segment(left, right, beside);
 // The shaper puts left to (2, -1) and right to (8, -3).
 
 finish.Position = new Vector2(0f, 10f);
@@ -147,11 +148,11 @@ Draw는 소비자가 제공하는 함수이다. 여러 선이 끝 노드를 함�
 두 구간의 끝을 매끄럽게 잇는 곡선은 JoinShaper로 만든다. 곡선의 양끝 노드는 직접 정한다.
 
 ```csharp
-using var west = new LinearSegment(new Node(new Vector2(-20f, 0f)), new Node(new Vector2(-5f, 0f)));
-using var north = new LinearSegment(new Node(new Vector2(0f, 5f)), new Node(new Vector2(0f, 20f)));
+using var west = new Segment(new Node(new Vector2(-20f, 0f)), new Node(new Vector2(-5f, 0f)));
+using var north = new Segment(new Node(new Vector2(0f, 5f)), new Node(new Vector2(0f, 20f)));
 using var join = new JoinShaper(west, ConnectionSide.To, north, ConnectionSide.From);
 
-using var turn = new PolySegment((Node)west.To, (Node)north.From, join);
+using var turn = new Segment((Node)west.To, (Node)north.From, join.CreateEntry());
 join.TryGetCorner(west.To.Position, north.From.Position, out var corner);
 // The curve turns at corner = (0, 0): a quadratic Bezier curve from (-5, 0) to (0, 5).
 ```
@@ -180,7 +181,7 @@ using BlackThunder.GeoSystem.Navigation;
 
 using var origin = new Node(Vector2.Zero);
 using var destination = new Node(new Vector2(10f, 0f));
-using var road = new LinearSegment(origin, destination);
+using var road = new Segment(origin, destination);
 road.TraversalOptions = TraversalOptions.Forward;
 origin.Properties.Add("name", "Origin");
 
@@ -224,8 +225,8 @@ using var a = new Node(Vector2.Zero);
 using var b = new Node(Vector2.UnitX);
 using var c = new Node(new Vector2(2f, 0f));
 using var isolated = new Node(new Vector2(5f, 0f));
-using var ab = new LinearSegment(a, b);
-using var bc = new LinearSegment(b, c);
+using var ab = new Segment(a, b);
+using var bc = new Segment(b, c);
 using var journey = new Route(); // Planar defaults to A* with Vector2.Distance.
 journey.ConnectNode(ConnectionSide.From, a); // No search until both endpoints exist.
 bool connected = journey.TryConnectNode(ConnectionSide.To, c);
@@ -277,7 +278,7 @@ using Planar = BlackThunder.GeoSystem.Geometry.Planar;
 
 using var from = new Planar.Node(Vector2.Zero);
 using var to = new Planar.Node(new Vector2(10f, 0f));
-using var line = new Planar.LinearSegment(from, to);
+using var line = new Planar.Segment(from, to);
 using var hold = new Hold<Vector2, float>();
 using var route = new Route<Vector2, float>();
 hold.MoveTo(line, new Location(3f));
@@ -315,7 +316,7 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using PlanarNode = BlackThunder.GeoSystem.Geometry.Planar.Node;
-using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.LinearSegment;
+using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 var detection = new Detection<Vector2>(Vector2.Zero);
 using var group = new GeoGroup<Vector2, float>();
@@ -326,7 +327,7 @@ using var creator = new LinearGeometricNetworkCreator<Vector2>(
         node = new PlanarNode(hit.Position);
         return true;
     },
-    (INode<Vector2> from, INode<Vector2> to, out ISegment<Vector2> segment) =>
+    (INode<Vector2> from, INode<Vector2> to, out IReadOnlySegment<Vector2> segment) =>
     {
         segment = new PlanarSegment(
             (BlackThunder.GeoSystem.Geometry.Planar.INode)from,
@@ -345,7 +346,7 @@ void Confirm()
 {
     if (!creator.TryConfirm(out var result)) return;
     if (result.IsNewNode) group.AddNode(result.Node);
-    if (result.Segment != null) group.AddSegment((ISegment<Vector2, float>)result.Segment);
+    if (result.Segment != null) group.AddSegment((IReadOnlySegment<Vector2, float>)result.Segment);
 }
 
 // The caller owns confirmed objects; the creator and group do not dispose them.
@@ -375,7 +376,7 @@ world.EventHub.Connect(world).OnUpdated(change => Redraw(change.Created, change.
 var edit = adaptor.Open();
 var from = new Node(Vector2.Zero);
 var to = new Node(new Vector2(10f, 0f));
-var line = new LinearSegment(from, to);
+var line = new Segment(from, to);
 edit.Include(line);
 var ids = edit.Apply();
 var (toId, lineId) = (ids[to], ids[line]);

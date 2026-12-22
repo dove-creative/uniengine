@@ -63,7 +63,7 @@ namespace BlackThunder.UniEngine.Tests
             var nodes = new[] { _scene.AddNode(0, 0), _scene.AddNode(10, 0) };
             // Runtimes write an Epsilon such as 1E-05 differently.
             var line = _scene.AddSegment(nodes[0], nodes[1],
-                (start, end) => new Planar.LinearSegment(start, end) { Epsilon = 0.5f });
+                (start, end) => new Planar.Segment(start, end) { Epsilon = 0.5f });
             var hold = new PlanarRoutes.Hold();
             var ids = _scene.Write(hold);
             var group = Adaptor.CreateGroup(nodes[0], line);
@@ -78,7 +78,7 @@ namespace BlackThunder.UniEngine.Tests
                     { 'Id': 2, 'Kind': 'Planar.Node', 'Segments': [3], 'Position': { 'X': 10, 'Y': 0 } }
                   ],
                   'Segments': [
-                    { 'Id': 3, 'Kind': 'Planar.LinearSegment', 'From': 1, 'To': 2, 'Length': 10,
+                    { 'Id': 3, 'Kind': 'Planar.Segment', 'From': 1, 'To': 2, 'Length': 10,
                       'TraversalOptions': 3, 'Epsilon': 0.5 }
                   ],
                   'Handles': [], 'Shapers': [], 'ShaperEntries': [], 'Paths': [], 'Tracers': [],
@@ -129,7 +129,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void AShaperBringsAllThatItShapes()
         {
-            var source = new Planar.LinearSegment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
+            var source = new Planar.Segment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
             var shaper = new Planar.OffsetShaper(source);
             var sides = new[] { 2f, 4f }.Select(side => CreateOffset(shaper, side)).ToArray();
             var ids = _scene.Write(shaper, sides[0], sides[1]);
@@ -443,6 +443,9 @@ namespace BlackThunder.UniEngine.Tests
                 (file, network) => Find(file, "Segments", network.Curve)["Hinges"][0]["Distance"] = 1);
             yield return Case("HingesGoBack",
                 (file, network) => Find(file, "Segments", network.Curve)["Hinges"][2]["Distance"] = 0.01);
+            yield return Case("HingesOfALine", (file, network) => Find(file, "Segments", network.Line)["Hinges"] =
+                Find(file, "Segments", network.Curve)["Hinges"].DeepClone());
+            yield return Case("NoHinges", (file, network) => Remove(Find(file, "Segments", network.Curve), "Hinges"));
 
             // Shapers
             yield return Case("UnknownReference", (file, network) =>
@@ -723,10 +726,10 @@ namespace BlackThunder.UniEngine.Tests
         private Network AddNetwork()
         {
             var middle = new Planar.Node(new Vector2(8, 0));
-            var line = new Planar.LinearSegment(new Planar.Node(), middle);
-            var curve = new Planar.PolySegment(new Planar.QuadraticBezierShaper());
-            curve.Handles.Add(new Planar.ControlHandle(new Vector2(12, 8)));
-            curve.Values[ShaperValues.TargetSegmentLength] = 2f;
+            var line = new Planar.Segment(new Planar.Node(), middle);
+            var curve = new Planar.Segment(new Planar.QuadraticBezierShaper().CreateEntry());
+            curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(new Vector2(12, 8)));
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 2f;
             curve.ConnectNode(BlackThunder.GeoSystem.Navigation.ConnectionSide.From, middle);
             curve.ConnectNode(BlackThunder.GeoSystem.Navigation.ConnectionSide.To, new Planar.Node(new Vector2(16, 0)));
 
@@ -738,7 +741,8 @@ namespace BlackThunder.UniEngine.Tests
             var hold = new PlanarRoutes.Hold();
             hold.MoveTo(line, new Location(2));
 
-            var ids = _scene.Write(middle, line, curve, curve.Handles[0], curve.Shaper, route, tracer, hold);
+            var (handle, shaper) = (curve.ShaperEntry.Handles[0], curve.ShaperEntry.Shaper);
+            var ids = _scene.Write(middle, line, curve, handle, shaper, route, tracer, hold);
             var path = _scene.World.NewId();
             _scene.World.Set(path, new PathData
             {
@@ -756,11 +760,11 @@ namespace BlackThunder.UniEngine.Tests
             };
         }
 
-        private static Planar.PolySegment CreateOffset(Planar.OffsetShaper shaper, float side)
+        private static Planar.Segment CreateOffset(Planar.OffsetShaper shaper, float side)
         {
-            var segment = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), shaper);
-            segment.Values[Planar.OffsetShaper.FromSide] = side;
-            segment.Values[Planar.OffsetShaper.ToSide] = side;
+            var segment = new Planar.Segment(new Planar.Node(), new Planar.Node(), shaper.CreateEntry());
+            segment.ShaperEntry.Values[Planar.OffsetShaper.FromSide] = side;
+            segment.ShaperEntry.Values[Planar.OffsetShaper.ToSide] = side;
             return segment;
         }
 

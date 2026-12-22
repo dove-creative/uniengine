@@ -36,7 +36,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public RoadMesh RoadMesh { get; }
 
         // Baseline
-        public PolySegment Baseline { get; }
+        public Segment Baseline { get; }
         public override IReadOnlyList<IReadOnlySegment<Vector2, float>> Baselines => new[] { Baseline };
         // Both ends.
         public override IReadOnlyList<Node> Nodes { get; }
@@ -48,6 +48,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private const LaneDirection Backward = LaneDirection.Backward;
         // Where the ends and handles are before the baseline is turned.
         private readonly IReadOnlyList<Vector2> _places;
+        private readonly ControlHandle[] _handles;
 
 
         // Content --------------------
@@ -65,21 +66,25 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 _ => new[] { new Vector2(-30f, 0f), new Vector2(30f, 0f) },
             };
             Nodes = new[] { new Node(_places[0]), new Node(_places[^1]) };
-            Baseline = new PolySegment(Nodes[0], Nodes[1], CreateShaper(shape));
-            Baseline.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-            foreach (var place in _places.Skip(1).SkipLast(1)) Baseline.Handles.Add(new ControlHandle(place));
+            _handles = _places.Skip(1).SkipLast(1).Select(place => new ControlHandle(place)).ToArray();
+            Baseline = new Segment(Nodes[0], Nodes[1], CreateEntry());
 
             Road = CreateRoad(edit, Baseline.Length);
             RoadMesh = new RoadMesh(Model, Road, Baseline);
             Refresh();
         }
 
-        private static IShaper<Vector2> CreateShaper(BaselineShape shape) => shape switch
+        // A straight baseline needs none.
+        private ShaperEntry<Vector2> CreateEntry()
         {
-            BaselineShape.Bend => new QuadraticBezierShaper(),
-            BaselineShape.Wave => new CubicBezierShaper(),
-            _ => new PolylineShaper(),
-        };
+            if (BaselineShape == BaselineShape.Straight) return null;
+
+            Shaper shaper = BaselineShape == BaselineShape.Bend ? new QuadraticBezierShaper() : new CubicBezierShaper();
+            var entry = shaper.CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            foreach (var handle in _handles) entry.Handles.Add(handle);
+            return entry;
+        }
 
         // ← ← ‖ → →, where the baseline runs along the center line.
         private static Road CreateRoad(RoadEdit edit, float length)
@@ -106,7 +111,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var origin = other.Position;
 
             end.Position = GetPlace(start);
-            for (int i = 0; i < Baseline.Handles.Count; i++) Baseline.Handles[i].Position = GetPlace(_places[i + 1]);
+            for (int i = 0; i < _handles.Length; i++) _handles[i].Position = GetPlace(_places[i + 1]);
 
             Vector2 GetPlace(Vector2 place) => origin + Vector2.Transform(place - center, turn);
             static float GetAngle(Vector2 direction) => MathF.Atan2(direction.Y, direction.X);
@@ -117,9 +122,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             RoadMesh.Dispose();
             Model.Dispose();
-            var handles = Baseline.Handles.ToArray();
             Baseline.Dispose();
-            foreach (var handle in handles) handle.Dispose();
+            foreach (var handle in _handles) handle.Dispose();
             foreach (var node in Nodes) node.Dispose();
         }
     }

@@ -47,7 +47,7 @@ namespace BlackThunder.UniEngine.Benchmarks
                 var (from, to) = network.Segments[i];
                 Agency.Set(firstSegment + (ulong)i, new SegmentData
                 {
-                    Kind = GeoKinds.PlanarLinearSegment,
+                    Kind = GeoKinds.PlanarSegment,
                     From = (ulong)from + 1,
                     To = (ulong)to + 1,
                     Length = (network.Nodes[to] - network.Nodes[from]).Length(),

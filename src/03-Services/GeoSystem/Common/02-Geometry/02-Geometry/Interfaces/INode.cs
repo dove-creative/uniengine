@@ -13,8 +13,8 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 
     public interface INode : Geometry.INode<Vector2>, IReadOnlyNode
     {
-        new IEnumerable<ISegment> Segments { get; }
+        new IEnumerable<IReadOnlySegment> Segments { get; }
         IEnumerable<IReadOnlySegment> IReadOnlyNode.Segments => Segments;
-        IEnumerable<Geometry.ISegment<Vector2>> Geometry.INode<Vector2>.Segments => Segments;
+        IEnumerable<Geometry.IReadOnlySegment<Vector2>> Geometry.INode<Vector2>.Segments => Segments;
     }
 }

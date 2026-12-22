@@ -14,9 +14,10 @@ namespace BlackThunder.GeoSystem.World
     public partial class GeoAdaptor
     {
         // Internal
-        private static readonly HashSet<string> StraightKinds = new()
+        // Whether they are straight as well depends on their entry.
+        private static readonly HashSet<string> PlainKinds = new()
         {
-            GeoKinds.NavSegment, GeoKinds.PlanarLinearSegment, GeoKinds.SolidLinearSegment,
+            GeoKinds.NavSegment, GeoKinds.PlanarSegment, GeoKinds.SolidSegment,
         };
 
 
@@ -33,8 +34,8 @@ namespace BlackThunder.GeoSystem.World
                 throw new InvalidOperationException("The endpoint is already occupied.");
             if (data.From == node || data.To == node)
                 throw new ArgumentException("A segment cannot connect both ends to the same node.", nameof(node));
-            if (end.PlanarPosition.HasValue != (data.Kind == GeoKinds.PlanarLinearSegment)
-                || end.SolidPosition.HasValue != (data.Kind == GeoKinds.SolidLinearSegment))
+            if (end.PlanarPosition.HasValue != (data.Kind == GeoKinds.PlanarSegment)
+                || end.SolidPosition.HasValue != (data.Kind == GeoKinds.SolidSegment))
                 throw new ArgumentException($"A {data.Kind} cannot end at a {end.Kind}.", nameof(node));
 
             var batch = new GeoBatch(World);
@@ -66,7 +67,9 @@ namespace BlackThunder.GeoSystem.World
         {
             var data = GetData<SegmentData>(id);
             var dependents = FindReferrers(new HashSet<ulong> { id }, GeoScope.Dependents);
-            if (!StraightKinds.Contains(data.Kind) || World.HasExtra(id)) throw new GeoEntangledException(id);
+            var isShaped = dependents.Any(
+                each => World.TryGet<ShaperEntryData>(each, out var entry) && entry.Segment == id);
+            if (!PlainKinds.Contains(data.Kind) || isShaped || World.HasExtra(id)) throw new GeoEntangledException(id);
             if (dependents.Count > 0) throw new GeoEntangledException(dependents[0]);
             return data;
         }
@@ -117,8 +120,8 @@ namespace BlackThunder.GeoSystem.World
             foreach (var id in scope.Written)
             {
                 if (moved.Contains(id)) continue;
-                if (GetData<GeoData>(id) is not SegmentData segment || !StraightKinds.Contains(segment.Kind)
-                    || World.HasExtra(id)) throw new GeoEntangledException(id);
+                if (GetData<GeoData>(id) is not SegmentData segment || !PlainKinds.Contains(segment.Kind)
+                    || scope.Entries.ContainsKey(id) || World.HasExtra(id)) throw new GeoEntangledException(id);
                 batch.Set(id, segment with { Length = GetLength(batch, segment) });
             }
 

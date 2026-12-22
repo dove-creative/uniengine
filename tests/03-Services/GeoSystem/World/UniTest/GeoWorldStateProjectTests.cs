@@ -63,7 +63,8 @@ namespace BlackThunder.UniEngine.Tests
                 foreach (var (id, target) in Domain.ToArray())
                     if (target is Core.ILifecycleSubject { IsDisposed: true }) Domain.Remove(id);
 
-                var used = Domain.Values.OfType<Planar.PolySegment>().SelectMany(each => each.Handles).ToHashSet();
+                var used = Domain.Values.OfType<Planar.Segment>().Where(each => each.ShaperEntry != null)
+                    .SelectMany(each => each.ShaperEntry.Handles).ToHashSet();
                 foreach (var (id, target) in Domain.ToArray())
                     if (target is Planar.ControlHandle handle && !used.Contains(handle)) Domain.Remove(id);
             }
@@ -79,7 +80,7 @@ namespace BlackThunder.UniEngine.Tests
                         AssertEqual(data.PlanarPosition, node.Position, id);
                         AssertEqual(data.Segments, node.Segments.Select(GetId).ToArray(), id);
                     }
-                    else if (target is Planar.ISegment segment)
+                    else if (target is Planar.IReadOnlySegment segment)
                     {
                         var data = World.Get<SegmentData>(id);
                         AssertEqual(data.Length, segment.Length, id);
@@ -89,7 +90,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
 
                 // The curves have a Shaper and an entry each, which the domain side does not list.
-                var curves = Domain.Values.Count(each => each is Planar.PolySegment);
+                var curves = Domain.Values.Count(each => each is Planar.Segment { ShaperEntry: not null });
                 Assert.That(World.World.Count, Is.EqualTo(Domain.Count + 2 * curves));
 
                 // The end of a Clip is no Node of the network.
@@ -184,12 +185,12 @@ namespace BlackThunder.UniEngine.Tests
                 if (nodes.Length < 3) yield break;
 
                 yield return Operation("AddLine", (m, random) => AddSegment(m.Scene, random,
-                    (from, to, _) => new[] { new Planar.LinearSegment(from, to) }));
+                    (from, to, _) => new[] { new Planar.Segment(from, to) }));
                 yield return Operation("AddCurve", (m, random) => AddSegment(m.Scene, random, (from, to, corner) =>
                 {
-                    var curve = new Planar.PolySegment(from, to, new Planar.QuadraticBezierShaper());
+                    var curve = new Planar.Segment(from, to, new Planar.QuadraticBezierShaper().CreateEntry());
                     var handle = new Planar.ControlHandle(corner);
-                    curve.Handles.Add(handle);
+                    curve.ShaperEntry.Handles.Add(handle);
                     return new object[] { curve, handle };
                 }));
 
@@ -213,48 +214,48 @@ namespace BlackThunder.UniEngine.Tests
                     m.Scene.Change(new[] { id }, get => Do(((IDisposable)get(id)).Dispose));
                 });
 
-                if (model.Scene.GetIds<Planar.ISegment>().Length == 0) yield break;
+                if (model.Scene.GetIds<Planar.IReadOnlySegment>().Length == 0) yield break;
 
                 yield return Operation("DeleteSegment", (m, random) =>
                 {
-                    var id = Pick(m.Scene.GetIds<Planar.ISegment>(), random);
+                    var id = Pick(m.Scene.GetIds<Planar.IReadOnlySegment>(), random);
                     m.Scene.Change(WithEnds(m.Scene, id), get => Do(((IDisposable)get(id)).Dispose));
                 });
                 yield return Operation("AddRoute", (m, random) =>
                 {
-                    var id = Pick(m.Scene.GetIds<Planar.ISegment>(), random);
+                    var id = Pick(m.Scene.GetIds<Planar.IReadOnlySegment>(), random);
                     var isForward = random.Next(2) == 0;
                     m.Scene.Change(new[] { id }, get =>
                     {
                         var route = new PlanarRoutes.Route();
-                        route.Append(new PlanarRoutes.SegmentView((Planar.ISegment)get(id), isForward));
+                        route.Append(new PlanarRoutes.SegmentView((Planar.IReadOnlySegment)get(id), isForward));
                         return new object[] { route };
                     });
                 });
                 yield return Operation("AddClip", (m, random) =>
                 {
-                    var id = Pick(m.Scene.GetIds<Planar.ISegment>(), random);
+                    var id = Pick(m.Scene.GetIds<Planar.IReadOnlySegment>(), random);
                     var (from, to) = ((float)random.NextDouble(), (float)random.NextDouble());
                     m.Scene.Change(new[] { id }, get =>
                     {
-                        var source = (Planar.ISegment)get(id);
+                        var source = (Planar.IReadOnlySegment)get(id);
                         var clip = new PlanarRoutes.Clip(Pin(source, from), Pin(source, to));
                         var route = new PlanarRoutes.Route();
                         route.Append(new PlanarRoutes.SegmentView(clip));
                         return new object[] { route };
                     });
 
-                    PlanarRoutes.SegmentPin Pin(Planar.ISegment source, float rate) =>
+                    PlanarRoutes.SegmentPin Pin(Planar.IReadOnlySegment source, float rate) =>
                         new(source, new Location(rate, LocationKind.Rate));
                 });
                 yield return Operation("AddHold", (m, random) =>
                 {
-                    var id = Pick(m.Scene.GetIds<Planar.ISegment>(), random);
+                    var id = Pick(m.Scene.GetIds<Planar.IReadOnlySegment>(), random);
                     var rate = (float)random.NextDouble();
                     m.Scene.Change(new[] { id }, get =>
                     {
                         var hold = new PlanarRoutes.Hold();
-                        hold.MoveTo((Planar.ISegment)get(id), new Location(rate, LocationKind.Rate));
+                        hold.MoveTo((Planar.IReadOnlySegment)get(id), new Location(rate, LocationKind.Rate));
                         return new object[] { hold };
                     });
                 });
@@ -281,7 +282,7 @@ namespace BlackThunder.UniEngine.Tests
             {
                 var (id, offset) = (Pick(scene.GetIds<Planar.Node>(), random), new Vector2(random.Next(-9, 10), 1));
                 var node = (Planar.Node)scene.Domain[id];
-                var isStraight = node.Segments.All(each => each is Planar.LinearSegment);
+                var isStraight = node.Segments.All(each => each is Planar.Segment { ShaperEntry: null });
                 if (!isStraight || node.Segments.Any(each => scene.Domain.Values.Any(other => DependsOn(other, each))))
                 {
                     Assert.Throws<GeoEntangledException>(() => scene.World.Adaptor.Move(new[] { id }, offset));

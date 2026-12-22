@@ -61,7 +61,8 @@ namespace BlackThunder.GeoSystem.World
             var hold = base.Create(reader, id, data);
             var pin = data.Pin ?? default;
             if (pin.Node != 0) hold.MoveTo(reader.Get<INode<Vector2>>(pin.Node));
-            else if (pin.Segment != 0) hold.MoveTo(reader.Get<ISegment<Vector2, float>>(pin.Segment), pin.Location);
+            else if (pin.Segment != 0)
+                hold.MoveTo(reader.Get<IReadOnlySegment<Vector2, float>>(pin.Segment), pin.Location);
             hold.RestorePosition(data.PlanarPosition ?? default);
             return hold;
         }

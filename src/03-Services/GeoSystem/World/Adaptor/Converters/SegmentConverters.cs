@@ -38,67 +38,59 @@ namespace BlackThunder.GeoSystem.World
     }
 
     /// <summary>
-    /// Converts a Segment whose shape follows from its ends alone.
+    /// Converts a planar Segment together with the entry that its Shaper has for it. Without one it is straight, and
+    /// its shape follows from its ends alone.
     /// </summary>
-    public class StraightSegmentConverter<TSegment, TPosition, TRotation> : SegmentConverter<TSegment>
-        where TSegment : Segment<TPosition, TRotation>
-    {
-        public StraightSegmentConverter(string kind, Func<TSegment> create) : base(kind, _ => create()) { }
-
-        protected override TSegment Create(GeoObjectReader reader, ulong id, SegmentData data)
-        {
-            var segment = base.Create(reader, id, data);
-            if (data.Epsilon is { } epsilon) segment.Epsilon = epsilon;
-            return segment;
-        }
-        protected override SegmentData Write(GeoObjectWriter writer, ulong id, TSegment segment) =>
-            base.Write(writer, id, segment) with { Epsilon = segment.Epsilon };
-    }
-
-    public class SolidLinearSegmentConverter<TSegment> : StraightSegmentConverter<TSegment, Vector3, Quaternion>
-        where TSegment : Solid.LinearSegment
-    {
-        public SolidLinearSegmentConverter(string kind, Func<TSegment> create) : base(kind, create) { }
-
-        protected override TSegment Create(GeoObjectReader reader, ulong id, SegmentData data)
-        {
-            var segment = base.Create(reader, id, data);
-            if (data.Up is { } up) segment.Up = up;
-            return segment;
-        }
-        protected override SegmentData Write(GeoObjectWriter writer, ulong id, TSegment segment) =>
-            base.Write(writer, id, segment) with { Up = segment.Up };
-    }
-
-    /// <summary>
-    /// Converts a planar PolySegment together with the entry that its Shaper has for it.
-    /// </summary>
-    public class PlanarPolySegmentConverter<TSegment> : SegmentConverter<TSegment> where TSegment : Planar.PolySegment
+    public class PlanarSegmentConverter<TSegment> : SegmentConverter<TSegment> where TSegment : Planar.Segment
     {
         // Content
-        public PlanarPolySegmentConverter(string kind, Func<TSegment> create) : base(kind, _ => create()) { }
+        public PlanarSegmentConverter(string kind, Func<TSegment> create) : base(kind, _ => create()) { }
 
         protected override TSegment Create(GeoObjectReader reader, ulong id, SegmentData data)
         {
-            if (!reader.TryGetEntry(id, out var entry))
-                throw new InvalidOperationException($"No Shaper has an entry for the Segment {id}.");
-
             var segment = base.Create(reader, id, data);
             if (data.Epsilon is { } epsilon) segment.Epsilon = epsilon;
-            foreach (var (name, value) in entry.Values) segment.Values[name] = value;
-            foreach (var handle in entry.Handles) segment.Handles.Add(reader.Get<ControlHandle<Vector2>>(handle));
-            segment.Shaper = reader.Get<IShaper<Vector2>>(entry.Shaper);
+            if (reader.TryGetEntry(id, out var entry)) segment.ShaperEntry = CreateEntry(reader, entry);
             return segment;
+        }
+
+        private ShaperEntry<Vector2> CreateEntry(GeoObjectReader reader, ShaperEntryData data)
+        {
+            var entry = reader.Get<IShaper<Vector2>>(data.Shaper).CreateEntry();
+            foreach (var (name, value) in data.Values) entry.Values[name] = value;
+            foreach (var handle in data.Handles) entry.Handles.Add(reader.Get<ControlHandle<Vector2>>(handle));
+            return entry;
         }
 
         protected override SegmentData Write(GeoObjectWriter writer, ulong id, TSegment segment)
         {
-            writer.SetEntry(id, segment.Shaper, segment.Values, segment.Handles);
-            return base.Write(writer, id, segment) with
-            {
-                Epsilon = segment.Epsilon,
-                Hinges = segment.Hinges.ToArray(),
-            };
+            var data = base.Write(writer, id, segment) with { Epsilon = segment.Epsilon };
+            if (segment.ShaperEntry is not { } entry) return data;
+
+            writer.SetEntry(id, entry.Shaper, entry.Values, entry.Handles);
+            return data with { Hinges = segment.Hinges.ToArray() };
         }
+    }
+
+    /// <summary>
+    /// Converts a straight solid Segment.
+    /// </summary>
+    public class SolidSegmentConverter<TSegment> : SegmentConverter<TSegment> where TSegment : Solid.Segment
+    {
+        // Content
+        public SolidSegmentConverter(string kind, Func<TSegment> create) : base(kind, _ => create()) { }
+
+        protected override TSegment Create(GeoObjectReader reader, ulong id, SegmentData data)
+        {
+            var segment = base.Create(reader, id, data);
+            if (data.Epsilon is { } epsilon) segment.Epsilon = epsilon;
+            if (data.Up is { } up) segment.Up = up;
+            return segment;
+        }
+
+        protected override SegmentData Write(GeoObjectWriter writer, ulong id, TSegment segment) =>
+            segment.ShaperEntry == null
+                ? base.Write(writer, id, segment) with { Epsilon = segment.Epsilon, Up = segment.Up }
+                : throw new NotSupportedException("The world has no Hinges for a solid Segment with a Shaper.");
     }
 }

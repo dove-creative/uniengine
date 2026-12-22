@@ -4,7 +4,7 @@ using System.Collections.Generic;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    internal class SegmentValues : IDictionary<string, float>, IReadOnlyDictionary<string, float>
+    internal class EntryValues : IDictionary<string, float>, IReadOnlyDictionary<string, float>
     {
         // Front
         public float this[string key]
@@ -32,7 +32,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
 
         // Content
-        public SegmentValues(Action guard, Action changed)
+        public EntryValues(Action guard, Action changed)
         {
             _guard = guard;
             _changed = changed;

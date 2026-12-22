@@ -24,7 +24,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             public Node From { get; } = new(Vector2.Zero);
             public Node To { get; } = new(new Vector2(10f, 0f));
-            public LinearSegment Source { get; }
+            public Segment Source { get; }
             public SegmentPin Pin { get; }
             public SegmentPin Start { get; }
             public SegmentPin End { get; }
@@ -34,7 +34,7 @@ namespace BlackThunder.UniEngine.Tests
 
             public Scene()
             {
-                Source = new LinearSegment(From, To);
+                Source = new Segment(From, To);
                 Pin = new SegmentPin(Source, new Location(0.25f, LocationKind.Rate));
                 Start = new SegmentPin(Source, new Location(0.2f, LocationKind.Rate));
                 End = new SegmentPin(Source, new Location(0.8f, LocationKind.Rate));

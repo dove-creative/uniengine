@@ -20,7 +20,7 @@ namespace BlackThunder.UniTraffic
 
 
         // Content
-        public Line Add(ISegment<Vector2, float> segment)
+        public Line Add(IReadOnlySegment<Vector2, float> segment)
         {
             var line = new Line(segment);
             _lines.Add(line);
@@ -29,7 +29,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // One line of segments that go on into each other.
-        public Line AddRoute(IEnumerable<GeoSystem.Geometry.Planar.ISegment> segments)
+        public Line AddRoute(IEnumerable<GeoSystem.Geometry.Planar.IReadOnlySegment> segments)
         {
             var route = new Route();
             _routes.Add(route);

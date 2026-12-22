@@ -11,7 +11,7 @@ namespace BlackThunder.UniEngine.Tests
     [Category("GeoGroups")]
     public class GenericRouteTests
     {
-        internal class ScalarSegment : LinearSegment<float, bool>
+        internal class ScalarSegment : Segment<float, bool>
         {
             public ScalarSegment(INode<float> from, INode<float> to) : base(ScalarSpace.Instance)
             {
@@ -89,7 +89,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(terminal, Is.SameAs(segment));
             Assert.That(local.Value, Is.EqualTo(3f));
             Assert.That(((IClip)clip).From, Is.SameAs(start));
-            Assert.That(((ISegment<float, bool>)clip).From, Is.SameAs(start));
+            Assert.That(((IReadOnlySegment<float, bool>)clip).From, Is.SameAs(start));
 
             end.Location = new Location(6f);
             Assert.That(outer.Length, Is.EqualTo(4f));

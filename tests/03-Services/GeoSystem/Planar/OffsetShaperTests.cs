@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Tests
 {
     [Category("GeoSystem")]
     [Category("GeoSystemPlanar")]
-    [Category("PolySegment")]
+    [Category("Segment")]
     public class OffsetShaperTests
     {
         // Fixture --------------------
@@ -21,7 +21,7 @@ namespace BlackThunder.UniEngine.Tests
         private class Scene : IDisposable
         {
             public Planar.Node[] Nodes { get; }
-            public Planar.PolySegment Baseline { get; }
+            public Planar.Segment Baseline { get; }
             public OffsetShaper Shaper { get; }
 
             private readonly List<IDisposable> _owned = new();
@@ -30,10 +30,10 @@ namespace BlackThunder.UniEngine.Tests
             public Scene(params Vector2[] points)
             {
                 Nodes = new[] { new Planar.Node(points[0]), new Planar.Node(points[points.Length - 1]) };
-                Baseline = new Planar.PolySegment(Nodes[0], Nodes[1]);
-                Baseline.Values[ShaperValues.TargetSegmentLength] = 1000f;
+                Baseline = new Planar.Segment(Nodes[0], Nodes[1], new LegShaper().CreateEntry());
+                Baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1000f;
                 foreach (var point in points.Skip(1).Take(points.Length - 2))
-                    Baseline.Handles.Add(Own(new Planar.ControlHandle(point)));
+                    Baseline.ShaperEntry.Handles.Add(Own(new Planar.ControlHandle(point)));
                 Shaper = new OffsetShaper(Baseline);
             }
 
@@ -45,20 +45,11 @@ namespace BlackThunder.UniEngine.Tests
 
             public Planar.Node CreateNode() => Own(new Planar.Node());
 
-            public Planar.PolySegment AddWay(
-                Planar.INode from, Planar.INode to, float start, float end, float startSide, float endSide)
-            {
-                var way = Own(new Planar.PolySegment(from, to, Shaper));
-                way.Values[ShaperValues.TargetSegmentLength] = 1000f;
-                way.Values[OffsetShaper.From] = start;
-                way.Values[OffsetShaper.To] = end;
-                way.Values[OffsetShaper.FromSide] = startSide;
-                way.Values[OffsetShaper.ToSide] = endSide;
+            public Planar.Segment AddWay(
+                Planar.INode from, Planar.INode to, float start, float end, float startSide, float endSide) =>
+                Own(new Planar.Segment(from, to, CreateEntry(Shaper, start, end, startSide, endSide)));
 
-                return way;
-            }
-
-            public Planar.PolySegment AddWay(float start, float end, float startSide, float endSide) =>
+            public Planar.Segment AddWay(float start, float end, float startSide, float endSide) =>
                 AddWay(CreateNode(), CreateNode(), start, end, startSide, endSide);
 
             public void Dispose()
@@ -68,6 +59,16 @@ namespace BlackThunder.UniEngine.Tests
                 Baseline.Dispose();
                 foreach (var node in Nodes) node.Dispose();
             }
+        }
+
+        private static ShaperEntry<Vector2> CreateEntry(
+            OffsetShaper shaper, float start, float end, float startSide, float endSide)
+        {
+            var entry = shaper.CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = 1000f;
+            (entry.Values[OffsetShaper.From], entry.Values[OffsetShaper.To]) = (start, end);
+            (entry.Values[OffsetShaper.FromSide], entry.Values[OffsetShaper.ToSide]) = (startSide, endSide);
+            return entry;
         }
 
         private static bool IsShape(int events) => (events & (int)GeoEvents.Shape) != 0;
@@ -106,8 +107,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(20f, 0f));
             var way = scene.AddWay(4f, 12f, 1f, 5f);
-            way.Values[OffsetShaper.Smooth] = smooth;
-            way.Values[ShaperValues.TargetSegmentLength] = 1f;
+            way.ShaperEntry.Values[OffsetShaper.Smooth] = smooth;
+            way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1f;
 
             var positions = GetPositions(way);
             Assert.That(positions.Length, Is.EqualTo(9));
@@ -125,7 +126,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(5f, 0f), new Vector2(12f, 0f));
             var way = scene.AddWay(1f, 12f, 2f, 2f);
-            way.Values[ShaperValues.TargetSegmentLength] = 3f;
+            way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 3f;
 
             // Four units up to the hinge and seven behind it.
             var places = GetPositions(way).Select(position => position.X).ToArray();
@@ -158,7 +159,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f), new Vector2(10f, 10f));
             var way = scene.AddWay(0f, 20f, -4f, -4f);
-            way.Values[ShaperValues.TargetSegmentLength] = 0.7f;
+            way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.7f;
 
             var positions = GetPositions(way);
             Assert.That(positions.Contains(new Vector2(6f, 4f)), Is.True);
@@ -184,7 +185,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f), new Vector2(10f, 10f));
             var way = scene.AddWay(4f, 16f, from, to);
-            way.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
 
             // It turns as far as the source does, but nowhere farther, and hardly to the other side.
             var positions = GetPositions(way);
@@ -199,8 +200,8 @@ namespace BlackThunder.UniEngine.Tests
         public void ACurvedSourceGivesTheWayItsHinges()
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f), new Vector2(10f, 10f));
-            scene.Baseline.Shaper = new QuadraticBezierShaper();
-            scene.Baseline.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            scene.Baseline.ShaperEntry = new QuadraticBezierShaper().CreateEntry();
+            scene.Baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
 
             var way = scene.AddWay(0f, scene.Baseline.Length, 3f, 3f);
             Assert.That(way.Hinges.Count, Is.EqualTo(scene.Baseline.Hinges.Count));
@@ -223,23 +224,23 @@ namespace BlackThunder.UniEngine.Tests
 
             foreach (var key in keys)
             {
-                var value = way.Values[key];
-                way.Values.Remove(key);
+                var value = way.ShaperEntry.Values[key];
+                way.ShaperEntry.Values.Remove(key);
                 Assert.That((way.Hinges.Count, way.Length), Is.EqualTo((0, 0f)), key);
-                way.Values[key] = value;
+                way.ShaperEntry.Values[key] = value;
                 Assert.That(way.Hinges.Count, Is.EqualTo(2), key);
             }
 
-            way.Values[OffsetShaper.To] = 2f;
+            way.ShaperEntry.Values[OffsetShaper.To] = 2f;
             Assert.That(way.Hinges, Is.Empty);
-            way.Values[OffsetShaper.To] = 1f;
+            way.ShaperEntry.Values[OffsetShaper.To] = 1f;
             Assert.That(way.Hinges, Is.Empty);
-            way.Values[OffsetShaper.To] = 8f;
+            way.ShaperEntry.Values[OffsetShaper.To] = 8f;
 
             var handle = scene.Own(new Planar.ControlHandle(Vector2.One));
-            way.Handles.Add(handle);
+            way.ShaperEntry.Handles.Add(handle);
             Assert.That(way.Hinges, Is.Empty);
-            way.Handles.Remove(handle);
+            way.ShaperEntry.Handles.Remove(handle);
             CheckNear(GetPositions(way), new Vector2(2f, -1f), new Vector2(8f, -2f));
         }
 
@@ -273,7 +274,7 @@ namespace BlackThunder.UniEngine.Tests
             // The shape is complete before anybody hears of a Node.
             way.From.EventHub.Connect(this).OnUpdatedWhere(IsShape, () => seen.Add(Describe()));
             way.EventHub.Connect(this).OnUpdated(_ => updates++);
-            way.Values[OffsetShaper.FromSide] = 4f;
+            way.ShaperEntry.Values[OffsetShaper.FromSide] = 4f;
 
             Assert.That(seen, Is.EqualTo(new[] { (new Vector2(2f, -4f), new Vector2(8f, -1f), 2) }));
             Assert.That(updates, Is.EqualTo(1));
@@ -306,7 +307,7 @@ namespace BlackThunder.UniEngine.Tests
             CheckShapes(true, true, -1f);
 
             // The one that changes takes the Node along, and the other one loses its shape.
-            first.Values[OffsetShaper.ToSide] = 2f;
+            first.ShaperEntry.Values[OffsetShaper.ToSide] = 2f;
             CheckShapes(true, false, -2f);
 
             // That stays so while the source moves.
@@ -316,11 +317,11 @@ namespace BlackThunder.UniEngine.Tests
             scene.Nodes[1].Position = new Vector2(10f, 0f);
             CheckShapes(true, false, -2f);
 
-            second.Values[OffsetShaper.FromSide] = 2f;
+            second.ShaperEntry.Values[OffsetShaper.FromSide] = 2f;
             CheckShapes(true, true, -2f);
-            second.Values[OffsetShaper.FromSide] = 3f;
+            second.ShaperEntry.Values[OffsetShaper.FromSide] = 3f;
             CheckShapes(false, true, -3f);
-            second.Values[OffsetShaper.FromSide] = 2f;
+            second.ShaperEntry.Values[OffsetShaper.FromSide] = 2f;
             CheckShapes(true, true, -2f);
 
             void CheckShapes(bool hasFirst, bool hasSecond, float y)
@@ -346,7 +347,7 @@ namespace BlackThunder.UniEngine.Tests
 
             // Its own values count again.
             node.Position = new Vector2(7f, 7f);
-            way.Values[OffsetShaper.FromSide] = 2f;
+            way.ShaperEntry.Values[OffsetShaper.FromSide] = 2f;
             Assert.That(way.Hinges.Count, Is.EqualTo(2));
             CheckNear(node.Position, new Vector2(2f, 0f));
         }
@@ -355,13 +356,13 @@ namespace BlackThunder.UniEngine.Tests
         public void APinHasToBeThereAlready()
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f));
-            using var other = new Planar.LinearSegment(
+            using var other = new Planar.Segment(
                 scene.Own(new Planar.Node(new Vector2(5f, -5f))), scene.Own(new Planar.Node(new Vector2(5f, 5f))));
             using var pin = new SegmentPin(other, new Location(3f));
             var way = scene.AddWay(scene.CreateNode(), pin, 0f, 5f, 1f, 1f);
             Assert.That((way.Hinges.Count, pin.Location.Value), Is.EqualTo((0, 3f)));
 
-            way.Values[OffsetShaper.ToSide] = 2f;
+            way.ShaperEntry.Values[OffsetShaper.ToSide] = 2f;
             CheckNear(GetPositions(way), new Vector2(0f, -1f), new Vector2(5f, -2f));
             pin.Location = new Location(4f);
             Assert.That(way.Hinges, Is.Empty);
@@ -387,8 +388,8 @@ namespace BlackThunder.UniEngine.Tests
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f));
             var way = scene.AddWay(0f, 5f, 1f, 1f);
             way.From.EventHub.Connect(this)
-                .OnUpdatedWhere(IsShape, () => way.Values[OffsetShaper.ToSide] = 3f);
-            way.Values[OffsetShaper.FromSide] = 2f;
+                .OnUpdatedWhere(IsShape, () => way.ShaperEntry.Values[OffsetShaper.ToSide] = 3f);
+            way.ShaperEntry.Values[OffsetShaper.FromSide] = 2f;
 
             CheckNear(GetPositions(way), new Vector2(0f, -2f), new Vector2(5f, -3f));
             CheckNear(way.To.Position, new Vector2(5f, -3f));
@@ -399,7 +400,7 @@ namespace BlackThunder.UniEngine.Tests
         public void ASourceCannotDependOnItsWay()
         {
             using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f));
-            Assert.Throws<ArgumentException>(() => scene.Baseline.Shaper = scene.Shaper);
+            Assert.Throws<ArgumentException>(() => scene.Baseline.ShaperEntry = scene.Shaper.CreateEntry());
             Assert.Throws<ArgumentException>(
                 () => scene.AddWay(scene.Nodes[0], scene.CreateNode(), 0f, 5f, 1f, 1f));
 
@@ -413,10 +414,10 @@ namespace BlackThunder.UniEngine.Tests
             scene.Baseline.ConnectNode(ConnectionSide.To, scene.Nodes[1]);
             using var shaper = new OffsetShaper(way);
             var beside = scene.AddWay(0f, 5f, 1f, 1f);
-            beside.Shaper = shaper;
+            beside.ShaperEntry = CreateEntry(shaper, 0f, 5f, 1f, 1f);
             CheckNear(GetPositions(beside), new Vector2(0f, -2f), new Vector2(5f, -2f));
-            Assert.Throws<ArgumentException>(() => way.Shaper = shaper);
-            Assert.That(way.Shaper, Is.SameAs(scene.Shaper));
+            Assert.Throws<ArgumentException>(() => way.ShaperEntry = shaper.CreateEntry());
+            Assert.That(way.ShaperEntry.Shaper, Is.SameAs(scene.Shaper));
         }
 
         [Test]
@@ -426,7 +427,7 @@ namespace BlackThunder.UniEngine.Tests
             using var other = new Scene(new Vector2(0f, 20f), new Vector2(10f, 20f));
             var way = scene.AddWay(0f, 5f, 1f, 1f);
             var updates = 0;
-            way.Shaper = other.Shaper;
+            way.ShaperEntry = CreateEntry(other.Shaper, 0f, 5f, 1f, 1f);
             way.EventHub.Connect(this).OnUpdated(_ => updates++);
 
             scene.Nodes[1].Position = new Vector2(0f, 10f);
@@ -457,8 +458,8 @@ namespace BlackThunder.UniEngine.Tests
 
             Assert.Throws<ArgumentException>(() => new OffsetShaper(scene.Baseline));
             Assert.Throws<ArgumentNullException>(() => new OffsetShaper(null));
-            second.Shaper = new PolylineShaper();
-            Assert.That(second.Hinges.Count, Is.GreaterThan(0));
+            second.ShaperEntry = null;
+            Assert.That(second.Hinges.Count, Is.EqualTo(2));
         }
     }
 }

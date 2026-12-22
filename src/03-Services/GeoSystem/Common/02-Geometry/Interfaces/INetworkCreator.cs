@@ -9,7 +9,7 @@ namespace BlackThunder.GeoSystem.Geometry
     public delegate bool NetworkSegmentFactory<TPosition>(
         INode<TPosition> from,
         INode<TPosition> to,
-        out ISegment<TPosition> segment);
+        out IReadOnlySegment<TPosition> segment);
 
     public interface INetworkCreator<TPosition> : IDisposable
     {

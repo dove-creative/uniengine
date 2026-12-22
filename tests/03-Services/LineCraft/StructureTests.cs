@@ -8,6 +8,7 @@ using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
 using NUnit.Framework;
+using Segment = BlackThunder.GeoSystem.Geometry.Solid.Segment;
 using static BlackThunder.UniEngine.Tests.StructureFixture;
 
 namespace BlackThunder.UniEngine.Tests
@@ -268,9 +269,9 @@ namespace BlackThunder.UniEngine.Tests
             using var beam = new Structure(new Model(), new BeamRule(_uneven), line);
             CheckBounds(Vector3.Zero, new Vector3(0.3f, 0.1f, 5f));
 
-            ((LinearSegment)line.Segment).Up = -Vector3.UnitY;
+            ((Segment)line.Segment).Up = -Vector3.UnitY;
             CheckBounds(new Vector3(-0.3f, -0.1f, 0f), new Vector3(0f, 0f, 5f));
-            ((LinearSegment)line.Segment).Up = Vector3.UnitX;
+            ((Segment)line.Segment).Up = Vector3.UnitX;
             CheckBounds(new Vector3(0f, -0.3f, 0f), new Vector3(0.1f, 0f, 5f));
 
             void CheckBounds(Vector3 min, Vector3 max)
@@ -772,7 +773,7 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var target in new[] { "Structure", "Line", "Segment", "Node", "Model" })
             {
                 var end = new Node(new Vector3(0f, 3f, 0f));
-                var segment = new LinearSegment(new Node(), end);
+                var segment = new Segment(new Node(), end);
                 var (across, up) = (CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f)), new Line(segment));
                 var model = new Model();
                 var window = CreateGrid(model, (across, _rail), (up, _post));

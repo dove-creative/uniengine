@@ -13,6 +13,7 @@ using BlackThunder.UniTraffic;
 using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
 using static BlackThunder.UniEngine.Tests.StructureFixture;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -39,7 +40,7 @@ namespace BlackThunder.UniEngine.Tests
             return road;
         }
 
-        private static LinearSegment CreateBaseline(float length = Length) =>
+        private static Segment CreateBaseline(float length = Length) =>
             new(new Node(), new Node(new Vector2(length, 0f)));
 
         private static IEnumerable<float> GetDistances(float gap = 0.73f)
@@ -51,7 +52,7 @@ namespace BlackThunder.UniEngine.Tests
         private static Func<float, float, Vector2> GetPlaces(Vector2 from, Vector2 direction) => (distance, side) =>
             from + direction * distance + new Vector2(direction.Y, -direction.X) * side;
 
-        private static int GetConnectionCount(LinearSegment segment) =>
+        private static int GetConnectionCount(Segment segment) =>
             ((EventHub<int>)segment.EventHub).ConnectionCount;
 
         // Tables --------------------
@@ -175,8 +176,8 @@ namespace BlackThunder.UniEngine.Tests
                 var corner = new Vector2(start, 0f);
                 var nodes = new[] { new Node(), new Node(corner), new Node(corner + direction * (Length - start)) };
                 using var route = new Route();
-                route.Append(new SegmentView(new LinearSegment(nodes[0], nodes[1]), true));
-                route.Append(new SegmentView(new LinearSegment(nodes[1], nodes[2]), true));
+                route.Append(new SegmentView(new Segment(nodes[0], nodes[1]), true));
+                route.Append(new SegmentView(new Segment(nodes[1], nodes[2]), true));
                 using var mesh = new RoadMesh(new Model(), CreateRoad(edit), route);
 
                 // Near the turn a place lies at another distance on either side.
@@ -191,10 +192,10 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ARoadFollowsACurve()
         {
-            var baseline = new PolySegment(
-                new Node(), new Node(new Vector2(40f, 40f)), new QuadraticBezierShaper());
-            baseline.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-            baseline.Handles.Add(new ControlHandle(new Vector2(40f, 0f)));
+            var baseline = new Segment(
+                new Node(), new Node(new Vector2(40f, 40f)), new QuadraticBezierShaper().CreateEntry());
+            baseline.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            baseline.ShaperEntry.Handles.Add(new ControlHandle(new Vector2(40f, 0f)));
             var road = new Road(baseline.Length, W, new Pivot(2), B, B, F, F);
             road.Insert(2, 15f, 45f, 8f);
             using var mesh = new RoadMesh(new Model(), road, baseline);

@@ -6,7 +6,7 @@ using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.RouteSystem;
 using NUnit.Framework;
 using PlanarNode = BlackThunder.GeoSystem.Geometry.Planar.Node;
-using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.LinearSegment;
+using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -62,7 +62,7 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var result in new[] { first, second, third })
             {
                 if (result.IsNewNode) group.AddNode(result.Node);
-                if (result.Segment != null) group.AddSegment((ISegment<Vector2, float>)result.Segment);
+                if (result.Segment != null) group.AddSegment((IReadOnlySegment<Vector2, float>)result.Segment);
             }
 
             Assert.That(first.IsNewNode && second.IsNewNode, Is.True);
@@ -240,10 +240,10 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     node = null;
                     if (!hit.Segment.TryGetLocation(hit.Position, out var location)) return false;
-                    node = new SegmentPin<Vector2, float>((ISegment<Vector2, float>)hit.Segment, location);
+                    node = new SegmentPin<Vector2, float>((IReadOnlySegment<Vector2, float>)hit.Segment, location);
                     return true;
                 },
-                (INode<Vector2> a, INode<Vector2> b, out ISegment<Vector2> segment) =>
+                (INode<Vector2> a, INode<Vector2> b, out IReadOnlySegment<Vector2> segment) =>
                 {
                     segment = null;
                     throw new AssertionException("The first anchor does not create a segment.");
@@ -269,11 +269,11 @@ namespace BlackThunder.UniEngine.Tests
             using var a = new PlanarNode(Vector2.Zero);
             using var b = new PlanarNode(Vector2.One);
             var hit = new Detection<Vector2>(Vector2.Zero, a);
-            ISegment<Vector2> returned = null;
+            IReadOnlySegment<Vector2> returned = null;
             using var creator = new LinearGeometricNetworkCreator<Vector2>(
                 () => hit,
                 (Detection<Vector2> detection, out INode<Vector2> node) => { node = null; return false; },
-                (INode<Vector2> from, INode<Vector2> to, out ISegment<Vector2> segment) =>
+                (INode<Vector2> from, INode<Vector2> to, out IReadOnlySegment<Vector2> segment) =>
                 {
                     segment = kind == 0 ? null : kind == 1 ? new PlanarSegment() : new Route<Vector2, float>();
                     returned = segment;

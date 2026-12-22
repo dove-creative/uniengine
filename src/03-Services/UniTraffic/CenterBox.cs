@@ -7,6 +7,7 @@ using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
 using Corner = BlackThunder.UniTraffic.JunctionLines.Corner;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniTraffic
 {
@@ -33,7 +34,7 @@ namespace BlackThunder.UniTraffic
         // It starts in the middle of a side, where its ends meet without a gap. Then there are two Nodes for each
         // corner of the junction, which lie at one place unless the outer line passes there.
         private readonly Node[] _nodes;
-        private readonly LinearSegment[] _sides;
+        private readonly Segment[] _sides;
 
         private class BoxRule : Rule
         {
@@ -55,7 +56,7 @@ namespace BlackThunder.UniTraffic
             if (lines.IsDisposed) throw new ArgumentException("The lines are disposed.", nameof(lines));
 
             _nodes = Enumerable.Range(0, lines.Corners.Count * 2 + 1).Select(_ => new Node()).ToArray();
-            _sides = _nodes.Select((node, i) => new LinearSegment(node, _nodes[(i + 1) % _nodes.Length])).ToArray();
+            _sides = _nodes.Select((node, i) => new Segment(node, _nodes[(i + 1) % _nodes.Length])).ToArray();
             PlaceNodes();
             foreach (var corner in lines.Corners)
                 corner.Outline.EventHub.Connect(this)
@@ -112,7 +113,7 @@ namespace BlackThunder.UniTraffic
             return isPassing ? null : meeting;
         }
 
-        private static Vector2 GetNearest(PolySegment line, Vector2 position) =>
+        private static Vector2 GetNearest(Segment line, Vector2 position) =>
             line.Hinges.Zip(line.Hinges.Skip(1), (from, to) =>
             {
                 var way = to.Position - from.Position;

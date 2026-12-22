@@ -31,7 +31,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AStraightSegmentIsConnectedAsInTheDomain()
         {
             var (a, b, c) = (_scene.AddNode(0, 0), _scene.AddNode(3, 4), _scene.AddNode(0, 1));
-            var line = _scene.Write(new Planar.LinearSegment())[0];
+            var line = _scene.Write(new Planar.Segment())[0];
             var other = _scene.AddLine(a, c);
             _scene.Changes.Clear();
 
@@ -55,7 +55,7 @@ namespace BlackThunder.UniEngine.Tests
         public void OtherDimensionsAreConnectedInTheSameWay()
         {
             var ids = _scene.Write(
-                new Solid.LinearSegment(), new Solid.Node(), new Solid.Node(new Vector3(2, 3, 6)),
+                new Solid.Segment(), new Solid.Node(), new Solid.Node(new Vector3(2, 3, 6)),
                 new NavSegment(9), new NavNode(), new NavNode());
             Adaptor.Connect(ids[0], ConnectionSide.From, ids[1]);
             Adaptor.Connect(ids[0], ConnectionSide.To, ids[2]);
@@ -72,7 +72,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var (a, b) = (_scene.AddNode(0, 0), _scene.AddNode(3, 4));
             var line = _scene.AddLine(a, b);
-            var open = _scene.Write(new Planar.LinearSegment())[0];
+            var open = _scene.Write(new Planar.Segment())[0];
             Adaptor.Connect(open, ConnectionSide.From, a);
 
             AssertRefused<InvalidOperationException>(() => Adaptor.Connect(line, ConnectionSide.From, b));
@@ -108,7 +108,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_scene.Changes.Single().Changed, Is.EqualTo(lines.Prepend(a).OrderBy(id => id)));
             AssertDomainAgrees();
 
-            var solid = _scene.Write(new Solid.LinearSegment(new Solid.Node(), new Solid.Node(Vector3.UnitX)));
+            var solid = _scene.Write(new Solid.Segment(new Solid.Node(), new Solid.Node(Vector3.UnitX)));
             var node = _scene.Get<SegmentData>(solid[0]).To;
             Adaptor.Move(new[] { node }, new Vector3(1, 3, 6));
             Assert.That(_scene.Get<SegmentData>(solid[0]).Length, Is.EqualTo(7));
@@ -156,7 +156,7 @@ namespace BlackThunder.UniEngine.Tests
             var line = _scene.AddLine(a, b);
             var edit = Adaptor.Open(line);
             var route = new PlanarRoutes.Route();
-            route.Append(new PlanarRoutes.SegmentView(edit.Get<Planar.LinearSegment>(line)));
+            route.Append(new PlanarRoutes.SegmentView(edit.Get<Planar.Segment>(line)));
             edit.Include(route);
             edit.Apply();
 
@@ -169,17 +169,18 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ACopyHasEverythingThatItIsMadeFrom()
         {
-            var source = new Planar.LinearSegment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
-            var beside = new Planar.PolySegment(new Planar.Node(), new Planar.Node(), new Planar.OffsetShaper(source));
+            var source = new Planar.Segment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
+            var shaper = new Planar.OffsetShaper(source);
+            var beside = new Planar.Segment(new Planar.Node(), new Planar.Node(), shaper.CreateEntry());
             foreach (var (name, value) in new[] { ("From", 1f), ("To", 7f), ("FromSide", 2f), ("ToSide", 2f) })
-                beside.Values[name] = value;
+                beside.ShaperEntry.Values[name] = value;
             var route = new PlanarRoutes.Route();
             route.Append(new PlanarRoutes.SegmentView(new PlanarRoutes.Clip(
                 new PlanarRoutes.SegmentPin(beside, new Location(5)),
                 new PlanarRoutes.SegmentPin(beside, new Location(1)))));
             var tracer = new Tracer<Vector2, float>();
             tracer.PlaceOnRoute(route, new Location(1));
-            var ids = _scene.Write(tracer, route, beside, beside.Shaper, source, source.From, beside.From);
+            var ids = _scene.Write(tracer, route, beside, shaper, source, source.From, beside.From);
             var extra = _scene.AddLine(ids[5], _scene.AddNode(0, 9));
             var before = _scene.GetAll();
             _scene.Changes.Clear();
@@ -218,13 +219,13 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void AGroupKeepsEachEntityInTheListOfItsSort()
         {
-            var line = new Planar.LinearSegment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
-            var curve = new Planar.PolySegment(line.From, line.To, new Planar.QuadraticBezierShaper());
-            curve.Handles.Add(new Planar.ControlHandle(new Vector2(4, 4)));
+            var line = new Planar.Segment(new Planar.Node(), new Planar.Node(new Vector2(8, 0)));
+            var curve = new Planar.Segment(line.From, line.To, new Planar.QuadraticBezierShaper().CreateEntry());
+            curve.ShaperEntry.Handles.Add(new Planar.ControlHandle(new Vector2(4, 4)));
             var route = new PlanarRoutes.Route();
             var path = new Path(line.From, new[] { new Arrow(line, line.To) });
-            var ids = _scene.Write(line.From, line, path, curve.Handles[0], curve.Shaper,
-                new PlanarRoutes.Hold(), route, new Tracer<Vector2, float>());
+            var ids = _scene.Write(line.From, line, path, curve.ShaperEntry.Handles[0],
+                curve.ShaperEntry.Shaper, new PlanarRoutes.Hold(), route, new Tracer<Vector2, float>());
             var child = Adaptor.CreateGroup();
 
             var group = Adaptor.CreateGroup(ids.Append(child).ToArray());
@@ -278,7 +279,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var edit = Adaptor.Open(segment);
             var hold = new PlanarRoutes.Hold();
-            hold.MoveTo(edit.Get<Planar.ISegment>(segment), new Location(distance));
+            hold.MoveTo(edit.Get<Planar.IReadOnlySegment>(segment), new Location(distance));
             edit.Include(hold);
             return edit.Apply()[hold];
         }
@@ -287,7 +288,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var edit = Adaptor.Open(segment);
             var tracer = new Tracer<Vector2, float>();
-            tracer.PlaceOnSegment(edit.Get<Planar.ISegment>(segment), new Location(distance));
+            tracer.PlaceOnSegment(edit.Get<Planar.IReadOnlySegment>(segment), new Location(distance));
             edit.Include(tracer);
             return edit.Apply()[tracer];
         }

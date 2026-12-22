@@ -6,7 +6,7 @@ using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.GeoSystem.RouteSystem
 {
-    public class Clip<TPosition, TRotation> : Segment<TPosition, TRotation>, IClip, ITerminalTolerance
+    public class Clip<TPosition, TRotation> : SegmentBase<TPosition, TRotation>, IClip, ITerminalTolerance
     {
         // Front
         public new SegmentPin<TPosition, TRotation> From => (SegmentPin<TPosition, TRotation>)base.From;
@@ -74,7 +74,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             return (int)GeoEvents.Shape;
         }
 
-        protected override void OnToleranceChanged()
+        private protected override void OnToleranceChanged()
         {
             UpdateShape();
             OnUpdated((int)GeoEvents.Shape);

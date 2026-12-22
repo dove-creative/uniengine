@@ -68,7 +68,7 @@ namespace BlackThunder.GeoSystem.Geometry
             creation = default;
             EnterEdit();
             INode<TPosition> node = null;
-            ISegment<TPosition> segment = null;
+            IReadOnlySegment<TPosition> segment = null;
             var ownsNode = false;
             var committed = false;
             try

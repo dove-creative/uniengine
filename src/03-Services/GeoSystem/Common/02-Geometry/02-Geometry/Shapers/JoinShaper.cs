@@ -10,8 +10,8 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 {
     /// <summary>
     /// Makes the curve that goes on from the end of one segment and into the end of another. Only the directions come
-    /// from the two segments, and the PolySegment itself says where the curve starts and ends. So any number of
-    /// PolySegments can share one, such as all the lines of a road that go on into another road.
+    /// from the two segments, and the shaped one itself says where the curve starts and ends. So one shaper can have
+    /// entries for any number of segments, such as all the lines of a road that go on into another road.
     /// </summary>
     public class JoinShaper : Shaper, IEventSubject<int>, ISourceShaper, IGeoLockable
     {
@@ -196,7 +196,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 
         // Lifetime --------------------
         /// <summary>
-        /// Ends the shaper. The PolySegments that use it lose their shape until they get another one.
+        /// Ends the shaper. The segments with an entry of it have no shape until they get another one.
         /// </summary>
         public void Dispose()
         {

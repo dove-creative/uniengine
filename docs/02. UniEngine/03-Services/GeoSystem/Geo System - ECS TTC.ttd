@@ -11,8 +11,8 @@
           "id": "18bce55b03",
           "type": "box",
           "text": "Segments (FK)",
-          "x": 620,
-          "y": 360,
+          "x": 280,
+          "y": 120,
           "width": 120,
           "height": 20,
           "fontSize": 12,
@@ -22,8 +22,8 @@
           "id": "5c12e399be",
           "type": "text",
           "text": "Node",
-          "x": 380,
-          "y": 360,
+          "x": 40,
+          "y": 120,
           "width": 46,
           "height": 28,
           "bold": true
@@ -32,8 +32,8 @@
           "id": "86af9d53c1",
           "type": "text",
           "text": "Segment",
-          "x": 380,
-          "y": 440,
+          "x": 40,
+          "y": 200,
           "width": 69,
           "height": 28,
           "bold": true
@@ -42,8 +42,8 @@
           "id": "d9f973e701",
           "type": "box",
           "text": "From (FK)",
-          "x": 620,
-          "y": 440,
+          "x": 280,
+          "y": 200,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -53,8 +53,8 @@
           "id": "9b300f1361",
           "type": "box",
           "text": "To (FK)",
-          "x": 690,
-          "y": 440,
+          "x": 350,
+          "y": 200,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -64,8 +64,8 @@
           "id": "7776e640f9",
           "type": "box",
           "text": "Length",
-          "x": 560,
-          "y": 470,
+          "x": 220,
+          "y": 230,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -75,8 +75,8 @@
           "id": "4eb62a0d57",
           "type": "box",
           "text": "Traversal Options",
-          "x": 620,
-          "y": 470,
+          "x": 280,
+          "y": 230,
           "width": 110,
           "height": 20,
           "fontSize": 12,
@@ -86,8 +86,8 @@
           "id": "bdbfce1ee5",
           "type": "text",
           "text": "Navigation",
-          "x": 560,
-          "y": 280,
+          "x": 220,
+          "y": 40,
           "width": 83,
           "height": 28,
           "bold": true,
@@ -97,8 +97,8 @@
           "id": "809ab82307",
           "type": "text",
           "text": "Geometry",
-          "x": 960,
-          "y": 280,
+          "x": 620,
+          "y": 40,
           "width": 76,
           "height": 28,
           "bold": true,
@@ -108,8 +108,8 @@
           "id": "e9650aeabd",
           "type": "box",
           "text": "Position",
-          "x": 790,
-          "y": 360,
+          "x": 450,
+          "y": 120,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -119,8 +119,8 @@
           "id": "9b43afb767",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 360,
+          "x": 140,
+          "y": 120,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -130,8 +130,8 @@
           "id": "5e7fecce2b",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 440,
+          "x": 140,
+          "y": 200,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -140,10 +140,10 @@
         {
           "id": "d158a60344",
           "type": "text",
-          "text": "Poly Segment",
-          "x": 850,
-          "y": 400,
-          "width": 111,
+          "text": "Planar Segment",
+          "x": 510,
+          "y": 160,
+          "width": 125,
           "height": 28,
           "fixedSize": true,
           "bold": true
@@ -152,8 +152,8 @@
           "id": "62c1898f47",
           "type": "box",
           "text": "Hinges",
-          "x": 860,
-          "y": 440,
+          "x": 520,
+          "y": 200,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -163,8 +163,8 @@
           "id": "1dff0e5734",
           "type": "text",
           "text": "Path",
-          "x": 380,
-          "y": 520,
+          "x": 40,
+          "y": 280,
           "width": 40,
           "height": 28,
           "bold": true
@@ -173,8 +173,8 @@
           "id": "8ed0e52531",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 520,
+          "x": 140,
+          "y": 280,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -184,8 +184,8 @@
           "id": "2a1bb07418",
           "type": "box",
           "text": "From (FK)",
-          "x": 620,
-          "y": 520,
+          "x": 280,
+          "y": 280,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -195,8 +195,8 @@
           "id": "aa003119e0",
           "type": "box",
           "text": "Arrows",
-          "x": 690,
-          "y": 520,
+          "x": 350,
+          "y": 280,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -206,8 +206,8 @@
           "id": "38db32960c",
           "type": "text",
           "text": "Route System",
-          "x": 1320,
-          "y": 280,
+          "x": 980,
+          "y": 40,
           "width": 120,
           "height": 28,
           "fixedSize": true,
@@ -218,8 +218,8 @@
           "id": "de5f451088",
           "type": "box",
           "text": "Node Pin Info",
-          "x": 1290,
-          "y": 360,
+          "x": 950,
+          "y": 120,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -229,8 +229,8 @@
           "id": "a702171018",
           "type": "box",
           "text": "Segment Pin Info",
-          "x": 1390,
-          "y": 360,
+          "x": 1050,
+          "y": 120,
           "width": 110,
           "height": 20,
           "fontSize": 12,
@@ -240,8 +240,8 @@
           "id": "bee30dc8d3",
           "type": "text",
           "text": "Route",
-          "x": 1330,
-          "y": 400,
+          "x": 990,
+          "y": 160,
           "width": 49,
           "height": 28,
           "bold": true
@@ -250,8 +250,8 @@
           "id": "090be4e9af",
           "type": "box",
           "text": "Views",
-          "x": 1290,
-          "y": 440,
+          "x": 950,
+          "y": 200,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -262,8 +262,8 @@
           "id": "a3f9c9f9fe",
           "type": "text",
           "text": "Tracer",
-          "x": 1220,
-          "y": 480,
+          "x": 880,
+          "y": 240,
           "width": 51,
           "height": 28,
           "bold": true
@@ -272,8 +272,8 @@
           "id": "959e4367cb",
           "type": "box",
           "text": "Id (PK)",
-          "x": 1290,
-          "y": 480,
+          "x": 950,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -283,8 +283,8 @@
           "id": "049e43be72",
           "type": "box",
           "text": "Segment (FK)",
-          "x": 1420,
-          "y": 480,
+          "x": 1080,
+          "y": 240,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -294,8 +294,8 @@
           "id": "3cfbf1c0f2",
           "type": "box",
           "text": "Location",
-          "x": 1290,
-          "y": 510,
+          "x": 950,
+          "y": 270,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -305,8 +305,8 @@
           "id": "13eb817c49",
           "type": "box",
           "text": "Wheel",
-          "x": 1480,
-          "y": 510,
+          "x": 1140,
+          "y": 270,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -317,8 +317,8 @@
           "id": "59b1f0fffd",
           "type": "text",
           "text": "Handle",
-          "x": 800,
-          "y": 480,
+          "x": 460,
+          "y": 240,
           "width": 57,
           "height": 28,
           "bold": true
@@ -327,8 +327,8 @@
           "id": "3e383bc2bf",
           "type": "box",
           "text": "Id (PK)",
-          "x": 880,
-          "y": 480,
+          "x": 540,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -338,8 +338,8 @@
           "id": "3fde22e6d2",
           "type": "box",
           "text": "Position",
-          "x": 1010,
-          "y": 480,
+          "x": 670,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -349,8 +349,8 @@
           "id": "99a4780e23",
           "type": "text",
           "text": "Shaper",
-          "x": 800,
-          "y": 520,
+          "x": 460,
+          "y": 280,
           "width": 56,
           "height": 28,
           "bold": true
@@ -359,8 +359,8 @@
           "id": "ab828e83b7",
           "type": "box",
           "text": "Id (PK)",
-          "x": 880,
-          "y": 520,
+          "x": 540,
+          "y": 280,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -370,8 +370,8 @@
           "id": "5b1bcead5c",
           "type": "box",
           "text": "Kind",
-          "x": 950,
-          "y": 520,
+          "x": 610,
+          "y": 280,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -381,8 +381,8 @@
           "id": "461673c07f",
           "type": "box",
           "text": "Values",
-          "x": 1110,
-          "y": 520,
+          "x": 770,
+          "y": 280,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -392,8 +392,8 @@
           "id": "2647bcac38",
           "type": "box",
           "text": "References",
-          "x": 1020,
-          "y": 520,
+          "x": 680,
+          "y": 280,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -403,8 +403,8 @@
           "id": "699dead18a",
           "type": "text",
           "text": "Geo Group",
-          "x": 390,
-          "y": 630,
+          "x": 50,
+          "y": 390,
           "width": 82,
           "height": 28,
           "bold": true
@@ -413,8 +413,8 @@
           "id": "7fd0bdaa5b",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 630,
+          "x": 140,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -424,8 +424,8 @@
           "id": "67a80d8404",
           "type": "box",
           "text": "Nodes",
-          "x": 620,
-          "y": 630,
+          "x": 280,
+          "y": 390,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -435,8 +435,8 @@
           "id": "abf7737c05",
           "type": "box",
           "text": "Segments",
-          "x": 690,
-          "y": 630,
+          "x": 350,
+          "y": 390,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -446,8 +446,8 @@
           "id": "c9b33d349a",
           "type": "box",
           "text": "Paths",
-          "x": 560,
-          "y": 660,
+          "x": 220,
+          "y": 420,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -457,8 +457,8 @@
           "id": "ba990aabf0",
           "type": "box",
           "text": "Handles",
-          "x": 790,
-          "y": 630,
+          "x": 450,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -468,8 +468,8 @@
           "id": "5bad3baf3e",
           "type": "box",
           "text": "Shapers",
-          "x": 870,
-          "y": 630,
+          "x": 530,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -479,8 +479,8 @@
           "id": "4afb205cc7",
           "type": "box",
           "text": "Holds",
-          "x": 1290,
-          "y": 630,
+          "x": 950,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -490,8 +490,8 @@
           "id": "ae361c5791",
           "type": "box",
           "text": "Routes",
-          "x": 1370,
-          "y": 630,
+          "x": 1030,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -501,8 +501,8 @@
           "id": "4b612fd2fd",
           "type": "box",
           "text": "Child Groups",
-          "x": 630,
-          "y": 660,
+          "x": 290,
+          "y": 420,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -512,8 +512,8 @@
           "id": "531ab61536",
           "type": "text",
           "text": "Hold",
-          "x": 1380,
-          "y": 320,
+          "x": 1040,
+          "y": 80,
           "width": 42,
           "height": 28,
           "bold": true
@@ -522,8 +522,8 @@
           "id": "cb1b770698",
           "type": "box",
           "text": "Route (FK)",
-          "x": 1520,
-          "y": 480,
+          "x": 1180,
+          "y": 240,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -533,8 +533,8 @@
           "id": "c0abc67e20",
           "type": "box",
           "text": "Transform",
-          "x": 1290,
-          "y": 540,
+          "x": 950,
+          "y": 300,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -545,8 +545,8 @@
           "id": "09312a7159",
           "type": "box",
           "text": "Tracers",
-          "x": 1450,
-          "y": 630,
+          "x": 1110,
+          "y": 390,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -556,8 +556,8 @@
           "id": "541c3609fc",
           "type": "box",
           "text": "Kind",
-          "x": 560,
-          "y": 360,
+          "x": 220,
+          "y": 120,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -567,8 +567,8 @@
           "id": "39524d9678",
           "type": "box",
           "text": "Kind",
-          "x": 560,
-          "y": 440,
+          "x": 220,
+          "y": 200,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -578,8 +578,8 @@
           "id": "168b9dc8c3",
           "type": "box",
           "text": "Kind",
-          "x": 560,
-          "y": 520,
+          "x": 220,
+          "y": 280,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -589,8 +589,8 @@
           "id": "98d35537a5",
           "type": "box",
           "text": "Kind",
-          "x": 560,
-          "y": 630,
+          "x": 220,
+          "y": 390,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -600,8 +600,8 @@
           "id": "41a5f3dbdf",
           "type": "box",
           "text": "Epsilon",
-          "x": 790,
-          "y": 440,
+          "x": 450,
+          "y": 200,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -610,10 +610,10 @@
         {
           "id": "755a5c1759",
           "type": "text",
-          "text": "Solid Linear Segment",
-          "x": 980,
-          "y": 400,
-          "width": 170,
+          "text": "Solid Segment",
+          "x": 640,
+          "y": 160,
+          "width": 115,
           "height": 28,
           "bold": true
         },
@@ -621,8 +621,8 @@
           "id": "7210507cce",
           "type": "box",
           "text": "Up",
-          "x": 990,
-          "y": 440,
+          "x": 650,
+          "y": 200,
           "width": 40,
           "height": 20,
           "fontSize": 12,
@@ -632,8 +632,8 @@
           "id": "4d34d8d09c",
           "type": "box",
           "text": "Kind",
-          "x": 950,
-          "y": 480,
+          "x": 610,
+          "y": 240,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -643,8 +643,8 @@
           "id": "c891e9e3e7",
           "type": "text",
           "text": "Shaper Entry",
-          "x": 770,
-          "y": 560,
+          "x": 430,
+          "y": 320,
           "width": 102,
           "height": 28,
           "bold": true
@@ -653,8 +653,8 @@
           "id": "05abf04665",
           "type": "box",
           "text": "Id (PK)",
-          "x": 880,
-          "y": 560,
+          "x": 540,
+          "y": 320,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -664,8 +664,8 @@
           "id": "6d30af6960",
           "type": "box",
           "text": "Kind",
-          "x": 950,
-          "y": 560,
+          "x": 610,
+          "y": 320,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -675,8 +675,8 @@
           "id": "fc17956e6f",
           "type": "box",
           "text": "Shaper (FK)",
-          "x": 1020,
-          "y": 560,
+          "x": 680,
+          "y": 320,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -686,8 +686,8 @@
           "id": "47c13baa3c",
           "type": "box",
           "text": "Segment (FK)",
-          "x": 1110,
-          "y": 560,
+          "x": 770,
+          "y": 320,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -697,8 +697,8 @@
           "id": "bb090538d8",
           "type": "box",
           "text": "Values",
-          "x": 880,
-          "y": 590,
+          "x": 540,
+          "y": 350,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -708,8 +708,8 @@
           "id": "2d25c53583",
           "type": "box",
           "text": "Handles (FK)",
-          "x": 950,
-          "y": 590,
+          "x": 610,
+          "y": 350,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -719,8 +719,8 @@
           "id": "27b7dfce79",
           "type": "box",
           "text": "Kind",
-          "x": 1360,
-          "y": 480,
+          "x": 1020,
+          "y": 240,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -730,8 +730,8 @@
           "id": "687b0e783d",
           "type": "box",
           "text": "Location Basis",
-          "x": 1370,
-          "y": 510,
+          "x": 1030,
+          "y": 270,
           "width": 100,
           "height": 20,
           "fontSize": 12,
@@ -745,14 +745,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              760,
-              280
-            ],
-            [
-              760,
-              700
-            ]
+            [420, 40],
+            [420, 460]
           ]
         },
         {
@@ -761,14 +755,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1200,
-              280
-            ],
-            [
-              1200,
-              700
-            ]
+            [860, 40],
+            [860, 460]
           ]
         },
         {
@@ -777,14 +765,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              750,
-              370
-            ],
-            [
-              780,
-              370
-            ]
+            [410, 130],
+            [440, 130]
           ]
         },
         {
@@ -793,14 +775,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              890,
-              370
-            ],
-            [
-              1280,
-              370
-            ]
+            [550, 130],
+            [940, 130]
           ]
         },
         {
@@ -809,14 +785,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1290,
-              350
-            ],
-            [
-              1500,
-              350
-            ]
+            [950, 110],
+            [1160, 110]
           ]
         },
         {
@@ -825,14 +795,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              740,
-              450
-            ],
-            [
-              780,
-              450
-            ]
+            [400, 210],
+            [440, 210]
           ]
         },
         {
@@ -841,14 +805,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              850,
-              430
-            ],
-            [
-              960,
-              430
-            ]
+            [510, 190],
+            [630, 190]
           ]
         },
         {
@@ -857,14 +815,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              980,
-              430
-            ],
-            [
-              1140,
-              430
-            ]
+            [640, 190],
+            [750, 190]
           ]
         },
         {
@@ -873,14 +825,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1040,
-              450
-            ],
-            [
-              1280,
-              450
-            ]
+            [700, 210],
+            [940, 210]
           ]
         },
         {
@@ -889,14 +835,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1290,
-              430
-            ],
-            [
-              1420,
-              430
-            ]
+            [950, 190],
+            [1080, 190]
           ]
         },
         {
@@ -905,14 +845,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              760,
-              640
-            ],
-            [
-              780,
-              640
-            ]
+            [420, 400],
+            [440, 400]
           ]
         },
         {
@@ -921,14 +855,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              950,
-              640
-            ],
-            [
-              1280,
-              640
-            ]
+            [610, 400],
+            [940, 400]
           ]
         },
         {
@@ -937,14 +865,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              930,
-              450
-            ],
-            [
-              980,
-              450
-            ]
+            [590, 210],
+            [640, 210]
           ]
         }
       ]
@@ -957,8 +879,8 @@
           "id": "18bce55b03",
           "type": "box",
           "text": "Segments (FK)",
-          "x": 560,
-          "y": 360,
+          "x": 220,
+          "y": 120,
           "width": 120,
           "height": 20,
           "fontSize": 12,
@@ -968,8 +890,8 @@
           "id": "5c12e399be",
           "type": "text",
           "text": "Node",
-          "x": 380,
-          "y": 360,
+          "x": 40,
+          "y": 120,
           "width": 46,
           "height": 28,
           "bold": true
@@ -978,8 +900,8 @@
           "id": "86af9d53c1",
           "type": "text",
           "text": "Segment",
-          "x": 380,
-          "y": 440,
+          "x": 40,
+          "y": 200,
           "width": 69,
           "height": 28,
           "bold": true
@@ -988,8 +910,8 @@
           "id": "d9f973e701",
           "type": "box",
           "text": "From (FK)",
-          "x": 560,
-          "y": 440,
+          "x": 220,
+          "y": 200,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -999,8 +921,8 @@
           "id": "9b300f1361",
           "type": "box",
           "text": "To (FK)",
-          "x": 650,
-          "y": 440,
+          "x": 310,
+          "y": 200,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -1010,8 +932,8 @@
           "id": "7776e640f9",
           "type": "box",
           "text": "Length",
-          "x": 560,
-          "y": 470,
+          "x": 220,
+          "y": 230,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -1021,8 +943,8 @@
           "id": "4eb62a0d57",
           "type": "box",
           "text": "Traversal Options",
-          "x": 620,
-          "y": 470,
+          "x": 280,
+          "y": 230,
           "width": 110,
           "height": 20,
           "fontSize": 12,
@@ -1032,8 +954,8 @@
           "id": "bdbfce1ee5",
           "type": "text",
           "text": "Navigation",
-          "x": 560,
-          "y": 280,
+          "x": 220,
+          "y": 40,
           "width": 83,
           "height": 28,
           "bold": true,
@@ -1043,8 +965,8 @@
           "id": "809ab82307",
           "type": "text",
           "text": "Geometry",
-          "x": 960,
-          "y": 280,
+          "x": 620,
+          "y": 40,
           "width": 76,
           "height": 28,
           "bold": true,
@@ -1054,8 +976,8 @@
           "id": "e9650aeabd",
           "type": "box",
           "text": "Position",
-          "x": 790,
-          "y": 360,
+          "x": 450,
+          "y": 120,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1065,8 +987,8 @@
           "id": "bb2babd219",
           "type": "box",
           "text": "Handles (FK)",
-          "x": 790,
-          "y": 440,
+          "x": 450,
+          "y": 200,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1076,8 +998,8 @@
           "id": "9b43afb767",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 360,
+          "x": 140,
+          "y": 120,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1087,8 +1009,8 @@
           "id": "5e7fecce2b",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 440,
+          "x": 140,
+          "y": 200,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1098,8 +1020,8 @@
           "id": "d158a60344",
           "type": "text",
           "text": "Poly Segment",
-          "x": 940,
-          "y": 400,
+          "x": 600,
+          "y": 160,
           "width": 111,
           "height": 28,
           "fixedSize": true,
@@ -1109,8 +1031,8 @@
           "id": "e3ea03a408",
           "type": "box",
           "text": "Shaper (FK)",
-          "x": 920,
-          "y": 440,
+          "x": 580,
+          "y": 200,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1120,8 +1042,8 @@
           "id": "62c1898f47",
           "type": "box",
           "text": "Hinges",
-          "x": 1020,
-          "y": 440,
+          "x": 680,
+          "y": 200,
           "width": 50,
           "height": 20,
           "fontSize": 12,
@@ -1131,8 +1053,8 @@
           "id": "1dff0e5734",
           "type": "text",
           "text": "Path",
-          "x": 380,
-          "y": 520,
+          "x": 40,
+          "y": 280,
           "width": 40,
           "height": 28,
           "bold": true
@@ -1141,8 +1063,8 @@
           "id": "8ed0e52531",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 520,
+          "x": 140,
+          "y": 280,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1152,8 +1074,8 @@
           "id": "2a1bb07418",
           "type": "box",
           "text": "From (FK)",
-          "x": 560,
-          "y": 520,
+          "x": 220,
+          "y": 280,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1163,8 +1085,8 @@
           "id": "aa003119e0",
           "type": "box",
           "text": "Arrows",
-          "x": 640,
-          "y": 520,
+          "x": 300,
+          "y": 280,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1174,8 +1096,8 @@
           "id": "38db32960c",
           "type": "text",
           "text": "Route System",
-          "x": 1320,
-          "y": 280,
+          "x": 980,
+          "y": 40,
           "width": 120,
           "height": 28,
           "fixedSize": true,
@@ -1186,8 +1108,8 @@
           "id": "de5f451088",
           "type": "box",
           "text": "Node Pin Info",
-          "x": 1290,
-          "y": 360,
+          "x": 950,
+          "y": 120,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1197,8 +1119,8 @@
           "id": "a702171018",
           "type": "box",
           "text": "Segment Pin Info",
-          "x": 1390,
-          "y": 360,
+          "x": 1050,
+          "y": 120,
           "width": 110,
           "height": 20,
           "fontSize": 12,
@@ -1208,8 +1130,8 @@
           "id": "bee30dc8d3",
           "type": "text",
           "text": "Route",
-          "x": 1330,
-          "y": 400,
+          "x": 990,
+          "y": 160,
           "width": 49,
           "height": 28,
           "bold": true
@@ -1218,8 +1140,8 @@
           "id": "090be4e9af",
           "type": "box",
           "text": "Segment Views Info",
-          "x": 1290,
-          "y": 440,
+          "x": 950,
+          "y": 200,
           "width": 130,
           "height": 20,
           "fontSize": 12,
@@ -1229,8 +1151,8 @@
           "id": "a3f9c9f9fe",
           "type": "text",
           "text": "Tracer",
-          "x": 1220,
-          "y": 480,
+          "x": 880,
+          "y": 240,
           "width": 51,
           "height": 28,
           "bold": true
@@ -1239,8 +1161,8 @@
           "id": "959e4367cb",
           "type": "box",
           "text": "Id (PK)",
-          "x": 1290,
-          "y": 480,
+          "x": 950,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1250,8 +1172,8 @@
           "id": "049e43be72",
           "type": "box",
           "text": "Segment (FK)",
-          "x": 1360,
-          "y": 480,
+          "x": 1020,
+          "y": 240,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1261,8 +1183,8 @@
           "id": "3cfbf1c0f2",
           "type": "box",
           "text": "Location Type",
-          "x": 1290,
-          "y": 510,
+          "x": 950,
+          "y": 270,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1272,8 +1194,8 @@
           "id": "13eb817c49",
           "type": "box",
           "text": "Wheel Info",
-          "x": 1390,
-          "y": 510,
+          "x": 1050,
+          "y": 270,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1283,8 +1205,8 @@
           "id": "59b1f0fffd",
           "type": "text",
           "text": "Handle",
-          "x": 800,
-          "y": 480,
+          "x": 460,
+          "y": 240,
           "width": 57,
           "height": 28,
           "bold": true
@@ -1293,8 +1215,8 @@
           "id": "3e383bc2bf",
           "type": "box",
           "text": "Id (PK)",
-          "x": 880,
-          "y": 480,
+          "x": 540,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1304,8 +1226,8 @@
           "id": "3fde22e6d2",
           "type": "box",
           "text": "Position",
-          "x": 950,
-          "y": 480,
+          "x": 610,
+          "y": 240,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1315,8 +1237,8 @@
           "id": "99a4780e23",
           "type": "text",
           "text": "Shaper",
-          "x": 800,
-          "y": 520,
+          "x": 460,
+          "y": 280,
           "width": 56,
           "height": 28,
           "bold": true
@@ -1325,8 +1247,8 @@
           "id": "ab828e83b7",
           "type": "box",
           "text": "Id (PK)",
-          "x": 880,
-          "y": 520,
+          "x": 540,
+          "y": 280,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1336,8 +1258,8 @@
           "id": "5b1bcead5c",
           "type": "box",
           "text": "Kind",
-          "x": 950,
-          "y": 520,
+          "x": 610,
+          "y": 280,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1347,8 +1269,8 @@
           "id": "461673c07f",
           "type": "box",
           "text": "Values",
-          "x": 1110,
-          "y": 520,
+          "x": 770,
+          "y": 280,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1358,8 +1280,8 @@
           "id": "2647bcac38",
           "type": "box",
           "text": "References",
-          "x": 1020,
-          "y": 520,
+          "x": 680,
+          "y": 280,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -1369,8 +1291,8 @@
           "id": "699dead18a",
           "type": "text",
           "text": "Geo Group",
-          "x": 390,
-          "y": 560,
+          "x": 50,
+          "y": 320,
           "width": 82,
           "height": 28,
           "bold": true
@@ -1379,8 +1301,8 @@
           "id": "7fd0bdaa5b",
           "type": "box",
           "text": "Id (PK)",
-          "x": 480,
-          "y": 560,
+          "x": 140,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1390,8 +1312,8 @@
           "id": "67a80d8404",
           "type": "box",
           "text": "Nodes",
-          "x": 560,
-          "y": 560,
+          "x": 220,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1401,8 +1323,8 @@
           "id": "abf7737c05",
           "type": "box",
           "text": "Segments",
-          "x": 640,
-          "y": 560,
+          "x": 300,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1412,8 +1334,8 @@
           "id": "c9b33d349a",
           "type": "box",
           "text": "Paths",
-          "x": 560,
-          "y": 590,
+          "x": 220,
+          "y": 350,
           "width": 60,
           "height": 20,
           "fontSize": 12,
@@ -1423,8 +1345,8 @@
           "id": "ba990aabf0",
           "type": "box",
           "text": "Handles",
-          "x": 790,
-          "y": 560,
+          "x": 450,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1434,8 +1356,8 @@
           "id": "5bad3baf3e",
           "type": "box",
           "text": "Shapers",
-          "x": 870,
-          "y": 560,
+          "x": 530,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1445,8 +1367,8 @@
           "id": "4afb205cc7",
           "type": "box",
           "text": "Holds",
-          "x": 1290,
-          "y": 560,
+          "x": 950,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1456,8 +1378,8 @@
           "id": "ae361c5791",
           "type": "box",
           "text": "Routes",
-          "x": 1370,
-          "y": 560,
+          "x": 1030,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1467,8 +1389,8 @@
           "id": "4b612fd2fd",
           "type": "box",
           "text": "Child Groups",
-          "x": 630,
-          "y": 590,
+          "x": 290,
+          "y": 350,
           "width": 80,
           "height": 20,
           "fontSize": 12,
@@ -1478,8 +1400,8 @@
           "id": "531ab61536",
           "type": "text",
           "text": "Hold",
-          "x": 1380,
-          "y": 320,
+          "x": 1040,
+          "y": 80,
           "width": 42,
           "height": 28,
           "bold": true
@@ -1488,8 +1410,8 @@
           "id": "cb1b770698",
           "type": "box",
           "text": "Route (FK)",
-          "x": 1460,
-          "y": 480,
+          "x": 1120,
+          "y": 240,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1499,8 +1421,8 @@
           "id": "c0abc67e20",
           "type": "box",
           "text": "Transform",
-          "x": 1490,
-          "y": 510,
+          "x": 1150,
+          "y": 270,
           "width": 90,
           "height": 20,
           "fontSize": 12,
@@ -1510,8 +1432,8 @@
           "id": "09312a7159",
           "type": "box",
           "text": "Tracers",
-          "x": 1450,
-          "y": 560,
+          "x": 1110,
+          "y": 320,
           "width": 70,
           "height": 20,
           "fontSize": 12,
@@ -1525,14 +1447,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              780,
-              370
-            ],
-            [
-              690,
-              370
-            ]
+            [440, 130],
+            [350, 130]
           ]
         },
         {
@@ -1541,14 +1457,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              760,
-              280
-            ],
-            [
-              760,
-              640
-            ]
+            [420, 40],
+            [420, 400]
           ]
         },
         {
@@ -1557,14 +1467,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              740,
-              450
-            ],
-            [
-              780,
-              450
-            ]
+            [400, 210],
+            [440, 210]
           ]
         },
         {
@@ -1573,14 +1477,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              890,
-              450
-            ],
-            [
-              910,
-              450
-            ]
+            [550, 210],
+            [570, 210]
           ]
         },
         {
@@ -1589,14 +1487,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1200,
-              280
-            ],
-            [
-              1200,
-              640
-            ]
+            [860, 40],
+            [860, 400]
           ]
         },
         {
@@ -1605,14 +1497,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              720,
-              570
-            ],
-            [
-              780,
-              570
-            ]
+            [380, 330],
+            [440, 330]
           ]
         },
         {
@@ -1621,14 +1507,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              950,
-              570
-            ],
-            [
-              1280,
-              570
-            ]
+            [610, 330],
+            [940, 330]
           ]
         },
         {
@@ -1637,14 +1517,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              890,
-              370
-            ],
-            [
-              1280,
-              370
-            ]
+            [550, 130],
+            [940, 130]
           ]
         },
         {
@@ -1653,14 +1527,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1290,
-              430
-            ],
-            [
-              1420,
-              430
-            ]
+            [950, 190],
+            [1080, 190]
           ]
         },
         {
@@ -1669,14 +1537,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1290,
-              350
-            ],
-            [
-              1500,
-              350
-            ]
+            [950, 110],
+            [1160, 110]
           ]
         },
         {
@@ -1685,14 +1547,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              920,
-              430
-            ],
-            [
-              1070,
-              430
-            ]
+            [580, 190],
+            [730, 190]
           ]
         },
         {
@@ -1701,14 +1557,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [
-              1080,
-              450
-            ],
-            [
-              1280,
-              450
-            ]
+            [740, 210],
+            [940, 210]
           ]
         }
       ]

@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Benchmarks
     {
         // Internal
         private Planar.Node[] _nodes;
-        private Planar.LinearSegment[] _segments;
+        private Planar.Segment[] _segments;
         private Tracer<Vector2, float>[] _tracers;
 
 
@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.Benchmarks
         {
             _nodes = network.Nodes.Select(position => new Planar.Node(position)).ToArray();
             _segments = network.Segments
-                .Select(ends => new Planar.LinearSegment(_nodes[ends.From], _nodes[ends.To])).ToArray();
+                .Select(ends => new Planar.Segment(_nodes[ends.From], _nodes[ends.To])).ToArray();
             _tracers = network.Tracers.Select(place =>
             {
                 var tracer = new Tracer<Vector2, float>();

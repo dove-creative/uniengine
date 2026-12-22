@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Solid.Node(new Vector3(1f, 2f, 3f));
             using var to = new Solid.Node(new Vector3(5f, 8f, 15f));
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
             Assert.That(segment.Length, Is.EqualTo(14f));
 
             Assert.That(segment.TryGetPosition(new Location(distance, kind, forward), out var position), Is.True);
@@ -38,7 +38,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Solid.Node(Vector3.Zero);
             using var to = new Solid.Node(new Vector3(0f, 10f, 0f));
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
 
             Assert.That(segment.TryGetLocation(new Vector3(0f, 2f, 0f), out var location), Is.True);
             Assert.That(location, Is.EqualTo(new Location(2f)));
@@ -59,7 +59,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Solid.Node();
             using var to = new Solid.Node(Vector3.UnitZ);
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
             Assert.That(segment.TryGetPosition(new Location(1.1f), out var position), Is.False);
             Assert.That(position, Is.EqualTo(Vector3.Zero));
             Assert.Throws<ArgumentOutOfRangeException>(() => to.Position = new Vector3(0f, float.NaN, 0f));
@@ -92,7 +92,7 @@ namespace BlackThunder.UniEngine.Tests
             var direction = Vector3.Normalize(new Vector3(x, y, z));
             using var from = new Solid.Node(Vector3.One);
             using var to = new Solid.Node(Vector3.One + direction * 4f);
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
 
             Assert.That(segment.TryGetTransform(new Location(1f), out var pose), Is.True);
             AssertNear(Vector3.Transform(Vector3.UnitX, pose.Rotation), direction);
@@ -108,7 +108,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Solid.Node();
             using var to = new Solid.Node(Vector3.UnitX);
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
             var updates = 0;
             segment.EventHub.Connect(this).OnUpdated(_ => updates++);
 
@@ -133,8 +133,8 @@ namespace BlackThunder.UniEngine.Tests
             using var start = new Solid.Node();
             using var corner = new Solid.Node(new Vector3(4f, 0f, 0f));
             using var end = new Solid.Node(new Vector3(4f, 0f, 3f));
-            using var first = new Solid.LinearSegment(start, corner);
-            using var second = new Solid.LinearSegment(end, corner);
+            using var first = new Solid.Segment(start, corner);
+            using var second = new Solid.Segment(end, corner);
             using var route = new Route<Vector3, Quaternion>();
             route.ConnectNode(ConnectionSide.From, start);
             route.ConnectNode(ConnectionSide.To, end);
@@ -166,7 +166,7 @@ namespace BlackThunder.UniEngine.Tests
             var random = new Random(seed);
             using var from = new Solid.Node();
             using var to = new Solid.Node(Vector3.UnitX);
-            using var segment = new Solid.LinearSegment(from, to);
+            using var segment = new Solid.Segment(from, to);
 
             for (int i = 0; i < 100; i++)
             {
@@ -178,7 +178,7 @@ namespace BlackThunder.UniEngine.Tests
                     case 3: to.Position = from.Position + Vector3.UnitY * random.Next(-3, 4); break;
                 }
 
-                using var expected = new Solid.LinearSegment(from, to) { Up = segment.Up };
+                using var expected = new Solid.Segment(from, to) { Up = segment.Up };
                 var location = new Location((float)random.NextDouble(), LocationKind.Rate, random.Next(2) == 0);
                 var success = expected.TryGetTransform(location, out var pose);
                 Assert.That(segment.TryGetTransform(location, out var actual), Is.EqualTo(success));

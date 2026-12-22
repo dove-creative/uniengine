@@ -10,8 +10,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
     {
         // Front
         public TPosition Position { get; protected set; }
-        public new IEnumerable<ISegment<TPosition>> Segments => base.Segments.Cast<ISegment<TPosition>>();
-        IEnumerable<IReadOnlySegment<TPosition>> IReadOnlyNode<TPosition>.Segments => Segments;
+        public new IEnumerable<IReadOnlySegment<TPosition>> Segments =>
+            base.Segments.Cast<IReadOnlySegment<TPosition>>();
         public IPin<TPosition> Anchor { get; private set; }
         public bool IsValid => !IsDisposed && Anchor != null && Anchor.IsValid;
         RouteSystem.IPin IHold.Anchor => Anchor;
@@ -34,7 +34,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         // Content
         protected override void OnSegmentConnecting(INavSegment segment)
         {
-            if (segment is not ISegment<TPosition>)
+            if (segment is not IReadOnlySegment<TPosition>)
                 throw new ArgumentException("The segment must use the node's position type.", nameof(segment));
         }
 
@@ -50,7 +50,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             else ReplaceAnchor(CreateNodePin(node));
         }
 
-        public void MoveTo(ISegment<TPosition, TRotation> segment, Location location)
+        public void MoveTo(IReadOnlySegment<TPosition, TRotation> segment, Location location)
         {
             ThrowIfNotEditable();
             if (segment == null) throw new ArgumentNullException(nameof(segment));
@@ -64,13 +64,13 @@ namespace BlackThunder.GeoSystem.RouteSystem
         void IHold.MoveTo(Geometry.INode node) => MoveTo(
             node as INode<TPosition>
                 ?? throw new ArgumentException("The node must use the same position type.", nameof(node)));
-        void IHold.MoveTo(Geometry.ISegment segment, Location location) => MoveTo(
-            segment as ISegment<TPosition, TRotation>
+        void IHold.MoveTo(Geometry.IReadOnlySegment segment, Location location) => MoveTo(
+            segment as IReadOnlySegment<TPosition, TRotation>
                 ?? throw new ArgumentException("The segment must use matching P and R types.", nameof(segment)),
             location);
 
         protected virtual void ValidateNode(INode<TPosition> node) => GeoDependency.Validate(this, node);
-        protected virtual void ValidateSegment(ISegment<TPosition, TRotation> segment) =>
+        protected virtual void ValidateSegment(IReadOnlySegment<TPosition, TRotation> segment) =>
             GeoDependency.Validate(this, segment);
 
         protected virtual NodePin<TPosition> CreateNodePin(IReadOnlyNode<TPosition> node) => new(node);

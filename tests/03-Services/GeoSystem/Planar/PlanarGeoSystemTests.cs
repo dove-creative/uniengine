@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var segment = new Planar.LinearSegment(from, to);
+            using var segment = new Planar.Segment(from, to);
             AssertPose(segment, new Location(distance, kind, forward), new Vector2(x, 0f), angle);
             to.Position = new Vector2(0f, 10f);
             AssertPose(segment, new Location(distance, kind, forward), new Vector2(0f, x), angle + 90f);
@@ -33,7 +33,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var segment = new Planar.LinearSegment(from, to);
+            using var segment = new Planar.Segment(from, to);
             using var pin = new SegmentPin(segment, new Location(0.5f, LocationKind.Rate));
             using var hold = new Hold();
             hold.MoveTo(pin);
@@ -58,7 +58,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(Vector2.UnitX);
-            using var segment = new Planar.LinearSegment(from, to);
+            using var segment = new Planar.Segment(from, to);
             foreach (var value in new[] { -0.1f, 1.1f, float.NaN, float.PositiveInfinity })
             {
                 Assert.That(segment.TryGetPosition(new Location(value), out var position), Is.False);
@@ -83,18 +83,18 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var node = new Planar.Node(Vector2.Zero);
             using var pin = new NodePin(node);
-            using var segment = new Planar.LinearSegment(node, pin);
+            using var segment = new Planar.Segment(node, pin);
             Assert.That(((INavNode)pin).Segments.Single(), Is.SameAs(segment));
             Assert.That(((INode)pin).Segments.Single(), Is.SameAs(segment));
             Assert.That(((IReadOnlyNode)pin).Segments.Single(), Is.SameAs(segment));
             Assert.That(((Planar.INode)pin).Position, Is.EqualTo(node.Position));
             Assert.That(((INavSegment)segment).From, Is.SameAs(node));
             Assert.That(((IReadOnlyNavSegment)segment).To, Is.SameAs(pin));
-            Assert.That(((ISegment)segment).To, Is.SameAs(pin));
+            Assert.That(((IReadOnlySegment)segment).To, Is.SameAs(pin));
             Assert.That(((Planar.IReadOnlySegment)segment).Nodes, Is.EqualTo(new[] { node, (Planar.INode)pin }));
             using var rawNode = new NavNode();
             using var rawSegment = new NavSegment();
-            using var empty = new Planar.LinearSegment();
+            using var empty = new Planar.Segment();
             Assert.Throws<ArgumentException>(() => empty.ConnectNode(ConnectionSide.From, rawNode));
             Assert.Throws<ArgumentException>(() => rawSegment.ConnectNode(ConnectionSide.From, node));
             Assert.That(empty.IsIsolated && rawSegment.IsIsolated, Is.True);
@@ -111,7 +111,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(pin.IsDisposed, Is.False);
             second.Position = new Vector2(20f, 0f);
             Assert.That(pin.Position, Is.EqualTo(second.Position));
-            using var segment = new Planar.LinearSegment(new Planar.Node(), second);
+            using var segment = new Planar.Segment(new Planar.Node(), second);
             using var hold = new Hold();
             hold.MoveTo(second);
             var previous = hold.Anchor;
@@ -135,7 +135,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(from, to);
+            using var source = new Planar.Segment(from, to);
             using var pin = new SegmentPin(source, new Location(15f));
             Assert.That(pin.IsValid, Is.False);
             to.Position = new Vector2(20f, 0f);
@@ -157,7 +157,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var from = new Planar.Node(Vector2.Zero);
             using var to = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(from, to);
+            using var source = new Planar.Segment(from, to);
             using var a = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, LocationKind.Rate));
             using var b = new SegmentPin(source, new Location(clipForward ? 0.2f : 0.8f, LocationKind.Rate, false));
             using var clip = new Clip(a, b);
@@ -178,8 +178,8 @@ namespace BlackThunder.UniEngine.Tests
             using var a = new Planar.Node(Vector2.Zero);
             using var b = new Planar.Node(new Vector2(10f, 0f));
             using var c = new Planar.Node(new Vector2(0f, 10f));
-            using var first = new Planar.LinearSegment(a, b);
-            using var second = new Planar.LinearSegment(a, c);
+            using var first = new Planar.Segment(a, b);
+            using var second = new Planar.Segment(a, c);
             using var from = new SegmentPin(first, new Location(2f));
             using var to = new SegmentPin(second, new Location(8f));
             using var clip = new Clip(from, to);
@@ -204,8 +204,8 @@ namespace BlackThunder.UniEngine.Tests
             using var a = new Planar.Node(Vector2.Zero);
             using var b = new Planar.Node(new Vector2(10f, 0f));
             using var c = new Planar.Node(new Vector2(10f, 10f));
-            using var first = new Planar.LinearSegment(a, b);
-            using var second = new Planar.LinearSegment(c, b);
+            using var first = new Planar.Segment(a, b);
+            using var second = new Planar.Segment(c, b);
             using var route = new Route();
             route.Append(new SegmentView(second, false));
             route.Append(new SegmentView(first), toTail: false);
@@ -226,7 +226,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var a = new Planar.Node(Vector2.Zero);
             using var b = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(a, b);
+            using var source = new Planar.Segment(a, b);
             using var route = new Route();
             route.Append(new SegmentView(source));
             route.Append(new SegmentView(source, false));
@@ -255,7 +255,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             using var a = new Planar.Node(Vector2.Zero);
             using var b = new Planar.Node(new Vector2(10f, 0f));
-            using var source = new Planar.LinearSegment(a, b);
+            using var source = new Planar.Segment(a, b);
             using var from = new SegmentPin(source, new Location(2f));
             using var to = new SegmentPin(source, new Location(8f));
             using var clip = new Clip(from, to);
@@ -281,7 +281,7 @@ namespace BlackThunder.UniEngine.Tests
             using var second = new NodePin(first);
             Assert.Throws<ArgumentException>(() => first.Connect(second));
             Assert.That(first.AnchorNode, Is.SameAs(a));
-            using var segment = new Planar.LinearSegment(a, b);
+            using var segment = new Planar.Segment(a, b);
             using var pin = new SegmentPin(segment);
             segment.DisconnectNode(b);
             Assert.Throws<ArgumentException>(() => segment.ConnectNode(ConnectionSide.To, pin));

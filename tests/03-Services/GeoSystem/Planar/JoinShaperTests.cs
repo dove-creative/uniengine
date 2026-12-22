@@ -12,7 +12,7 @@ namespace BlackThunder.UniEngine.Tests
 {
     [Category("GeoSystem")]
     [Category("GeoSystemPlanar")]
-    [Category("PolySegment")]
+    [Category("Segment")]
     public class JoinShaperTests
     {
         // Fixture --------------------
@@ -20,8 +20,8 @@ namespace BlackThunder.UniEngine.Tests
         // or away from it.
         private class Scene : IDisposable
         {
-            public Planar.LinearSegment Source { get; }
-            public Planar.LinearSegment Target { get; }
+            public Planar.Segment Source { get; }
+            public Planar.Segment Target { get; }
             public JoinShaper Shaper { get; }
 
             private const float Length = 10f;
@@ -38,8 +38,8 @@ namespace BlackThunder.UniEngine.Tests
                     Target, isReversed ? ConnectionSide.To : ConnectionSide.From));
             }
 
-            private Planar.LinearSegment CreateSegment(Vector2 from, Vector2 to, bool isReversed) =>
-                Own(new Planar.LinearSegment(CreateNode(isReversed ? to : from), CreateNode(isReversed ? from : to)));
+            private Planar.Segment CreateSegment(Vector2 from, Vector2 to, bool isReversed) =>
+                Own(new Planar.Segment(CreateNode(isReversed ? to : from), CreateNode(isReversed ? from : to)));
 
             public T Own<T>(T item) where T : IDisposable
             {
@@ -49,19 +49,19 @@ namespace BlackThunder.UniEngine.Tests
 
             public Planar.Node CreateNode(Vector2 position) => Own(new Planar.Node(position));
 
-            public Planar.PolySegment AddCurve(Vector2 from, Vector2 to, IShaper<Vector2> shaper = null)
+            public Planar.Segment AddCurve(Vector2 from, Vector2 to, IShaper<Vector2> shaper = null)
             {
-                var curve = Own(new Planar.PolySegment(CreateNode(from), CreateNode(to), shaper ?? Shaper));
-                curve.Values[ShaperValues.TargetSegmentLength] = 0.25f;
-                return curve;
+                var entry = (shaper ?? Shaper).CreateEntry();
+                entry.Values[ShaperValues.TargetSegmentLength] = 0.25f;
+                return Own(new Planar.Segment(CreateNode(from), CreateNode(to), entry));
             }
 
-            public Planar.PolySegment AddBezier(params Vector2[] points)
+            public Planar.Segment AddBezier(params Vector2[] points)
             {
                 var curve = AddCurve(points[0], points[points.Length - 1],
                     points.Length == 3 ? new QuadraticBezierShaper() : new CubicBezierShaper());
                 foreach (var point in points.Skip(1).Take(points.Length - 2))
-                    curve.Handles.Add(Own(new Planar.ControlHandle(point)));
+                    curve.ShaperEntry.Handles.Add(Own(new Planar.ControlHandle(point)));
                 return curve;
             }
 
@@ -77,7 +77,7 @@ namespace BlackThunder.UniEngine.Tests
         private static Vector2[] GetPositions(IReadOnlySegment<Vector2, float> segment) =>
             segment.Hinges.Select(hinge => hinge.Position).ToArray();
 
-        private static void CheckSame(Planar.PolySegment actual, Planar.PolySegment expected)
+        private static void CheckSame(Planar.Segment actual, Planar.Segment expected)
         {
             var (positions, others) = (GetPositions(actual), GetPositions(expected));
             Assert.That(positions.Length, Is.EqualTo(others.Length).And.GreaterThan(2));
@@ -190,7 +190,7 @@ namespace BlackThunder.UniEngine.Tests
                 var (from, to) = (new Vector2(2f, 1f), new Vector2(9f, 7f));
                 using var scene = new Scene(from, leaving, to, arriving);
                 var curve = scene.AddCurve(from, to);
-                curve.Values[ShaperValues.TargetSegmentLength] = 0.01f;
+                curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.01f;
 
                 var positions = GetPositions(curve);
                 Assert.That((positions.First(), positions.Last()), Is.EqualTo((from, to)));
@@ -242,7 +242,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((curve.Hinges.Count > 2, scene.Shaper.TryGetCorner(from, to, out _)), Is.EqualTo((true, true)));
 
             // It makes the shape itself.
-            curve.Handles.Add(scene.Own(new Planar.ControlHandle(Vector2.One)));
+            curve.ShaperEntry.Handles.Add(scene.Own(new Planar.ControlHandle(Vector2.One)));
             Assert.That(curve.Hinges, Is.Empty);
         }
 
@@ -292,8 +292,8 @@ namespace BlackThunder.UniEngine.Tests
             var curve = scene.AddCurve(from, to);
             using var second = new JoinShaper(scene.Source, ConnectionSide.To, curve, ConnectionSide.From);
 
-            Assert.Throws<ArgumentException>(() => curve.Shaper = second);
-            Assert.That(curve.Shaper, Is.SameAs(scene.Shaper));
+            Assert.Throws<ArgumentException>(() => curve.ShaperEntry = second.CreateEntry());
+            Assert.That(curve.ShaperEntry.Shaper, Is.SameAs(scene.Shaper));
         }
 
         // It leaves the Nodes of ways that follow the same segments, as the lines of a road do.
@@ -304,11 +304,11 @@ namespace BlackThunder.UniEngine.Tests
             using var scene = new Scene(from, 0f, to, 90f);
             var offset = scene.Own(new OffsetShaper(scene.Source));
             var (start, end) = (scene.CreateNode(default), scene.CreateNode(default));
-            var way = scene.Own(new Planar.PolySegment(start, end, offset));
-            (way.Values[OffsetShaper.From], way.Values[OffsetShaper.To]) = (0f, 10f);
-            (way.Values[OffsetShaper.FromSide], way.Values[OffsetShaper.ToSide]) = (2f, 2f);
-            var curve = scene.Own(new Planar.PolySegment(end, scene.CreateNode(to), scene.Shaper));
-            curve.Values[ShaperValues.TargetSegmentLength] = 0.25f;
+            var way = scene.Own(new Planar.Segment(start, end, offset.CreateEntry()));
+            (way.ShaperEntry.Values[OffsetShaper.From], way.ShaperEntry.Values[OffsetShaper.To]) = (0f, 10f);
+            (way.ShaperEntry.Values[OffsetShaper.FromSide], way.ShaperEntry.Values[OffsetShaper.ToSide]) = (2f, 2f);
+            var curve = scene.Own(new Planar.Segment(end, scene.CreateNode(to), scene.Shaper.CreateEntry()));
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.25f;
             CheckSame(curve, scene.AddBezier(new Vector2(0f, -2f), new Vector2(6f, -2f), to));
 
             // The source turns by a quarter around its end.

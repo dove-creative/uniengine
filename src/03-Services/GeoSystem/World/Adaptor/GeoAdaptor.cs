@@ -42,12 +42,10 @@ namespace BlackThunder.GeoSystem.World
 
             AddConverter(new SegmentConverter<NavSegment>(
                 GeoKinds.NavSegment, data => new NavSegment(data.Length)));
-            AddConverter(new StraightSegmentConverter<Planar.LinearSegment, Vector2, float>(
-                GeoKinds.PlanarLinearSegment, () => new Planar.LinearSegment()));
-            AddConverter(new SolidLinearSegmentConverter<Solid.LinearSegment>(
-                GeoKinds.SolidLinearSegment, () => new Solid.LinearSegment()));
-            AddConverter(new PlanarPolySegmentConverter<Planar.PolySegment>(
-                GeoKinds.PlanarPolySegment, () => new Planar.PolySegment()));
+            AddConverter(new PlanarSegmentConverter<Planar.Segment>(
+                GeoKinds.PlanarSegment, () => new Planar.Segment()));
+            AddConverter(new SolidSegmentConverter<Solid.Segment>(
+                GeoKinds.SolidSegment, () => new Solid.Segment()));
             AddConverter(new PlanarRouteConverter<PlanarRoutes.Route>(
                 GeoKinds.PlanarRoute, () => new PlanarRoutes.Route()));
 
@@ -55,8 +53,6 @@ namespace BlackThunder.GeoSystem.World
                 GeoKinds.PlanarHandle, position => new Planar.ControlHandle(position)));
             AddConverter(new SolidHandleConverter<ControlHandle<Vector3>>(
                 GeoKinds.SolidHandle, position => new ControlHandle<Vector3>(position)));
-            AddConverter(new ShaperConverter<Planar.PolylineShaper>(
-                GeoKinds.Polyline, () => new Planar.PolylineShaper()));
             AddConverter(new ShaperConverter<Planar.QuadraticBezierShaper>(
                 GeoKinds.QuadraticBezier, () => new Planar.QuadraticBezierShaper()));
             AddConverter(new ShaperConverter<Planar.CubicBezierShaper>(

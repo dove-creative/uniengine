@@ -34,7 +34,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             private readonly Side[] _sides = { new(2f), new(-2f) };
             private readonly Line _along = new(
-                new Planar.LinearSegment(new Planar.Node(new Vector2(-5f, 0f)), new Planar.Node(new Vector2(60f, 0f))));
+                new Planar.Segment(new Planar.Node(new Vector2(-5f, 0f)), new Planar.Node(new Vector2(60f, 0f))));
             private readonly Structure _structure;
             private Random _random = new(0);
 
@@ -42,7 +42,7 @@ namespace BlackThunder.UniEngine.Tests
             {
                 public float Offset { get; }
                 public List<Planar.Node> Nodes { get; } = new();
-                public List<Planar.PolySegment> Legs { get; } = new();
+                public List<Planar.Segment> Legs { get; } = new();
                 public PlanarRoute Route { get; } = new();
                 public Line Line { get; }
 
@@ -58,8 +58,9 @@ namespace BlackThunder.UniEngine.Tests
                 public void AddLeg()
                 {
                     Nodes.Add(new Planar.Node(new Vector2(Nodes.Count * 10f, Offset)));
-                    var leg = new Planar.PolySegment(Nodes[Nodes.Count - 2], Nodes[Nodes.Count - 1]);
-                    leg.Values[ShaperValues.TargetSegmentLength] = 4f;
+                    var leg = new Planar.Segment(
+                        Nodes[Nodes.Count - 2], Nodes[Nodes.Count - 1], new LegShaper().CreateEntry());
+                    leg.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 4f;
                     Legs.Add(leg);
                     Route.Append(new PlanarView(leg, true));
                 }
@@ -127,13 +128,13 @@ namespace BlackThunder.UniEngine.Tests
                     // Both sides meet there.
                     foreach (var each in _sides) each.Nodes[number].Position = new Vector2(number * 10f, 0f);
                 }
-                else if (action == "BendLeg" && leg.Handles.Count < 2)
+                else if (action == "BendLeg" && leg.ShaperEntry.Handles.Count < 2)
                 {
-                    var start = side.Legs.IndexOf(leg) * 10f + 3.5f + 2.5f * leg.Handles.Count;
+                    var start = side.Legs.IndexOf(leg) * 10f + 3.5f + 2.5f * leg.ShaperEntry.Handles.Count;
                     var place = new Vector2(start + _random.NextSingle(), GetHeight(side));
-                    leg.Handles.Add(new Planar.ControlHandle(place));
+                    leg.ShaperEntry.Handles.Add(new Planar.ControlHandle(place));
                 }
-                else if (action == "StraightenLeg") leg.Handles.Clear();
+                else if (action == "StraightenLeg") leg.ShaperEntry.Handles.Clear();
                 else if (action == "AddLeg" && side.Legs.Count < 4)
                     foreach (var each in _sides) each.AddLeg();
                 else if (action == "RemoveLeg" && side.Legs.Count > 1)

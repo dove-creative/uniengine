@@ -7,6 +7,7 @@ using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
+using Segment = BlackThunder.GeoSystem.Geometry.Solid.Segment;
 
 namespace BlackThunder.UniEngine.Samples.LineCraft
 {
@@ -107,9 +108,9 @@ namespace BlackThunder.UniEngine.Samples.LineCraft
         private static Node[] CreateNodes(params (float X, float Y, float Z)[] positions) =>
             positions.Select(each => new Node(new Vector3(each.X, each.Y, each.Z))).ToArray();
 
-        private LinearSegment CreateSegment(Node from, Node to)
+        private Segment CreateSegment(Node from, Node to)
         {
-            var segment = new LinearSegment(from, to);
+            var segment = new Segment(from, to);
             _segments.Add(segment);
             return segment;
         }

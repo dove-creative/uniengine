@@ -5,15 +5,15 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
-using ISegment = BlackThunder.GeoSystem.Geometry.Planar.ISegment;
 using IReadOnlyNode = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlyNode;
+using IReadOnlySegment = BlackThunder.GeoSystem.Geometry.Planar.IReadOnlySegment;
 
 namespace BlackThunder.GeoSystem.RouteSystem.Planar
 {
     public class NodePin : RouteSystem.NodePin<Vector2>, INode, IPin
     {
         // Front
-        public new IEnumerable<ISegment> Segments => base.Segments.Cast<ISegment>();
+        public new IEnumerable<IReadOnlySegment> Segments => base.Segments.Cast<IReadOnlySegment>();
         public new IReadOnlyNode AnchorNode => (IReadOnlyNode)base.AnchorNode;
 
 
@@ -23,7 +23,7 @@ namespace BlackThunder.GeoSystem.RouteSystem.Planar
 
         protected override void OnSegmentConnecting(INavSegment segment)
         {
-            if (segment is not ISegment)
+            if (segment is not IReadOnlySegment)
                 throw new ArgumentException("A planar node requires a planar segment.", nameof(segment));
             base.OnSegmentConnecting(segment);
         }

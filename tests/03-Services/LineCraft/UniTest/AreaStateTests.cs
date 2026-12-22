@@ -34,7 +34,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             private const int Count = 6;
             private readonly Planar.Node[] _nodes;
-            private readonly List<Planar.PolySegment> _legs = new();
+            private readonly List<Planar.Segment> _legs = new();
             private readonly PlanarRoute _route = new();
             private readonly Line _line;
             private readonly Structure _structure;
@@ -48,8 +48,8 @@ namespace BlackThunder.UniEngine.Tests
                 _nodes = Enumerable.Range(0, Count).Select(i => new Planar.Node(GetPlace(i, 10f))).ToArray();
                 for (int i = 0; i < Count; i++)
                 {
-                    _legs.Add(new Planar.PolySegment(_nodes[i], _nodes[(i + 1) % Count]));
-                    _legs[i].Values[ShaperValues.TargetSegmentLength] = 3f;
+                    _legs.Add(new Planar.Segment(_nodes[i], _nodes[(i + 1) % Count], new LegShaper().CreateEntry()));
+                    _legs[i].ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 3f;
                     _route.Append(new PlanarView(_legs[i], true));
                 }
 
@@ -105,16 +105,17 @@ namespace BlackThunder.UniEngine.Tests
                 if (action == "MoveNode") MoveNode(number);
                 else if (action == "BendLeg")
                 {
-                    if (_legs[number].Handles.Count > 0) return;
-                    _legs[number].Handles.Add(new Planar.ControlHandle(GetPlace(number + 0.5f, 6f + _random.Next(8))));
+                    var handles = _legs[number].ShaperEntry.Handles;
+                    if (handles.Count > 0) return;
+                    handles.Add(new Planar.ControlHandle(GetPlace(number + 0.5f, 6f + _random.Next(8))));
                 }
-                else if (action == "StraightenLeg") _legs[number].Handles.Clear();
+                else if (action == "StraightenLeg") _legs[number].ShaperEntry.Handles.Clear();
                 else if (action is "Twist" or "Untwist")
                 {
                     if (_isTwisted == (action == "Twist")) return;
                     // Opposite corners change places.
                     _isTwisted = !_isTwisted;
-                    foreach (var leg in _legs) leg.Handles.Clear();
+                    foreach (var leg in _legs) leg.ShaperEntry.Handles.Clear();
                     for (int i = 0; i < Count; i++) MoveNode(i);
                 }
                 else if (action == "Open")

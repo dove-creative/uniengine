@@ -395,17 +395,17 @@ namespace BlackThunder.UniEngine.Tests
         {
             public Planar.Node[] Nodes { get; } = Enumerable.Range(0, 6)
                 .Select(index => new Planar.Node(new Vector2(index, 0f))).ToArray();
-            public Planar.LinearSegment[] Edges { get; }
+            public Planar.Segment[] Edges { get; }
 
 
             public Graph()
             {
                 Edges = new[]
                 {
-                    new Planar.LinearSegment(Nodes[0], Nodes[1]),
-                    new Planar.LinearSegment(Nodes[2], Nodes[1]),
-                    new Planar.LinearSegment(Nodes[2], Nodes[3]),
-                    new Planar.LinearSegment(Nodes[3], Nodes[4]),
+                    new Planar.Segment(Nodes[0], Nodes[1]),
+                    new Planar.Segment(Nodes[2], Nodes[1]),
+                    new Planar.Segment(Nodes[2], Nodes[3]),
+                    new Planar.Segment(Nodes[3], Nodes[4]),
                 };
             }
 
@@ -448,6 +448,8 @@ namespace BlackThunder.UniEngine.Tests
                 ConnectNode(ConnectionSide.To, to);
             }
 
+            protected override int OnNodeConnected(INavNode node) => 0;
+            protected override int OnNodeDisconnected(INavNode node) => 0;
         }
 
         private class EqualNode : Node<int>
@@ -459,7 +461,7 @@ namespace BlackThunder.UniEngine.Tests
 
         private class MutableView : ISegmentView
         {
-            public ISegment Source { get; set; }
+            public IReadOnlySegment Source { get; set; }
             public bool IsForward { get; set; }
         }
 

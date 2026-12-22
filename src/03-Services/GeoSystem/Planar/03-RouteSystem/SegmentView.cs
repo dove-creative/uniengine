@@ -5,18 +5,18 @@ namespace BlackThunder.GeoSystem.RouteSystem.Planar
 {
     public readonly struct SegmentView : ISegmentView
     {
-        public ISegment Source { get; }
+        public IReadOnlySegment Source { get; }
         public bool IsForward { get; }
-        Geometry.ISegment ISegmentView.Source => Source;
+        Geometry.IReadOnlySegment ISegmentView.Source => Source;
 
 
-        public SegmentView(ISegment source, bool isForward = true)
+        public SegmentView(IReadOnlySegment source, bool isForward = true)
         {
             Source = source ?? throw new ArgumentNullException(nameof(source));
             IsForward = isForward;
         }
 
-        public SegmentView(ISegment source, INode from)
+        public SegmentView(IReadOnlySegment source, INode from)
             : this(source, source?.IsFromNode(from) ?? throw new ArgumentNullException(nameof(source))) { }
     }
 }

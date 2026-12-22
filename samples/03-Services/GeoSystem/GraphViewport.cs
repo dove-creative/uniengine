@@ -105,10 +105,10 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             if (_tracers != null)
             {
                 var branchPen = new Pen(_muted, 3d);
-                var bend = ToScreen(_tracers.Bend.Position);
+                var hinges = _tracers.Branch.Hinges;
                 var end = ToScreen(_tracers.BranchEnd.Position);
-                context.DrawLine(branchPen, ToScreen(_scene.Nodes[2].Position), bend);
-                context.DrawLine(branchPen, bend, end);
+                for (int i = 1; i < hinges.Count; i++)
+                    context.DrawLine(branchPen, ToScreen(hinges[i - 1].Position), ToScreen(hinges[i].Position));
                 context.DrawEllipse(_background, new Pen(_text, 2d), end, 11d, 11d);
                 Label(context, "E", end + new Vector(-4d, -9d), _text, 12d);
             }

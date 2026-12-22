@@ -23,7 +23,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
                 OnUpdated((int)GeoEvents.Shape);
             }
         }
-        public new IEnumerable<ISegment> Segments => base.Segments.Cast<ISegment>();
+        public new IEnumerable<IReadOnlySegment> Segments => base.Segments.Cast<IReadOnlySegment>();
 
         // Internal
         private Vector2 _position;
@@ -36,7 +36,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 
         protected override void OnSegmentConnecting(INavSegment segment)
         {
-            if (segment is not ISegment)
+            if (segment is not IReadOnlySegment)
                 throw new ArgumentException("A planar node requires a planar segment.", nameof(segment));
         }
     }

@@ -13,15 +13,13 @@ namespace BlackThunder.GeoSystem.World
 
         // Segments
         public const string NavSegment = "NavSegment";
-        public const string PlanarLinearSegment = "Planar.LinearSegment";
-        public const string SolidLinearSegment = "Solid.LinearSegment";
-        public const string PlanarPolySegment = "Planar.PolySegment";
+        public const string PlanarSegment = "Planar.Segment";
+        public const string SolidSegment = "Solid.Segment";
         public const string PlanarRoute = "Planar.Route";
 
         // Shapes
         public const string PlanarHandle = "Planar.Handle";
         public const string SolidHandle = "Solid.Handle";
-        public const string Polyline = "Polyline";
         public const string QuadraticBezier = "QuadraticBezier";
         public const string CubicBezier = "CubicBezier";
         public const string Offset = "Offset";

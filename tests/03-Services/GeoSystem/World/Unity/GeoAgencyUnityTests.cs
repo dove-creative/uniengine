@@ -207,7 +207,7 @@ namespace BlackThunder.UniEngine.Tests
                 world.TryGet<NodeData>(to, out var end);
                 world.Set((ulong)(101 + i), new SegmentData
                 {
-                    Kind = GeoKinds.PlanarLinearSegment, From = from, To = to, Epsilon = 1e-5f,
+                    Kind = GeoKinds.PlanarSegment, From = from, To = to, Epsilon = 1e-5f,
                     Length = Vector2.Distance(start.PlanarPosition.Value, end.PlanarPosition.Value),
                     TraversalOptions = TraversalOptions.Both,
                 });

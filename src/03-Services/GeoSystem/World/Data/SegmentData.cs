@@ -17,7 +17,8 @@ namespace BlackThunder.GeoSystem.World
         public float CostPerUnit { get; init; } = 1f;
         public float? Epsilon { get; init; }
         /// <summary>
-        /// The shape of a planar Segment that is not simply straight. It follows from the entry of its Shaper.
+        /// The shape of a planar Segment that has an entry of a Shaper. A straight one has none, because its ends say
+        /// all of it.
         /// </summary>
         public GeoList<Hinge<Vector2, float>>? Hinges { get; init; }
         public Vector3? Up { get; init; }

@@ -20,17 +20,17 @@ namespace BlackThunder.UniTraffic
         /// <summary>
         /// The segment or route that the road follows. It does not belong to the RoadLines.
         /// </summary>
-        public ISegment<Vector2, float> Baseline { get; }
+        public IReadOnlySegment<Vector2, float> Baseline { get; }
 
         // Property
         public bool IsDisposed { get; private set; }
 
         // Internal --------------------
         // The part of the baseline that the road takes, which is there as soon as all borders are.
-        internal PolySegment Axis { get; }
+        internal Segment Axis { get; }
         internal IReadOnlyList<Way> Ways => _ways;
         // Across each zone that reaches an end of the road, with the road on the right.
-        internal IReadOnlyList<LinearSegment> ZoneEnds => _zoneEnds;
+        internal IReadOnlyList<Segment> ZoneEnds => _zoneEnds;
 
         // A border of the table and its segment on the ground.
         internal class Way
@@ -38,9 +38,9 @@ namespace BlackThunder.UniTraffic
             public Border Border;
             public float From;
             public bool IsDiagonal;
-            public PolySegment Segment;
+            public Segment Segment;
             // Where the pavement ends beside an outer border.
-            public PolySegment Edge;
+            public Segment Edge;
         }
 
         // The longest way between two bends of a border, and the number of them that a diagonal has at least. With them
@@ -53,10 +53,10 @@ namespace BlackThunder.UniTraffic
         private readonly Dictionary<float, float> _places;
         // The Nodes at a place along the road and an offset from its baseline. Segments that meet share one.
         private readonly Dictionary<(float Distance, float Offset), Node> _nodes = new();
-        private readonly List<PolySegment> _segments = new();
+        private readonly List<Segment> _segments = new();
         private readonly List<Way> _ways = new();
-        private readonly List<LinearSegment> _zoneEnds = new();
-        private readonly Dictionary<Piece, PolySegment> _paths = new();
+        private readonly List<Segment> _zoneEnds = new();
+        private readonly Dictionary<Piece, Segment> _paths = new();
         // What was made of the lines, which ends before them.
         private readonly List<IDisposable> _followers = new();
 
@@ -68,7 +68,7 @@ namespace BlackThunder.UniTraffic
         /// 50,000th of it. When the baseline gets shorter later, what does not fit on it any more has no shape until it
         /// is long enough again.
         /// </summary>
-        public RoadLines(Road road, ISegment<Vector2, float> baseline)
+        public RoadLines(Road road, IReadOnlySegment<Vector2, float> baseline)
         {
             Road = road ?? throw new ArgumentNullException(nameof(road));
             Baseline = baseline ?? throw new ArgumentNullException(nameof(baseline));
@@ -131,7 +131,7 @@ namespace BlackThunder.UniTraffic
 
             int FindLine(float distance) => Road.FindLine(border.GetOffset(distance));
 
-            PolySegment CreateAlong(float beside) => CreateSegment(
+            Segment CreateAlong(float beside) => CreateSegment(
                 (_places[border.From], Road.GetLine(start) + beside),
                 (_places[border.To], Road.GetLine(end) + beside),
                 border.Cap);
@@ -143,7 +143,7 @@ namespace BlackThunder.UniTraffic
             && (piece.Cells.Count > 1 || piece.Cells[0].Slant == null)
             && _places[piece.From] < _places[piece.To];
 
-        private PolySegment CreatePath(Piece piece)
+        private Segment CreatePath(Piece piece)
         {
             var (start, end) = (piece.Cells[0].Row.Index, piece.Cells[piece.Cells.Count - 1].Row.Index);
             // The left piece of a diagonal to the left is on its way from the row on the right.
@@ -154,16 +154,18 @@ namespace BlackThunder.UniTraffic
                 piece.Cells[0].Cap);
         }
 
-        private PolySegment CreateSegment(
+        private Segment CreateSegment(
             (float Distance, float Offset) from, (float Distance, float Offset) to, Cap cap)
         {
-            var segment = new PolySegment(GetNode(from), GetNode(to), _shaper);
-            segment.Values[ShaperValues.TargetSegmentLength] = from.Offset == to.Offset
+            var entry = _shaper.CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = from.Offset == to.Offset
                 ? HingeGap
                 : Math.Min(HingeGap, (to.Distance - from.Distance) / DiagonalParts);
-            segment.Values[OffsetShaper.Smooth] = cap == Cap.Smooth ? 1f : 0f;
-            (segment.Values[OffsetShaper.From], segment.Values[OffsetShaper.To]) = (from.Distance, to.Distance);
-            (segment.Values[OffsetShaper.FromSide], segment.Values[OffsetShaper.ToSide]) = (from.Offset, to.Offset);
+            entry.Values[OffsetShaper.Smooth] = cap == Cap.Smooth ? 1f : 0f;
+            (entry.Values[OffsetShaper.From], entry.Values[OffsetShaper.To]) = (from.Distance, to.Distance);
+            (entry.Values[OffsetShaper.FromSide], entry.Values[OffsetShaper.ToSide]) = (from.Offset, to.Offset);
+
+            var segment = new Segment(GetNode(from), GetNode(to), entry);
             _segments.Add(segment);
 
             return segment;
@@ -182,7 +184,7 @@ namespace BlackThunder.UniTraffic
         /// goes on into the one of the next piece. A piece that is no lane has none, and neither has one that only ends
         /// or starts in a triangle.
         /// </summary>
-        public PolySegment GetPath(Piece piece)
+        public Segment GetPath(Piece piece)
         {
             if (piece == null) throw new ArgumentNullException(nameof(piece));
             return _paths.TryGetValue(piece, out var path) ? path : null;
@@ -212,10 +214,10 @@ namespace BlackThunder.UniTraffic
             new InvalidOperationException("The road was edited after its lines were made.");
 
         // A straight way across an end of the road, with the road on its right. It belongs to the caller.
-        internal LinearSegment CreateAcross(RoadSide side, float left, float right)
+        internal Segment CreateAcross(RoadSide side, float left, float right)
         {
             var (from, to) = (GetEndNode(side, left), GetEndNode(side, right));
-            return side == RoadSide.End ? new LinearSegment(from, to) : new LinearSegment(to, from);
+            return side == RoadSide.End ? new Segment(from, to) : new Segment(to, from);
         }
 
         // Lifetime --------------------

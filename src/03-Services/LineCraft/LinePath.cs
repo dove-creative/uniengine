@@ -93,7 +93,8 @@ namespace BlackThunder.LineCraft
             }
 
             if (!TryGetPosition(segment.From, out var from) || !TryGetPosition(segment.To, out var to)) return false;
-            var isStraight = segment is LinearSegment<Vector3, Quaternion> or LinearSegment<Vector2, float>;
+            var isStraight = segment is Segment<Vector3, Quaternion> { ShaperEntry: null }
+                or Segment<Vector2, float> { ShaperEntry: null };
             var positions = isStraight ? new[] { from, to } : ReadHinges(segment);
             if (positions.Length < 2) return false;
 
@@ -102,7 +103,7 @@ namespace BlackThunder.LineCraft
             if (line.Count == 0) line.Add((from, start));
             if (Vector3.Distance(line[line.Count - 1].Position, from) > MinGap) return false;
 
-            if (line.Count == 1 && segment is GeoSystem.Geometry.Solid.LinearSegment first) Up = first.Up;
+            if (line.Count == 1 && segment is GeoSystem.Geometry.Solid.Segment first) Up = first.Up;
             var between = positions.Skip(1).Take(positions.Length - 2);
             foreach (var position in isForward ? between : between.Reverse()) Add(position, null);
             Add(to, end);

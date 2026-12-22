@@ -6,7 +6,7 @@
 
 | 이름 | 내용 | .NET | Unity |
 | --- | --- | :---: | :---: |
-| Objects | World 없이 도메인 객체인 Node·LinearSegment·Tracer만 쓴다. | O | O |
+| Objects | World 없이 도메인 객체인 Node·Segment·Tracer만 쓴다. | O | O |
 | GeoAgencyBasic | 본체의 기본 Agency이다. | O | O |
 | GeoAgencyUnity | Unity ECS의 Agency이다. | | O |
 

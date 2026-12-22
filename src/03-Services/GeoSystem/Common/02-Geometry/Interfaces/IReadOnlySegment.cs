@@ -13,16 +13,6 @@ namespace BlackThunder.GeoSystem.Geometry
         IEnumerable<IReadOnlyNavNode> IReadOnlyNavSegment.Nodes => Nodes;
     }
 
-    public interface ISegment : IReadOnlySegment, INavSegment
-    {
-        new INode From { get; }
-        new INode To { get; }
-        new IEnumerable<INode> Nodes { get; }
-        INavNode INavSegment.From => From;
-        INavNode INavSegment.To => To;
-        IEnumerable<INavNode> INavSegment.Nodes => Nodes;
-    }
-
     public interface IReadOnlySegment<TPosition> : IReadOnlySegment
     {
         new IReadOnlyNode<TPosition> From { get; }
@@ -52,16 +42,6 @@ namespace BlackThunder.GeoSystem.Geometry
             float? epsilon = null);
     }
 
-    public interface ISegment<TPosition> : IReadOnlySegment<TPosition>, ISegment
-    {
-        new INode<TPosition> From { get; }
-        new INode<TPosition> To { get; }
-        new IEnumerable<INode<TPosition>> Nodes { get; }
-        INode ISegment.From => From;
-        INode ISegment.To => To;
-        IEnumerable<INode> ISegment.Nodes => Nodes;
-    }
-
     public interface IReadOnlySegment<TPosition, TRotation> : IReadOnlySegment<TPosition>
     {
         /// <summary>
@@ -71,11 +51,5 @@ namespace BlackThunder.GeoSystem.Geometry
         IReadOnlyList<Hinge<TPosition, TRotation>> Hinges { get; }
 
         bool TryGetTransform(Location location, out TPosition position, out TRotation rotation, float? epsilon = null);
-    }
-
-    public interface ISegment<TPosition, TRotation> : ISegment<TPosition>, IReadOnlySegment<TPosition, TRotation>
-    {
-        IDictionary<string, float> Values { get; }
-        IList<ControlHandle<TPosition>> Handles { get; }
     }
 }

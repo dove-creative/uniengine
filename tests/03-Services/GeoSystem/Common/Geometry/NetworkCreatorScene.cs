@@ -4,7 +4,7 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 using PlanarNode = BlackThunder.GeoSystem.Geometry.Planar.Node;
-using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.LinearSegment;
+using PlanarSegment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.Tests
         public Detection<Vector2> Detection { get; set; }
         public LinearGeometricNetworkCreator<Vector2> Creator { get; }
         public List<INode<Vector2>> Nodes { get; } = new();
-        public List<ISegment<Vector2>> Segments { get; } = new();
+        public List<IReadOnlySegment<Vector2>> Segments { get; } = new();
         public bool RejectNode { get; set; }
         public bool RejectSegment { get; set; }
         public bool ThrowNode { get; set; }
@@ -42,14 +42,15 @@ namespace BlackThunder.UniEngine.Tests
             return !RejectNode;
         }
 
-        private bool CreateSegment(INode<Vector2> from, INode<Vector2> to, out ISegment<Vector2> segment)
+        private bool CreateSegment(INode<Vector2> from, INode<Vector2> to, out IReadOnlySegment<Vector2> segment)
         {
-            segment = new PlanarSegment();
-            Segments.Add(segment);
-            segment.ConnectNode(ConnectionSide.From, from);
+            var created = new PlanarSegment();
+            segment = created;
+            Segments.Add(created);
+            created.ConnectNode(ConnectionSide.From, from);
             SegmentCreated?.Invoke();
             if (ThrowSegment) throw new InvalidOperationException("Segment creation failed.");
-            segment.ConnectNode(ConnectionSide.To, to);
+            created.ConnectNode(ConnectionSide.To, to);
             return !RejectSegment;
         }
 

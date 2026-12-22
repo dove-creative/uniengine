@@ -14,7 +14,7 @@ namespace BlackThunder.UniEngine.Tests
 {
     [Category("GeoSystem")]
     [Category("GeoSystemPlanar")]
-    [Category("PolySegment")]
+    [Category("Segment")]
     public class OffsetShaperStateProjectTests
     {
         private const float Length = 12f;
@@ -34,28 +34,28 @@ namespace BlackThunder.UniEngine.Tests
             public Planar.Node End { get; } = new(new Vector2(Length, 0f));
             public Planar.ControlHandle Bend { get; } = new(new Vector2(Middle, 0f));
             public Planar.Node[] Nodes { get; } = { new(), new(), new() };
-            public Planar.PolySegment Source { get; }
+            public Planar.Segment Source { get; }
             public OffsetShaper Shaper { get; }
-            public Planar.PolySegment First { get; }
-            public Planar.PolySegment Second { get; }
+            public Planar.Segment First { get; }
+            public Planar.Segment Second { get; }
 
 
             public Scene()
             {
-                Source = new Planar.PolySegment(Start, End);
-                Source.Handles.Add(Bend);
+                Source = new Planar.Segment(Start, End, new LegShaper().CreateEntry());
+                Source.ShaperEntry.Handles.Add(Bend);
                 Shaper = new OffsetShaper(Source);
                 First = CreateWay(0, 0f, Middle);
                 Second = CreateWay(1, Middle, Length);
             }
 
-            private Planar.PolySegment CreateWay(int index, float from, float to)
+            private Planar.Segment CreateWay(int index, float from, float to)
             {
-                var way = new Planar.PolySegment(Nodes[index], Nodes[index + 1], Shaper);
-                way.Values[OffsetShaper.From] = from;
-                way.Values[OffsetShaper.To] = to;
-                way.Values[OffsetShaper.FromSide] = 0f;
-                way.Values[OffsetShaper.ToSide] = 0f;
+                var way = new Planar.Segment(Nodes[index], Nodes[index + 1], Shaper.CreateEntry());
+                way.ShaperEntry.Values[OffsetShaper.From] = from;
+                way.ShaperEntry.Values[OffsetShaper.To] = to;
+                way.ShaperEntry.Values[OffsetShaper.FromSide] = 0f;
+                way.ShaperEntry.Values[OffsetShaper.ToSide] = 0f;
 
                 return way;
             }
@@ -115,7 +115,7 @@ namespace BlackThunder.UniEngine.Tests
                     var side = state.ExecutionCount % 3;
                     if (side != state.FirstSide) state.Owner = 0;
                     state.FirstSide = side;
-                    state.Scene.First.Values[OffsetShaper.ToSide] = side;
+                    state.Scene.First.ShaperEntry.Values[OffsetShaper.ToSide] = side;
                 });
                 yield return Checked("MoveSecond", state =>
                 {
@@ -123,7 +123,7 @@ namespace BlackThunder.UniEngine.Tests
                     if (side != state.SecondSide) (state.Owner, state.IsWaiting) =
                         state.IsShort ? (state.Owner, true) : (1, false);
                     state.SecondSide = side;
-                    state.Scene.Second.Values[OffsetShaper.FromSide] = side;
+                    state.Scene.Second.ShaperEntry.Values[OffsetShaper.FromSide] = side;
                 });
                 yield return Checked("TakeNode", state =>
                 {
@@ -199,7 +199,7 @@ namespace BlackThunder.UniEngine.Tests
                 bool IsAt(float side) => Vector2.Distance(node, corner + right * side) < 1e-4f;
             }
 
-            private static void CheckWay(Planar.PolySegment way, bool hasShape)
+            private static void CheckWay(Planar.Segment way, bool hasShape)
             {
                 Assert.That((way.Hinges.Count > 0, way.Length > 0f), Is.EqualTo((hasShape, hasShape)));
                 if (!hasShape) return;
