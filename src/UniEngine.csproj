@@ -24,6 +24,7 @@
     <PackageReference Include="BlackThunder.BlackboxSystem" Version="0.2.1" />
     <!-- Native libraries of the Rapier adapter of the Spatial System; only Windows x64 builds are packaged. -->
     <PackageReference Include="BlackThunder.Rapier.Native" Version="0.36.1" />
+    <PackageReference Include="Friflo.Engine.ECS" Version="3.6.0" />
     <PackageReference Include="System.Text.Json" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>

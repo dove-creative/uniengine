@@ -1,0 +1,6139 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 6,
+  "pages": [
+    {
+      "id": "b15ba41ea2",
+      "name": "구성",
+      "nodes": [
+        {
+          "id": "8dc15887e8",
+          "type": "text",
+          "text": "Save System",
+          "x": 40,
+          "y": 40,
+          "width": 177,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "8135de4289",
+          "type": "box",
+          "x": 280,
+          "y": 40,
+          "width": 280,
+          "height": 200,
+          "columns": [
+            140,
+            140
+          ],
+          "rows": [
+            20,
+            180
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Geo Save System",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "73ef9497e9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Ecs World",
+              "x": 300,
+              "y": 80,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "읽고 쓰는 ECS World이다."
+            },
+            {
+              "id": "3486303d4c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kinds",
+              "x": 300,
+              "y": 110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Kind마다 엔티티의 종류와 컴포넌트 직렬화 함수의 목록이다. 내장 Kind는 GeoSystem이 등록한다."
+            },
+            {
+              "id": "2e901a2c1a",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Save",
+              "x": 440,
+              "y": 80,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Save(group)은 그룹과 모든 하위 그룹의 모든 원소를 고른 Save(group, members)와 같다. 고른 원소가 가리키는 엔티티는 데이터로 함께 적되 그룹의 목록에는 적지 않는다."
+            },
+            {
+              "id": "9a29313393",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Save World",
+              "x": 440,
+              "y": 110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "World의 Id와 다음 id를 저장한다."
+            },
+            {
+              "id": "8c206f3236",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Load",
+              "x": 440,
+              "y": 140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "없는 id는 새로 만들고 있는 id는 병합한다. 끝나면 만든 엔티티와 바뀐 엔티티의 id를 메인 Event Hub에 한 번 발행한다."
+            },
+            {
+              "id": "9f93692981",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Load World",
+              "x": 440,
+              "y": 170,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "빈 ECS World에 Id와 다음 id를 정한다."
+            },
+            {
+              "id": "c5a08105f4",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Add Kind",
+              "x": 440,
+              "y": 200,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "사용자 Kind를 엔티티의 종류, 자기가 더한 컴포넌트의 직렬화 함수와 함께 등록한다."
+            }
+          ],
+          "summary": "저장과 불러오기의 진입점이다. ECS World의 컴포넌트를 그대로 JSON으로 읽고 쓴다.",
+          "detail": "열린 편집이 있어도 저장할 수 있으며, 저장되는 것은 마지막으로 Apply한 상태이다."
+        },
+        {
+          "id": "e49e93dbf5",
+          "type": "text",
+          "text": "Serializers",
+          "x": 40,
+          "y": 300,
+          "width": 177,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "19755903b5",
+          "type": "box",
+          "x": 280,
+          "y": 300,
+          "width": 220,
+          "height": 170,
+          "columns": [
+            80,
+            140
+          ],
+          "rows": [
+            20,
+            150
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "IGeo Component Serializer",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "1070f5dd78",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Name",
+              "x": 290,
+              "y": 340,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "JSON 속성 이름이다."
+            },
+            {
+              "id": "44f50a79b7",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Has",
+              "x": 370,
+              "y": 340,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "69b436ea45",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Write",
+              "x": 370,
+              "y": 370,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "68b871f5bc",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Read",
+              "x": 370,
+              "y": 400,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7c1e0b52d9",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Collect References",
+              "x": 370,
+              "y": 430,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "컴포넌트가 가리키는 엔티티를 알려 준다."
+            }
+          ],
+          "summary": "컴포넌트 하나를 ECS World에서 읽어 JSON 값으로 쓰고, JSON 값을 읽어 ECS World에 담는다. id는 그대로 적는다."
+        },
+        {
+          "id": "ee42140cd4",
+          "type": "box",
+          "x": 520,
+          "y": 300,
+          "width": 600,
+          "height": 340,
+          "rows": [
+            20,
+            320
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Component Serializers",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "내장 컴포넌트의 직렬화 함수이다. 도메인 폴더에 대응하는 하위 폴더에 계층마다 나누어 둔다.",
+          "detail": "사용자 Kind가 더한 컴포넌트의 직렬화 함수는 사용자가 Add Kind로 등록한다.",
+          "children": [
+            {
+              "id": "de4f96c6fc",
+              "type": "box",
+              "x": 540,
+              "y": 330,
+              "width": 180,
+              "height": 290,
+              "rows": [
+                20,
+                270
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Navigation",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "9197fc57e1",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Id",
+                  "x": 560,
+                  "y": 370,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "253aabbbcb",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Kind",
+                  "x": 560,
+                  "y": 400,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "62799c8453",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Segments",
+                  "x": 560,
+                  "y": 430,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "dc12e10e7d",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "From·To",
+                  "x": 560,
+                  "y": 460,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "8af068b8c1",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Length",
+                  "x": 560,
+                  "y": 490,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "5757eaea46",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Traversal Options",
+                  "x": 560,
+                  "y": 520,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "80db6afebe",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Path",
+                  "x": 560,
+                  "y": 550,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "From, Arrows"
+                },
+                {
+                  "id": "85dbf500ec",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Group Lists",
+                  "x": 560,
+                  "y": 580,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Nodes, Segments, Paths, ChildGroups. 원소는 [id, 순번]이다."
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "c313a5d10b",
+              "type": "box",
+              "x": 730,
+              "y": 330,
+              "width": 180,
+              "height": 290,
+              "rows": [
+                20,
+                270
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Geometry",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "fde8ff9dc3",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 750,
+                  "y": 370,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "5e53ebddd6",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 750,
+                  "y": 400,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "108142704b",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Hinges",
+                  "x": 750,
+                  "y": 430,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "82c11ae0e9",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Up",
+                  "x": 750,
+                  "y": 460,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "4a17ab2d16",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "References",
+                  "x": 750,
+                  "y": 490,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "4b39911ae1",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Values",
+                  "x": 750,
+                  "y": 520,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "2b826a4eb6",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Shaper Entry",
+                  "x": 750,
+                  "y": 550,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Shaper, Segment, Values, Handles"
+                },
+                {
+                  "id": "cc6a1979b6",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Group Lists",
+                  "x": 750,
+                  "y": 580,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Handles, Shapers"
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "4f92a65341",
+              "type": "box",
+              "x": 920,
+              "y": 330,
+              "width": 180,
+              "height": 230,
+              "rows": [
+                20,
+                210
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Route System",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "150bda86fa",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Pin",
+                  "x": 940,
+                  "y": 370,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "0f1715703f",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Views",
+                  "x": 940,
+                  "y": 400,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "97c46e63e9",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Placement",
+                  "x": 940,
+                  "y": 430,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Route 또는 Segment, Location, LocationBasis"
+                },
+                {
+                  "id": "d138557058",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Wheel",
+                  "x": 940,
+                  "y": 460,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "0ccc4c1bd6",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Transform",
+                  "x": 940,
+                  "y": 490,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "c03bd31788",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Group Lists",
+                  "x": 940,
+                  "y": 520,
+                  "width": 140,
+                  "height": 20,
+                  "fontSize": 12,
+                  "summary": "Holds, Routes, Tracers"
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "8552a2a3c0",
+          "type": "text",
+          "text": "Values",
+          "x": 40,
+          "y": 720,
+          "width": 106,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "9069ff458f",
+          "type": "box",
+          "text": "Location Json Converter",
+          "x": 280,
+          "y": 720,
+          "width": 200,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "Location을 IsForward·Kind·Value로 읽고 쓴다. Kind는 이름으로 적는다."
+        },
+        {
+          "id": "e27cecc590",
+          "type": "box",
+          "text": "Hinge Json Converter<P, R>",
+          "x": 280,
+          "y": 750,
+          "width": 200,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "표준 Hinge 형식을 읽고 쓴다. Vector2와 float, Vector3와 Quaternion에 둔다."
+        },
+        {
+          "id": "fb582a875e",
+          "type": "box",
+          "x": 520,
+          "y": 720,
+          "width": 260,
+          "height": 80,
+          "rows": [
+            20,
+            60
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Json Serializer Options Extensions",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "AddGeoSystemConverters로 Location·Hinge 변환기를 JsonSerializerOptions에 등록한다. Transform은 Infrastructure의 변환기가 읽고 쓴다.",
+          "children": [
+            {
+              "id": "60af2fc5d9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Add Geo System Converters",
+              "x": 540,
+              "y": 760,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "7f19820eb2",
+          "type": "text",
+          "text": "ECS World",
+          "x": 40,
+          "y": 880,
+          "width": 155,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "04c823c8c0",
+          "type": "box",
+          "text": "IGeo Ecs World",
+          "x": 280,
+          "y": 880,
+          "width": 160,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "ECS World의 인터페이스이다. 정의는 World 구조 문서에 있다.",
+          "link": "World/01. Structure.md"
+        }
+      ],
+      "lines": [
+        {
+          "id": "ff7eb826c0",
+          "startMarker": "none",
+          "endMarker": "none",
+          "points": [
+            [
+              40,
+              280
+            ],
+            [
+              1160,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "453d28a09e",
+          "startMarker": "none",
+          "endMarker": "none",
+          "points": [
+            [
+              40,
+              700
+            ],
+            [
+              1160,
+              700
+            ]
+          ]
+        },
+        {
+          "id": "973a7f6429",
+          "startMarker": "none",
+          "endMarker": "none",
+          "points": [
+            [
+              40,
+              860
+            ],
+            [
+              1160,
+              860
+            ]
+          ]
+        },
+        {
+          "id": "48940b98d9",
+          "from": "19755903b5",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "ee42140cd4",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              500,
+              310
+            ],
+            [
+              520,
+              310
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "6a3d540155",
+      "name": "저장 데이터",
+      "nodes": [
+        {
+          "id": "59445ad7ac",
+          "type": "text",
+          "text": "Main Structure",
+          "x": 40,
+          "y": 40,
+          "width": 220,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "f2be4076a4",
+          "type": "box",
+          "x": 40,
+          "y": 100,
+          "width": 140,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "World Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "ECS World의 Id와 다음 id이다.",
+          "children": [
+            {
+              "id": "18ddaf2a41",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 60,
+              "y": 140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3b2357fbc6",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NextId",
+              "x": 60,
+              "y": 170,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "a6a899add7",
+          "type": "box",
+          "x": 220,
+          "y": 100,
+          "width": 2430,
+          "height": 80,
+          "rows": [
+            20,
+            60
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Group Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "그룹과 모든 하위 그룹에서 고른 원소, 고른 Shaper의 항목, 고른 원소가 가리키는 엔티티를 담은 데이터이다.",
+          "detail": "가리키는 엔티티는 데이터로만 적고 그룹의 목록에는 적지 않는다. 그래서 파일 하나만으로도 불러올 수 있다.",
+          "children": [
+            {
+              "id": "ff176604f6",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "World",
+              "x": 240,
+              "y": 140,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4874032697",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Group",
+              "x": 310,
+              "y": 140,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7110356290",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nodes",
+              "x": 440,
+              "y": 140,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "d2b509710d",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 830,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "b657307cb0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Handles",
+              "x": 1320,
+              "y": 140,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3d8698eaf5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Shapers",
+              "x": 1500,
+              "y": 140,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "b3fa683889",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "ShaperEntries",
+              "x": 1930,
+              "y": 140,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "1b6e31e9b7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Paths",
+              "x": 2130,
+              "y": 140,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "a2440fd32e",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Tracers",
+              "x": 2320,
+              "y": 140,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "d338b2f2ff",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Groups",
+              "x": 2530,
+              "y": 140,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "f4f0139c24",
+          "type": "box",
+          "x": 400,
+          "y": 280,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Node Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 노드가 함께 가지는 값이다. Segments는 이 파일에 저장되는 구간의 순서이다.",
+          "children": [
+            {
+              "id": "c1325a31a1",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 420,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "ace5d6a660",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 420,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "fdd9cca2fb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 420,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "406d653352",
+          "type": "box",
+          "x": 790,
+          "y": 280,
+          "width": 160,
+          "height": 230,
+          "rows": [
+            20,
+            210
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Segment Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 구간이 함께 가지는 값이다. 끝이 비면 From·To에 0을 적는다.",
+          "children": [
+            {
+              "id": "3ca9375939",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 810,
+              "y": 320,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "91e9bda6ea",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 810,
+              "y": 350,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "00e9364d0d",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "From",
+              "x": 810,
+              "y": 380,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "6437305fa3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "To",
+              "x": 810,
+              "y": 410,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "857020142d",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Length",
+              "x": 810,
+              "y": 440,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e3b703d2f7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "TraversalOptions",
+              "x": 810,
+              "y": 470,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "6973707107",
+          "type": "box",
+          "x": 1280,
+          "y": 280,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Handle Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "ControlHandle의 값이다. Kind는 Planar.Handle 또는 Solid.Handle이다.",
+          "children": [
+            {
+              "id": "525bf4e9cc",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1300,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f1afd7c967",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 1300,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "c9804bea9b",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Position",
+              "x": 1300,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "26339602c6",
+          "type": "box",
+          "x": 1460,
+          "y": 280,
+          "width": 140,
+          "height": 170,
+          "rows": [
+            20,
+            150
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shaper Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 Shaper가 함께 가지는 값이다. References와 Values는 이름으로 구분한다.",
+          "children": [
+            {
+              "id": "41038314d7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1480,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "8bf5c3da77",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 1480,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "a823a148d0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "References",
+              "x": 1480,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "cb8429ff16",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Values",
+              "x": 1480,
+              "y": 410,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "51604cbff5",
+          "type": "box",
+          "x": 1910,
+          "y": 280,
+          "width": 140,
+          "height": 230,
+          "rows": [
+            20,
+            210
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shaper Entry Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Shaper가 구간 하나에만 쓰는 입력이다. 그룹의 목록에 두지 않고 자기 Shaper를 따라 저장한다.",
+          "children": [
+            {
+              "id": "42dc24da48",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1930,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "458efa4642",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 1930,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "70c8cf873c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Shaper",
+              "x": 1930,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e803f5d666",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segment",
+              "x": 1930,
+              "y": 410,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "d74e405bba",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Values",
+              "x": 1930,
+              "y": 440,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "1137c87aa3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Handles",
+              "x": 1930,
+              "y": 470,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "fa0e196d11",
+          "type": "box",
+          "x": 2090,
+          "y": 280,
+          "width": 140,
+          "height": 170,
+          "rows": [
+            20,
+            150
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Path Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "탐색이 찾은 경로이다. Arrow의 도착 노드는 적지 않는다.",
+          "children": [
+            {
+              "id": "2b9fe968d0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 2110,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4b53d9b4f1",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 2110,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "6b5d02e528",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "From",
+              "x": 2110,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "014d03ffe6",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Arrows",
+              "x": 2110,
+              "y": 410,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "10b60d8a28",
+          "type": "box",
+          "x": 2270,
+          "y": 280,
+          "width": 170,
+          "height": 290,
+          "rows": [
+            20,
+            270
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Tracer Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Route나 구간 위를 움직이는 엔티티이다. Route와 Segment 중 하나에 놓이며, 탈선하면 둘 다 없고 Transform이 입력이 된다.",
+          "children": [
+            {
+              "id": "18fa0ac120",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 2290,
+              "y": 320,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "b45ba8f3b4",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 2290,
+              "y": 350,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "0da020a8c6",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Route",
+              "x": 2290,
+              "y": 380,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "5d63fe4eeb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segment",
+              "x": 2290,
+              "y": 410,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "cef149b44d",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Location",
+              "x": 2290,
+              "y": 440,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "5eaa8ead7f",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "LocationBasis",
+              "x": 2290,
+              "y": 470,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "02de9f477f",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Wheel",
+              "x": 2290,
+              "y": 500,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7d79c35f5b",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Transform",
+              "x": 2290,
+              "y": 530,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "7213fa0da1",
+          "type": "box",
+          "x": 2480,
+          "y": 280,
+          "width": 150,
+          "height": 380,
+          "rows": [
+            20,
+            360
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Group Entry",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Groups의 항목이다. 목록의 원소는 [id, 순번]이다.",
+          "children": [
+            {
+              "id": "b5f36b0d3c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 2500,
+              "y": 320,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4decbb9a69",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 2500,
+              "y": 350,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e949303fe1",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nodes",
+              "x": 2500,
+              "y": 380,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7358a55659",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 2500,
+              "y": 410,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "c135f3dafb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Paths",
+              "x": 2500,
+              "y": 440,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3a5b40128e",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "ChildGroups",
+              "x": 2500,
+              "y": 470,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "170b2eefe7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Handles",
+              "x": 2500,
+              "y": 500,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "97bfb0e246",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Shapers",
+              "x": 2500,
+              "y": 530,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "63c63874f3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Holds",
+              "x": 2500,
+              "y": 560,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "706185e5e4",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Routes",
+              "x": 2500,
+              "y": 590,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "a8690a23d3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Tracers",
+              "x": 2500,
+              "y": 620,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "67ad46d980",
+          "type": "box",
+          "x": 580,
+          "y": 280,
+          "width": 170,
+          "height": 280,
+          "rows": [
+            20,
+            260
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Node Kinds",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "노드의 Kind마다 더하는 값이다.",
+          "children": [
+            {
+              "id": "3cb7dcdcb7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NavNode",
+              "x": 590,
+              "y": 310,
+              "width": 150,
+              "height": 20,
+              "fontSize": 12,
+              "bold": true
+            },
+            {
+              "id": "4a07a2b0e6",
+              "type": "box",
+              "x": 590,
+              "y": 340,
+              "width": 150,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.Node",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "61f29d982b",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 600,
+                  "y": 370,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "843ba8528b",
+              "type": "box",
+              "x": 590,
+              "y": 410,
+              "width": 150,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Solid.Node",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "ecbc7c52db",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 600,
+                  "y": 440,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "d78284ded8",
+              "type": "box",
+              "x": 590,
+              "y": 480,
+              "width": 150,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.Hold",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "4cb688b817",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 600,
+                  "y": 510,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "e63bc627dc",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Pin",
+                  "x": 690,
+                  "y": 510,
+                  "width": 40,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "04a6b89155",
+          "type": "box",
+          "x": 990,
+          "y": 280,
+          "width": 250,
+          "height": 350,
+          "rows": [
+            20,
+            330
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Segment Kinds",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "구간의 Kind마다 더하는 값이다.",
+          "detail": "계산되는 Length와 Hinges도 저장하며, 불러올 때 다시 계산하지 않고 그대로 담는다.",
+          "children": [
+            {
+              "id": "283b7f1d4c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NavSegment",
+              "x": 1000,
+              "y": 310,
+              "width": 230,
+              "height": 20,
+              "fontSize": 12,
+              "bold": true
+            },
+            {
+              "id": "53625bd30c",
+              "type": "box",
+              "x": 1000,
+              "y": 340,
+              "width": 230,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.LinearSegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "efbe256867",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 1010,
+                  "y": 370,
+                  "width": 70,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "065cd4616b",
+              "type": "box",
+              "x": 1000,
+              "y": 410,
+              "width": 230,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Solid.LinearSegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "2e411635dd",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 1010,
+                  "y": 440,
+                  "width": 70,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "908be3cdc6",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Up",
+                  "x": 1090,
+                  "y": 440,
+                  "width": 40,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "85d590f9a4",
+              "type": "box",
+              "x": 1000,
+              "y": 480,
+              "width": 230,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.PolySegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "ab750ae571",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 1010,
+                  "y": 510,
+                  "width": 70,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "b1c8a4edcf",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Hinges",
+                  "x": 1090,
+                  "y": 510,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "e77071d0d2",
+              "type": "box",
+              "x": 1000,
+              "y": 550,
+              "width": 230,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.Route",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "84ddd94241",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Views",
+                  "x": 1010,
+                  "y": 580,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "c1081cabbd",
+          "type": "box",
+          "x": 1640,
+          "y": 280,
+          "width": 230,
+          "height": 300,
+          "rows": [
+            20,
+            280
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shaper Kinds",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Shaper의 Kind마다 References와 Values에 두는 이름이다.",
+          "detail": "점 목록 자체가 입력인 Shaper는 사용자 Kind로서 자기 컴포넌트를 더한다.",
+          "children": [
+            {
+              "id": "94f304c236",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Polyline",
+              "x": 1650,
+              "y": 310,
+              "width": 210,
+              "height": 20,
+              "fontSize": 12,
+              "bold": true
+            },
+            {
+              "id": "fcc69e3d7c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "QuadraticBezier",
+              "x": 1650,
+              "y": 340,
+              "width": 210,
+              "height": 20,
+              "fontSize": 12,
+              "bold": true
+            },
+            {
+              "id": "e4c42309b0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "CubicBezier",
+              "x": 1650,
+              "y": 370,
+              "width": 210,
+              "height": 20,
+              "fontSize": 12,
+              "bold": true
+            },
+            {
+              "id": "4b24f15f92",
+              "type": "box",
+              "x": 1650,
+              "y": 400,
+              "width": 210,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Offset",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "173cd6722a",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Source",
+                  "x": 1660,
+                  "y": 430,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            },
+            {
+              "id": "cdc54bf789",
+              "type": "box",
+              "x": 1650,
+              "y": 470,
+              "width": 210,
+              "height": 90,
+              "rows": [
+                20,
+                70
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Join",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "edcc431b9b",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Source",
+                  "x": 1660,
+                  "y": 500,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "e1ab07c0bf",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Target",
+                  "x": 1730,
+                  "y": 500,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "ad2171c04f",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "SourceSide",
+                  "x": 1660,
+                  "y": 530,
+                  "width": 90,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "2fba65ff1e",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "TargetSide",
+                  "x": 1760,
+                  "y": 530,
+                  "width": 90,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ],
+              "cell": [
+                1,
+                0
+              ]
+            }
+          ]
+        },
+        {
+          "id": "a7753c2b48",
+          "type": "text",
+          "text": "Other Structures",
+          "x": 40,
+          "y": 720,
+          "width": 248,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "89c5a7a7f9",
+          "type": "box",
+          "x": 40,
+          "y": 780,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Location",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Location의 JSON 형식이다. Kind는 Distance 또는 Rate를 이름으로 적는다.",
+          "children": [
+            {
+              "id": "85adb96d49",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "IsForward",
+              "x": 60,
+              "y": 820,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "94111bc8bd",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 60,
+              "y": 850,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "34703f661a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Value",
+              "x": 60,
+              "y": 880,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "eeaa1ef954",
+          "type": "box",
+          "x": 220,
+          "y": 780,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Hinge",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "표준 Hinge 형식이다. 목록의 Distance는 0에서 시작하며 줄어들지 않는다.",
+          "children": [
+            {
+              "id": "c174150e18",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Position",
+              "x": 240,
+              "y": 820,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3b2948239f",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Rotation",
+              "x": 240,
+              "y": 850,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "6ee95b87ef",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Distance",
+              "x": 240,
+              "y": 880,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "6b0c626435",
+          "type": "box",
+          "x": 400,
+          "y": 780,
+          "width": 140,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Transform",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Planar는 Vector2와 도 단위 float, Solid는 Vector3와 Quaternion이다. Infrastructure의 변환기가 읽고 쓴다.",
+          "children": [
+            {
+              "id": "ac602831d4",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Position",
+              "x": 420,
+              "y": 820,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "c2b1d9c187",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Rotation",
+              "x": 420,
+              "y": 850,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "6b58e7a64d",
+          "type": "box",
+          "x": 580,
+          "y": 780,
+          "width": 150,
+          "height": 170,
+          "rows": [
+            20,
+            150
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "View",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Route의 View이다. 구간 전체는 [id, IsForward], Clip은 [Source의 id, IsForward, From Location, To Location]으로 적는다.",
+          "detail": "ECS에서는 Source, IsForward, IsClip, 두 Location을 담은 크기가 정해진 원소 하나이다.",
+          "children": [
+            {
+              "id": "69f3d6a661",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Source",
+              "x": 600,
+              "y": 820,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "31b02a49a0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "IsForward",
+              "x": 600,
+              "y": 850,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "8f3ce8b208",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "FromLocation",
+              "x": 600,
+              "y": 880,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "2efd5712c2",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "ToLocation",
+              "x": 600,
+              "y": 910,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "1a41afe633",
+          "type": "box",
+          "x": 770,
+          "y": 780,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Pin",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Hold의 Pin이다. Node Pin은 Node를, Segment Pin은 Segment와 Location을 적는다.",
+          "children": [
+            {
+              "id": "f5ae77a05a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Node",
+              "x": 790,
+              "y": 820,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "708af1879a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segment",
+              "x": 790,
+              "y": 850,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "10a90f329e",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Location",
+              "x": 790,
+              "y": 880,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "3a56ae1312",
+          "type": "box",
+          "x": 950,
+          "y": 780,
+          "width": 180,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Wheel",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Tracer의 Wheel이다. MoveFailureOption은 이름으로 적는다.",
+          "children": [
+            {
+              "id": "6c355052f9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "MoveFailureOption",
+              "x": 970,
+              "y": 820,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f88b25ecf1",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "ReservedRoutes",
+              "x": 970,
+              "y": 850,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "d0e25361c0",
+          "type": "box",
+          "x": 1170,
+          "y": 780,
+          "width": 140,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Member",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "그룹 목록의 원소이며 [id, 순번]으로 적는다. 순번은 시점이 다른 데이터를 합칠 때 순서를 정한다.",
+          "children": [
+            {
+              "id": "9f2edf8ce5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1190,
+              "y": 820,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "a476b7589d",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Index",
+              "x": 1190,
+              "y": 850,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "24fa497d56",
+          "from": "7110356290",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "f4f0139c24",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              470,
+              160
+            ],
+            [
+              470,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "b3785c1a83",
+          "from": "d2b509710d",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "406d653352",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              870,
+              160
+            ],
+            [
+              870,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "6345a09531",
+          "from": "b657307cb0",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "6973707107",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              1355,
+              160
+            ],
+            [
+              1355,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "f671829b7e",
+          "from": "3d8698eaf5",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "26339602c6",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              1535,
+              160
+            ],
+            [
+              1535,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "3477e3e801",
+          "from": "b3fa683889",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "51604cbff5",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              1985,
+              160
+            ],
+            [
+              1985,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "ffb507985d",
+          "from": "1b6e31e9b7",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "fa0e196d11",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              2160,
+              160
+            ],
+            [
+              2160,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "0aae94d83b",
+          "from": "a2440fd32e",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "10b60d8a28",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              2355,
+              160
+            ],
+            [
+              2355,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "95b513260d",
+          "from": "d338b2f2ff",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "7213fa0da1",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              2560,
+              160
+            ],
+            [
+              2560,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "85d53deee9",
+          "from": "f4f0139c24",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "67ad46d980",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              540,
+              290
+            ],
+            [
+              580,
+              290
+            ]
+          ]
+        },
+        {
+          "id": "cc3a8cc81b",
+          "from": "406d653352",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "04a6b89155",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              950,
+              290
+            ],
+            [
+              990,
+              290
+            ]
+          ]
+        },
+        {
+          "id": "a2a9af9183",
+          "from": "26339602c6",
+          "fromCell": [
+            0,
+            0
+          ],
+          "to": "c1081cabbd",
+          "toCell": [
+            0,
+            0
+          ],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [
+              1600,
+              290
+            ],
+            [
+              1640,
+              290
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c1e3f9b3db",
+      "name": "구성 (원본)",
+      "nodes": [
+        {
+          "id": "98e791c6e0",
+          "type": "text",
+          "text": "Geometry",
+          "x": 40,
+          "y": 40,
+          "width": 200,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "9e293a05a8",
+          "type": "box",
+          "x": 280,
+          "y": 40,
+          "width": 260,
+          "height": 230,
+          "rows": [
+            20,
+            210
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Geo Storage",
+              "bold": true,
+              "underline": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "저장과 불러오기의 진입점이다. 그룹·World·Path를 JSON 문자열로 저장하고 불러온다.",
+          "detail": "그룹 데이터에 ControlHandle·Shaper 목록을 적으므로 Geometry 구획에 둔다.",
+          "children": [
+            {
+              "id": "a1488ba4f9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Save(group, serializers)",
+              "x": 300,
+              "y": 80,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "b0fa28445a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Save(world)",
+              "x": 300,
+              "y": 110,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "487e5a47c0",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Save(path, world)",
+              "x": 300,
+              "y": 140,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4e026c9c5a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Restore World(json)",
+              "x": 300,
+              "y": 170,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bed4680c96",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Restore(world, json, serializers)",
+              "x": 300,
+              "y": 200,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "43ad9ff465",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Restore Path(world, json)",
+              "x": 300,
+              "y": 230,
+              "width": 220,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "3a13575bc7",
+          "type": "box",
+          "x": 580,
+          "y": 40,
+          "width": 240,
+          "height": 110,
+          "columns": [
+            120,
+            120
+          ],
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Geo Serializers",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Kind마다 등록한 직렬화 함수의 목록이다. Standard는 문서에 정한 모든 Kind를 담는다.",
+          "children": [
+            {
+              "id": "2a303a387b",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Serializers",
+              "x": 600,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "201ea8a8b6",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Add",
+              "x": 720,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "34e0240146",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Standard",
+              "x": 720,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "underline": true,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "16aae72855",
+          "type": "box",
+          "x": 860,
+          "y": 40,
+          "width": 260,
+          "height": 80,
+          "rows": [
+            20,
+            60
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Json Serializer Options Extensions",
+              "bold": true,
+              "underline": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "AddGeoSystemConverters로 Location·Hinge 변환기를 JsonSerializerOptions에 등록한다.",
+          "children": [
+            {
+              "id": "a718383129",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Add Geo System Converters",
+              "x": 880,
+              "y": 80,
+              "width": 180,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "048a453892",
+          "type": "box",
+          "text": "IGeo Serializer",
+          "x": 280,
+          "y": 350,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true
+        },
+        {
+          "id": "fc961525d0",
+          "type": "box",
+          "x": 440,
+          "y": 350,
+          "width": 350,
+          "height": 220,
+          "rows": [
+            20,
+            200
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Geometry Serializers",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Geometry의 Kind마다 둔 직렬화 함수이다.",
+          "children": [
+            {
+              "id": "7e60911b67",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Planar Node",
+              "x": 450,
+              "y": 380,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "dbe697edf7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Spatial Node",
+              "x": 450,
+              "y": 410,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "161ebcf22b",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Planar Linear Segment",
+              "x": 450,
+              "y": 440,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "570b37219e",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Spatial Linear Segment",
+              "x": 450,
+              "y": 470,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "b79942d633",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Planar Poly Segment",
+              "x": 450,
+              "y": 500,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "c70824472c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Planar Control Handle",
+              "x": 450,
+              "y": 530,
+              "width": 170,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "78ba5f405a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 630,
+              "y": 380,
+              "width": 150,
+              "height": 180,
+              "rows": [
+                20,
+                160
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Shapers",
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "43657c9f40",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Polyline",
+                  "x": 640,
+                  "y": 410,
+                  "width": 130,
+                  "height": 20,
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "id": "f8db34e049",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Quadratic Bezier",
+                  "x": 640,
+                  "y": 440,
+                  "width": 130,
+                  "height": 20,
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "id": "c007c57f16",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Cubic Bezier",
+                  "x": 640,
+                  "y": 470,
+                  "width": 130,
+                  "height": 20,
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "id": "1080d3d45c",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Offset",
+                  "x": 640,
+                  "y": 500,
+                  "width": 130,
+                  "height": 20,
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "id": "242c05bff8",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Join",
+                  "x": 640,
+                  "y": 530,
+                  "width": 130,
+                  "height": 20,
+                  "bold": true,
+                  "fontSize": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "919e4cb3f0",
+          "type": "box",
+          "text": "Location Json Converter",
+          "x": 830,
+          "y": 350,
+          "width": 200,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "Location을 IsForward·Kind·Value로 읽고 쓴다. Kind는 이름으로 적는다."
+        },
+        {
+          "id": "0352da806d",
+          "type": "box",
+          "text": "Hinge Json Converter<P, R>",
+          "x": 830,
+          "y": 380,
+          "width": 200,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "표준 Hinge 형식을 읽고 쓴다. Vector2와 float, Vector3와 Quaternion에 둔다."
+        },
+        {
+          "id": "264e7f1762",
+          "type": "box",
+          "x": 830,
+          "y": 440,
+          "width": 200,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Geo World Extensions",
+              "bold": true,
+              "underline": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "ControlHandle·Shaper를 GeoWorld에 넣는 확장 메서드이다. Add를 불러 같은 번호 순서에서 id를 받는다.",
+          "children": [
+            {
+              "id": "266ff8dd98",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Add Handle",
+              "x": 870,
+              "y": 480,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f91db1f815",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Add Shaper",
+              "x": 870,
+              "y": 510,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "f8fc9dff4b",
+          "type": "text",
+          "text": "Navigation",
+          "x": 40,
+          "y": 620,
+          "width": 200,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "96bb3a736f",
+          "type": "box",
+          "x": 280,
+          "y": 650,
+          "width": 200,
+          "height": 110,
+          "columns": [
+            100,
+            100
+          ],
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "IGeo Serializer",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Kind 하나가 더하는 값을 읽고 쓰는 직렬화 함수이다. 객체의 공개 API만 쓴다.",
+          "children": [
+            {
+              "id": "b9050e1277",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 300,
+              "y": 690,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e788ffdcbb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Type",
+              "x": 300,
+              "y": 720,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "58243cfa54",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Write",
+              "x": 400,
+              "y": 690,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e1ddf3d5ca",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Read",
+              "x": 400,
+              "y": 720,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "048b2049f6",
+          "type": "box",
+          "x": 520,
+          "y": 650,
+          "width": 160,
+          "height": 90,
+          "rows": [
+            20,
+            70
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Navigation Serializers",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Navigation의 Kind마다 둔 직렬화 함수이다.",
+          "children": [
+            {
+              "id": "e7bfd2d7ad",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nav Node",
+              "x": 550,
+              "y": 680,
+              "width": 100,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "8107b4544e",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nav Segment",
+              "x": 550,
+              "y": 710,
+              "width": 100,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "7c886923df",
+          "type": "box",
+          "text": "Geo Write Context",
+          "x": 720,
+          "y": 650,
+          "width": 140,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "저장할 때 다른 객체를 id로 적는다."
+        },
+        {
+          "id": "2f7fb60eb5",
+          "type": "box",
+          "text": "Geo Read Context",
+          "x": 720,
+          "y": 680,
+          "width": 140,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "summary": "불러올 때 id를 객체로 바꾼다."
+        },
+        {
+          "id": "d87d5fde58",
+          "type": "box",
+          "x": 280,
+          "y": 840,
+          "width": 260,
+          "height": 200,
+          "columns": [
+            120,
+            140
+          ],
+          "rows": [
+            20,
+            180
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Geo World",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "저장할 객체를 소유하고 다시 쓰지 않는 ulong id를 준다. 0은 id가 없음을 뜻한다.",
+          "detail": "Navigation은 위 계층의 타입을 모르므로, 노드·구간이 아닌 객체는 타입을 묻지 않는 Add로 받는다.",
+          "children": [
+            {
+              "id": "8b00ac316f",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 300,
+              "y": 880,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f70533d2d5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Next Id",
+              "x": 300,
+              "y": 910,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f765a90e69",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Objects",
+              "x": 300,
+              "y": 940,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "546c70968b",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Add Node",
+              "x": 420,
+              "y": 880,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "1a999c74eb",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Add Segment",
+              "x": 420,
+              "y": 910,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e82bf324c4",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Add",
+              "x": 420,
+              "y": 940,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "58117368ad",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Get Id",
+              "x": 420,
+              "y": 970,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "3ff1327097",
+              "type": "box",
+              "cell": [
+                1,
+                1
+              ],
+              "text": "Dispose",
+              "x": 420,
+              "y": 1000,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "a310dc5eee",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              40,
+              310
+            ],
+            [
+              1160,
+              310
+            ]
+          ]
+        },
+        {
+          "id": "55a51dc925",
+          "from": "048a453892",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "right",
+          "to": "fc961525d0",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              400,
+              360
+            ],
+            [
+              440,
+              360
+            ]
+          ]
+        },
+        {
+          "id": "08f4833bcd",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              40,
+              610
+            ],
+            [
+              1160,
+              610
+            ]
+          ]
+        },
+        {
+          "id": "51a3008c44",
+          "from": "96bb3a736f",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "right",
+          "to": "048b2049f6",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              480,
+              660
+            ],
+            [
+              520,
+              660
+            ]
+          ]
+        },
+        {
+          "id": "3c454d2042",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              40,
+              800
+            ],
+            [
+              1160,
+              800
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cb718abb34",
+      "name": "저장 데이터 (원본)",
+      "nodes": [
+        {
+          "id": "517d0979cf",
+          "type": "text",
+          "text": "Main Structure",
+          "x": 40,
+          "y": 40,
+          "width": 240,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "d6daabfb6c",
+          "type": "box",
+          "x": 40,
+          "y": 100,
+          "width": 140,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "World Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "World의 Id와 다음 id이다.",
+          "children": [
+            {
+              "id": "7f02b34fc3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 60,
+              "y": 140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "a73aaac873",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NextId",
+              "x": 60,
+              "y": 170,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "9500061ded",
+          "type": "box",
+          "x": 220,
+          "y": 100,
+          "width": 1740,
+          "height": 80,
+          "rows": [
+            20,
+            60
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Group Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "그룹과 모든 하위 그룹을 저장한 데이터이다. 목록마다 등록 순서를 지킨다.",
+          "children": [
+            {
+              "id": "516ad0d3a6",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "World",
+              "x": 240,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "6be5761aab",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nodes",
+              "x": 370,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "85efcb5258",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 740,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f05a79d0e9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Handles",
+              "x": 1210,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "fe55b1f2e9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Shapers",
+              "x": 1390,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "2d6fdbadbb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Groups",
+              "x": 1830,
+              "y": 140,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "231d4ed9b0",
+          "type": "box",
+          "x": 340,
+          "y": 280,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Node Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 노드가 함께 가지는 값이다. Segments는 이 그룹에 저장되는 구간의 순서이다.",
+          "children": [
+            {
+              "id": "443de8bb03",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 360,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "76279788d5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 360,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "196d7787b3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 360,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "3bb2def3db",
+          "type": "box",
+          "x": 520,
+          "y": 280,
+          "width": 140,
+          "height": 200,
+          "rows": [
+            20,
+            180
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Node Kinds",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "노드의 Kind마다 더하는 값이다.",
+          "children": [
+            {
+              "id": "ee1174d558",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NavNode",
+              "x": 530,
+              "y": 310,
+              "width": 120,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "0a6bc19272",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 530,
+              "y": 340,
+              "width": 120,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.Node",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "57f687e869",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 540,
+                  "y": 370,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            },
+            {
+              "id": "61de4c971c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 530,
+              "y": 410,
+              "width": 120,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Spatial.Node",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "d5ceae1c62",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Position",
+                  "x": 540,
+                  "y": 440,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "dc98fa01ba",
+          "type": "box",
+          "x": 700,
+          "y": 280,
+          "width": 160,
+          "height": 230,
+          "rows": [
+            20,
+            210
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Segment Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 구간이 함께 가지는 값이다. 끝이 비면 From·To에 0을 적는다.",
+          "children": [
+            {
+              "id": "12fc1db32a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 720,
+              "y": 320,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e802d7ba64",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 720,
+              "y": 350,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "c9e79c7dda",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "From",
+              "x": 720,
+              "y": 380,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "582852464f",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "To",
+              "x": 720,
+              "y": 410,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "ce517e0b1c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Length",
+              "x": 720,
+              "y": 440,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "8e8fefd803",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "TraversalOptions",
+              "x": 720,
+              "y": 470,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "84cbc8e9ac",
+          "type": "box",
+          "x": 900,
+          "y": 280,
+          "width": 240,
+          "height": 300,
+          "rows": [
+            20,
+            280
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Segment Kinds",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "구간의 Kind마다 더하는 값이다.",
+          "detail": "Geometry 구간의 Length와 Hinges는 불러올 때 입력에서 다시 계산하며, 데이터만 읽는 쪽을 위해 저장한다.",
+          "children": [
+            {
+              "id": "6fe1f69d9c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "NavSegment",
+              "x": 910,
+              "y": 310,
+              "width": 220,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "d06c74bf23",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 910,
+              "y": 340,
+              "width": 220,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.LinearSegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "3fb2278765",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 920,
+                  "y": 370,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            },
+            {
+              "id": "b58d3c4643",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 910,
+              "y": 410,
+              "width": 220,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Spatial.LinearSegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "e98a71193b",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 920,
+                  "y": 440,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "ea0fd8f711",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Up",
+                  "x": 990,
+                  "y": 440,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            },
+            {
+              "id": "a8f6529ad5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 910,
+              "y": 480,
+              "width": 220,
+              "height": 90,
+              "rows": [
+                20,
+                70
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Planar.PolySegment",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "ce9eed1986",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Epsilon",
+                  "x": 920,
+                  "y": 510,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "7aed21b86f",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Values",
+                  "x": 990,
+                  "y": 510,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "d490a51c87",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Handles",
+                  "x": 1060,
+                  "y": 510,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "b94b22080d",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Shaper",
+                  "x": 920,
+                  "y": 540,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "ff0c7db163",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Hinges",
+                  "x": 990,
+                  "y": 540,
+                  "width": 60,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "9a433afdb2",
+          "type": "box",
+          "x": 1180,
+          "y": 280,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Handle Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "ControlHandle의 값이다.",
+          "children": [
+            {
+              "id": "5ce2dd1a00",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1200,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "1f06118cc2",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 1200,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "6b4f1d8878",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Position",
+              "x": 1200,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "f480fde218",
+          "type": "box",
+          "x": 1360,
+          "y": 280,
+          "width": 140,
+          "height": 110,
+          "rows": [
+            20,
+            90
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shaper Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "모든 Shaper가 함께 가지는 값이다.",
+          "children": [
+            {
+              "id": "dfe857fea7",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Id",
+              "x": 1380,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "159f79441c",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 1380,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "cd897e69f6",
+          "type": "box",
+          "x": 1540,
+          "y": 280,
+          "width": 220,
+          "height": 290,
+          "rows": [
+            20,
+            270
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Shaper Kinds",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Shaper의 Kind마다 더하는 값이다.",
+          "detail": "Hinge 자체가 입력인 구간의 Shaper는 그 점들을 표준 Hinge 형식으로 저장한다.",
+          "children": [
+            {
+              "id": "8a90db1b7b",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Polyline",
+              "x": 1550,
+              "y": 310,
+              "width": 200,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "6380479269",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "QuadraticBezier",
+              "x": 1550,
+              "y": 340,
+              "width": 200,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "e39e33d7bf",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "CubicBezier",
+              "x": 1550,
+              "y": 370,
+              "width": 200,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "c9a7ef17aa",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 1550,
+              "y": 400,
+              "width": 200,
+              "height": 60,
+              "rows": [
+                20,
+                40
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Offset",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "14f7d23d99",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Source",
+                  "x": 1560,
+                  "y": 430,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            },
+            {
+              "id": "5a980a8ed5",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "x": 1550,
+              "y": 470,
+              "width": 200,
+              "height": 90,
+              "rows": [
+                20,
+                70
+              ],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Join",
+                  "bold": true,
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "5cda349147",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Source",
+                  "x": 1560,
+                  "y": 500,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "28583c916e",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "Target",
+                  "x": 1650,
+                  "y": 500,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "e329dfba92",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "SourceSide",
+                  "x": 1560,
+                  "y": 530,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "09df973ca4",
+                  "type": "box",
+                  "cell": [
+                    1,
+                    0
+                  ],
+                  "text": "TargetSide",
+                  "x": 1650,
+                  "y": 530,
+                  "width": 80,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "be5733be6a",
+          "type": "box",
+          "x": 1800,
+          "y": 280,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Group Entry",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Groups의 항목이다. 첫 항목이 저장한 그룹이며, 하위 그룹은 Groups 안의 번호로 가리킨다.",
+          "children": [
+            {
+              "id": "d131a99cd3",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Nodes",
+              "x": 1820,
+              "y": 320,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "0025545c7a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 1820,
+              "y": 350,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "15c2f98a13",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Groups",
+              "x": 1820,
+              "y": 380,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "b4cd6ea678",
+          "type": "text",
+          "text": "Other Structures",
+          "x": 40,
+          "y": 640,
+          "width": 260,
+          "height": 40,
+          "bold": true,
+          "fontSize": 26
+        },
+        {
+          "id": "90102e37f4",
+          "type": "box",
+          "x": 40,
+          "y": 700,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Path Data",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Path를 World·그룹 데이터와 따로 저장한 데이터이다. Arrow의 도착 노드는 적지 않는다.",
+          "children": [
+            {
+              "id": "8687af7865",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "World",
+              "x": 60,
+              "y": 740,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "5dd2294b12",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "From",
+              "x": 60,
+              "y": 770,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "30ef96946a",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Segments",
+              "x": 60,
+              "y": 800,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "a958ae9a3d",
+          "type": "box",
+          "x": 220,
+          "y": 700,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Location",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Location의 JSON 형식이다. Kind는 Distance 또는 Rate를 이름으로 적는다.",
+          "children": [
+            {
+              "id": "08b20d23a9",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "IsForward",
+              "x": 240,
+              "y": 740,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "25cb1805bb",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Kind",
+              "x": 240,
+              "y": 770,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "52b6389cae",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Value",
+              "x": 240,
+              "y": 800,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "ef3cc02feb",
+          "type": "box",
+          "x": 400,
+          "y": 700,
+          "width": 140,
+          "height": 140,
+          "rows": [
+            20,
+            120
+          ],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Hinge",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "표준 Hinge 형식이다. 목록의 Distance는 0에서 시작하며 줄어들지 않는다.",
+          "children": [
+            {
+              "id": "5d0f90c4ac",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Position",
+              "x": 420,
+              "y": 740,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7c9aee9546",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Rotation",
+              "x": 420,
+              "y": 770,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "63990d3a02",
+              "type": "box",
+              "cell": [
+                1,
+                0
+              ],
+              "text": "Distance",
+              "x": 420,
+              "y": 800,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "793388aea5",
+          "from": "6be5761aab",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "bottom",
+          "to": "231d4ed9b0",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              410,
+              160
+            ],
+            [
+              410,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "1b1923a8c2",
+          "from": "85efcb5258",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "bottom",
+          "to": "dc98fa01ba",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              780,
+              160
+            ],
+            [
+              780,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "32ac9decbb",
+          "from": "f05a79d0e9",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "bottom",
+          "to": "9a433afdb2",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              1250,
+              160
+            ],
+            [
+              1250,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "d06a89c398",
+          "from": "fe55b1f2e9",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "bottom",
+          "to": "f480fde218",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              1430,
+              160
+            ],
+            [
+              1430,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "bbe14f21ef",
+          "from": "2d6fdbadbb",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "bottom",
+          "to": "be5733be6a",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              1870,
+              160
+            ],
+            [
+              1870,
+              280
+            ]
+          ]
+        },
+        {
+          "id": "ef8f1440fa",
+          "from": "231d4ed9b0",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "right",
+          "to": "3bb2def3db",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              480,
+              290
+            ],
+            [
+              520,
+              290
+            ]
+          ]
+        },
+        {
+          "id": "3b3c47dd73",
+          "from": "dc98fa01ba",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "right",
+          "to": "84cbc8e9ac",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              860,
+              290
+            ],
+            [
+              900,
+              290
+            ]
+          ]
+        },
+        {
+          "id": "1d79a3b76d",
+          "from": "f480fde218",
+          "fromCell": [
+            0,
+            0
+          ],
+          "fromSide": "right",
+          "to": "cd897e69f6",
+          "toCell": [
+            0,
+            0
+          ],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [
+              1500,
+              290
+            ],
+            [
+              1540,
+              290
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

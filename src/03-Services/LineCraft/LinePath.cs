@@ -102,7 +102,7 @@ namespace BlackThunder.LineCraft
             if (line.Count == 0) line.Add((from, start));
             if (Vector3.Distance(line[line.Count - 1].Position, from) > MinGap) return false;
 
-            if (line.Count == 1 && segment is GeoSystem.Geometry.Spatial.LinearSegment first) Up = first.Up;
+            if (line.Count == 1 && segment is GeoSystem.Geometry.Solid.LinearSegment first) Up = first.Up;
             var between = positions.Skip(1).Take(positions.Length - 2);
             foreach (var position in isForward ? between : between.Reverse()) Add(position, null);
             Add(to, end);

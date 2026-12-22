@@ -7,7 +7,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
-using BlackThunder.GeoSystem.Geometry.Spatial;
+using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.LineCraft;
 using Point = Avalonia.Point;
 

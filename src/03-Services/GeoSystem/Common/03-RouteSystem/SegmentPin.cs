@@ -19,7 +19,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             get => _location;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 if (_location == value) return;
                 _location = value;
                 UpdatePosition((int)RouteEvents.Location);
@@ -44,7 +44,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void Connect(IReadOnlySegment<TPosition, TRotation> anchor, Location? location = null)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (anchor == null) throw new ArgumentNullException(nameof(anchor));
             if (anchor.IsDisposed) throw new ArgumentException("The anchor is disposed.", nameof(anchor));
             ValidateAnchor(anchor);
@@ -75,6 +75,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public void Disconnect()
         {
             if (AnchorSegment == null) return;
+            GeoLock.ThrowIfLocked(this);
+
             AnchorSegment.EventHub.Disconnect(this);
             AnchorSegment = null;
             IsValid = false;
@@ -88,6 +90,16 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 && AnchorSegment.TryGetPosition(_location, out position);
             if (IsValid) Position = position;
             OnUpdated(events | (int)RouteEvents.Shape);
+        }
+
+        /// <summary>
+        /// Puts a pin without a valid place back to where it was last.
+        /// </summary>
+        internal void RestorePosition(TPosition position)
+        {
+            if (IsValid) return;
+            Position = position;
+            OnUpdated((int)RouteEvents.Shape);
         }
 
         protected override void OnDisposing()

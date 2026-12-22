@@ -157,6 +157,54 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void ATransformThatIsSetDerailsTheTracerThereUntilItIsPlacedAgain()
+        {
+            using var segment = new Planar.LinearSegment(Node(0f), Node(10f));
+            using var route = new Route();
+            route.Append(new SegmentView(segment));
+            var tracer = new Tracer<Vector2, float>();
+            Assert.That(tracer.TryGetTransform(out _, out _), Is.False);
+
+            foreach (var isOnRoute in new[] { true, false })
+            {
+                Assert.That(isOnRoute ? tracer.PlaceOnRoute(route, new Location(2f), LocationBasis.Segment)
+                    : tracer.PlaceOnSegment(segment, new Location(2f)), Is.True);
+                CheckPosition(tracer, 2f);
+
+                tracer.SetTransform(new Vector2(3f, 5f), 45f);
+                Assert.That(tracer.State, Is.EqualTo(TracerState.Derailed));
+                Assert.That(tracer.Route, Is.Null);
+                Assert.That(tracer.Segment, Is.Null);
+                Assert.That(tracer.TryGetTransform(out var position, out var rotation), Is.True);
+                Assert.That((position, rotation), Is.EqualTo((new Vector2(3f, 5f), 45f)));
+                CheckMove(tracer, 1f, false, TracerState.Derailed, 1f);
+                CheckPosition(tracer, 3f, 5f);
+            }
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DerailedTracersKeepThePoseTheyHadLast(bool isOnRoute)
+        {
+            using var segment = new Planar.LinearSegment(Node(0f), Node(10f));
+            using var route = new Route();
+            route.Append(new SegmentView(segment));
+            var tracer = new Tracer<Vector2, float>();
+            Assert.That(isOnRoute ? tracer.PlaceOnRoute(route, new Location(2f))
+                : tracer.PlaceOnSegment(segment, new Location(2f)), Is.True);
+            CheckMove(tracer, 3f, true, isOnRoute ? TracerState.Tracking : TracerState.Rolling, 0f);
+
+            if (isOnRoute) route.Dispose();
+            segment.Dispose();
+            Assert.That(tracer.State, Is.EqualTo(TracerState.Derailed));
+            CheckPosition(tracer, 5f);
+
+            using var other = new Planar.LinearSegment(Node(0f, 1f), Node(10f, 1f));
+            Assert.That(tracer.PlaceOnSegment(other, new Location(1f)), Is.True);
+            CheckPosition(tracer, 1f, 1f);
+        }
+
+        [Test]
         public void RollingUsesClipEndpointsAndExposesTheUnderlyingSegment()
         {
             using var source = new Planar.LinearSegment(Node(0f), Node(10f));

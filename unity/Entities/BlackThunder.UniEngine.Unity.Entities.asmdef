@@ -1,0 +1,29 @@
+{
+    "name": "BlackThunder.UniEngine.Unity.Entities",
+    "rootNamespace": "BlackThunder.UniEngine",
+    "references": [
+        "Unity.Burst",
+        "Unity.Collections",
+        "Unity.Entities",
+        "Unity.Mathematics"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "UniEngine.dll"
+    ],
+    "autoReferenced": true,
+    "defineConstraints": [
+        "UNIENGINE_ENTITIES"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.entities",
+            "expression": "1.3.0",
+            "define": "UNIENGINE_ENTITIES"
+        }
+    ],
+    "noEngineReferences": false
+}

@@ -5,7 +5,7 @@ using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.RouteSystem.Planar;
 using NUnit.Framework;
 using Planar = BlackThunder.GeoSystem.Geometry.Planar;
-using Spatial = BlackThunder.GeoSystem.Geometry.Spatial;
+using Solid = BlackThunder.GeoSystem.Geometry.Solid;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -50,10 +50,10 @@ namespace BlackThunder.UniEngine.Tests
             line.Dispose();
             Assert.That(line.Hinges, Is.Empty);
 
-            using var start = new Spatial.Node(Vector3.Zero);
-            using var end = new Spatial.Node(new Vector3(0f, 0f, 2f));
-            using var spatial = new Spatial.LinearSegment(start, end);
-            Assert.That(spatial.Hinges.Select(hinge => (hinge.Position, hinge.Distance)), Is.EqualTo(new[]
+            using var start = new Solid.Node(Vector3.Zero);
+            using var end = new Solid.Node(new Vector3(0f, 0f, 2f));
+            using var solid = new Solid.LinearSegment(start, end);
+            Assert.That(solid.Hinges.Select(hinge => (hinge.Position, hinge.Distance)), Is.EqualTo(new[]
             {
                 (Vector3.Zero, 0f), (new Vector3(0f, 0f, 2f), 2f),
             }));

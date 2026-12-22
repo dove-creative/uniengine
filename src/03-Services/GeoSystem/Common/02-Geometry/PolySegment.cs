@@ -25,7 +25,7 @@ namespace BlackThunder.GeoSystem.Geometry
             get => _shaper;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 if (ReferenceEquals(value, _shaper)) return;
                 ValidateShaper(value, From, To);
@@ -72,7 +72,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
             protected override void InsertItem(int index, ControlHandle<TPosition> item)
             {
-                _owner.ThrowIfDisposed();
+                _owner.ThrowIfNotEditable();
                 _owner.ValidateHandle(item);
                 base.InsertItem(index, item);
                 _owner.OnHandlesChanged();
@@ -80,7 +80,7 @@ namespace BlackThunder.GeoSystem.Geometry
 
             protected override void SetItem(int index, ControlHandle<TPosition> item)
             {
-                _owner.ThrowIfDisposed();
+                _owner.ThrowIfNotEditable();
                 _owner.ValidateHandle(item);
                 if (ReferenceEquals(this[index], item)) return;
                 base.SetItem(index, item);
@@ -89,14 +89,14 @@ namespace BlackThunder.GeoSystem.Geometry
 
             protected override void RemoveItem(int index)
             {
-                _owner.ThrowIfDisposed();
+                _owner.ThrowIfNotEditable();
                 base.RemoveItem(index);
                 _owner.OnHandlesChanged();
             }
 
             protected override void ClearItems()
             {
-                _owner.ThrowIfDisposed();
+                _owner.ThrowIfNotEditable();
                 if (Count == 0) return;
                 base.ClearItems();
                 _owner.OnHandlesChanged();
@@ -109,7 +109,7 @@ namespace BlackThunder.GeoSystem.Geometry
         protected PolySegment(IShaper<TPosition> shaper)
         {
             _shaper = shaper ?? throw new ArgumentNullException(nameof(shaper));
-            _values = new SegmentValues(ThrowIfDisposed, OnInputsChanged);
+            _values = new SegmentValues(ThrowIfNotEditable, OnInputsChanged);
             _handles = new HandleCollection(this);
             _readOnlyHinges = _hinges.AsReadOnly();
             Follow(shaper);
@@ -123,7 +123,11 @@ namespace BlackThunder.GeoSystem.Geometry
 
             // What the shaper reads must not depend on a Node that it moves.
             foreach (var end in ends)
-                if (end != null) GeoDependency.Validate(end, shaper);
+            {
+                if (end == null) continue;
+                GeoLock.ThrowIfLocked(end);
+                GeoDependency.Validate(end, shaper);
+            }
         }
 
         private void Follow(IShaper<TPosition> shaper)
@@ -251,8 +255,8 @@ namespace BlackThunder.GeoSystem.Geometry
         private bool CanStart(INode<TPosition> node, TPosition position) =>
             IsAt(node, position) || (_shaper.MovesEnds && !_takenEnds.Contains(node) && CanMove(node));
 
-        // A Pin is always where it is pinned to.
-        private protected virtual bool CanMove(INode<TPosition> node) => node is Node<TPosition>;
+        // A Pin is always where it is pinned to, and a locked Node stays where it is.
+        private protected virtual bool CanMove(INode<TPosition> node) => node is Node<TPosition> { IsLocked: false };
         private protected virtual void Move(INode<TPosition> node, TPosition position) =>
             ((Node<TPosition>)node).Position = position;
 

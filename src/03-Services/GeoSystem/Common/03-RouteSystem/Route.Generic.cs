@@ -43,7 +43,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             get => _epsilon;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 Location.ValidateEpsilon(value);
                 if (_epsilon == value) return;
                 _epsilon = value;

@@ -16,6 +16,20 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public bool IsValid => !IsDisposed && Anchor != null && Anchor.IsValid;
         RouteSystem.IPin IHold.Anchor => Anchor;
 
+        // Control
+        /// <summary>
+        /// The pin of the hold is locked together with it.
+        /// </summary>
+        public override bool IsLocked
+        {
+            get => base.IsLocked;
+            set
+            {
+                base.IsLocked = value;
+                if (Anchor is IGeoLockable pin) pin.IsLocked = value;
+            }
+        }
+
 
         // Content
         protected override void OnSegmentConnecting(INavSegment segment)
@@ -26,7 +40,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void MoveTo(INode<TPosition> node)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (node == null) throw new ArgumentNullException(nameof(node));
             if (node.IsDisposed || ReferenceEquals(node, this) || ReferenceEquals(node, Anchor))
                 throw new ArgumentException("The anchor must be an independent live node.", nameof(node));
@@ -38,7 +52,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void MoveTo(ISegment<TPosition, TRotation> segment, Location location)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (segment == null) throw new ArgumentNullException(nameof(segment));
             if (segment.IsDisposed) throw new ArgumentException("The segment is disposed.", nameof(segment));
             ValidateSegment(segment);
@@ -79,6 +93,16 @@ namespace BlackThunder.GeoSystem.RouteSystem
         {
             Position = Anchor.Position;
             OnUpdated((int)GeoEvents.Shape);
+        }
+
+        /// <summary>
+        /// Puts a hold without a valid place back to where it was last. One that is pinned to a node is where the node
+        /// is.
+        /// </summary>
+        internal void RestorePosition(TPosition position)
+        {
+            if (Anchor is SegmentPin<TPosition, TRotation> pin) pin.RestorePosition(position);
+            else if (Anchor == null) Position = position;
         }
 
         protected override void OnDisposing()

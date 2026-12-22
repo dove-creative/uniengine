@@ -7,7 +7,7 @@ using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.RouteSystem
 {
-    public class Route : IRoute
+    public class Route : IRoute, IGeoLockable
     {
         // Front
         public IReadOnlyList<ISegmentView> Views { get; }
@@ -52,7 +52,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             get => _traversalOptions;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 if ((value & ~TraversalOptions.Both) != 0)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (_traversalOptions == value) return;
@@ -60,6 +60,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 Notify((int)GeoEvents.Traversal);
             }
         }
+        public bool IsLocked { get; set; }
 
         // Internal
         internal TerminalPath TerminalPath => _terminalPath ??= new TerminalPath(this);
@@ -120,7 +121,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         // Endpoints
         public bool TryConnectNode(ConnectionSide side, INavNode node)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             ValidateSide(side);
             if (node == null) throw new ArgumentNullException(nameof(node));
             if (node is not INode endpoint)
@@ -155,7 +156,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void DisconnectNode(ConnectionSide side)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             ValidateSide(side);
             if ((side == ConnectionSide.From ? From : To) == null) return;
             Replace(
@@ -167,7 +168,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void DisconnectNode(INavNode node)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (node == null) return;
             var from = From;
             var to = To;
@@ -252,7 +253,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void Append(ISegmentView view, bool toTail = true)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (view == null) throw new ArgumentNullException(nameof(view));
             var source = view.Source;
             ValidateSource(source);
@@ -265,7 +266,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void Remove(ISegment segment)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (_views.Count == 0) return;
             var index = ReferenceEquals(_views[0].Source, segment) ? 0
                 : ReferenceEquals(_views[_views.Count - 1].Source, segment) ? _views.Count - 1 : -1;
@@ -350,6 +351,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public void Clear()
         {
             if (IsIsolated) return;
+            GeoLock.ThrowIfLocked(this);
+
             Replace(new List<ISegmentView>(), null, null, (int)(GeoEvents.Disconnect | GeoEvents.Shape));
         }
 
@@ -364,9 +367,17 @@ namespace BlackThunder.GeoSystem.RouteSystem
             if (IsDisposed) throw new ObjectDisposedException(GetType().Name);
         }
 
+        protected void ThrowIfNotEditable()
+        {
+            ThrowIfDisposed();
+            GeoLock.ThrowIfLocked(this);
+        }
+
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
+
             _disposeRequested = true;
             try { Clear(); }
             finally { _eventHub.Dispose(); }

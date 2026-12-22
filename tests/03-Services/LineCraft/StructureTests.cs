@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
-using BlackThunder.GeoSystem.Geometry.Spatial;
+using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;

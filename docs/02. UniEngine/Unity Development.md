@@ -17,18 +17,27 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 
 어댑터를 DLL이 아닌 소스로 전달하는 이유는 Unity 버전 분기가 컴파일 시점에 결정되기 때문이다. .NET에서 빌드한 DLL에는 Unity 심볼이 없어 어댑터를 포함할 수 없고, 특정 Unity 버전으로 빌드하면 그 버전의 분기로 고정된다. 소스 패키지는 소비 프로젝트의 Unity가 자신의 버전으로 컴파일한다.
 
-어댑터 패키지는 두 어셈블리로 나뉜다.
+어댑터 패키지는 세 어셈블리로 나뉜다.
 
 | 어셈블리 | 폴더 | 내용 |
 | --- | --- | --- |
 | BlackThunder.UniEngine.Unity | Runtime | Spatial System·Selection System의 Unity 구현. UniEngine.dll만 참조한다. |
 | BlackThunder.UniEngine.Unity.Editor | Editor | Agency 인스펙터. Editor에서만 컴파일한다. |
+| BlackThunder.UniEngine.Unity.Entities | Entities | GeoSystem의 Unity ECS 구현과 Burst 시스템. com.unity.entities 1.3 이상이 있는 프로젝트에서만 컴파일한다. |
+
+Entities 어셈블리는 선택이다. 어댑터 패키지는 com.unity.entities를 의존성으로 선언하지 않으므로, GeoSystem의 World 구조를 Unity ECS로 쓰려는 프로젝트가 직접 추가한다. 패키지가 있으면 어셈블리의 versionDefines가 UNIENGINE_ENTITIES를 정의하여 컴파일을 켠다.
 
 어댑터는 별도 어셈블리이므로 본체의 공개 API만 사용한다. 어댑터에 필요한 본체 기능은 공개 API로 제공하며, 본체가 어댑터를 위해 internal 접근을 허용하지 않는다. 인스펙터는 Runtime의 internal 설정 인터페이스를 사용하므로 Runtime이 Editor 어셈블리에 internal 접근을 허용한다.
 
 ## 소비 프로젝트 연결
 
-1. UniEngine.dll과 의존 DLL을 배치한다. Unity에는 NuGet이 기본으로 포함되어 있지 않으므로 Plugins 폴더, DLL을 담은 UPM 패키지, NuGet 연동 도구 중 하나를 사용한다. Unity는 플러그인 DLL의 참조를 검사하므로 BlackThunder.BlackboxSystem, System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web을 함께 둔다. UniEngine.xml을 UniEngine.dll 옆에 두면 IDE가 API 설명을 표시한다. NuGetForUnity는 패키지의 samples 폴더를 Assets 아래에 풀어 Unity가 예제 소스를 컴파일하게 하므로, 이 도구를 쓸 때는 풀린 samples 폴더를 지운다.
+1. UniEngine.dll과 의존 DLL을 배치한다. Unity에는 NuGet이 기본으로 포함되어 있지 않으므로 Plugins 폴더, DLL을 담은 UPM 패키지, NuGet 연동 도구 중 하나를 사용한다. Unity는 플러그인 DLL의 참조를 검사하므로 다음 DLL을 함께 둔다. `dotnet publish src/UniEngine.csproj -c Release`가 이 DLL을 모두 모은다.
+
+    - BlackThunder.BlackboxSystem
+    - System.Text.Json과 그 의존 DLL인 Microsoft.Bcl.AsyncInterfaces, System.IO.Pipelines, System.Runtime.CompilerServices.Unsafe, System.Text.Encodings.Web
+    - Friflo.Engine.ECS와 그 의존 DLL인 Friflo.Json.Burst, Friflo.Json.Fliox, Friflo.Json.Fliox.Annotation, System.ComponentModel.Annotations
+
+    UniEngine.xml을 UniEngine.dll 옆에 두면 IDE가 API 설명을 표시한다. NuGetForUnity는 패키지의 samples 폴더를 Assets 아래에 풀어 Unity가 예제 소스를 컴파일하게 하므로, 이 도구를 쓸 때는 풀린 samples 폴더를 지운다.
 2. Packages/manifest.json에 어댑터 패키지를 추가한다. 커밋을 고정할 때는 Git URL에 패키지 경로와 커밋 또는 태그를 지정한다.
 
 ```json

@@ -14,7 +14,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             get => _position;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 if (!Location.IsFinite(value.X) || !Location.IsFinite(value.Y))
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (_position == value) return;

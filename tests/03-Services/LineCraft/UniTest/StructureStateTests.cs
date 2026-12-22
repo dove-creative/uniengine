@@ -5,7 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
 using BlackThunder.GeoSystem.Geometry;
-using BlackThunder.GeoSystem.Geometry.Spatial;
+using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;

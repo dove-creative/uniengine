@@ -1,0 +1,125 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 6,
+  "pages": [
+    {
+      "id": "066dc90708",
+      "name": "페이지 1",
+      "nodes": [
+        {
+          "id": "ef5c31c97c",
+          "type": "box",
+          "text": "ECS World",
+          "x": 40,
+          "y": 200,
+          "width": 120,
+          "height": 40,
+          "fontSize": 12
+        },
+        {
+          "id": "cd64f32c91",
+          "type": "box",
+          "text": "Adaptor",
+          "x": 40,
+          "y": 120,
+          "width": 120,
+          "height": 40,
+          "fontSize": 12
+        },
+        {
+          "id": "55bd282632",
+          "type": "box",
+          "text": "OOP World",
+          "x": 40,
+          "y": 40,
+          "width": 120,
+          "height": 40,
+          "fontSize": 12
+        },
+        {
+          "id": "38765c78fb",
+          "type": "box",
+          "text": "Agency",
+          "x": 40,
+          "y": 280,
+          "width": 120,
+          "height": 40,
+          "fontSize": 12
+        },
+        {
+          "id": "9e54cb206d",
+          "type": "box",
+          "text": "Save System",
+          "x": 240,
+          "y": 200,
+          "width": 120,
+          "height": 40,
+          "fontSize": 12
+        }
+      ],
+      "lines": [
+        {
+          "id": "7a8b0386b2",
+          "from": "cd64f32c91",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "ef5c31c97c",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [100, 160],
+            [100, 200]
+          ]
+        },
+        {
+          "id": "421093fb9c",
+          "from": "55bd282632",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "cd64f32c91",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [100, 80],
+            [100, 120]
+          ]
+        },
+        {
+          "id": "794e58c0f5",
+          "from": "ef5c31c97c",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "38765c78fb",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [100, 240],
+            [100, 280]
+          ]
+        },
+        {
+          "id": "de02b6d86f",
+          "from": "ef5c31c97c",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "9e54cb206d",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "none",
+          "points": [
+            [160, 220],
+            [240, 220]
+          ]
+        }
+      ]
+    }
+  ]
+}

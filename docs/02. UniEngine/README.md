@@ -33,9 +33,9 @@ Infrastructure는 공통 데이터·진단 기능과 외부 엔진을 감싼 공
 
 | 계층 | 개요 | 설명 범위 |
 | --- | --- | --- |
-| 0 | [Foundations](00-Foundations/README.md) | 외부 Blackbox System·UniTest의 역할과 연결 |
+| 0 | [Foundations](00-Foundations/README.md) | 외부 Blackbox System·UniTest·Friflo.Engine.ECS의 역할과 연결 |
 | 1 | [Infrastructure](01-Infrastructure/README.md) | 설정·값 형식·유틸리티·예외·로그·Spatial System |
 | 2 | [UniEngine Core](02-Core/README.md) | 객체 계약·순회·풀링·페이로드·이벤트 |
 | 3 | [Services](03-Services/README.md) | USM 실행·Scp 초안과 응용 서비스의 설계 범위 |
 
-[Hierarchy](../01.%20Concepts/02.%20Hierarchy.md)는 계층 분류의 기준이다. 이벤트 계열의 구성과 협력 흐름은 [Core 구성](02-Core/README.md)에서 확인한다. [UniEngine.drawio](UniEngine.drawio)는 기존 전체 다이어그램이다.
+[Hierarchy](../01.%20Concepts/02.%20Hierarchy.md)는 계층 분류의 기준이다. 이벤트 계열의 구성과 협력 흐름은 [Core 구성](02-Core/README.md)에서 확인한다. [UniEngine.ttd](UniEngine.ttd)는 기존 전체 다이어그램이다.

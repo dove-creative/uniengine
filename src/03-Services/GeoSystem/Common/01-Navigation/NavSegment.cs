@@ -4,7 +4,7 @@ using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.Navigation
 {
-    public class NavSegment : INavSegment
+    public class NavSegment : INavSegment, IGeoLockable
     {
         // Front
         public INavNode From => _from;
@@ -35,7 +35,7 @@ namespace BlackThunder.GeoSystem.Navigation
             get => _traversalOptions;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 if ((value & ~TraversalOptions.Both) != 0)
                     throw new ArgumentOutOfRangeException(nameof(value));
                 if (_traversalOptions == value) return;
@@ -43,6 +43,7 @@ namespace BlackThunder.GeoSystem.Navigation
                 OnUpdated((int)GeoEvents.Traversal);
             }
         }
+        public bool IsLocked { get; set; }
 
         // Internal
         private PropertyBag _properties;
@@ -78,7 +79,7 @@ namespace BlackThunder.GeoSystem.Navigation
 
         public void ConnectNode(ConnectionSide side, INavNode node)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (side != ConnectionSide.From && side != ConnectionSide.To)
                 throw new ArgumentOutOfRangeException(nameof(side));
             if (node == null) throw new ArgumentNullException(nameof(node));
@@ -128,6 +129,8 @@ namespace BlackThunder.GeoSystem.Navigation
         {
             if (node == null) return;
             if (!ReferenceEquals(_from, node) && !ReferenceEquals(_to, node)) return;
+            GeoLock.ThrowIfLocked(this);
+            GeoLock.ThrowIfLocked(node);
 
             var connections = (INavNodeConnections)node;
             if (ReferenceEquals(_from, node)) _from = null;
@@ -141,6 +144,9 @@ namespace BlackThunder.GeoSystem.Navigation
 
         public void ClearNodes()
         {
+            GeoLock.ThrowIfLocked(this);
+            GeoLock.ThrowIfAnyLocked(Nodes);
+
             try { DisconnectNode(ConnectionSide.From); }
             finally { DisconnectNode(ConnectionSide.To); }
         }
@@ -172,9 +178,18 @@ namespace BlackThunder.GeoSystem.Navigation
             if (IsDisposed) throw new ObjectDisposedException(GetType().Name);
         }
 
+        protected void ThrowIfNotEditable()
+        {
+            ThrowIfDisposed();
+            GeoLock.ThrowIfLocked(this);
+        }
+
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
+            GeoLock.ThrowIfAnyLocked(Nodes);
+
             _disposeRequested = true;
             try { OnDisposing(); }
             finally

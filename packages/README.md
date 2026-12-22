@@ -17,6 +17,14 @@ UniEngine이 복원·실행에 사용하는 패키지를 보관한다. 자사 Nu
 | 사용처 | Spatial System의 Rapier 연결. 본체가 의존성으로 선언하므로 테스트·예제·소비 프로젝트가 함께 복원한다. |
 | 출처·갱신 | [rapier](rapier/README.md) |
 
+## 외부 NuGet 패키지
+
+공개 NuGet 피드에서 복원하는 외부 라이브러리는 이 폴더에 보관하지 않고 본체의 프로젝트 파일에 버전만 고정한다.
+
+| 패키지 | 버전 | 라이선스 | 사용처 |
+| --- | --- | --- | --- |
+| Friflo.Engine.ECS | 3.6.0 | MIT | GeoSystem의 ECS World |
+
 ## 자사 NuGet 패키지 현재 버전
 
 ### Blackbox System

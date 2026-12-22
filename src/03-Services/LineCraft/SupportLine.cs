@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using BlackThunder.GeoSystem.Geometry.Spatial;
+using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.RouteSystem;
 
 namespace BlackThunder.LineCraft

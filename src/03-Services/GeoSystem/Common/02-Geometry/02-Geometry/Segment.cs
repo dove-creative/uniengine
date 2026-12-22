@@ -25,7 +25,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             get => _epsilon;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 Location.ValidateEpsilon(value);
                 if (_epsilon == value) return;
                 _epsilon = value;

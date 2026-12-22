@@ -5,7 +5,7 @@ using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.Navigation
 {
-    public class NavNode : INavNode, INavNodeConnections
+    public class NavNode : INavNode, INavNodeConnections, IGeoLockable
     {
         // Front
         public IReadOnlyList<INavSegment> Segments { get; }
@@ -18,6 +18,9 @@ namespace BlackThunder.GeoSystem.Navigation
         public bool IsDisposed => _disposeRequested || EventHubInstance.IsDisposed;
         public IEventHub<int> EventHub => EventHubInstance;
         protected EventHub<int> EventHubInstance { get; }
+
+        // Control
+        public virtual bool IsLocked { get; set; }
 
         // Internal
         private PropertyBag _properties;
@@ -50,6 +53,9 @@ namespace BlackThunder.GeoSystem.Navigation
 
         public void ClearSegments()
         {
+            GeoLock.ThrowIfLocked(this);
+            GeoLock.ThrowIfAnyLocked(_segments);
+
             List<Exception> errors = null;
             foreach (var segment in _segments.ToArray())
             {
@@ -61,13 +67,20 @@ namespace BlackThunder.GeoSystem.Navigation
 
         void INavNodeConnections.ValidateSegment(INavSegment segment)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             OnSegmentConnecting(segment);
         }
 
         void INavNodeConnections.ConnectSegmentInternal(INavSegment segment) => _segments.Add(segment);
         void INavNodeConnections.DisconnectSegmentInternal(INavSegment segment) =>
             _segments.RemoveAll(item => ReferenceEquals(item, segment));
+        // Puts the connections in an order that they had elsewhere. Nobody hears of it.
+        internal void SortSegments(Func<INavSegment, int> getOrder)
+        {
+            var sorted = _segments.OrderBy(getOrder).ToArray();
+            for (int i = 0; i < sorted.Length; i++) _segments[i] = sorted[i];
+        }
+
         void INavNodeConnections.NotifyConnectionChanged(int events) => OnUpdated(events);
 
         protected virtual void OnSegmentConnecting(INavSegment segment) { }
@@ -83,9 +96,18 @@ namespace BlackThunder.GeoSystem.Navigation
             if (IsDisposed) throw new ObjectDisposedException(GetType().Name);
         }
 
+        protected void ThrowIfNotEditable()
+        {
+            ThrowIfDisposed();
+            GeoLock.ThrowIfLocked(this);
+        }
+
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
+            GeoLock.ThrowIfAnyLocked(_segments);
+
             _disposeRequested = true;
             try
             {

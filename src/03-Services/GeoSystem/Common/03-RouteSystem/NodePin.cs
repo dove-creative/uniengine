@@ -30,7 +30,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public void Connect(IReadOnlyNode<TPosition> anchor)
         {
-            ThrowIfDisposed();
+            ThrowIfNotEditable();
             if (anchor == null) throw new ArgumentNullException(nameof(anchor));
             if (anchor.IsDisposed || ReferenceEquals(anchor, this))
                 throw new ArgumentException("The anchor must be a live, different node.", nameof(anchor));
@@ -55,6 +55,8 @@ namespace BlackThunder.GeoSystem.RouteSystem
         public void Disconnect()
         {
             if (AnchorNode == null) return;
+            GeoLock.ThrowIfLocked(this);
+
             AnchorNode.EventHub.Disconnect(this);
             AnchorNode = null;
             OnUpdated((int)GeoEvents.Shape);

@@ -13,7 +13,7 @@ namespace BlackThunder.GeoSystem.Geometry
             get => _position;
             set
             {
-                ThrowIfDisposed();
+                ThrowIfNotEditable();
                 ValidatePosition(value);
                 if (EqualityComparer<TPosition>.Default.Equals(_position, value)) return;
                 _position = value;

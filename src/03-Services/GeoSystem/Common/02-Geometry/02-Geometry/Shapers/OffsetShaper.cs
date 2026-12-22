@@ -13,7 +13,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
     /// how far to the right it lies at both ends, and it moves over between them. The shaper follows its source and
     /// puts the ends of the PolySegment to their places, so any number of PolySegments can share one.
     /// </summary>
-    public class OffsetShaper : IShaper<Vector2>, IEventSubject<int>, ISourceShaper
+    public class OffsetShaper : IShaper<Vector2>, IEventSubject<int>, ISourceShaper, IGeoLockable
     {
         // Front --------------------
         // Values
@@ -49,6 +49,9 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // Property
         public bool IsDisposed { get; private set; }
         public IEventHub<int> EventHub => _eventHub;
+
+        // Control
+        public bool IsLocked { get; set; }
 
         // Internal
         // How much a place may lie behind the end of the source, for each unit of its length.
@@ -239,6 +242,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
 
             IsDisposed = true;
             Source.EventHub.Disconnect(this);

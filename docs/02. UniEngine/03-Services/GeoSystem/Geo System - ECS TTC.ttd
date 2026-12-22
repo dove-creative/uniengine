@@ -1,0 +1,1717 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 6,
+  "pages": [
+    {
+      "id": "90e9d79112",
+      "name": "페이지 1",
+      "nodes": [
+        {
+          "id": "18bce55b03",
+          "type": "box",
+          "text": "Segments (FK)",
+          "x": 620,
+          "y": 360,
+          "width": 120,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5c12e399be",
+          "type": "text",
+          "text": "Node",
+          "x": 380,
+          "y": 360,
+          "width": 46,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "86af9d53c1",
+          "type": "text",
+          "text": "Segment",
+          "x": 380,
+          "y": 440,
+          "width": 69,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "d9f973e701",
+          "type": "box",
+          "text": "From (FK)",
+          "x": 620,
+          "y": 440,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "9b300f1361",
+          "type": "box",
+          "text": "To (FK)",
+          "x": 690,
+          "y": 440,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "7776e640f9",
+          "type": "box",
+          "text": "Length",
+          "x": 560,
+          "y": 470,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4eb62a0d57",
+          "type": "box",
+          "text": "Traversal Options",
+          "x": 620,
+          "y": 470,
+          "width": 110,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bdbfce1ee5",
+          "type": "text",
+          "text": "Navigation",
+          "x": 560,
+          "y": 280,
+          "width": 83,
+          "height": 28,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "809ab82307",
+          "type": "text",
+          "text": "Geometry",
+          "x": 960,
+          "y": 280,
+          "width": 76,
+          "height": 28,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "e9650aeabd",
+          "type": "box",
+          "text": "Position",
+          "x": 790,
+          "y": 360,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "9b43afb767",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 360,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5e7fecce2b",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 440,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "d158a60344",
+          "type": "text",
+          "text": "Poly Segment",
+          "x": 850,
+          "y": 400,
+          "width": 111,
+          "height": 28,
+          "fixedSize": true,
+          "bold": true
+        },
+        {
+          "id": "62c1898f47",
+          "type": "box",
+          "text": "Hinges",
+          "x": 860,
+          "y": 440,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "1dff0e5734",
+          "type": "text",
+          "text": "Path",
+          "x": 380,
+          "y": 520,
+          "width": 40,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "8ed0e52531",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 520,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "2a1bb07418",
+          "type": "box",
+          "text": "From (FK)",
+          "x": 620,
+          "y": 520,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "aa003119e0",
+          "type": "box",
+          "text": "Arrows",
+          "x": 690,
+          "y": 520,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "38db32960c",
+          "type": "text",
+          "text": "Route System",
+          "x": 1320,
+          "y": 280,
+          "width": 120,
+          "height": 28,
+          "fixedSize": true,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "de5f451088",
+          "type": "box",
+          "text": "Node Pin Info",
+          "x": 1290,
+          "y": 360,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "a702171018",
+          "type": "box",
+          "text": "Segment Pin Info",
+          "x": 1390,
+          "y": 360,
+          "width": 110,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bee30dc8d3",
+          "type": "text",
+          "text": "Route",
+          "x": 1330,
+          "y": 400,
+          "width": 49,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "090be4e9af",
+          "type": "box",
+          "text": "Views",
+          "x": 1290,
+          "y": 440,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none",
+          "summary": "지나는 순서대로 적은 View의 목록이다. View는 구간 전체 [id, IsForward]이거나 Clip [Source의 id, IsForward, From Location, To Location]이다."
+        },
+        {
+          "id": "a3f9c9f9fe",
+          "type": "text",
+          "text": "Tracer",
+          "x": 1220,
+          "y": 480,
+          "width": 51,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "959e4367cb",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 1290,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "049e43be72",
+          "type": "box",
+          "text": "Segment (FK)",
+          "x": 1420,
+          "y": 480,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "3cfbf1c0f2",
+          "type": "box",
+          "text": "Location",
+          "x": 1290,
+          "y": 510,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "13eb817c49",
+          "type": "box",
+          "text": "Wheel",
+          "x": 1480,
+          "y": 510,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none",
+          "summary": "MoveFailureOption, ReservedRoutes"
+        },
+        {
+          "id": "59b1f0fffd",
+          "type": "text",
+          "text": "Handle",
+          "x": 800,
+          "y": 480,
+          "width": 57,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "3e383bc2bf",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 880,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "3fde22e6d2",
+          "type": "box",
+          "text": "Position",
+          "x": 1010,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "99a4780e23",
+          "type": "text",
+          "text": "Shaper",
+          "x": 800,
+          "y": 520,
+          "width": 56,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "ab828e83b7",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 880,
+          "y": 520,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5b1bcead5c",
+          "type": "box",
+          "text": "Kind",
+          "x": 950,
+          "y": 520,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "461673c07f",
+          "type": "box",
+          "text": "Values",
+          "x": 1110,
+          "y": 520,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "2647bcac38",
+          "type": "box",
+          "text": "References",
+          "x": 1020,
+          "y": 520,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "699dead18a",
+          "type": "text",
+          "text": "Geo Group",
+          "x": 390,
+          "y": 630,
+          "width": 82,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "7fd0bdaa5b",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "67a80d8404",
+          "type": "box",
+          "text": "Nodes",
+          "x": 620,
+          "y": 630,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "abf7737c05",
+          "type": "box",
+          "text": "Segments",
+          "x": 690,
+          "y": 630,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "c9b33d349a",
+          "type": "box",
+          "text": "Paths",
+          "x": 560,
+          "y": 660,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "ba990aabf0",
+          "type": "box",
+          "text": "Handles",
+          "x": 790,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5bad3baf3e",
+          "type": "box",
+          "text": "Shapers",
+          "x": 870,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4afb205cc7",
+          "type": "box",
+          "text": "Holds",
+          "x": 1290,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "ae361c5791",
+          "type": "box",
+          "text": "Routes",
+          "x": 1370,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4b612fd2fd",
+          "type": "box",
+          "text": "Child Groups",
+          "x": 630,
+          "y": 660,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "531ab61536",
+          "type": "text",
+          "text": "Hold",
+          "x": 1380,
+          "y": 320,
+          "width": 42,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "cb1b770698",
+          "type": "box",
+          "text": "Route (FK)",
+          "x": 1520,
+          "y": 480,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "c0abc67e20",
+          "type": "box",
+          "text": "Transform",
+          "x": 1290,
+          "y": 540,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none",
+          "summary": "궤도 위에서는 놓인 곳에서 계산되는 값이고, 탈선 중에는 입력이다."
+        },
+        {
+          "id": "09312a7159",
+          "type": "box",
+          "text": "Tracers",
+          "x": 1450,
+          "y": 630,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "541c3609fc",
+          "type": "box",
+          "text": "Kind",
+          "x": 560,
+          "y": 360,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "39524d9678",
+          "type": "box",
+          "text": "Kind",
+          "x": 560,
+          "y": 440,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "168b9dc8c3",
+          "type": "box",
+          "text": "Kind",
+          "x": 560,
+          "y": 520,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "98d35537a5",
+          "type": "box",
+          "text": "Kind",
+          "x": 560,
+          "y": 630,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "41a5f3dbdf",
+          "type": "box",
+          "text": "Epsilon",
+          "x": 790,
+          "y": 440,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "755a5c1759",
+          "type": "text",
+          "text": "Solid Linear Segment",
+          "x": 980,
+          "y": 400,
+          "width": 170,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "7210507cce",
+          "type": "box",
+          "text": "Up",
+          "x": 990,
+          "y": 440,
+          "width": 40,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4d34d8d09c",
+          "type": "box",
+          "text": "Kind",
+          "x": 950,
+          "y": 480,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "c891e9e3e7",
+          "type": "text",
+          "text": "Shaper Entry",
+          "x": 770,
+          "y": 560,
+          "width": 102,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "05abf04665",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 880,
+          "y": 560,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "6d30af6960",
+          "type": "box",
+          "text": "Kind",
+          "x": 950,
+          "y": 560,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "fc17956e6f",
+          "type": "box",
+          "text": "Shaper (FK)",
+          "x": 1020,
+          "y": 560,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "47c13baa3c",
+          "type": "box",
+          "text": "Segment (FK)",
+          "x": 1110,
+          "y": 560,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bb090538d8",
+          "type": "box",
+          "text": "Values",
+          "x": 880,
+          "y": 590,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "2d25c53583",
+          "type": "box",
+          "text": "Handles (FK)",
+          "x": 950,
+          "y": 590,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "27b7dfce79",
+          "type": "box",
+          "text": "Kind",
+          "x": 1360,
+          "y": 480,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "687b0e783d",
+          "type": "box",
+          "text": "Location Basis",
+          "x": 1370,
+          "y": 510,
+          "width": 100,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        }
+      ],
+      "lines": [
+        {
+          "id": "b68cf56272",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              760,
+              280
+            ],
+            [
+              760,
+              700
+            ]
+          ]
+        },
+        {
+          "id": "9e17c78b29",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1200,
+              280
+            ],
+            [
+              1200,
+              700
+            ]
+          ]
+        },
+        {
+          "id": "e8fa6f1ea4",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              750,
+              370
+            ],
+            [
+              780,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "2fe991a237",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              890,
+              370
+            ],
+            [
+              1280,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "584edd4202",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1290,
+              350
+            ],
+            [
+              1500,
+              350
+            ]
+          ]
+        },
+        {
+          "id": "7b2fd3942e",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              740,
+              450
+            ],
+            [
+              780,
+              450
+            ]
+          ]
+        },
+        {
+          "id": "2edb280db2",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              850,
+              430
+            ],
+            [
+              960,
+              430
+            ]
+          ]
+        },
+        {
+          "id": "fdb83ade55",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              980,
+              430
+            ],
+            [
+              1140,
+              430
+            ]
+          ]
+        },
+        {
+          "id": "3300e9945e",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1040,
+              450
+            ],
+            [
+              1280,
+              450
+            ]
+          ]
+        },
+        {
+          "id": "c231ce9f01",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1290,
+              430
+            ],
+            [
+              1420,
+              430
+            ]
+          ]
+        },
+        {
+          "id": "74553e4758",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              760,
+              640
+            ],
+            [
+              780,
+              640
+            ]
+          ]
+        },
+        {
+          "id": "b71169a53a",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              950,
+              640
+            ],
+            [
+              1280,
+              640
+            ]
+          ]
+        },
+        {
+          "id": "8e12fa743e",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              930,
+              450
+            ],
+            [
+              980,
+              450
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "c61a44b5ce",
+      "name": "페이지 1 (원본)",
+      "nodes": [
+        {
+          "id": "18bce55b03",
+          "type": "box",
+          "text": "Segments (FK)",
+          "x": 560,
+          "y": 360,
+          "width": 120,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5c12e399be",
+          "type": "text",
+          "text": "Node",
+          "x": 380,
+          "y": 360,
+          "width": 46,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "86af9d53c1",
+          "type": "text",
+          "text": "Segment",
+          "x": 380,
+          "y": 440,
+          "width": 69,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "d9f973e701",
+          "type": "box",
+          "text": "From (FK)",
+          "x": 560,
+          "y": 440,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "9b300f1361",
+          "type": "box",
+          "text": "To (FK)",
+          "x": 650,
+          "y": 440,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "7776e640f9",
+          "type": "box",
+          "text": "Length",
+          "x": 560,
+          "y": 470,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4eb62a0d57",
+          "type": "box",
+          "text": "Traversal Options",
+          "x": 620,
+          "y": 470,
+          "width": 110,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bdbfce1ee5",
+          "type": "text",
+          "text": "Navigation",
+          "x": 560,
+          "y": 280,
+          "width": 83,
+          "height": 28,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "809ab82307",
+          "type": "text",
+          "text": "Geometry",
+          "x": 960,
+          "y": 280,
+          "width": 76,
+          "height": 28,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "e9650aeabd",
+          "type": "box",
+          "text": "Position",
+          "x": 790,
+          "y": 360,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bb2babd219",
+          "type": "box",
+          "text": "Handles (FK)",
+          "x": 790,
+          "y": 440,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "9b43afb767",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 360,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5e7fecce2b",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 440,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "d158a60344",
+          "type": "text",
+          "text": "Poly Segment",
+          "x": 940,
+          "y": 400,
+          "width": 111,
+          "height": 28,
+          "fixedSize": true,
+          "bold": true
+        },
+        {
+          "id": "e3ea03a408",
+          "type": "box",
+          "text": "Shaper (FK)",
+          "x": 920,
+          "y": 440,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "62c1898f47",
+          "type": "box",
+          "text": "Hinges",
+          "x": 1020,
+          "y": 440,
+          "width": 50,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "1dff0e5734",
+          "type": "text",
+          "text": "Path",
+          "x": 380,
+          "y": 520,
+          "width": 40,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "8ed0e52531",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 520,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "2a1bb07418",
+          "type": "box",
+          "text": "From (FK)",
+          "x": 560,
+          "y": 520,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "aa003119e0",
+          "type": "box",
+          "text": "Arrows",
+          "x": 640,
+          "y": 520,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "38db32960c",
+          "type": "text",
+          "text": "Route System",
+          "x": 1320,
+          "y": 280,
+          "width": 120,
+          "height": 28,
+          "fixedSize": true,
+          "bold": true,
+          "align": "center"
+        },
+        {
+          "id": "de5f451088",
+          "type": "box",
+          "text": "Node Pin Info",
+          "x": 1290,
+          "y": 360,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "a702171018",
+          "type": "box",
+          "text": "Segment Pin Info",
+          "x": 1390,
+          "y": 360,
+          "width": 110,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "bee30dc8d3",
+          "type": "text",
+          "text": "Route",
+          "x": 1330,
+          "y": 400,
+          "width": 49,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "090be4e9af",
+          "type": "box",
+          "text": "Segment Views Info",
+          "x": 1290,
+          "y": 440,
+          "width": 130,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "a3f9c9f9fe",
+          "type": "text",
+          "text": "Tracer",
+          "x": 1220,
+          "y": 480,
+          "width": 51,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "959e4367cb",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 1290,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "049e43be72",
+          "type": "box",
+          "text": "Segment (FK)",
+          "x": 1360,
+          "y": 480,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "3cfbf1c0f2",
+          "type": "box",
+          "text": "Location Type",
+          "x": 1290,
+          "y": 510,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "13eb817c49",
+          "type": "box",
+          "text": "Wheel Info",
+          "x": 1390,
+          "y": 510,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "59b1f0fffd",
+          "type": "text",
+          "text": "Handle",
+          "x": 800,
+          "y": 480,
+          "width": 57,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "3e383bc2bf",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 880,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "3fde22e6d2",
+          "type": "box",
+          "text": "Position",
+          "x": 950,
+          "y": 480,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "99a4780e23",
+          "type": "text",
+          "text": "Shaper",
+          "x": 800,
+          "y": 520,
+          "width": 56,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "ab828e83b7",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 880,
+          "y": 520,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5b1bcead5c",
+          "type": "box",
+          "text": "Kind",
+          "x": 950,
+          "y": 520,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "461673c07f",
+          "type": "box",
+          "text": "Values",
+          "x": 1110,
+          "y": 520,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "2647bcac38",
+          "type": "box",
+          "text": "References",
+          "x": 1020,
+          "y": 520,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "699dead18a",
+          "type": "text",
+          "text": "Geo Group",
+          "x": 390,
+          "y": 560,
+          "width": 82,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "7fd0bdaa5b",
+          "type": "box",
+          "text": "Id (PK)",
+          "x": 480,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "67a80d8404",
+          "type": "box",
+          "text": "Nodes",
+          "x": 560,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "abf7737c05",
+          "type": "box",
+          "text": "Segments",
+          "x": 640,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "c9b33d349a",
+          "type": "box",
+          "text": "Paths",
+          "x": 560,
+          "y": 590,
+          "width": 60,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "ba990aabf0",
+          "type": "box",
+          "text": "Handles",
+          "x": 790,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "5bad3baf3e",
+          "type": "box",
+          "text": "Shapers",
+          "x": 870,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4afb205cc7",
+          "type": "box",
+          "text": "Holds",
+          "x": 1290,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "ae361c5791",
+          "type": "box",
+          "text": "Routes",
+          "x": 1370,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "4b612fd2fd",
+          "type": "box",
+          "text": "Child Groups",
+          "x": 630,
+          "y": 590,
+          "width": 80,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "531ab61536",
+          "type": "text",
+          "text": "Hold",
+          "x": 1380,
+          "y": 320,
+          "width": 42,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "cb1b770698",
+          "type": "box",
+          "text": "Route (FK)",
+          "x": 1460,
+          "y": 480,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "c0abc67e20",
+          "type": "box",
+          "text": "Transform",
+          "x": 1490,
+          "y": 510,
+          "width": 90,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        },
+        {
+          "id": "09312a7159",
+          "type": "box",
+          "text": "Tracers",
+          "x": 1450,
+          "y": 560,
+          "width": 70,
+          "height": 20,
+          "fontSize": 12,
+          "fill": "none"
+        }
+      ],
+      "lines": [
+        {
+          "id": "faba0d902e",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              780,
+              370
+            ],
+            [
+              690,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "2f1aae4961",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              760,
+              280
+            ],
+            [
+              760,
+              640
+            ]
+          ]
+        },
+        {
+          "id": "cf1fd78698",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              740,
+              450
+            ],
+            [
+              780,
+              450
+            ]
+          ]
+        },
+        {
+          "id": "9ab696ef31",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              890,
+              450
+            ],
+            [
+              910,
+              450
+            ]
+          ]
+        },
+        {
+          "id": "e3d14fe5e3",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1200,
+              280
+            ],
+            [
+              1200,
+              640
+            ]
+          ]
+        },
+        {
+          "id": "854964949b",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              720,
+              570
+            ],
+            [
+              780,
+              570
+            ]
+          ]
+        },
+        {
+          "id": "938af37ff4",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              950,
+              570
+            ],
+            [
+              1280,
+              570
+            ]
+          ]
+        },
+        {
+          "id": "976e20db98",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              890,
+              370
+            ],
+            [
+              1280,
+              370
+            ]
+          ]
+        },
+        {
+          "id": "5cb8ea89a8",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1290,
+              430
+            ],
+            [
+              1420,
+              430
+            ]
+          ]
+        },
+        {
+          "id": "ccd1459298",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1290,
+              350
+            ],
+            [
+              1500,
+              350
+            ]
+          ]
+        },
+        {
+          "id": "1e2323fb85",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              920,
+              430
+            ],
+            [
+              1070,
+              430
+            ]
+          ]
+        },
+        {
+          "id": "2b3d7487e2",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [
+              1080,
+              450
+            ],
+            [
+              1280,
+              450
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}

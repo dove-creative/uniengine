@@ -5,7 +5,7 @@ using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    public class ControlHandle<TPosition> : IPositioned<TPosition>, IEventSubject<int>
+    public class ControlHandle<TPosition> : IPositioned<TPosition>, IEventSubject<int>, IGeoLockable
     {
         // Front
         public TPosition Position
@@ -14,6 +14,7 @@ namespace BlackThunder.GeoSystem.Geometry
             set
             {
                 if (IsDisposed) throw new ObjectDisposedException(GetType().Name);
+                GeoLock.ThrowIfLocked(this);
                 ValidatePosition(value);
                 if (EqualityComparer<TPosition>.Default.Equals(_position, value)) return;
                 _position = value;
@@ -24,6 +25,9 @@ namespace BlackThunder.GeoSystem.Geometry
         // Property
         public IEventHub<int> EventHub => _eventHub;
         public bool IsDisposed { get; private set; }
+
+        // Control
+        public bool IsLocked { get; set; }
 
         // Internal
         private TPosition _position;
@@ -39,6 +43,8 @@ namespace BlackThunder.GeoSystem.Geometry
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
+
             IsDisposed = true;
             _eventHub.Dispose();
         }

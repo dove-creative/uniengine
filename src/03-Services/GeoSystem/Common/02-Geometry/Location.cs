@@ -41,6 +41,12 @@ namespace BlackThunder.GeoSystem.Geometry
         internal bool TryResolve(float length, float epsilon, out float distance)
         {
             ValidateEpsilon(epsilon);
+            return TryGetDistance(length, epsilon, out distance);
+        }
+
+        // The distance from the start of a segment, as long as the place lies on it.
+        internal bool TryGetDistance(float length, float epsilon, out float distance)
+        {
             distance = ToDistance(length);
             if (!IsFinite(length) || length < 0f || !IsFinite(distance)
                 || distance < -epsilon || distance > (double)length + epsilon)

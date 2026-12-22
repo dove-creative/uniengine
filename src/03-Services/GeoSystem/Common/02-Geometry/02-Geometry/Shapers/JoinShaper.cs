@@ -13,7 +13,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
     /// from the two segments, and the PolySegment itself says where the curve starts and ends. So any number of
     /// PolySegments can share one, such as all the lines of a road that go on into another road.
     /// </summary>
-    public class JoinShaper : Shaper, IEventSubject<int>, ISourceShaper
+    public class JoinShaper : Shaper, IEventSubject<int>, ISourceShaper, IGeoLockable
     {
         // Front
         /// <summary>
@@ -36,6 +36,9 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // Property
         public bool IsDisposed { get; private set; }
         public IEventHub<int> EventHub => _eventHub;
+
+        // Control
+        public bool IsLocked { get; set; }
 
         // Internal
         protected override int RequiredHandleCount => 0;
@@ -198,6 +201,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         public void Dispose()
         {
             if (IsDisposed) return;
+            GeoLock.ThrowIfLocked(this);
 
             IsDisposed = true;
             foreach (var each in _sources) each.EventHub.Disconnect(this);

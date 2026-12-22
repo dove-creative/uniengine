@@ -53,13 +53,13 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
 using BlackThunder.GeoSystem.RouteSystem;
-using Spatial = BlackThunder.GeoSystem.Geometry.Spatial;
+using Solid = BlackThunder.GeoSystem.Geometry.Solid;
 
-using var start = new Spatial.Node(Vector3.Zero);
-using var corner = new Spatial.Node(new Vector3(4f, 0f, 0f));
-using var end = new Spatial.Node(new Vector3(4f, 0f, 3f));
-using var first = new Spatial.LinearSegment(start, corner);
-using var second = new Spatial.LinearSegment(corner, end);
+using var start = new Solid.Node(Vector3.Zero);
+using var corner = new Solid.Node(new Vector3(4f, 0f, 0f));
+using var end = new Solid.Node(new Vector3(4f, 0f, 3f));
+using var first = new Solid.LinearSegment(start, corner);
+using var second = new Solid.LinearSegment(corner, end);
 
 using var path = new Route<Vector3, Quaternion>();
 path.ConnectNode(ConnectionSide.From, start);
@@ -142,7 +142,7 @@ finish.Position = new Vector2(0f, 10f);
 foreach (var hinge in border.Hinges) Draw(hinge.Position);
 ```
 
-Draw는 소비자가 제공하는 함수이다. 여러 선이 끝 노드를 함께 쓰는 규칙은 [Geometry](Geometry.md#끝-노드)를 따른다.
+Draw는 소비자가 제공하는 함수이다. 여러 선이 끝 노드를 함께 쓰는 규칙은 [Geometry](Domain/Geometry.md#끝-노드)를 따른다.
 
 두 구간의 끝을 매끄럽게 잇는 곡선은 JoinShaper로 만든다. 곡선의 양끝 노드는 직접 정한다.
 
@@ -209,7 +209,7 @@ origin.Properties.Remove("name");
 // Dispose does not clear Properties or dispose its values; the caller manages cleanup.
 ```
 
-구간 수가 적은 경로에는 BfsPathfinder, 열거 순서의 첫 경로에는 DfsPathfinder를 사용한다. 임의 비용 그래프에서는 거리 휴리스틱이 실제 비용을 과대평가하지 않는지 확인하고, 추정 근거가 없으면 0을 반환하거나 DijkstraPathfinder를 사용한다. 상세 계약은 [경로 탐색](Pathfinding.md)을 참고한다.
+구간 수가 적은 경로에는 BfsPathfinder, 열거 순서의 첫 경로에는 DfsPathfinder를 사용한다. 임의 비용 그래프에서는 거리 휴리스틱이 실제 비용을 과대평가하지 않는지 확인하고, 추정 근거가 없으면 0을 반환하거나 DijkstraPathfinder를 사용한다. 상세 계약은 [경로 탐색](Domain/Pathfinding.md)을 참고한다.
 
 Route의 끝점을 연결하면 경로를 찾아 Views로 반영한다. 경로 교체가 실패하면 기존 결과를 유지한다.
 
@@ -304,7 +304,7 @@ route.Dispose();
 // services.Routes is now empty; line and its endpoints remain alive.
 ```
 
-조회·편집 인터페이스와 공유·중첩·수명 규칙은 [그룹 컨테이너](Groups.md)를 따른다.
+조회·편집 인터페이스와 공유·중첩·수명 규칙은 [그룹 컨테이너](Domain/Groups.md)를 따른다.
 
 ## Linear Network Creator
 
@@ -353,4 +353,64 @@ foreach (var segment in group.Segments.ToArray()) segment.Dispose();
 foreach (var node in group.Nodes.ToArray()) node.Dispose();
 ```
 
-기존 노드를 선택하려면 Detection의 node 인자에 전달한다. 구간 위의 Pin·Hold를 만드는 Factory는 Detection.Segment.TryGetLocation으로 위치를 해석한다. 구간 감지 자체가 원본 구간을 분할하지는 않는다. 취소와 실패·소유권 규칙은 [Network Creator](NetworkCreators.md)를 따른다.
+기존 노드를 선택하려면 Detection의 node 인자에 전달한다. 구간 위의 Pin·Hold를 만드는 Factory는 Detection.Segment.TryGetLocation으로 위치를 해석한다. 구간 감지 자체가 원본 구간을 분할하지는 않는다. 취소와 실패·소유권 규칙은 [Network Creator](Domain/NetworkCreators.md)를 따른다.
+
+## World에서 편집하고 저장
+
+망 전체를 ECS World에 두고, 필요한 부분만 도메인 객체로 꺼내 고친다. 구성과 규칙은 [World 구조](World/01.%20Structure.md)와 [편집](World/02.%20Editing.md)을 따른다.
+
+```csharp
+using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.GeoSystem.Storage;
+using BlackThunder.GeoSystem.World;
+using BlackThunder.GeoSystem.World.Friflo;
+
+using var world = new GeoAgencyFriflo();       // in Unity: new GeoAgencyUnity()
+var adaptor = new GeoAdaptor(world);
+world.EventHub.Connect(world).OnUpdated(change => Redraw(change.Created, change.Changed, change.Deleted));
+
+// New objects get their ids from Apply.
+var edit = adaptor.Open();
+var from = new Node(Vector2.Zero);
+var to = new Node(new Vector2(10f, 0f));
+var line = new LinearSegment(from, to);
+edit.Include(line);
+var ids = edit.Apply();
+var (toId, lineId) = (ids[to], ids[line]);
+
+// Edits in one step need no objects. A copy has its own nodes, and here it starts where the first line ends.
+var next = adaptor.Duplicate(new[] { lineId }, new Vector2(10f, 0f))[lineId];
+adaptor.Disconnect(next, ConnectionSide.From);
+adaptor.Connect(next, ConnectionSide.From, toId);
+
+// The world moves its tracers all at once.
+var tracer = adaptor.CreateTracer();
+adaptor.PlaceOnSegment(tracer, lineId, new Location(4f));
+var moves = new[] { new TracerMove(tracer, 8f) };
+world.MoveTracers(moves);
+world.TryGet<TracerData>(tracer, out var data);
+// The tracer is on the next line, 2 from its start: data.Transform is at (12, 0).
+
+// Other edits take the part that they change out of the world.
+using (var bend = adaptor.Open(toId))
+{
+    bend.Get<Node>(toId).Position = new Vector2(10f, 5f);
+    bend.Apply();
+}
+```
+
+Save System은 그룹을 JSON으로 저장하고, 다른 World에 같은 id로 되살린다. 규칙은 [저장과 불러오기](Storage/01.%20Main%20Structure.md#저장과-불러오기)를 따른다.
+
+```csharp
+var saveSystem = new GeoSaveSystem(world);
+var group = adaptor.CreateGroup(lineId, next, tracer);
+var (worldJson, groupJson) = (saveSystem.SaveWorld(), saveSystem.Save(group));
+
+using var restored = new GeoAgencyFriflo();
+var loader = new GeoSaveSystem(restored);
+loader.LoadWorld(worldJson);
+loader.Load(groupJson);
+```

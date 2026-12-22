@@ -18,6 +18,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 return LocationBasis == LocationBasis.Segment ? _local : _routeLocation;
             }
         }
+        public Location RouteLocation { get { Refresh(); return _route != null ? _routeLocation : default; } }
         public LocationBasis LocationBasis { get; private set; }
         public Wheel Wheel { get; } = new();
         public TracerState State => Refresh();
@@ -44,6 +45,11 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private Location _local;
         private TerminalSpan _occurrence;
         private int _index = -1;
+        private float? TrackEpsilon => PathSource == null ? null : TerminalPath.For(PathSource).Epsilon;
+        // The pose that stays when the tracer derails.
+        private TPosition _position;
+        private TRotation _rotation;
+        private bool _hasPose;
 
         private readonly struct Exit : IEquatable<Exit>
         {
@@ -82,6 +88,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             _routeLocation = location;
             LocationBasis = basis;
             SetTerminal(path, segment, local, index);
+            KeepPose();
             return true;
         }
 
@@ -95,7 +102,17 @@ namespace BlackThunder.GeoSystem.RouteSystem
             LocationBasis = LocationBasis.Segment;
             _segment = segment;
             _local = location;
+            KeepPose();
             return true;
+        }
+
+        public void SetTransform(TPosition position, TRotation rotation)
+        {
+            LeaveRoute();
+            LocationBasis = LocationBasis.Route;
+            _segment = null;
+            (_routeLocation, _local) = (default, default);
+            (_position, _rotation, _hasPose) = (position, rotation, true);
         }
 
         private bool TryLocate(TerminalPath path, Location location, out IReadOnlySegment<TPosition, TRotation> segment,
@@ -130,6 +147,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
         {
             if (_route == null) return;
             Refresh();
+            KeepPose();
             LeaveRoute();
         }
 
@@ -149,8 +167,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             }
             else if (_segment != null)
             {
-                if (_segment.IsDisposed || !HasPosition(_segment, _local,
-                    PathSource == null ? null : TerminalPath.For(PathSource).Epsilon))
+                if (_segment.IsDisposed || !HasPosition(_segment, _local, TrackEpsilon))
                 {
                     _segment = null;
                     LeaveRoute();
@@ -170,12 +187,23 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         public bool TryGetTransform(out TPosition position, out TRotation rotation)
         {
-            if (Refresh() != TracerState.Derailed)
-                return ReadTransform(_segment, _local, out position, out rotation,
-                    PathSource == null ? null : TerminalPath.For(PathSource).Epsilon);
-            position = default;
-            rotation = default;
-            return false;
+            if (Refresh() == TracerState.Derailed)
+            {
+                (position, rotation) = (_position, _rotation);
+                return _hasPose;
+            }
+
+            if (!ReadTransform(_segment, _local, out position, out rotation, TrackEpsilon)) return false;
+            (_position, _rotation, _hasPose) = (position, rotation, true);
+            return true;
+        }
+
+        // Before the place is left, so that the pose there stays.
+        private void KeepPose()
+        {
+            if (_segment == null || _segment.IsDisposed) return;
+            if (ReadTransform(_segment, _local, out var position, out var rotation, TrackEpsilon))
+                (_position, _rotation, _hasPose) = (position, rotation, true);
         }
 
         protected virtual bool HasPosition(IReadOnlySegment<TPosition, TRotation> segment, Location location,
@@ -204,7 +232,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 Roll(ref remaining);
                 endState = Refresh();
             }
-            return endState != TracerState.Derailed;
+
+            if (endState == TracerState.Derailed) return false;
+            KeepPose();
+            return true;
         }
 
         private bool AdvanceOnPath(double requested, out double advanced)
@@ -219,6 +250,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             if (step == 0d) return true;
             if (!path.TryResolve(target, _index, out _, out var destination, out var last))
             {
+                KeepPose();
                 LeaveRoute();
                 return false;
             }
@@ -233,6 +265,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
                 if (span.Segment is not IReadOnlySegment<TPosition, TRotation> segment
                     || !HasPosition(segment, local, path.Epsilon))
                 {
+                    KeepPose();
                     LeaveRoute();
                     return false;
                 }

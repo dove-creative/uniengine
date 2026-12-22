@@ -33,6 +33,7 @@ namespace BlackThunder.UniEngine.Tests
             public bool Forward { get; set; } = true;
             public bool Strict { get; set; }
             public float Position { get; set; }
+            public Vector2? Pose { get; set; }
         }
 
         private class TracerProject : CompactProject<TracerModel>
@@ -49,6 +50,13 @@ namespace BlackThunder.UniEngine.Tests
 
                 yield return Operation("PlaceSegmentBasis", m => Place(m, true));
                 yield return Operation("PlaceRouteBasis", m => Place(m, false));
+                yield return Operation("SetTransform", m =>
+                {
+                    m.Scene.Tracer.SetTransform(new Vector2(1f, 5f), 30f);
+                    m.Expected = TracerState.Derailed;
+                    m.SegmentBasis = false;
+                    m.Pose = new Vector2(1f, 5f);
+                });
                 yield return Operation("ClearRoute", m =>
                 {
                     m.Scene.Route.Clear();
@@ -96,9 +104,10 @@ namespace BlackThunder.UniEngine.Tests
                     var tracer = m.Scene.Tracer;
                     Assert.That(tracer.State, Is.EqualTo(m.Expected));
                     bool valid = m.Expected != TracerState.Derailed;
-                    Assert.That(tracer.TryGetTransform(out var position, out _), Is.EqualTo(valid));
+                    if (valid) m.Pose = new Vector2(m.Position, 0f);
+                    Assert.That(tracer.TryGetTransform(out var position, out _), Is.EqualTo(m.Pose != null));
                     Assert.That(tracer.Segment, Is.SameAs(valid ? m.Scene.Edge : null));
-                    if (valid) Assert.That(position, Is.EqualTo(new Vector2(m.Position, 0f)));
+                    if (m.Pose is { } pose) Assert.That(position, Is.EqualTo(pose));
                 });
         }
 

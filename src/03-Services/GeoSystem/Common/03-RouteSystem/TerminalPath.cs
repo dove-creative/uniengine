@@ -13,11 +13,12 @@ namespace BlackThunder.GeoSystem.RouteSystem
     internal class TerminalSpan
     {
         public IReadOnlySegment Segment { get; }
-        public double Start { get; }
-        public double End { get; }
-        public double SegmentStart { get; }
-        public double SegmentEnd { get; }
-        public bool IsForward { get; }
+        public RouteSpan Span { get; }
+        public double Start => Span.Start;
+        public double End => Span.End;
+        public double SegmentStart => Span.SegmentStart;
+        public double SegmentEnd => Span.SegmentEnd;
+        public bool IsForward => Span.IsForward;
         private readonly ISegmentView[] _views;
 
 
@@ -25,11 +26,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             double segmentEnd, bool isForward, List<ISegmentView> views)
         {
             Segment = segment;
-            Start = start;
-            End = end;
-            SegmentStart = segmentStart;
-            SegmentEnd = segmentEnd;
-            IsForward = isForward;
+            Span = new RouteSpan(start, end, segmentStart, segmentEnd, isForward);
             _views = views.ToArray();
         }
 
@@ -42,28 +39,11 @@ namespace BlackThunder.GeoSystem.RouteSystem
             return true;
         }
 
-        public Location ToTerminal(double routeDistance, bool forward)
-        {
-            var offset = routeDistance - Start;
-            var absolute = routeDistance <= Start ? SegmentStart : routeDistance >= End ? SegmentEnd
-                : Math.Clamp(SegmentStart + (IsForward ? offset : -offset),
-                    Math.Min(SegmentStart, SegmentEnd), Math.Max(SegmentStart, SegmentEnd));
-            var direction = forward == IsForward;
-            return new Location((float)(direction ? absolute : Segment.Length - absolute), isForward: direction);
-        }
+        public Location ToTerminal(double routeDistance, bool forward) =>
+            Span.ToTerminal(routeDistance, forward, Segment.Length);
 
-        public bool TryToRoute(Location location, float epsilon, out Location routeLocation, float length)
-        {
-            routeLocation = default;
-            if (!location.TryResolve(Segment.Length, epsilon, out var absolute)) return false;
-            var offset = IsForward ? absolute - SegmentStart : SegmentStart - absolute;
-            var distance = absolute == SegmentEnd ? End : Start + offset;
-            if (distance < Start - epsilon || distance > End + epsilon) return false;
-            distance = Math.Clamp(distance, Start, End);
-            var forward = location.IsForward == IsForward;
-            routeLocation = new Location((float)(forward ? distance : length - distance), isForward: forward);
-            return true;
-        }
+        public bool TryToRoute(Location location, float epsilon, out Location routeLocation, float length) =>
+            Span.TryToRoute(location, Segment.Length, length, epsilon, out routeLocation);
     }
 
     internal class TerminalPath
@@ -77,6 +57,16 @@ namespace BlackThunder.GeoSystem.RouteSystem
             ITerminalTolerance source => source.Epsilon,
             _ => UniMath.Epsilon
         };
+
+        private readonly struct SpanList : IRouteSpans
+        {
+            public int Count => _spans.Count;
+            public RouteSpan this[int index] => _spans[index].Span;
+            private readonly List<TerminalSpan> _spans;
+
+
+            public SpanList(List<TerminalSpan> spans) => _spans = spans;
+        }
 
 
         public TerminalPath(IReadOnlySegment source)
@@ -202,36 +192,13 @@ namespace BlackThunder.GeoSystem.RouteSystem
             segment = null;
             terminalLocation = default;
             index = -1;
-            if (_source.Length <= tolerance || !location.TryResolve(_source.Length, tolerance, out var distance)
-                || _spans.Count == 0) return false;
+            var spans = new SpanList(_spans);
+            if (!RouteSpan.TryFind(ref spans, location, _source.Length, tolerance, hint, out index, out var distance))
+                return false;
 
-            var forward = location.IsForward;
-            bool BeforeBoundary(int i) => forward
-                ? _spans[i].End + tolerance < distance
-                : _spans[i].Start - tolerance <= distance;
-
-            // Both search paths use the same directional tie-break at a shared boundary.
-            var split = forward ? hint : (long)hint + 1;
-            if ((uint)hint >= (uint)_spans.Count || (split > 0 && !BeforeBoundary((int)split - 1))
-                || (split < _spans.Count && BeforeBoundary((int)split)))
-            {
-                int low = 0, high = _spans.Count;
-                while (low < high)
-                {
-                    var middle = low + (high - low) / 2;
-                    if (BeforeBoundary(middle)) low = middle + 1;
-                    else high = middle;
-                }
-                split = low;
-            }
-
-            var selected = (int)(forward ? split : split - 1);
-            if ((uint)selected >= (uint)_spans.Count) return false;
-            var span = _spans[selected];
-            if (distance < span.Start - tolerance || distance > span.End + tolerance) return false;
-            index = selected;
+            var span = _spans[index];
             segment = span.Segment;
-            terminalLocation = span.ToTerminal(distance, forward);
+            terminalLocation = span.ToTerminal(distance, location.IsForward);
             return true;
         }
     }
