@@ -16,7 +16,7 @@
   <ItemGroup>
     <None Include="../README.md;../LICENSE.md" Pack="true" PackagePath="\" Visible="false" />
     <None Include="../docs/**" Pack="true" PackagePath="docs\" Visible="false" />
-    <None Include="../samples/**" Exclude="../samples/**/bin/**;../samples/**/obj/**;../samples/**/.vs/**;../samples/**/*.user"
+    <None Include="../samples/**" Exclude="../samples/**/bin/**;../samples/**/obj/**;../samples/**/.vs/**;../samples/**/*.user;../samples/**/*.exe"
           Pack="true" PackagePath="samples\" Visible="false" />
   </ItemGroup>
 

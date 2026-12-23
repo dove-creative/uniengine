@@ -3,6 +3,9 @@
 **/bin/
 **/obj/
 
+# Published sample executables
+/samples/**/*.exe
+
 # Visual Studio user state
 **/.vs/
 *.user
