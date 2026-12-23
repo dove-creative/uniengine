@@ -191,7 +191,7 @@ namespace BlackThunder.UniTraffic
             {
                 Fit();
                 Refresh();
-                foreach (var avenue in Avenue.FindNeighbors()) avenue.Spine.Refresh();
+                foreach (var avenue in Avenue.FindFollowers()) avenue.Spine.Refresh();
             }
             finally
             {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -12,25 +13,15 @@ namespace BlackThunder.UniTraffic
         Attached,
         // What lies between them belongs to the pavement.
         Hatched,
-        // Each Avenue has its own shoulder, and there is no ground between them yet.
-        Near,
     }
 
     // A part of two outlines that belong to different Avenues and face each other.
     internal class Contact
     {
-        // Front
-        public ContactKind Kind { get; }
-        public bool IsSameWay { get; }
-        public bool HasShoulders => Kind == ContactKind.Near;
-        // The line along each side. Attached Avenues have one together.
-        public RoadMaterial? SideMaterial =>
-            Kind == ContactKind.Attached ? null
-            : Kind == ContactKind.Hatched ? Band.GetSolid(Band.GetHatch(IsSameWay))
-            : RoadMaterial.White;
-
         // Internal
         internal const float AttachedGap = 0.005f;
+        private readonly ContactKind _kind;
+        private readonly bool _isSameWay;
         private readonly Outline _one;
         private readonly Outline _other;
         // In the order of the first outline.
@@ -40,60 +31,76 @@ namespace BlackThunder.UniTraffic
         // Content --------------------
         public Contact(
             ContactKind kind, bool isSameWay, Outline one, Outline other, IReadOnlyList<(Foot Foot, Foot Other)> way) =>
-            (Kind, IsSameWay, _one, _other, _way) = (kind, isSameWay, one, other, way);
+            (_kind, _isSameWay, _one, _other, _way) = (kind, isSameWay, one, other, way);
 
         // Places
-        public bool Has(Outline outline) => outline == _one || outline == _other;
-        public Outline GetOther(Outline outline) => outline == _one ? _other : _one;
+        public bool IsBetween(AvenueShape[] shapes) => shapes.Contains(_one.Shape) && shapes.Contains(_other.Shape);
 
-        // In the order of one of both outlines, which comes first.
-        public IReadOnlyList<(Foot Foot, Foot Other)> GetWay(Outline outline)
+        // The last places on both outlines beside an end of one of them, when the contact comes up to an end there.
+        public (Foot One, Foot Other)? FindEnd(Outline one, bool isStart, Outline other, bool isOtherStart)
         {
-            if (outline == _one) return _way;
-            var way = _way.Select(each => (each.Other, each.Foot));
-            return (_way[0].Other.Way > _way[_way.Count - 1].Other.Way ? way.Reverse() : way).ToArray();
+            if ((one, other) != (_one, _other) && (other, one) != (_one, _other)) return null;
+            var way = one == _one ? _way : _way.Select(each => (Foot: each.Other, Other: each.Foot)).ToArray();
+            var isTurned = way[0].Foot.Way > way[way.Count - 1].Foot.Way;
+            var end = way[isStart != isTurned ? 0 : way.Count - 1];
+
+            return one.IsAt(end.Foot.Way, isStart) || other.IsAt(end.Other.Way, isOtherStart) ? end : null;
         }
 
         // Parts --------------------
-        // What lies between both Avenues. It ends without a line where they split.
-        public IEnumerable<DesignFace> CreateFaces()
+        public void Draw(DesignSketch sketch)
         {
-            if (Kind != ContactKind.Hatched) yield break;
-            var feet = _way.Select(each => each.Foot.Stop.Point).ToArray();
-            // The hatching goes on across from the first outline.
-            var others = _way.Select(each =>
+            // It lies on both Avenues a little, and hides their outer lines.
+            var sides = new[] { _way.Select(each => each.Foot), _way.Select(each => each.Other) }
+                .Select(feet => DesignPath.Create(DesignSketch.PushInside(feet).ToArray())).ToArray();
+            DesignSketch.Enclose(sketch.Areas, (sides[0], true), (sides[1], false));
+            sketch.Pavement.AddRange(sketch.Areas.Skip(sketch.Pavement.Count));
+
+            if (_kind == ContactKind.Attached)
+                sketch.AddLine(
+                    _isSameWay ? RoadMaterial.WhiteDashed : RoadMaterial.Yellow,
+                    DesignPath.Create(_way.Select(each => each.Foot.Stop.Point)));
+            else DrawHatching(sketch);
+        }
+
+        private void DrawHatching(DesignSketch sketch)
+        {
+            var hatch = Band.GetHatch(_isSameWay);
+            var solid = Band.GetSolid(hatch);
+            // The pattern goes on across from the first outline.
+            var feet = DesignPath.Create(_way.Select(each => each.Foot.Stop.Point));
+            var others = DesignPath.Create(_way.Select(each =>
             {
                 var gap = Vector2.Distance(each.Foot.Position, each.Other.Position);
                 return new DesignPoint(each.Other.Position,
                     each.Foot.Stop.Point.Pattern + new Vector2(_one.IsLeft ? -gap : gap, 0f));
-            }).ToArray();
+            }));
+            if (_one.IsLeft) sketch.AddHatching(hatch, others, feet);
+            else sketch.AddHatching(hatch, feet, others);
 
-            var (left, right) = _one.IsLeft ? (others, feet) : (feet, others);
-            yield return DesignFace.CreatePavement(
-                left.Select(point => point.Position), right.Select(point => point.Position));
-            yield return DesignFace.CreateBetween(Band.GetHatch(IsSameWay), left, right);
-        }
+            DrawSide(sketch, solid, _one, _way.Select(each => each.Foot.Way));
+            DrawSide(sketch, solid, _other, _way.Select(each => each.Other.Way));
 
-        public IEnumerable<DesignLine> CreateLines()
-        {
-            if (Kind == ContactKind.Attached)
-                yield return new DesignLine(
-                    IsSameWay ? RoadMaterial.WhiteDashed : RoadMaterial.Yellow,
-                    _way.Select(each => each.Foot.Stop.Point));
-            if (Kind != ContactKind.Hatched) yield break;
-
-            // Where one of the Avenues ends, the hatching is closed.
+            // Where one of the Avenues ends, the hatching is closed. It ends without a line where they split.
             foreach (var isStart in new[] { true, false })
             {
                 var (foot, other) = _way[isStart ? 0 : _way.Count - 1];
-                if (!_one.IsAtEnd(foot.Way) && !_other.IsAtEnd(other.Way)) continue;
+                if (!_one.IsOpenAt(foot.Way) && !_other.IsOpenAt(other.Way)) continue;
                 // The hatching lies to the right of the line.
                 var isTurned = isStart == _one.IsLeft;
-                yield return DesignLine.Create(
-                    Band.GetSolid(Band.GetHatch(IsSameWay)),
-                    isTurned ? new[] { foot.Position, other.Position } : new[] { other.Position, foot.Position },
+                sketch.AddLine(
+                    solid,
+                    DesignPath.Create(isTurned
+                        ? new[] { foot.Position, other.Position } : new[] { other.Position, foot.Position }),
                     DesignLine.DefaultWidth / 2f);
             }
         }
+
+        private static void DrawSide(
+            DesignSketch sketch, RoadMaterial material, Outline outline, IEnumerable<float> ways) =>
+            sketch.AddLine(
+                material,
+                DesignPath.Create(outline.GetStops(ways.Min(), ways.Max()).Select(stop => stop.Point)),
+                outline.PaintMiddle);
     }
 }

@@ -324,7 +324,12 @@ namespace BlackThunder.UniTraffic
             Lane.FindAt(node).Any(other => other.Avenue != null && other.Avenue != this);
 
         // The Avenues that have a Node in common with this one.
-        internal Avenue[] FindNeighbors() => Spine.Nodes.SelectMany(Lane.FindAt)
+        private Avenue[] FindNeighbors() => FindBeside(Spine.Nodes);
+
+        // Those of them that start or end where this Spine says.
+        internal Avenue[] FindFollowers() => FindBeside(Spine.Nodes.Where(Spine.Owns));
+
+        private Avenue[] FindBeside(IEnumerable<Node> nodes) => nodes.SelectMany(Lane.FindAt)
             .Select(lane => lane.Avenue).Where(avenue => avenue != null && avenue != this).Distinct().ToArray();
 
         // Updates --------------------

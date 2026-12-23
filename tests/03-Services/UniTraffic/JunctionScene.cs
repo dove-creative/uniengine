@@ -165,7 +165,7 @@ namespace BlackThunder.UniEngine.Tests
                 : Array.Empty<Place>();
             var stops = places.Length < 3 ? Array.Empty<Place>() : places.Except(through).ToArray();
 
-            var tiles = new[] { Design }.GetTiles();
+            var tiles = Design.GetTiles();
             var reach = edge.Max(point => MathF.Max(MathF.Abs(point.X), MathF.Abs(point.Y))) + 2f;
             var asked = 0;
             for (float x = -reach; x <= reach; x += gap)
@@ -189,8 +189,11 @@ namespace BlackThunder.UniEngine.Tests
             {
                 asked++;
                 var found = tiles.Look(point);
-                Compare(RoadMaterial.Pavement, GetDistance(edge.Append(edge[0]).ToArray(), point) < _margin
-                    ? null : IsInside(edge, point));
+                // Between shoulders of different widths their edge can come nearer than the outer line, which has
+                // pavement anyway. Everything lies on the ends of the roads a little.
+                Compare(RoadMaterial.Pavement, Combine(new[] { edge, inside }.Select(outline =>
+                    GetDistance(outline.Append(outline[0]).ToArray(), point) < _margin + 0.03f
+                        ? null : (bool?)IsInside(outline, point))));
                 Compare(RoadMaterial.White, Combine(outlines.Select(line => IsOnOutline(line, point))
                     .Concat(stops.Select(place => IsOnStop(place, point)))));
                 Compare(RoadMaterial.WhiteGuide, IsOn(guides));

@@ -16,16 +16,16 @@ namespace BlackThunder.UniTraffic
 
 
         // Content --------------------
-        // It starts in the middle of a side, where its ends meet without a gap. There is none when the outer lines do
-        // not go around a middle.
-        public static DesignLine Create(IEnumerable<Corner> corners)
+        // It starts in the middle of a side, where its ends meet without a gap. It is null when the outer lines do not
+        // go around a middle.
+        public static DesignPath Create(IEnumerable<Corner> corners)
         {
             // Between the branches of one road there is no side of the box.
             var places = FindPlaces(corners.Where(corner => !corner.IsBetweenBranches).ToArray());
             if (places == null) return null;
 
             var middle = (places[places.Length - 1] + places[0]) / 2f;
-            return DesignLine.Create(RoadMaterial.White, places.Prepend(middle).Append(middle).ToArray());
+            return DesignPath.Create(places.Prepend(middle).Append(middle).ToArray());
         }
 
         private static Vector2[] FindPlaces(IReadOnlyList<Corner> corners)

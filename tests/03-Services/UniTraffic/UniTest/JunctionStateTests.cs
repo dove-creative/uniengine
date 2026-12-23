@@ -60,6 +60,7 @@ namespace BlackThunder.UniEngine.Tests
                 foreach (var place in _places)
                     scene.Move(place.Name, place.Angle, GetMinDistance(place) + 6f * _random.NextSingle());
                 CheckGround(scene);
+                TrafficFixture.CheckWithoutGaps(scene.Designs);
 
                 // The same as one that is made there.
                 scene.Junction.HasBox = true;
@@ -191,9 +192,10 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(other.Lines.Select(line => line.Material),
                         Is.EqualTo(design.Lines.Select(line => line.Material)));
                     foreach (var (one, line) in design.Lines.Zip(other.Lines))
-                        Assert.That(line.Points, Is.EqualTo(one.Points));
-                    foreach (var (one, face) in design.Faces.Zip(other.Faces))
-                        Assert.That(face.Points, Is.EqualTo(one.Points));
+                        Assert.That(line.Path.GetPoints(), Is.EqualTo(one.Path.GetPoints()));
+                    foreach (var (one, area) in design.Pavement.Zip(other.Pavement))
+                        Assert.That(area.Outline.SelectMany(segment => segment.Hinges),
+                            Is.EqualTo(one.Outline.SelectMany(segment => segment.Hinges)));
                 }
             }
 

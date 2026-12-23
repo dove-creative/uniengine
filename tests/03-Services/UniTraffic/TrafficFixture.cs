@@ -20,7 +20,9 @@ namespace BlackThunder.UniEngine.Tests
         public const LaneDirection B = LaneDirection.Backward;
 
         // Lines --------------------
-        public static Segment CreateLine(Vector2 from, Vector2 to) => new(new Node(from), new Node(to));
+        public static Segment CreateLine(Vector2 from, Vector2 to) => CreateLine(new Node(from), to);
+
+        public static Segment CreateLine(Node from, Vector2 to) => new(from, new Node(to));
 
         public static Segment CreateLine(float length = Length) => CreateLine(Vector2.Zero, new Vector2(length, 0f));
 
@@ -69,7 +71,7 @@ namespace BlackThunder.UniEngine.Tests
                 Area = (one.Y * other.X - one.X * other.Y) / 2f;
             }
 
-            public static IEnumerable<Tile> Create(DesignFace face) => face.Triangles.Select(each =>
+            public static IEnumerable<Tile> Create(RoadFace face) => face.Triangles.Select(each =>
                 new Tile(face.Material, new[] { face.Points[each.A], face.Points[each.B], face.Points[each.C] }));
 
             public static IEnumerable<Tile> Create(Element element) => StructureFixture.GetFaces(element).Select(face =>
@@ -99,8 +101,23 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
-        public static Tile[] GetTiles(this IEnumerable<Design> designs) =>
-            designs.SelectMany(design => design.Parts).SelectMany(Tile.Create).ToArray();
+        // Everything as it is drawn, in a single region.
+        public static Tile[] GetTiles(this DesignManager designs) =>
+            Draw(designs.Designs.Select(design => new RoadSheet(design, designs.GetNeighbors(design))).ToArray());
+
+        // Without its neighbors.
+        public static Tile[] GetTiles(this Design design) =>
+            Draw(new[] { new RoadSheet(design, Array.Empty<Design>()) });
+
+        private static Tile[] Draw(RoadSheet[] sheets)
+        {
+            var builder = new RoadBuilder(
+                new Model(),
+                sheets.Select(sheet => sheet.Design.Min).Aggregate(Vector2.Min) - Vector2.One,
+                sheets.Select(sheet => sheet.Design.Max).Aggregate(Vector2.Max) + Vector2.One);
+            builder.Draw(sheets);
+            return Tile.Create(builder.Element).ToArray();
+        }
 
         public static float GetArea(this IEnumerable<Tile> tiles, RoadMaterial material) =>
             tiles.Where(tile => tile.Material == material).Sum(tile => tile.Area);
@@ -117,6 +134,23 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var tile in tiles)
                 Assert.That(tile.Area, Is.GreaterThan(-1e-3f), () =>
                     $"{tile.Material}: {string.Join(", ", tile.Corners)}");
+        }
+
+        // The pavement ends nowhere where it goes on right behind, so there is no gap that is too thin to be seen.
+        public static void CheckWithoutGaps(DesignManager designs)
+        {
+            var pavement = designs.Designs.SelectMany(design => design.Pavement).ToArray();
+            var ground = Area.Unite(pavement);
+            var sides = ground.Triangles
+                .SelectMany(each => new[] { (each.A, each.B), (each.B, each.C), (each.C, each.A) }).ToHashSet();
+
+            foreach (var (a, b) in sides)
+            {
+                var (from, to) = (ground.Positions[a], ground.Positions[b]);
+                if (sides.Contains((b, a)) || Vector2.Distance(from, to) < 0.02f) continue;
+                var behind = (from + to) / 2f + GetRight(to - from) * 0.005f;
+                Assert.That(pavement.Any(area => area.Contains(behind)), Is.False, () => $"{from} to {to}");
+            }
         }
 
         // Answers --------------------

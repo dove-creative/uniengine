@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.UniTraffic
@@ -36,16 +38,16 @@ namespace BlackThunder.UniTraffic
         // Content --------------------
         public RegionCutter(Vector2 min, Vector2 max) => (_min, _max) = (min, max);
 
-        public void Add(DesignFace face, float height)
+        // The ground inside of the region, with triangles that go counterclockwise in the plane.
+        public void AddGround(AreaMesh ground, float height)
         {
-            _points.Clear();
-            _points.AddRange(face.Points);
-            _numberOfPoints = _points.Count;
-            _origins.Clear();
-            for (int i = 0; i < _points.Count; i++) _origins.Add((i, i));
-            _numbers.Clear();
-            _cuts.Clear();
-            _joined.Clear();
+            Start(ground.Positions.Select(position => new DesignPoint(position, position)));
+            foreach (var (a, b, c) in ground.Triangles) AddTriangle((int)RoadMaterial.Pavement, height, a, c, b);
+        }
+
+        public void Add(RoadFace face, float height)
+        {
+            Start(face.Points);
 
             foreach (var (a, b, c) in face.Triangles)
             {
@@ -61,6 +63,18 @@ namespace BlackThunder.UniTraffic
                 for (int i = 2; i < corners.Count; i++)
                     AddTriangle((int)face.Material, height, corners[0], corners[i - 1], corners[i]);
             }
+        }
+
+        private void Start(IEnumerable<DesignPoint> points)
+        {
+            _points.Clear();
+            _points.AddRange(points);
+            _numberOfPoints = _points.Count;
+            _origins.Clear();
+            for (int i = 0; i < _points.Count; i++) _origins.Add((i, i));
+            _numbers.Clear();
+            _cuts.Clear();
+            _joined.Clear();
         }
 
         // Null when nothing is inside.

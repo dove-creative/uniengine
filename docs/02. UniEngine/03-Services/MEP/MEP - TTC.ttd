@@ -1,6 +1,7 @@
 {
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
-  "version": 6,
+  "version": 7,
   "pages": [
     {
       "id": "3211769462",
@@ -162,7 +163,7 @@
           "id": "c5b34ab10b",
           "type": "box",
           "x": 40,
-          "y": 40,
+          "y": 60,
           "width": 120,
           "height": 60,
           "rows": [20, 40],
@@ -187,7 +188,7 @@
               "cell": [1, 0],
               "text": "Elements",
               "x": 60,
-              "y": 70,
+              "y": 90,
               "width": 80,
               "height": 20,
               "fontSize": 12

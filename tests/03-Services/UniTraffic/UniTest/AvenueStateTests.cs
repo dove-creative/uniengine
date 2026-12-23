@@ -318,6 +318,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
 
                 CheckOutlines();
+                CheckWithoutGaps(_designs);
                 var widest = 3f * _records.Max(record => record.Width) + 0.1f;
                 var ends = _records.SelectMany(record => new[] { record.From, record.To })
                     .Where(place => place > 0f && place < Length).ToArray();

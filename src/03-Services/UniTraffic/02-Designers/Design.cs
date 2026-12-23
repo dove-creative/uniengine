@@ -2,24 +2,30 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry.Planar;
 
 namespace BlackThunder.UniTraffic
 {
     /// <summary>
-    /// What an Avenue, a Junction or the joint between two Avenues looks like on the ground, in absolute positions. It
-    /// never changes: after an edit there is another one.
+    /// What an Avenue, a Junction or the joint between two Avenues has on the ground: outlines and lines in absolute
+    /// positions, made with GeoSystem. Neighbors lie on each other a little, and whoever draws them joins them. It
+    /// never changes: after an edit there is another one, and the one before is disposed.
     /// </summary>
     public class Design
     {
-        // Front
+        // Front --------------------
         /// <summary>
-        /// The pavement and the hatchings on it.
+        /// From outer line to outer line. Inside of it the outer lines of its neighbors are not painted.
         /// </summary>
-        public IReadOnlyList<DesignFace> Faces { get; }
+        public IReadOnlyList<Area> Areas { get; }
         /// <summary>
-        /// What is painted: the lines beside the lanes, along the outlines and across the lanes.
+        /// The same with the shoulders.
         /// </summary>
+        public IReadOnlyList<Area> Pavement { get; }
         public IReadOnlyList<DesignLine> Lines { get; }
+        public IReadOnlyList<DesignHatching> Hatchings { get; }
+
+        // Property
         /// <summary>
         /// The smallest coordinates of everything.
         /// </summary>
@@ -28,23 +34,31 @@ namespace BlackThunder.UniTraffic
         /// The largest coordinates of everything.
         /// </summary>
         public Vector2 Max { get; }
-        public bool IsEmpty => Parts.Count == 0;
-
-        // Internal
-        // Everything that can be drawn, with the lines as faces.
-        internal IReadOnlyList<DesignFace> Parts { get; }
+        public bool IsEmpty => Pavement.Count == 0;
 
 
-        // Content
-        internal Design(IEnumerable<DesignFace> faces, IEnumerable<DesignLine> lines)
+        // Content --------------------
+        internal Design(DesignSketch sketch)
         {
-            Faces = faces.Where(face => face != null).ToArray();
-            Lines = lines.Where(line => line.Points.Count > 1).ToArray();
-            Parts = Faces.Concat(Lines.Select(line => line.CreateFace())).ToArray();
-            if (IsEmpty) return;
+            (Areas, Pavement) = (sketch.Areas.ToArray(), sketch.Pavement.ToArray());
+            (Lines, Hatchings) = (sketch.Lines.ToArray(), sketch.Hatchings.ToArray());
+            // Everything that is painted lies on the pavement.
+            if (!IsEmpty) (Min, Max) = (
+                Pavement.Select(area => area.Min).Aggregate(Vector2.Min),
+                Pavement.Select(area => area.Max).Aggregate(Vector2.Max));
+        }
 
-            var positions = Parts.SelectMany(part => part.Points).Select(point => point.Position).ToArray();
-            (Min, Max) = (positions.Aggregate(Vector2.Min), positions.Aggregate(Vector2.Max));
+        internal void Dispose()
+        {
+            foreach (var segment in Areas.Concat(Pavement).SelectMany(area => area.Outline)
+                .Concat(Lines.Select(line => line.Path.Segment))
+                .Concat(Hatchings.SelectMany(hatching => new[] { hatching.Left.Segment, hatching.Right.Segment }))
+                .Distinct().Cast<Segment>())
+            {
+                var nodes = new[] { segment.From, segment.To };
+                segment.Dispose();
+                foreach (var node in nodes.Cast<IDisposable>()) node.Dispose();
+            }
         }
     }
 }

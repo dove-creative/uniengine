@@ -5,8 +5,8 @@ using System.Numerics;
 
 namespace BlackThunder.UniTraffic
 {
-    // One side of the area of an Avenue, where its white line lies. Behind it there is a shoulder, unless another
-    // Avenue lies there.
+    // One side of the area of an Avenue, where its white line lies. It ends where the side of the area moves over all
+    // at once, because a lane has left there.
     internal class Outline
     {
         // Front --------------------
@@ -16,6 +16,8 @@ namespace BlackThunder.UniTraffic
         public IReadOnlyList<Stop> Stops => _stops;
         // From the smallest to the largest coordinates.
         public (Vector2 Min, Vector2 Max) Box { get; }
+        // How far on the right of it the middle of a line lies that is painted inside.
+        public float PaintMiddle => (IsLeft ? 1f : -1f) * DesignLine.DefaultWidth / 2f;
 
         // A bend, with its distance along the outline and its place in the Avenue.
         public readonly struct Stop
@@ -46,11 +48,6 @@ namespace BlackThunder.UniTraffic
         // Internal
         private const float WayTolerance = 0.001f;
         private readonly List<Stop> _stops = new();
-        // Where another Avenue lies beside it, in the order of the outline.
-        private readonly List<(float From, float To, Contact Contact)> _contacts = new();
-        private Avenue Avenue => Shape.Avenue;
-        // To the inside, half of the line that is painted there.
-        private float PaintMiddle => (IsLeft ? 1f : -1f) * DesignLine.DefaultWidth / 2f;
 
 
         // Content --------------------
@@ -126,14 +123,20 @@ namespace BlackThunder.UniTraffic
             return GetFoot(leg, way);
         }
 
+        // One of both ends of the whole outline.
+        public Stop GetEnd(bool isStart) => _stops[isStart ? 0 : _stops.Count - 1];
+
+        // Whether a place is the end on one side.
+        public bool IsAt(float way, bool isStart) => isStart ? way <= WayTolerance : way >= Length - WayTolerance;
+
         // Whether the Avenue ends there and does not go on into another one.
-        public bool IsAtEnd(float way)
+        public bool IsOpenAt(float way)
         {
-            var isStart = way <= WayTolerance;
-            if (!isStart && way < Length - WayTolerance) return false;
-            var along = _stops[isStart ? 0 : _stops.Count - 1].Place.Along;
+            var isStart = IsAt(way, true);
+            if (!isStart && !IsAt(way, false)) return false;
+            var along = GetEnd(isStart).Place.Along;
             return along == 0f ? Shape.IsOpen(SpineSide.Start)
-                : along == Avenue.Spine.Length && Shape.IsOpen(SpineSide.End);
+                : along == Shape.Avenue.Spine.Length && Shape.IsOpen(SpineSide.End);
         }
 
         public IEnumerable<Stop> GetStops(float from, float to)
@@ -157,138 +160,6 @@ namespace BlackThunder.UniTraffic
                 (from.Place.Along + (to.Place.Along - from.Place.Along) * rate,
                     from.Place.Side + (to.Place.Side - from.Place.Side) * rate),
                 to.Direction);
-        }
-
-        // Contacts --------------------
-        // What the joints with other Avenues have found.
-        public void SetContacts(IEnumerable<Contact> contacts)
-        {
-            _contacts.Clear();
-            _contacts.AddRange(contacts.Where(contact => contact.Has(this)).Select(contact =>
-            {
-                var way = contact.GetWay(this);
-                return (way[0].Foot.Way, way[way.Count - 1].Foot.Way, contact);
-            }).OrderBy(each => each.Item1));
-        }
-
-        // What lies beside an end of the outline.
-        public Contact GetContact(bool isStart) => _contacts.Where(each =>
-            isStart ? each.From <= WayTolerance : each.To >= Length - WayTolerance)
-            .Select(each => each.Contact).FirstOrDefault();
-
-        // The contacts, and what is free between them.
-        private IEnumerable<(float From, float To, Contact Contact)> GetParts()
-        {
-            var place = 0f;
-
-            foreach (var (from, to, contact) in _contacts)
-            {
-                if (to - place <= WayTolerance) continue;
-                if (from - place > WayTolerance) yield return (place, from, null);
-                yield return (Math.Max(from, place), to, contact);
-                place = to;
-            }
-
-            if (Length - place > WayTolerance) yield return (place, Length, null);
-        }
-
-        // Lines --------------------
-        // Where the Avenue is attached to another one, both have a line in common that comes from the contact.
-        public IEnumerable<DesignLine> CreateLines()
-        {
-            (RoadMaterial? Material, float From, float To) last = default;
-
-            foreach (var (from, to, contact) in GetParts())
-            {
-                var material = contact == null ? RoadMaterial.White : contact.SideMaterial;
-
-                if (material == last.Material)
-                {
-                    last.To = to;
-                    continue;
-                }
-
-                if (last.Material is { } done) yield return CreateLine(done, last.From, last.To);
-                last = (material, from, to);
-            }
-
-            if (last.Material is { } rest) yield return CreateLine(rest, last.From, last.To);
-        }
-
-        private DesignLine CreateLine(RoadMaterial material, float from, float to) =>
-            new(material, GetStops(from, to).Select(stop => stop.Point), PaintMiddle);
-
-        // Shoulders --------------------
-        public IEnumerable<DesignFace> CreateShoulders()
-        {
-            if (Avenue.Shoulder == 0f) yield break;
-
-            foreach (var (from, to, contact) in GetParts())
-            {
-                if (contact == null) yield return CreateShoulder(GetFreeStops(from, to).Select(stop =>
-                    (stop.Position, stop.Way == from || stop.Way == to ? GetEdge(stop) : GetFreeEdge(stop))));
-                else if (contact.HasShoulders) yield return CreateShoulder(contact.GetWay(this)
-                    .Select(each => (each.Foot.Position, GetEdge(each.Foot.Position, each.Other.Position))));
-            }
-        }
-
-        // Next to a contact the shoulder can start at an angle. It has its whole width again not much later.
-        private IEnumerable<Stop> GetFreeStops(float from, float to)
-        {
-            var stops = GetStops(from, to).ToList();
-            foreach (var way in new[] { from + Avenue.Shoulder, to - Avenue.Shoulder })
-            {
-                if (way == Avenue.Shoulder || way == Length - Avenue.Shoulder) continue;
-                if (stops.All(stop => Math.Abs(stop.Way - way) > WayTolerance) && way > from && way < to)
-                    stops.Insert(stops.FindIndex(stop => stop.Way > way), GetStop(FindLeg(way), way));
-            }
-
-            return stops;
-        }
-
-        private DesignFace CreateShoulder(IEnumerable<(Vector2 Line, Vector2 Edge)> places)
-        {
-            var ways = places.ToArray();
-            var (lines, edges) = (ways.Select(each => each.Line), ways.Select(each => each.Edge));
-            return DesignFace.CreatePavement(IsLeft ? edges : lines, IsLeft ? lines : edges);
-        }
-
-        private Vector2 GetFreeEdge(Stop stop) => Shape.GetPosition(
-            (stop.Place.Along, stop.Place.Side + (IsLeft ? -Avenue.Shoulder : Avenue.Shoulder)));
-
-        // Two shoulders share what lies between their Avenues.
-        private Vector2 GetEdge(Vector2 position, Vector2 other)
-        {
-            var gap = Vector2.Distance(position, other);
-            return gap <= Contact.AttachedGap
-                ? position
-                : position + (other - position) / gap * Math.Min(Avenue.Shoulder, gap / 2f);
-        }
-
-        // Next to another Avenue the shoulder starts along the way to it.
-        private Vector2 GetEdge(Stop stop)
-        {
-            foreach (var (from, to, contact) in _contacts)
-            {
-                var isFrom = Math.Abs(from - stop.Way) <= WayTolerance;
-                if (!isFrom && Math.Abs(to - stop.Way) > WayTolerance) continue;
-
-                var way = contact.GetWay(this);
-                var (foot, other) = isFrom ? way[0] : way[way.Count - 1];
-                if (Vector2.Distance(foot.Position, other.Position) > Contact.AttachedGap)
-                    return GetEdge(foot.Position, other.Position);
-            }
-
-            return GetFreeEdge(stop);
-        }
-
-        // Where the pavement ends beside an end of the outline.
-        public Vector2 GetEdgeAt(bool isStart)
-        {
-            var stop = _stops[isStart ? 0 : _stops.Count - 1];
-            return GetContact(isStart) is { HasShoulders: false } || Avenue.Shoulder == 0f
-                ? stop.Position
-                : GetEdge(stop);
         }
     }
 }

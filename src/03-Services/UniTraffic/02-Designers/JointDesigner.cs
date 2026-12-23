@@ -22,13 +22,10 @@ namespace BlackThunder.UniTraffic
         // How far one of them may reach into the other one, and how far beside its end the other one still counts.
         private const float OverlapTolerance = 0.02f;
         private const float EndTolerance = 0.005f;
-        private const float WayTolerance = 0.001f;
         private const float ChangeTolerance = 0.0001f;
         private const float MinLength = 0.01f;
         private AvenueShape _one;
         private AvenueShape _other;
-        // Each part of an outline can only face one other outline.
-        private readonly List<(Outline Outline, float From, float To)> _taken = new();
 
         private readonly struct Sight
         {
@@ -51,13 +48,12 @@ namespace BlackThunder.UniTraffic
         {
             if (one == _one && other == _other) return;
             (_one, _other) = (one, other);
-            _taken.Clear();
 
             Contacts = one == null || other == null ? Array.Empty<Contact>()
                 : one.Outlines.SelectMany(left => other.Outlines.SelectMany(right => Find(left, right))).ToArray();
-            Design = new Design(
-                Contacts.SelectMany(contact => contact.CreateFaces()),
-                Contacts.SelectMany(contact => contact.CreateLines()));
+            var sketch = new DesignSketch();
+            foreach (var contact in Contacts) contact.Draw(sketch);
+            Design = new Design(sketch);
         }
 
         // Search --------------------
@@ -65,8 +61,7 @@ namespace BlackThunder.UniTraffic
         private List<Contact> Find(Outline one, Outline other)
         {
             var contacts = new List<Contact>();
-            var hatch = Math.Min(_one.LaneWidth, _other.LaneWidth) * HatchInLanes;
-            var reach = Math.Max(hatch, _one.Avenue.Shoulder + _other.Avenue.Shoulder);
+            var reach = Math.Min(_one.LaneWidth, _other.LaneWidth) * HatchInLanes;
             var (min, max) = (other.Box.Min - new Vector2(reach), other.Box.Max + new Vector2(reach));
             if (one.Box.Max.X < min.X || one.Box.Max.Y < min.Y || one.Box.Min.X > max.X || one.Box.Min.Y > max.Y)
                 return contacts;
@@ -106,8 +101,7 @@ namespace BlackThunder.UniTraffic
                         || Math.Abs(Vector2.Dot(step, along)) <= EndTolerance);
                 var kind = !isFacing ? ContactKind.None
                     : gap <= Contact.AttachedGap ? ContactKind.Attached
-                    : gap <= hatch ? ContactKind.Hatched
-                    : ContactKind.Near;
+                    : ContactKind.Hatched;
                 var isSameWay = kind != ContactKind.None && Vector2.Dot(foot.Driving, found.Driving) > 0f;
                 return new Sight(kind, isSameWay, foot, found);
             }
@@ -128,40 +122,14 @@ namespace BlackThunder.UniTraffic
 
             void Close()
             {
-                var rest = new List<Sight>();
-
-                foreach (var sight in part)
-                {
-                    if (sight.Kind != ContactKind.None && IsFree(one, sight.Foot.Way) && IsFree(other, sight.Other.Way))
-                    {
-                        rest.Add(sight);
-                        continue;
-                    }
-
-                    Add();
-                }
-
-                Add();
+                var rest = part.Where(sight => sight.Kind != ContactKind.None).ToArray();
+                if (rest.Length > 1 && rest[rest.Length - 1].Foot.Way - rest[0].Foot.Way > MinLength
+                    && Math.Abs(rest[rest.Length - 1].Other.Way - rest[0].Other.Way) > MinLength)
+                    contacts.Add(new Contact(rest[0].Kind, rest[0].IsSameWay, one, other,
+                        rest.Select(sight => (sight.Foot, sight.Other)).ToArray()));
                 part.Clear();
-
-                void Add()
-                {
-                    if (rest.Count > 1 && rest[rest.Count - 1].Foot.Way - rest[0].Foot.Way > MinLength
-                        && Math.Abs(rest[rest.Count - 1].Other.Way - rest[0].Other.Way) > MinLength)
-                    {
-                        _taken.Add((one, rest[0].Foot.Way, rest[rest.Count - 1].Foot.Way));
-                        _taken.Add((other, rest.Min(sight => sight.Other.Way), rest.Max(sight => sight.Other.Way)));
-                        contacts.Add(new Contact(rest[0].Kind, rest[0].IsSameWay, one, other,
-                            rest.Select(sight => (sight.Foot, sight.Other)).ToArray()));
-                    }
-
-                    rest.Clear();
-                }
             }
         }
-
-        private bool IsFree(Outline outline, float way) => !_taken.Any(each =>
-            each.Outline == outline && each.From + WayTolerance < way && way < each.To - WayTolerance);
 
         // Places along an outline, near enough to each other to see everything in a box.
         private static IEnumerable<float> GetSteps(Outline outline, Vector2 min, Vector2 max)

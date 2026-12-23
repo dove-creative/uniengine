@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
@@ -110,9 +111,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             Require(scene.Lanes.Count == lanes && scene.Lanes.All(each => each.Lane.Path.Length > 1f),
                 $"every lane goes on as in the picture ({scene.Kind})");
+            // The junction lies on the ends of the roads a little, which nobody sees in the mesh.
+            var roads = scene.Avenues.Sum(avenue => GetArea(scene.Designs.GetDesign(avenue)));
             if (pavement > 0f)
                 Require(
-                    IsNear(scene.Designs.GetDesign(scene.Junction).Faces.Sum(GetArea), pavement, 0.002f),
+                    IsNear(GetArea(scene, RoadMaterial.Pavement) - roads, pavement, 0.002f),
                     $"the pavement fills the junction ({scene.Kind})");
             Require(
                 scene.Mesh.Indices.ContainsKey((int)RoadMaterial.WhiteGuide) == (scene.Kind != JunctionKind.Through),
@@ -172,12 +175,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
         }
 
-        private static float GetArea(DesignFace face) => face.Triangles.Sum(each =>
+        private static float GetArea(Design design)
         {
-            var (a, b, c) = (
-                face.Points[each.A].Position, face.Points[each.B].Position, face.Points[each.C].Position);
-            return MathF.Abs((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) / 2f;
-        });
+            var ground = Area.Unite(design.Pavement.ToArray());
+            return ground.Triangles.Sum(each =>
+            {
+                var (a, b, c) = (ground.Positions[each.A], ground.Positions[each.B], ground.Positions[each.C]);
+                return ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)) / 2f;
+            });
+        }
 
         private static float GetArea(DemoScene scene, RoadMaterial material)
         {

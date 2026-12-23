@@ -2,26 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry.Planar;
 
 namespace BlackThunder.UniTraffic
 {
-    // One Avenue on the ground: its area from white line to white line, and what is painted inside of it. What lies
-    // beside it comes from its Outlines.
+    // One Avenue on the ground, from white line to white line, and what is painted on it. It knows nothing about other
+    // Avenues.
     internal class AvenueShape
     {
         // Front --------------------
         public Avenue Avenue { get; }
-        public List<DesignFace> Faces { get; } = new();
-        public List<DesignLine> Lines { get; } = new();
-        // The sides of the area, which is interrupted where a lane leaves the Avenue.
+        // Both sides of the area. One ends where a lane leaves the Avenue, and another one goes on.
         public IReadOnlyList<Outline> Outlines { get; }
         public float LaneWidth => _profile.LaneWidth;
 
-        // Internal
+        // Internal --------------------
         // Where several narrow bands end together, what lies beside them moves over by as much.
         private const float StepTolerance = 0.02f;
         private readonly AvenueProfile _profile;
         private readonly SpineFrame _frame;
+        private readonly List<Stretch> _stretches;
 
         // Ways that go on into each other from one run of the Avenue to the next.
         private class Chain
@@ -32,6 +32,13 @@ namespace BlackThunder.UniTraffic
             public List<LaneDirection> Directions = new();
         }
 
+        // A part of the Avenue without a gap along it, with all outlines on both sides.
+        private class Stretch
+        {
+            public List<Outline> Lefts = new();
+            public List<Outline> Rights = new();
+        }
+
 
         // Content --------------------
         // Construction
@@ -39,27 +46,101 @@ namespace BlackThunder.UniTraffic
         {
             Avenue = avenue;
             (_profile, _frame) = (new AvenueProfile(avenue), new SpineFrame(avenue.Spine));
-
-            foreach (var chain in Follow(run => new[] { ((object)null, new[] { 0, run.Bands.Count }) }))
-                Faces.Add(DesignFace.CreatePavement(GetPositions(chain.Ways[0]), GetPositions(chain.Ways[1])));
-            foreach (var chain in Follow(FindHatches))
-                Faces.Add(DesignFace.CreateBetween(
-                    (RoadMaterial)chain.Key, GetPoints(chain.Ways[0]), GetPoints(chain.Ways[1])));
-            foreach (var chain in Follow(FindLines))
-                Lines.Add(new DesignLine((RoadMaterial)chain.Key, GetPoints(chain.Ways[0])));
-            AddEndLines();
-
-            Outlines = Follow(run => new[] { ((object)true, new[] { 0 }), (false, new[] { run.Bands.Count }) })
-                .Select(chain => new Outline(this, (bool)chain.Key, chain.Ways[0], chain.Directions))
-                .Where(outline => outline.Length > 0f).ToArray();
+            _stretches = FindStretches();
+            Outlines = _stretches.SelectMany(stretch => stretch.Lefts.Concat(stretch.Rights)).ToArray();
         }
 
+        private List<Stretch> FindStretches()
+        {
+            var stretches = new List<Stretch>();
+            Stretch stretch = null;
+            var (lefts, rights) = (new List<Chain>(), new List<Chain>());
+            var last = (Left: 0f, Right: 0f);
+
+            foreach (var run in _profile.Runs)
+            {
+                if (run.Bands.Count == 0)
+                {
+                    Close();
+                    continue;
+                }
+
+                var (first, end) = (run.Places[0].Sides, run.Places[run.Places.Count - 1].Sides);
+                stretch ??= new Stretch();
+                Add(lefts, run, 0, first[0] - last.Left);
+                Add(rights, run, run.Bands.Count, first[run.Bands.Count] - last.Right);
+                last = (end[0], end[run.Bands.Count]);
+            }
+
+            Close();
+            return stretches;
+
+            // A side that moves over all at once goes on as another outline.
+            void Add(List<Chain> chains, AvenueProfile.Run run, int side, float step)
+            {
+                if (chains.Count == 0 || Math.Abs(step) > StepTolerance) chains.Add(CreateChain(null, 1));
+                Append(chains[chains.Count - 1], run, new[] { side });
+            }
+
+            void Close()
+            {
+                if (stretch == null) return;
+                stretch.Lefts = Complete(lefts, true);
+                stretch.Rights = Complete(rights, false);
+                stretches.Add(stretch);
+                stretch = null;
+                lefts.Clear();
+                rights.Clear();
+            }
+
+            List<Outline> Complete(List<Chain> chains, bool isLeft) => chains
+                .Select(chain => new Outline(this, isLeft, chain.Ways[0], chain.Directions))
+                .Where(outline => outline.Length > 0f).ToList();
+        }
+
+        // Design --------------------
+        public Design CreateDesign()
+        {
+            var sketch = new DesignSketch();
+
+            foreach (var stretch in _stretches)
+            {
+                DrawArea(sketch.Areas, stretch, outline => sketch.AddLine(
+                    RoadMaterial.White, DesignPath.Create(outline.Stops.Select(stop => stop.Point)),
+                    outline.PaintMiddle, isOuter: true));
+                if (Avenue.Shoulder == 0f) continue;
+                DrawArea(sketch.Pavement, stretch, outline => DesignPath.Create(
+                    outline.Stops.Select(stop => GetEdge(outline, stop)).ToArray()));
+            }
+
+            if (Avenue.Shoulder == 0f) sketch.Pavement.AddRange(sketch.Areas);
+            foreach (var side in new[] { SpineSide.Start, SpineSide.End }) DrawEnd(sketch, side);
+            foreach (var chain in Follow(FindHatches))
+                sketch.AddHatching(
+                    (RoadMaterial)chain.Key, CreatePath(chain.Ways[0]), CreatePath(chain.Ways[1]));
+            foreach (var chain in Follow(FindLines))
+                sketch.AddLine((RoadMaterial)chain.Key, CreatePath(chain.Ways[0]));
+
+            return new Design(sketch);
+        }
+
+        private static void DrawArea(List<Area> areas, Stretch stretch, Func<Outline, DesignPath> draw) =>
+            DesignSketch.Enclose(areas, stretch.Lefts.Select(outline => (draw(outline), true)).Concat(
+                stretch.Rights.Select(outline => (draw(outline), false)).ToArray().Reverse()).ToArray());
+
+        // Where the shoulder ends beside a place of an outline.
+        public Vector2 GetEdge(Outline outline, Outline.Stop stop) => GetPosition(
+            (stop.Place.Along, stop.Place.Side + (outline.IsLeft ? -Avenue.Shoulder : Avenue.Shoulder)));
+
+        private DesignPath CreatePath(IReadOnlyList<SpinePoint> places) =>
+            DesignPath.Create(_frame.Complete(places).Select(place => CreatePoint(GetPosition(place), place)));
+
         // Parts --------------------
-        private IEnumerable<(object Key, int[] Sides)> FindHatches(AvenueProfile.Run run) =>
+        private static IEnumerable<(object Key, int[] Sides)> FindHatches(AvenueProfile.Run run) =>
             Enumerable.Range(0, run.Bands.Count).Where(i => run.Bands[i].Kind == BandKind.Hatch)
                 .Select(i => ((object)Band.GetHatch(run.Bands, i), new[] { i, i + 1 }));
 
-        private IEnumerable<(object Key, int[] Sides)> FindLines(AvenueProfile.Run run) =>
+        private static IEnumerable<(object Key, int[] Sides)> FindLines(AvenueProfile.Run run) =>
             Enumerable.Range(1, run.Bands.Count - 1).Select(i => (Line: Band.GetLine(run.Bands, i), Side: i))
                 .Where(each => each.Line != null).Select(each => ((object)each.Line, new[] { each.Side }));
 
@@ -92,13 +173,13 @@ namespace BlackThunder.UniTraffic
 
             static float GetStep(Chain chain, AvenueProfile.Run run, int[] sides) => sides.Select((side, i) =>
                 Math.Abs(run.Places[0].Sides[side] - chain.Ways[i][chain.Ways[i].Count - 1].Side)).Max();
-
-            Chain CreateChain(object key, int count) => new()
-            {
-                Key = key,
-                Ways = Enumerable.Range(0, count).Select(_ => new List<SpinePoint>()).ToArray(),
-            };
         }
+
+        private static Chain CreateChain(object key, int count) => new()
+        {
+            Key = key,
+            Ways = Enumerable.Range(0, count).Select(_ => new List<SpinePoint>()).ToArray(),
+        };
 
         private static void Append(Chain chain, AvenueProfile.Run run, int[] sides)
         {
@@ -118,29 +199,38 @@ namespace BlackThunder.UniTraffic
             }
         }
 
-        // A hatching that comes up to an end of the Avenue is closed there.
-        private void AddEndLines()
+        // Ends --------------------
+        private void DrawEnd(DesignSketch sketch, SpineSide side)
         {
-            foreach (var side in new[] { SpineSide.Start, SpineSide.End })
-            {
-                var (bands, sides) = GetEnd(side);
-                if (!IsOpen(side)) continue;
+            var along = side == SpineSide.Start ? 0f : _profile.Length;
+            var (bands, sides) = GetEnd(side);
 
-                for (int i = 0; i < bands.Count; i++)
-                {
-                    if (bands[i].Kind != BandKind.Hatch) continue;
-                    var along = side == SpineSide.Start ? 0f : _profile.Length;
-                    var (left, right) = (GetPosition((along, sides[i])), GetPosition((along, sides[i + 1])));
-                    // The Avenue lies to the right of it.
-                    Lines.Add(DesignLine.Create(
-                        Band.GetSolid(Band.GetHatch(bands, i)),
-                        side == SpineSide.Start ? new[] { right, left } : new[] { left, right },
-                        DesignLine.DefaultWidth / 2f));
-                }
+            // Where lanes go on in another Avenue, the pavement does as well.
+            var strands = _profile.Strands
+                .Where(strand => strand.GoesOn(side) && strand.GetPlace(side) == along).ToArray();
+            if (strands.Length > 0)
+            {
+                var left = strands.Min(strand => strand.GetOffset(along) - strand.Width / 2f);
+                var right = strands.Max(strand => strand.GetOffset(along) + strand.Width / 2f);
+                sketch.AddSeam(
+                    GetPosition((along, left - Avenue.Shoulder)), GetPosition((along, right + Avenue.Shoulder)),
+                    Avenue.Spine.GetDirection(along));
+                return;
+            }
+
+            // A hatching that comes up to the end is closed there.
+            for (int i = 0; i < bands.Count; i++)
+            {
+                if (bands[i].Kind != BandKind.Hatch) continue;
+                var (left, right) = (GetPosition((along, sides[i])), GetPosition((along, sides[i + 1])));
+                // The Avenue lies to the right of the line.
+                sketch.AddLine(
+                    Band.GetSolid(Band.GetHatch(bands, i)),
+                    DesignPath.Create(side == SpineSide.Start ? new[] { right, left } : new[] { left, right }),
+                    DesignLine.DefaultWidth / 2f);
             }
         }
 
-        // Ends --------------------
         // What lies across the Avenue at one of its ends.
         public (IReadOnlyList<Band> Bands, float[] Sides) GetEnd(SpineSide side)
         {
@@ -154,13 +244,6 @@ namespace BlackThunder.UniTraffic
 
         // Places --------------------
         public Vector2 GetPosition(SpinePoint place) => _frame.GetPosition(place);
-
-        private Vector2[] GetPositions(IReadOnlyList<SpinePoint> places) => _frame.GetPositions(places);
-
-        private DesignPoint[] GetPoints(IReadOnlyList<SpinePoint> places) =>
-            _frame.Complete(places).Select(GetPoint).ToArray();
-
-        public DesignPoint GetPoint(SpinePoint place) => CreatePoint(GetPosition(place), place);
 
         // Across and along the Spine.
         public static DesignPoint CreatePoint(Vector2 position, SpinePoint place) =>

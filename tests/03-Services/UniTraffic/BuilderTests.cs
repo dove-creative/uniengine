@@ -67,7 +67,7 @@ namespace BlackThunder.UniEngine.Tests
             var (designs, _) = CreateScene();
             var manager = Build(designs, size);
             var tiles = manager.Builders.SelectMany(builder => Tile.Create(builder.Element)).ToArray();
-            var expected = designs.Designs.GetTiles();
+            var expected = designs.GetTiles();
             CheckSeenFromAbove(tiles);
 
             foreach (var material in _materials)
@@ -76,6 +76,11 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(
                     tiles.GetArea(material), Is.EqualTo(expected.GetArea(material)).Within(0.01f), $"{material}");
             }
+
+            // Nothing lies twice where the Designs lie on each other.
+            var pavement = designs.Designs.SelectMany(design => design.Pavement).ToArray();
+            Assert.That(tiles.GetArea(RoadMaterial.Pavement),
+                Is.EqualTo(Area.Unite(pavement).GetArea()).Within(0.01f));
 
             // The pattern goes on over the cuts.
             foreach (var tile in tiles.Where((_, i) => i % 7 == 0 || size > 20f))
@@ -193,12 +198,12 @@ namespace BlackThunder.UniEngine.Tests
             var before = manager.Builders.ToDictionary(builder => builder, builder => builder.Element);
             Assert.That(manager.Update(), Is.Empty);
 
-            // The ramp is another one, and so is the road beside it, but not what lies farther away.
+            // The ramp is another one, and so is the joint with the road, but not the road beside it.
             var old = designs.Designs.ToArray();
             ramp.Shoulder = 1.2f;
             var built = manager.Update();
             var changed = old.Except(designs.Designs).Concat(designs.Designs.Except(old)).ToArray();
-            Assert.That(designs.Designs.Except(old).Count(), Is.EqualTo(designs.Designs.Count - 2));
+            Assert.That(designs.Designs.Except(old).Count(), Is.EqualTo(2));
 
             Assert.That(built, Is.Unique.And.Not.Empty);
             foreach (var (builder, element) in before)
@@ -225,6 +230,28 @@ namespace BlackThunder.UniEngine.Tests
             static Dictionary<(float, float), string[]> Describe(BuilderManager manager) => manager.Builders
                 .ToDictionary(
                     builder => (builder.Left, builder.Bottom), builder => StructureFixture.Describe(builder.Element));
+        }
+
+        // Two roads beside each other with wide shoulders are one ground as long as they go to the same junction, also
+        // far away from it.
+        [Test]
+        public void RegionsKnowWhatHangsTogether()
+        {
+            var roads = new[] { 0f, 8f }.Select(y => CreateLine(new Vector2(-44f, y), new Vector2(7f, y)))
+                .Select(line => new Avenue(line, W, B, F) { Shoulder = 1.5f }).ToArray();
+            var junction = new Junction();
+            junction.AddLane(roads[0].GetEnd(SpineSide.End).Inbound[0], roads[1].GetEnd(SpineSide.End).Outbound[0]);
+            var designs = new DesignManager();
+            foreach (var road in roads) designs.Add(road);
+            designs.Add(junction);
+            var manager = Build(designs, 10f);
+            var region = manager.Builders.Single(builder => (builder.Left, builder.Bottom) == (-40f, 0f));
+            Assert.That(Tile.Create(region.Element).GetArea(RoadMaterial.Pavement), Is.EqualTo(100f).Within(0.01f));
+
+            designs.Remove(junction);
+            Assert.That(manager.Update(), Does.Contain(region));
+            Assert.That(Tile.Create(region.Element).GetArea(RoadMaterial.Pavement), Is.EqualTo(110f).Within(0.01f));
+            CheckLikeNew(manager);
         }
 
         [Test]
@@ -289,6 +316,65 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Designs --------------------
+        // An Avenue only knows itself. The joint, and a Junction with everything that comes there, belong to it.
+        [Test]
+        public void ADesignKnowsWhatItHangsTogetherWith()
+        {
+            var (designs, ramp) = CreateScene();
+            designs.Update();
+            var road = ramp.Lanes[0].Previous[0].Avenue;
+            var junction = road.Lanes.SelectMany(lane => lane.Next).First(lane => lane.Junction != null).Junction;
+            var ends = junction.Ends.Select(end => designs.GetDesign(end.Avenue)).ToArray();
+            var joint = designs.GetJointDesign(road, ramp);
+
+            Assert.That(designs.GetNeighbors(designs.GetDesign(ramp)),
+                Is.EquivalentTo(new[] { designs.GetDesign(road), joint }));
+            Assert.That(designs.GetNeighbors(joint),
+                Is.EquivalentTo(new[] { designs.GetDesign(road), designs.GetDesign(ramp) }));
+            Assert.That(designs.GetNeighbors(designs.GetDesign(junction)), Is.EquivalentTo(ends));
+            Assert.That(designs.GetNeighbors(designs.GetDesign(road)), Is.EquivalentTo(ends
+                .Append(designs.GetDesign(junction)).Append(joint).Append(designs.GetDesign(ramp))
+                .Where(design => design != designs.GetDesign(road))));
+
+            designs.Remove(junction);
+            designs.Update();
+            Assert.That(designs.GetNeighbors(designs.GetDesign(road)),
+                Is.EquivalentTo(new[] { joint, designs.GetDesign(ramp) }));
+        }
+
+        // The outer lines go along the outline of its area, and everything ends with it.
+        [Test]
+        public void ADesignIsMadeOfSegments()
+        {
+            var avenue = CreateAvenue(B, F);
+            avenue.Shoulder = 1f;
+            var designs = new DesignManager();
+            designs.Add(avenue);
+            designs.Update();
+            var design = designs.GetDesign(avenue);
+            var (area, pavement) = (design.Areas.Single(), design.Pavement.Single());
+
+            Assert.That((area.Min, area.Max), Is.EqualTo((new Vector2(0f, -W), new Vector2(Length, W))));
+            Assert.That((pavement.Min, pavement.Max), Is.EqualTo((area.Min - Vector2.UnitY, area.Max + Vector2.UnitY)));
+            var outer = design.Lines.Where(line => line.IsOuter).ToArray();
+            Assert.That(outer.Length, Is.EqualTo(2));
+            foreach (var line in outer)
+            {
+                Assert.That(area.Outline, Does.Contain(line.Path.Segment));
+                Assert.That((line.Path.Segment.Length, line.Path.Pattern.Count), Is.EqualTo((Length, 2)));
+            }
+
+            var center = design.Lines.Single(line => !line.IsOuter).Path.Segment;
+            avenue.Shoulder = 2f;
+            designs.Update();
+            Assert.That((center.IsDisposed, center.Hinges.Count), Is.EqualTo((true, 0)));
+            center = designs.GetDesign(avenue).Lines.Single(line => !line.IsOuter).Path.Segment;
+            designs.Dispose();
+            designs.Dispose();
+            Assert.That((center.IsDisposed, designs.Designs.Count, avenue.IsDisposed), Is.EqualTo((true, 0, false)));
+            Assert.Throws<ObjectDisposedException>(() => designs.Update());
+        }
+
         [Test]
         public void ADesignManagerHasEverythingOnce()
         {
@@ -348,7 +434,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That((designs.GetDesign(avenue) != null, designs.Designs.Count),
                     Is.EqualTo((isThere, isThere ? 1 : 0)));
             }
-            Assert.That(designs.Designs.GetTiles().GetArea(RoadMaterial.Pavement), Is.EqualTo(40f * W).Within(1e-3f));
+            Assert.That(designs.GetTiles().GetArea(RoadMaterial.Pavement), Is.EqualTo(40f * W).Within(1e-3f));
         }
     }
 }

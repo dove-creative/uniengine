@@ -81,12 +81,68 @@ namespace BlackThunder.UniEngine.Tests
                 new Place { Name = 'E', Angle = 0f, Distance = 10f, In = 1, Out = 1 },
             }, ('W', 'E'));
 
-            // Its width goes evenly from four lanes to two.
-            Assert.That(new[] { scene.Design }.GetTiles().GetArea(RoadMaterial.Pavement),
-                Is.EqualTo(20f * 3f * W).Within(0.1f));
+            // Its width goes evenly from four lanes to two, and it lies on both roads a little.
+            Assert.That(scene.Design.GetTiles().GetArea(RoadMaterial.Pavement),
+                Is.EqualTo(20f * 3f * W + 0.05f * (4f + 2f) * W).Within(0.1f));
             // The innermost lanes of both roads are not the same one from the right, so no line between lanes goes on.
             Assert.That(scene.Design.Lines.Select(line => line.Material),
                 Is.EqualTo(new[] { RoadMaterial.White, RoadMaterial.White }));
+        }
+
+        // From a wide shoulder to a road without one the edge comes nearer than the outer line, which still lies on
+        // pavement with its whole width.
+        [Test]
+        public void ShouldersCanHaveDifferentWidths() => new JunctionScene(new[]
+        {
+            new Place { Name = 'A', Angle = -80f, Distance = 10.3f, In = 3, Out = 2, Shoulder = 1.5f },
+            new Place { Name = 'B', Angle = 163f, Distance = 15.4f, In = 2, Out = 3, Shoulder = 0.75f },
+            new Place { Name = 'D', Angle = 81f, Distance = 15.6f, In = 1, Out = 1 },
+        }).Check();
+
+        // Roads that come too near to each other before the junction lie on each other. No outer line goes through
+        // another road, and the pavement is there everywhere.
+        [Test]
+        public void RoadsCanLieOnEachOther()
+        {
+            var scene = new JunctionScene(new[]
+            {
+                new Place { Name = 'A', Angle = 0f, Distance = 8f, In = 2, Out = 2, Shoulder = 0.5f },
+                new Place { Name = 'B', Angle = 40f, Distance = 8f, In = 2, Out = 2, Shoulder = 0.5f },
+                new Place { Name = 'C', Angle = 200f, Distance = 8f, In = 2, Out = 2, Shoulder = 0.5f },
+            });
+            CheckWithoutGaps(scene.Designs);
+            var tiles = scene.Designs.GetTiles();
+            CheckSeenFromAbove(tiles);
+            var designs = scene.Designs.Designs;
+            // Stop lines are white as well.
+            var ends = scene.Ends.Keys.Select(scene.GetPlace).ToArray();
+            var (hidden, painted) = (0, 0);
+
+            foreach (var design in designs)
+                foreach (var line in design.Lines
+                    .Where(line => line.Material == RoadMaterial.White && line.Width == LineWidth))
+                {
+                    var length = line.Path.Segment.Length;
+                    for (float distance = 0.1f; distance < length - 0.1f; distance += 0.1f)
+                    {
+                        var points = line.Path.GetPoints(distance, distance + 0.05f).ToArray();
+                        var place = points[0].Position;
+                        var right = GetRight(points[^1].Position - place);
+                        var answers = new[] { 0.3f, 0f, -0.3f }.Select(side => designs.Any(other =>
+                            other != design && other.Areas.Any(area => area.Contains(place + right * side))))
+                            .Distinct().ToArray();
+                        if (answers.Length > 1 || ends.Any(end =>
+                            MathF.Abs(Vector2.Dot(place - end.Get(0f), end.Outward)) < 1f)) continue;
+
+                        var found = tiles.Look(place + right * line.Middle);
+                        Assert.That(found, Does.Contain(RoadMaterial.Pavement));
+                        Assert.That(found.Contains(RoadMaterial.White), Is.EqualTo(!answers[0]), $"{place}");
+                        if (answers[0]) hidden++;
+                        else painted++;
+                    }
+                }
+
+            Assert.That((hidden > 20, painted > 400), Is.EqualTo((true, true)), $"{hidden}, {painted}");
         }
 
         // Decoration --------------------
@@ -138,7 +194,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var box = FindBox(scene);
             Assert.That(box.Material, Is.EqualTo(RoadMaterial.White));
-            var tiles = Tile.Create(box.CreateFace()).ToArray();
+            var tiles = Tile.Create(RoadFace.Create(box, 0f, box.Path.Segment.Length)).ToArray();
             var length = 0f;
 
             for (int i = 0; i < corners.Length; i++)
@@ -211,32 +267,29 @@ namespace BlackThunder.UniEngine.Tests
         })), Is.Null);
 
         // Seams --------------------
-        // The pavements of the roads and of the junction have the same corners, so there is no gap between them.
+        // The pavements of the roads and of the junction lie on each other a little, so there is no gap between them.
         [Test]
         public void TheRoadsGoOnIntoTheJunction([Values] bool isReversed)
         {
             foreach (var picture in Pictures.Keys)
             {
                 var scene = CreateScene(picture, 1f, isReversed);
-                var corners = scene.Design.Faces.Single().Points.Select(point => point.Position).ToHashSet();
+                CheckWithoutGaps(scene.Designs);
+                var tiles = scene.Designs.GetTiles();
+                CheckSeenFromAbove(tiles);
 
-                foreach (var (name, end) in scene.Ends)
+                foreach (var place in scene.Ends.Keys.Select(scene.GetPlace))
                 {
-                    var road = scene.Designs.GetDesign(end.Avenue);
-                    var place = scene.GetPlace(name);
-                    var shared = road.Faces.Where(face => face.Material == RoadMaterial.Pavement)
-                        .SelectMany(face => face.Points).Select(point => point.Position).Distinct()
-                        .Where(corners.Contains).ToArray();
-                    foreach (var offset in new[] { place.Half + 1f, -place.Half - 1f })
-                        Assert.That(
-                            shared.Min(corner => Vector2.Distance(corner, place.Get(offset))), Is.LessThan(1e-3f));
+                    foreach (var outward in new[] { -0.07f, -0.05f, -0.01f, -0.001f, 0f, 0.001f, 0.01f, 0.05f, 0.07f })
+                        for (float offset = -place.Half - 0.95f; offset < place.Half + 1f; offset += 0.1f)
+                            Assert.That(tiles.Look(place.Get(offset, outward)),
+                                Does.Contain(RoadMaterial.Pavement), $"{picture} {place.Name} {offset}");
 
                     // The outer lines meet, too.
-                    var tiles = new[] { road, scene.Design }.GetTiles();
                     foreach (var offset in new[] { place.Half - 0.07f, 0.07f - place.Half })
                         foreach (var outward in new[] { 0.01f, -0.01f })
                             Assert.That(tiles.Look(place.Get(offset, outward)),
-                                Does.Contain(RoadMaterial.White), $"{picture} {name}");
+                                Does.Contain(RoadMaterial.White), $"{picture} {place.Name}");
                 }
             }
         }
@@ -337,7 +390,8 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var avenue in roads.Values.Append(branch)) designs.Add(avenue);
             designs.Add(junction);
             designs.Update();
-            var tiles = designs.Designs.GetTiles();
+            CheckWithoutGaps(designs);
+            var tiles = designs.GetTiles();
             CheckSeenFromAbove(tiles);
 
             // All the way across at the junction, on both sides of its border.
@@ -347,7 +401,7 @@ namespace BlackThunder.UniEngine.Tests
             // The hatching ends there, and no outer line goes on from between both.
             Assert.That(tiles.Look(new Vector2(-14.3f, -3.9f)).Concat(tiles.Look(new Vector2(-14.3f, -4.1f))),
                 Does.Contain(RoadMaterial.WhiteHatch));
-            Assert.That(new[] { designs.GetDesign(junction) }.GetTiles().Look(new Vector2(-13f, -3.9f)),
+            Assert.That(designs.GetDesign(junction).GetTiles().Look(new Vector2(-13f, -3.9f)),
                 Does.Not.Contain(RoadMaterial.White));
         }
     }

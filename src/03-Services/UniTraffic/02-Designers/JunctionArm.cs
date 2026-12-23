@@ -35,7 +35,8 @@ namespace BlackThunder.UniTraffic
             var (left, right) = (FindOutline(true), FindOutline(false));
             Outlines = Turn(left, right);
             Outer = Turn(GetPosition(0), GetPosition(_bands.Count));
-            Edge = Turn(left.GetEdgeAt(IsStart), right.GetEdgeAt(IsStart));
+            Edge = Turn(
+                shape.GetEdge(left, left.GetEnd(IsStart)), shape.GetEdge(right, right.GetEnd(IsStart)));
         }
 
         // Null for an Avenue that has no lanes left there.
@@ -73,7 +74,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // Across all lanes that come in side by side, with the Avenue on the right.
-        public IEnumerable<DesignLine> CreateStops(float width)
+        public void DrawStops(DesignSketch sketch, float width)
         {
             var inbound = IsStart ? LaneDirection.Backward : LaneDirection.Forward;
 
@@ -83,7 +84,8 @@ namespace BlackThunder.UniTraffic
                 var first = i;
                 while (i + 1 < _bands.Count && ComesIn(i + 1)) i++;
                 var (left, right) = Turn(GetPosition(first), GetPosition(i + 1));
-                yield return DesignLine.Create(RoadMaterial.White, new[] { right, left }, width / 2f, width);
+                sketch.AddLine(
+                    RoadMaterial.White, DesignPath.Create(new[] { right, left }), width / 2f, width);
             }
 
             bool ComesIn(int band) => _bands[band].Kind == BandKind.Lane && _bands[band].Direction == inbound;

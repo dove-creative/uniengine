@@ -76,6 +76,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public virtual void Dispose()
         {
             Builders.Dispose();
+            Designs.Dispose();
             Model.Dispose();
             // An Avenue that goes on from another one ends first.
             foreach (var avenue in Enumerable.Reverse(_avenues))

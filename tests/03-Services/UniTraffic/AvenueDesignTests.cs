@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.Tests
 
         private static void Check(Avenue avenue, Func<float, Section> expect, float gap = 0.73f)
         {
-            var tiles = new[] { Draw(avenue) }.GetTiles();
+            var tiles = Draw(avenue).GetTiles();
             CheckSeenFromAbove(tiles);
 
             for (float along = gap / 2f; along < avenue.Spine.Length; along += gap)
@@ -130,7 +130,7 @@ namespace BlackThunder.UniEngine.Tests
                 CreateLine(new Vector2(Length, 0f), Vector2.Zero), W, B, B, F, F));
             Cut(avenue, 2, 20f, 40f);
             Cut(turned, 1, 20f, 40f);
-            var (tiles, others) = (new[] { Draw(avenue) }.GetTiles(), new[] { Draw(turned) }.GetTiles());
+            var (tiles, others) = (Draw(avenue).GetTiles(), Draw(turned).GetTiles());
 
             foreach (var material in Enum.GetValues(typeof(RoadMaterial)).Cast<RoadMaterial>())
                 Assert.That(tiles.GetArea(material), Is.EqualTo(others.GetArea(material)).Within(0.02f), $"{material}");
@@ -245,7 +245,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var avenue = CreateAvenue(B, B, F, F);
             Cut(avenue, 1, isStart ? 0f : 30f, isStart ? 30f : Length);
-            var tiles = new[] { Draw(avenue) }.GetTiles();
+            var tiles = Draw(avenue).GetTiles();
 
             for (float side = -W + 0.2f; side < -0.2f; side += 0.4f)
                 foreach (var (way, isThere) in new[] { (0.07f, true), (0.3f, false) })
@@ -283,15 +283,15 @@ namespace BlackThunder.UniEngine.Tests
             Cut(avenue, 2, 20f, 40f);
             var design = Draw(avenue);
 
-            foreach (var face in design.Faces)
-                foreach (var point in face.Points)
-                    CheckNear(point.Pattern, face.Material == RoadMaterial.Pavement
-                        ? point.Position : new Vector2(GetSide(point.Position), GetAlong(point.Position)));
+            foreach (var corner in design.GetTiles().Where(tile => tile.Material == RoadMaterial.Pavement)
+                .SelectMany(tile => tile.Corners)) CheckNear(corner.Pattern, corner.Position);
             foreach (var line in design.Lines)
-                foreach (var point in line.Points)
+                foreach (var point in line.Path.GetPoints())
                     Assert.That(point.Pattern.Y, Is.EqualTo(GetAlong(point.Position)).Within(1e-3f));
-            Assert.That(design.Faces.Select(face => face.Material).Distinct(),
-                Is.EquivalentTo(new[] { RoadMaterial.Pavement, RoadMaterial.YellowHatch }));
+            var hatching = design.Hatchings.Single();
+            Assert.That(hatching.Material, Is.EqualTo(RoadMaterial.YellowHatch));
+            foreach (var point in hatching.Left.GetPoints().Concat(hatching.Right.GetPoints()))
+                CheckNear(point.Pattern, new Vector2(GetSide(point.Position), GetAlong(point.Position)));
 
             float GetAlong(Vector2 position) => Vector2.Dot(position - from, direction);
             float GetSide(Vector2 position) => Vector2.Dot(position - from, GetRight(direction));
@@ -308,8 +308,8 @@ namespace BlackThunder.UniEngine.Tests
 
             foreach (var (line, side) in lines.Zip(new[] { -W, 0f, W }))
             {
-                Assert.That(line.Points[^1].Pattern.Y, Is.EqualTo(avenue.Spine.Length).Within(1e-3f));
-                foreach (var point in line.Points)
+                Assert.That(line.Path.Pattern[^1].Y, Is.EqualTo(avenue.Spine.Length).Within(1e-3f));
+                foreach (var point in line.Path.GetPoints())
                     CheckNear(avenue.Spine.GetPosition((point.Pattern.Y, side)), point.Position);
             }
         }
@@ -328,7 +328,7 @@ namespace BlackThunder.UniEngine.Tests
                 RoadMaterial.White, RoadMaterial.White, RoadMaterial.WhiteDashed, RoadMaterial.WhiteDashed,
                 RoadMaterial.Yellow,
             }));
-            Assert.That(design.Faces.Count, Is.EqualTo(1));
+            Assert.That((design.Areas.Count, design.Hatchings.Count), Is.EqualTo((1, 0)));
         }
     }
 }

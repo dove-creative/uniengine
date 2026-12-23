@@ -26,7 +26,7 @@ GeoSystem은 노드와 구간의 연결을 모델링하고, 그 위에서 위치
 | --- | --- | --- |
 | Navigation | 노드·구간 연결, 통행 옵션, BFS·DFS·DijkstraPathfinder 탐색 | [Navigation](Domain/Navigation.md) · [경로 탐색](Domain/Pathfinding.md) |
 | Geometry | 제네릭 노드·구간 계약, 구간 내 Location, AStarPathfinder&lt;TPosition&gt; 탐색 | [Geometry](Domain/Geometry.md) |
-| Geometry.Planar | Vector2 위치와 도 단위 Transform2D, 구간과 Shaper 계산 | [Geometry](Domain/Geometry.md) |
+| Geometry.Planar | Vector2 위치와 도 단위 Transform2D, 구간과 Shaper 계산, 구간이 두른 영역과 그 합집합 | [Geometry](Domain/Geometry.md) |
 | Geometry.Solid | Vector3 위치와 Quaternion 회전, 구간 계산 | [Geometry](Domain/Geometry.md#3차원-구간) |
 | RouteSystem·RouteSystem.Planar | 앵커 위치, 부분 구간, Route와 말단 조회, Tracer의 경로 추적과 Wheel 분기 선택 | [RouteSystem](Domain/RouteSystem.md) |
 
@@ -45,7 +45,7 @@ GeoSystem은 노드와 구간의 연결을 모델링하고, 그 위에서 위치
 | `World` | `BlackThunder.GeoSystem.World` |
 | `Storage` | `BlackThunder.GeoSystem.Storage` |
 
-`Common/02-Geometry`의 인터페이스는 `Interfaces/`, 탐색 구현은 `Pathfinders/`, 입력 컬렉션·설정값·의존성 검사를 지원하는 도구는 `Tools/`에 둔다. 기본 구현과 값·결과 타입은 `Common/02-Geometry` 바로 아래에 둔다. 이 하위 폴더들은 폴더 분류이며 네임스페이스는 `BlackThunder.GeoSystem.Geometry`를 유지한다. 평면 Geometry를 담은 `02-Geometry/`만 `BlackThunder.GeoSystem.Geometry.Planar`를 사용하며, 그 아래 `Interfaces/`·`Shapers/`·`Tools/`도 같다. Navigation의 `Pathfinders/`와 그 아래 `Tools/`도 `BlackThunder.GeoSystem.Navigation`을 사용한다.
+`Common/02-Geometry`의 인터페이스는 `Interfaces/`, 탐색 구현은 `Pathfinders/`, 입력 컬렉션·설정값·의존성 검사를 지원하는 도구는 `Tools/`에 둔다. 기본 구현과 값·결과 타입은 `Common/02-Geometry` 바로 아래에 둔다. 이 하위 폴더들은 폴더 분류이며 네임스페이스는 `BlackThunder.GeoSystem.Geometry`를 유지한다. 평면 Geometry를 담은 `02-Geometry/`만 `BlackThunder.GeoSystem.Geometry.Planar`를 사용하며, 그 아래 `Areas/`·`Interfaces/`·`Shapers/`·`Tools/`도 같다. Navigation의 `Pathfinders/`와 그 아래 `Tools/`도 `BlackThunder.GeoSystem.Navigation`을 사용한다.
 
 네임스페이스는 기능을 기준으로 묶고 폴더는 공통 코드와 공간별 구현을 기준으로 묶는다. 본체 어셈블리와 Core의 EventHub·Infrastructure의 Transform2D·Transform3D 의존성은 유지한다.
 

@@ -30,7 +30,7 @@ namespace BlackThunder.UniTraffic
         // Internal
         private readonly Dictionary<(int X, int Y), RoadBuilder> _builders = new();
         // What the meshes were made of.
-        private HashSet<Design> _built = new();
+        private Dictionary<Design, RoadSheet> _sheets = new();
 
 
         // Content --------------------
@@ -54,13 +54,25 @@ namespace BlackThunder.UniTraffic
         {
             if (IsDisposed) throw new ObjectDisposedException(nameof(BuilderManager));
             Designs.Update();
-            var designs = Designs.Designs.ToHashSet();
-            var regions = _built.Concat(designs).Where(design => !_built.Contains(design) || !designs.Contains(design))
-                .SelectMany(FindRegions).Distinct().ToArray();
-            if (regions.Length == 0) return Array.Empty<RoadBuilder>();
-            _built = designs;
 
-            using (Model.Edit()) return regions.Select(Build).ToArray();
+            var (before, changed) = (_sheets, new List<Design>());
+            var stayed = Designs.Designs.Where(before.ContainsKey).ToHashSet();
+            _sheets = Designs.Designs.ToDictionary(design => design, design =>
+            {
+                var neighbors = Designs.GetNeighbors(design);
+                if (!before.TryGetValue(design, out var sheet))
+                {
+                    changed.Add(design);
+                    return new RoadSheet(design, neighbors);
+                }
+
+                if (sheet.Place(neighbors, stayed)) changed.Add(design);
+                return sheet;
+            });
+            changed.AddRange(before.Keys.Where(design => !stayed.Contains(design)));
+            if (changed.Count == 0) return Array.Empty<RoadBuilder>();
+
+            using (Model.Edit()) return changed.SelectMany(FindRegions).Distinct().ToArray().Select(Build).ToArray();
         }
 
         private IEnumerable<(int X, int Y)> FindRegions(Design design)
@@ -81,7 +93,7 @@ namespace BlackThunder.UniTraffic
                     new Vector2(region.X * Size, region.Y * Size),
                     new Vector2((region.X + 1) * Size, (region.Y + 1) * Size)));
 
-            builder.Draw(Designs.Designs);
+            builder.Draw(Designs.Designs.Select(design => _sheets[design]));
             if (builder.Element == null) _builders.Remove(region);
 
             return builder;
@@ -98,6 +110,7 @@ namespace BlackThunder.UniTraffic
             if (!Model.IsDisposed)
                 foreach (var builder in _builders.Values) builder.Clear();
             _builders.Clear();
+            _sheets.Clear();
         }
     }
 }

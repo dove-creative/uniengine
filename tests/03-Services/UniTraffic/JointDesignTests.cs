@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
@@ -57,7 +58,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var (road, ramp) = CreateRamp(isJoining, shoulder, B, B, F, F, F);
             var designs = Draw(road, ramp);
-            var tiles = designs.Designs.GetTiles();
+            var tiles = designs.GetTiles();
             CheckSeenFromAbove(tiles);
             var side = isJoining ? W / 2f : -W / 2f;
             // The left side of a ramp to the right.
@@ -97,9 +98,26 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((hatched > 8, open > 20), Is.EqualTo((true, true)), $"{hatched}, {open}");
             Assert.That(designs.GetJointDesign(ramp, road), Is.SameAs(designs.GetJointDesign(road, ramp)));
 
+            CheckWithoutGaps(designs);
+
             Vector2 GetNearest(Vector2 point) =>
                 outline.Aggregate((one, other) =>
                     Vector2.DistanceSquared(one, point) <= Vector2.DistanceSquared(other, point) ? one : other);
+        }
+
+        // The outer lines go on from those of the hatching, whichever Avenue comes first. Only next to the split both
+        // still have a dashed one.
+        [Test]
+        public void ALineDoesNotStopWithTheHatching([Values] bool isJoining, [Values] bool isRampFirst)
+        {
+            var (road, ramp) = CreateRamp(isJoining, 0.5f, B, F, F);
+            var tiles = (isRampFirst ? Draw(ramp, road) : Draw(road, ramp)).GetTiles();
+
+            for (float x = isJoining ? 0.1f : 26.5f; x < (isJoining ? 33.5f : 59.9f); x += 0.003f)
+                Assert.That(tiles.Look(new Vector2(x, -W / 2f + 0.075f)), Does.Contain(RoadMaterial.White), $"{x}");
+            for (float along = 2f; along < ramp.Spine.Length - 0.1f; along += 0.003f)
+                Assert.That(tiles.Look(ramp.Spine.GetPosition((along, (isJoining ? 1f : -1f) * (W / 2f - 0.075f)))),
+                    Does.Contain(RoadMaterial.White), $"{along}");
         }
 
         // Before the split the outer line of the road goes on into the one of the ramp, and the pavement has no gap.
@@ -107,7 +125,7 @@ namespace BlackThunder.UniEngine.Tests
         public void TheRampGoesOnFromTheRoad([Values] bool isJoining, [Values(0f, 1f)] float shoulder)
         {
             var (road, ramp) = CreateRamp(isJoining, shoulder, B, F, F);
-            var tiles = Draw(road, ramp).Designs.GetTiles();
+            var tiles = Draw(road, ramp).GetTiles();
             var x = isJoining ? 35f : 25f;
 
             foreach (var along in new[] { -0.05f, -0.01f, 0.01f, 0.05f })
@@ -135,13 +153,14 @@ namespace BlackThunder.UniEngine.Tests
             }).ToArray();
             road.Shoulder = 0.5f;
             var designs = Draw(road, branches[0], branches[1]);
-            var tiles = designs.Designs.GetTiles();
+            var tiles = designs.GetTiles();
             CheckSeenFromAbove(tiles);
+
+            CheckWithoutGaps(designs);
 
             // Both Avenues go on from the same place, so there is a joint between them, too.
             var joint = designs.GetJointDesign(branches[0], branches[1]);
-            Assert.That(joint.Faces.Select(face => face.Material),
-                Is.EquivalentTo(new[] { RoadMaterial.Pavement, material }));
+            Assert.That(joint.Hatchings.Single().Material, Is.EqualTo(material));
             Assert.That(designs.GetJointDesign(road, branches[0]).IsEmpty);
 
             var solid = material == RoadMaterial.WhiteHatch ? RoadMaterial.White : RoadMaterial.Yellow;
@@ -172,18 +191,20 @@ namespace BlackThunder.UniEngine.Tests
             beside.Continue(outer);
             (road.Shoulder, beside.Shoulder) = (1f, 1f);
             var designs = Draw(road, beside);
-            var tiles = designs.Designs.GetTiles();
+            var tiles = designs.GetTiles();
 
             for (float along = 0.4f; along < Length; along += 0.7f)
                 CheckSection(tiles, new Section(-W, (left == F ? 'F' : 'B', W), ('F', W)), 1f,
                     side => new Vector2(along, -side), $"{along}");
+            CheckWithoutGaps(designs);
             var common = designs.GetJointDesign(road, beside).Lines.Single();
             Assert.That(common.Material, Is.EqualTo(line));
             // The dashes go on along the Spine of the first one.
-            foreach (var point in common.Points)
+            var points = common.Path.GetPoints().ToArray();
+            foreach (var point in points)
                 Assert.That(point.Pattern.Y, Is.EqualTo(point.Position.X).Within(1e-3f));
-            Assert.That(common.Points[0].Position.X, Is.EqualTo(20f).Within(0.01f));
-            Assert.That(common.Points[^1].Position.X, Is.EqualTo(Length).Within(0.01f));
+            Assert.That(points[0].Position.X, Is.EqualTo(20f).Within(0.01f));
+            Assert.That(points[^1].Position.X, Is.EqualTo(Length).Within(0.01f));
         }
 
         // Without a joint both keep their shoulders and their white lines, even where they touch.
@@ -193,13 +214,93 @@ namespace BlackThunder.UniEngine.Tests
             var one = new Avenue(CreateLine(new Vector2(0f, 1.5f), new Vector2(Length, 1.5f)), W, F) { Shoulder = 1f };
             var other = new Avenue(CreateLine(new Vector2(0f, -1.5f), new Vector2(Length, -1.5f)), W, F);
             var designs = Draw(one, other);
-            var tiles = designs.Designs.GetTiles();
+            var tiles = designs.GetTiles();
 
             Assert.That(designs.GetJointDesign(one, other), Is.Null);
             Assert.That(designs.Designs.Count, Is.EqualTo(2));
             foreach (var y in new[] { 0.075f, -0.075f })
                 Assert.That(tiles.Look(new Vector2(30f, y)), Does.Contain(RoadMaterial.White));
             Assert.That(tiles.GetArea(RoadMaterial.Pavement), Is.EqualTo((2f * W + 2f) * Length).Within(0.01f));
+        }
+
+        // Overlaps --------------------
+        // A ramp that comes back over its road is one ground with it. An outer line is only there where nothing of the
+        // other one lies beside it, and nothing lies twice.
+        [Test]
+        public void OnlyWhatIsLeftOfTheOutlinesHasALine([Values(0f, 0.5f)] float shoulder)
+        {
+            var road = CreateAvenue(B, F, F);
+            var outer = road.Lanes[2];
+            road.RemoveLane(road.Split(outer, 15f));
+            // To the right, and back to the left behind 40.
+            var entry = new CubicBezierShaper().CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            entry.Handles.Add(new ControlHandle(new Vector2(40f, -3f)));
+            entry.Handles.Add(new ControlHandle(new Vector2(45f, -30f)));
+            var ramp = new Avenue(new Segment(outer.End, new Node(new Vector2(45f, 20f)), entry));
+            ramp.Continue(outer);
+            (road.Shoulder, ramp.Shoulder) = (shoulder, shoulder);
+            var designs = Draw(road, ramp);
+            var tiles = designs.GetTiles();
+            CheckSeenFromAbove(tiles);
+
+            var (hidden, painted) = (0, 0);
+            foreach (var (avenue, other, sides) in new[]
+            {
+                (road, ramp, (-4.5f, 1.5f)), (ramp, road, (-1.5f, 1.5f)),
+            })
+                foreach (var (side, sign) in new[] { (sides.Item1, -1f), (sides.Item2, 1f) })
+                    for (float along = 32f; along < avenue.Spine.Length; along += 0.37f)
+                    {
+                        var isInside = IsOn(other, avenue.Spine.GetPosition((along, side + sign * 0.3f)));
+                        if (isInside != IsOn(other, avenue.Spine.GetPosition((along, side - sign * 0.3f)))) continue;
+                        var found = tiles.Look(avenue.Spine.GetPosition((along, side - sign * 0.075f)));
+                        Assert.That(found, Does.Contain(RoadMaterial.Pavement));
+                        Assert.That(found.Contains(RoadMaterial.White), Is.EqualTo(!isInside), $"{along}, {side}");
+                        if (isInside) hidden++;
+                        else painted++;
+                    }
+            Assert.That((hidden > 30, painted > 100), Is.EqualTo((true, true)), $"{hidden}, {painted}");
+
+            var parts = designs.Designs.SelectMany(design => design.Pavement).ToArray();
+            Assert.That(tiles.GetArea(RoadMaterial.Pavement), Is.EqualTo(Area.Unite(parts).GetArea()).Within(0.01f));
+            Assert.That(tiles.GetArea(RoadMaterial.Pavement),
+                Is.LessThan(parts.Sum(part => Area.Unite(part).GetArea()) - 15f));
+
+            // Between its outer lines, as far as it is known.
+            static bool IsOn(Avenue avenue, Vector2 position)
+            {
+                var (nearest, along) = (float.PositiveInfinity, 0f);
+                for (float place = 0f; place < avenue.Spine.Length; place += 0.2f)
+                {
+                    var distance = Vector2.Distance(avenue.Spine.GetPosition((place, 0f)), position);
+                    if (distance < nearest) (nearest, along) = (distance, place);
+                }
+
+                var side = Vector2.Dot(position - avenue.Spine.GetPosition((along, 0f)),
+                    GetRight(avenue.Spine.GetDirection(along)));
+                return avenue.Lanes.Select(avenue.GetWay)
+                    .Where(way => way.From.Along <= along && along <= way.To.Along)
+                    .Any(way => MathF.Abs(way.GetSide(along) - side) < W / 2f);
+            }
+        }
+
+        // Avenues that cross without a common lane are two grounds. Both keep all of their lines.
+        [Test]
+        public void AvenuesThatOnlyCrossStayApart()
+        {
+            var line = CreateLine(new Vector2(30f, -20f), new Vector2(30f, 20f));
+            var (one, other) = (CreateAvenue(B, F), new Avenue(line, W, B, F));
+            var designs = Draw(one, other);
+            var tiles = designs.GetTiles();
+
+            Assert.That(designs.GetNeighbors(designs.GetDesign(one)), Is.Empty);
+            Assert.That(tiles.GetArea(RoadMaterial.Pavement), Is.EqualTo(2f * W * (Length + 40f)).Within(0.01f));
+            foreach (var place in new Vector2[]
+            {
+                new(30f, 2.925f), new(30f, -2.925f), new(27.075f, 0f), new(32.925f, 0f),
+            })
+                Assert.That(tiles.Look(place), Does.Contain(RoadMaterial.White), $"{place}");
         }
 
         // Ends --------------------
@@ -216,12 +317,13 @@ namespace BlackThunder.UniEngine.Tests
             foreach (var lane in road.Lanes) next.Continue(lane);
             (road.Shoulder, next.Shoulder) = (0.5f, 0.5f);
             var designs = Draw(road, next);
-            var tiles = designs.Designs.GetTiles();
+            var tiles = designs.GetTiles();
             CheckSeenFromAbove(tiles);
 
             foreach (var x in new[] { -10f, -0.1f, 0.1f, 5f, 15f, 29f })
-                CheckSection(
-                    tiles, new Section(-4.5f, ('B', W), ('F', W), ('F', W)), 0.5f, side => GetPosition(x, side), $"{x}");
+                CheckSection(tiles, new Section(-4.5f, ('B', W), ('F', W), ('F', W)), 0.5f,
+                    side => GetPosition(x, side), $"{x}");
+            CheckWithoutGaps(designs);
             // Right where both meet there is no gap.
             foreach (var x in new[] { -0.02f, -0.002f, 0.002f, 0.02f })
                 for (float side = -4.9f; side < 5f; side += 0.1f)
@@ -229,6 +331,45 @@ namespace BlackThunder.UniEngine.Tests
 
             Vector2 GetPosition(float x, float side) =>
                 x < 0f ? new Vector2(Length + x, -side) : next.Spine.GetPosition((x, side));
+        }
+
+        // Some kilometers away a position is only known to a part of a millimeter, so the ends of two Avenues do not
+        // lie exactly on the same line, and neither do the sides of a hatching.
+        [Test]
+        public void FarAwayThereAreNoGapsEither([Range(0.1f, 6f, 0.7f)] float angle)
+        {
+            var (sine, cosine) = MathF.SinCos(angle);
+            var (way, start) = (new Vector2(cosine, sine), new Vector2(3500f, -2800f));
+            var road = new Avenue(CreateLine(start, start + way * Length), W, B, F, F, F) { Shoulder = 0.5f };
+            var outer = road.Lanes[3];
+            road.RemoveLane(road.Split(outer, 25f));
+            var place = outer.End.Position;
+            var ramp = new Avenue(CreateCurve(
+                outer.End, place + way * 15f, new Node(place + way * 30f + GetRight(way) * 25f))) { Shoulder = 0.7f };
+            ramp.Continue(outer);
+            var node = road.Spine.AddNode((Length, 0f));
+            var next = new Avenue(CreateLine(node, node.Position + way * 30f + GetRight(way) * 4f)) { Shoulder = 0.5f };
+            foreach (var lane in road.Lanes.Take(3)) next.Continue(lane);
+
+            CheckWithoutGaps(Draw(road, ramp, next));
+        }
+
+        // The seam lies across the end of the first Avenue, also when only the way there turns.
+        [Test]
+        public void TheNextAvenueFollowsTheSeam()
+        {
+            var road = CreateAvenue(B, F, F);
+            var node = road.Spine.AddNode((Length, 0f));
+            var next = new Avenue(new Segment(node, new Node(new Vector2(90f, 0f))));
+            foreach (var lane in road.Lanes) next.Continue(lane);
+            var designs = Draw(road, next);
+            var before = designs.GetDesign(next);
+
+            ((Node)((Segment)road.Spine.Line).From).Position = new Vector2(0f, 9f);
+            designs.Update();
+            CheckNear(node.Position, new Vector2(Length, 0f));
+            Assert.That(designs.GetDesign(next), Is.Not.SameAs(before));
+            CheckWithoutGaps(designs);
         }
 
         // A hatching goes on, and only where nothing goes on it has a line across.
@@ -240,7 +381,7 @@ namespace BlackThunder.UniEngine.Tests
             var node = road.Spine.AddNode((Length, 0f));
             var next = new Avenue(new Segment(node, new Node(new Vector2(90f, 0f))));
             foreach (var lane in road.Lanes) next.Continue(lane);
-            var tiles = Draw(road, next).Designs.GetTiles();
+            var tiles = Draw(road, next).GetTiles();
 
             foreach (var (x, isClosed) in new[] { (0.07f, true), (59.93f, false), (60.07f, false), (89.93f, true) })
                 Assert.That(tiles.Look(new Vector2(x, 0f)).Contains(RoadMaterial.Yellow), Is.EqualTo(isClosed), $"{x}");
@@ -255,13 +396,13 @@ namespace BlackThunder.UniEngine.Tests
             var (one, other, joint) = (
                 designs.GetDesign(road), designs.GetDesign(ramp), designs.GetJointDesign(road, ramp));
 
-            // Farther away only the ramp changes, but the hatching depends on where it goes.
+            // The road stays as it is, but the hatching depends on where the ramp goes.
             ((Node)((Segment)ramp.Spine.Line).To).Position += new Vector2(5f, 10f);
             designs.Update();
             Assert.That(designs.GetDesign(ramp), Is.Not.SameAs(other));
             Assert.That(designs.GetJointDesign(road, ramp), Is.Not.SameAs(joint));
             Assert.That(designs.GetJointDesign(road, ramp).Max.X, Is.GreaterThan(joint.Max.X + 0.5f));
-            Assert.That(designs.GetDesign(road), Is.Not.SameAs(one));
+            Assert.That(designs.GetDesign(road), Is.SameAs(one));
 
             // Without the ramp the road closes by itself.
             ramp.Dispose();
@@ -269,7 +410,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(designs.GetJointDesign(road, ramp), Is.Null);
             Assert.That(designs.Designs, Is.EqualTo(new[] { designs.GetDesign(road) }));
             var section = new Section(-4.5f, ('B', W), ('F', W), ('f', W * Fade(28f, 25f, 34f)));
-            CheckSection(designs.Designs.GetTiles(), section, 0.5f, side => new Vector2(28f, -side), "28");
+            CheckSection(designs.GetTiles(), section, 0.5f, side => new Vector2(28f, -side), "28");
         }
     }
 }

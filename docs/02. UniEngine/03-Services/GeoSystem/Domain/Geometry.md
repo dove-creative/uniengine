@@ -10,6 +10,7 @@ Geometry는 Navigation 연결을 공간 구간으로 확장하고, Location을 �
 - Shaper와 항목
 - OffsetShaper
 - JoinShaper
+- 영역
 - Location
 - 형상과 조회 실패
 - 위치 기반 탐색
@@ -211,6 +212,42 @@ using var curve = new Segment(from, to, join.CreateEntry());    // leaves west a
 만나는 점이 멀어져도 Handle은 양 끝의 사이 거리만큼만 나간다. 그래서 유턴처럼 만나는 점이 한없이 멀어지는 곡선도 양 끝 가까이에 머물고, 구간을 돌리는 동안 모양이 튀지 않는다. 나란히 어긋난 두 구간 사이는 S자로 옮겨 간다.
 
 두 구간 중 하나에 형상이 없거나 양 끝이 같은 자리이면 형상이 없다. Handle은 받지 않는다. JoinShaper는 OffsetShaper와 달리 끝 노드를 옮기지 않는다. 두 구간이 바뀌면 곡선을 다시 만들고, 두 구간 중 하나가 폐기되면 함께 폐기된다. 나머지 수명 규칙은 OffsetShaper와 같다.
+
+## 영역
+
+Area는 구간들이 두른 평면의 땅이다. 여러 Area를 서로 겹치게 놓고, 겹친 채로 하나처럼 볼 수 있다. 네임스페이스는 `BlackThunder.GeoSystem.Geometry.Planar`이다.
+
+```csharp
+// Two pieces of ground, each inside of four segments that go on into each other.
+var road = new Area(CreateBox(0f, 0f, 10f, 4f));
+var square = new Area(CreateBox(8f, -2f, 14f, 6f));
+
+road.Contains(new Vector2(9f, 1f));                     // true
+foreach (var edge in road.FindFreeEdges(new[] { square }))
+    Console.WriteLine(edge);                            // what is left of its outline: a segment, from and to
+var ground = Area.Unite(road, square);                  // triangles, with nothing twice
+
+static Segment[] CreateBox(float left, float bottom, float right, float top)
+{
+    var corners = new Vector2[] { new(left, bottom), new(right, bottom), new(right, top), new(left, top) };
+    return corners.Select((corner, i) =>
+        new Segment(new Node(corner), new Node(corners[(i + 1) % 4]))).ToArray();
+}
+```
+
+둘레의 구간은 차례로 적는다. 도는 방향은 어느 쪽이든 되고, 구간마다 앞뒤가 달라도 된다. 끊긴 곳이 있거나 처음으로 돌아오지 않으면 예외이다. Area는 만들 때의 형상을 읽어 두며, 구간을 소유하거나 따라가지 않는다. 구간이 바뀌면 새로 만든다.
+
+| 조회 | 결과 |
+| --- | --- |
+| Contains | 둘레가 그 위치를 두르는지. 둘레가 스스로를 가로지르면 뒤집힌 쪽은 안으로 치지 않는다. |
+| FindFreeEdges | 다른 영역들과 하나로 볼 때 여전히 가장자리인 부분. 어느 구간의 어느 거리부터 어느 거리까지인지로 답한다. |
+| Unite | 여러 영역이 함께 덮는 땅의 삼각형. 겹친 곳도 한 번만 있다. |
+
+FindFreeEdges는 가장자리의 바로 바깥이 다른 영역에 덮이는지를 본다. 그래서 다른 영역이 맞닿은 부분은 가장자리가 아니고, 두 영역의 가장자리가 같은 쪽으로 겹친 부분은 양쪽 모두에 남는다. 바깥으로 보는 거리는 기본 0.02이며 그보다 짧은 조각은 답하지 않는다. 원래의 구간으로 답하므로, 구간마다 뜻을 정해 둔 쪽은 남은 부분에 그 뜻을 그대로 쓸 수 있다.
+
+Unite에 사각형을 주면 그 안의 땅만 답한다. 큰 땅을 나누어 만들 때 쓰며, 이웃한 사각형은 경계에서 같은 자리를 쓰므로 틈이 없다.
+
+Unite는 모든 자리를 1/4096 단위의 격자에 맞추어 계산한다. 거의 겹치는 가장자리도 서로 어긋나는 판정이 나오지 않게 하기 위해서이며, 결과의 자리도 그만큼 반올림된다. 원점에서 4,096 단위보다 멀면 float가 격자보다 성겨져, 맞닿은 자리가 float의 간격만큼 어긋날 수 있다.
 
 ## Location
 

@@ -1,12 +1,15 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniEngine.Mep;
 
 namespace BlackThunder.UniTraffic
 {
     /// <summary>
-    /// Makes the mesh of one square region of the ground. Whatever goes over its border is cut there, and goes on in
-    /// the next region without a gap.
+    /// Makes the mesh of one square region of the ground. Designs that hang together become one pavement there, so
+    /// nothing lies twice where they lie on each other. Whatever goes over the border is cut, and goes on in the next
+    /// region without a gap.
     /// </summary>
     public class RoadBuilder
     {
@@ -40,15 +43,34 @@ namespace BlackThunder.UniTraffic
             (Left, Bottom, Width, Height) = (min.X, min.Y, max.X - min.X, max.Y - min.Y);
         }
 
-        internal void Draw(IEnumerable<Design> designs)
+        internal void Draw(IEnumerable<RoadSheet> sheets)
         {
             var cutter = new RegionCutter(_min, _max);
-            foreach (var design in designs)
-                if (Touches(design))
-                    foreach (var part in design.Parts) cutter.Add(part, GetHeight(part.Material));
+            var rest = sheets.Where(sheet => Touches(sheet.Design)).ToList();
+
+            foreach (var part in rest.SelectMany(sheet => sheet.Faces)) cutter.Add(part, GetHeight(part.Material));
+            while (rest.Count > 0)
+                cutter.AddGround(
+                    Area.Unite(TakeTogether(rest).SelectMany(sheet => sheet.Design.Pavement), _min, _max),
+                    GetHeight(RoadMaterial.Pavement));
 
             Clear();
             if (cutter.Complete() is { } data) Element = _model.CreateElement(data);
+        }
+
+        // The first sheet, with all that hang together with it here.
+        private static List<RoadSheet> TakeTogether(List<RoadSheet> sheets)
+        {
+            var found = new List<RoadSheet> { sheets[0] };
+            sheets.RemoveAt(0);
+
+            for (int i = 0; i < found.Count; i++)
+            {
+                found.AddRange(sheets.Where(sheet => found[i].Neighbors.Contains(sheet.Design)));
+                sheets.RemoveAll(found.Contains);
+            }
+
+            return found;
         }
 
         internal bool Touches(Design design) => design.Min.X < _max.X && design.Min.Y < _max.Y
