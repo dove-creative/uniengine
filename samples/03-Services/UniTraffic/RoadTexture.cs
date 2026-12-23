@@ -4,8 +4,8 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // A picture that is repeated over a mesh. The UVs of a road are as long as the road itself, so each texture knows
-    // how much of the road it covers. Colors are red, green, blue and alpha from 0 to 1.
+    // A picture that is repeated over a mesh. UVs are in meters, so each texture knows how much ground it covers.
+    // Colors are red, green, blue and alpha from 0 to 1.
     internal class RoadTexture
     {
         // Internal
@@ -36,7 +36,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public static RoadTexture Create(RoadMaterial material) => material switch
         {
             RoadMaterial.Pavement => CreatePlain(new Vector3(0.2f)),
-            RoadMaterial.Zone => CreateHatching(),
+            RoadMaterial.WhiteHatch => CreateHatching(_white),
+            RoadMaterial.YellowHatch => CreateHatching(_yellow),
             RoadMaterial.White => CreatePlain(_white),
             RoadMaterial.WhiteDashed => CreateDashes(DashLength),
             RoadMaterial.WhiteGuide => CreateDashes(GuideLength),
@@ -49,12 +50,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static RoadTexture CreateDashes(float length) => new(1f, length * 2f, 1, Resolution * 2,
             place => new Vector4(_white, place.Y < length ? 1f : 0f));
 
-        // Stripes that run along the road and away from its left side by the same length.
-        private static RoadTexture CreateHatching() => new(HatchGap, HatchGap, Resolution, Resolution, place =>
-        {
-            var way = (place.Y - place.X + HatchGap) % HatchGap / MathF.Sqrt(2f);
-            return new Vector4(_yellow, way < HatchWidth ? 1f : 0f);
-        });
+        // Stripes that run along the Spine and away from its left side by the same length.
+        private static RoadTexture CreateHatching(Vector3 color) => new(
+            HatchGap, HatchGap, Resolution, Resolution, place =>
+            {
+                var way = (place.Y - place.X + HatchGap) % HatchGap / MathF.Sqrt(2f);
+                return new Vector4(color, way < HatchWidth ? 1f : 0f);
+            });
 
         // Query
         // Goes over from each pixel to the next one, so that the stripes have soft edges.

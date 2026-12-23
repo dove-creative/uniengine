@@ -14,6 +14,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Internal
         // Lines lie on the faces they belong to, and have to win against them.
         private const float LineBias = 1.0005f;
+        // Neighbors do not round their common edge in the same way, and there is no gap between them.
+        private const float EdgeTolerance = 0.002f;
         private readonly int _width;
         private readonly int _height;
         private readonly int[] _colors;
@@ -56,7 +58,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 Narrow(w, u, y);
                 Narrow(u, v, y);
 
-                for (int x = (int)MathF.Ceiling(left); x <= right; x++)
+                for (int x = (int)MathF.Ceiling(left - EdgeTolerance); x <= right + EdgeTolerance; x++)
                 {
                     var atFirst = ((v.X - x) * (w.Y - y) - (v.Y - y) * (w.X - x)) / area;
                     var atSecond = ((w.X - x) * (u.Y - y) - (w.Y - y) * (u.X - x)) / area;

@@ -4,127 +4,178 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
-using BlackThunder.LineCraft;
 using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // The edit of the lane table. Each road has only one of them.
-    internal enum RoadEdit
+    internal enum RoadKind
     {
-        Cover,
-        DropOuter,
-        Insert,
-        DropInner,
+        OuterEnds,
+        InnerGap,
+        MovesOver,
+        Leaves,
+        Forks,
+        Joins,
     }
 
-    internal enum BaselineShape
+    internal enum SpineShape
     {
         Straight,
         Bend,
         Wave,
     }
 
-    // A road with two lanes each way, which turns around either of its ends.
+    // A road with two lanes each way, which turns around either of its ends. Where lanes leave it, they go on in an
+    // Avenue of their own.
     internal class RoadScene : DemoScene
     {
         // Front --------------------
-        public override Vector2 Size => new(66f, 33f);
-        public RoadEdit RoadEdit { get; }
-        public BaselineShape BaselineShape { get; }
-        public Road Road { get; }
-        public RoadMesh RoadMesh { get; }
-
-        // Baseline
-        public Segment Baseline { get; }
-        public override IReadOnlyList<IReadOnlySegment<Vector2, float>> Baselines => new[] { Baseline };
-        // Both ends.
+        public override Vector2 Size => Kind == RoadKind.Forks ? new(76f, 44f) : new(66f, 36f);
+        public RoadKind Kind { get; }
+        public SpineShape Shape { get; }
+        public Avenue Road { get; }
+        // Both ends of the Spine.
         public override IReadOnlyList<Node> Nodes { get; }
-        public override IReadOnlyList<Structure> Structures => new[] { RoadMesh.Structure };
+        // The first Avenue is A, and the other ones are B and C.
+        public override IReadOnlyList<(char Group, Lane Lane)> Lanes => Avenues
+            .SelectMany((avenue, i) => avenue.Lanes.Select(lane => ((char)('A' + i), lane))).ToArray();
 
         // Internal
-        private const float Transition = 6f;
-        private const LaneDirection Forward = LaneDirection.Forward;
-        private const LaneDirection Backward = LaneDirection.Backward;
-        // Where the ends and handles are before the baseline is turned.
-        private readonly IReadOnlyList<Vector2> _places;
-        private readonly ControlHandle[] _handles;
+        // Everything that turns with the Spine, with its place before that.
+        private readonly List<(Vector2 Place, Action<Vector2> Move)> _places = new();
+        private readonly Vector2 _start;
+        private readonly Vector2 _end;
 
 
         // Content --------------------
         // Construction
-        public RoadScene(RoadEdit edit, BaselineShape shape)
+        public RoadScene(RoadKind kind, SpineShape shape)
         {
-            (RoadEdit, BaselineShape) = (edit, shape);
-            _places = shape switch
+            (Kind, Shape) = (kind, shape);
+            var line = shape switch
             {
-                BaselineShape.Bend => new[] { new Vector2(-28f, -9f), new Vector2(0f, 21f), new Vector2(28f, -9f) },
-                BaselineShape.Wave => new[]
+                // Away from the side where lanes leave the road.
+                SpineShape.Bend => new[] { new Vector2(-28f, 9f), new Vector2(0f, -21f), new Vector2(28f, 9f) },
+                SpineShape.Wave => new[]
                 {
                     new Vector2(-28f, -8f), new Vector2(-2f, -8f), new Vector2(2f, 8f), new Vector2(28f, 8f),
                 },
                 _ => new[] { new Vector2(-30f, 0f), new Vector2(30f, 0f) },
             };
-            Nodes = new[] { new Node(_places[0]), new Node(_places[^1]) };
-            _handles = _places.Skip(1).SkipLast(1).Select(place => new ControlHandle(place)).ToArray();
-            Baseline = new Segment(Nodes[0], Nodes[1], CreateEntry());
+            // A road that forks leaves room for both of its branches.
+            if (kind == RoadKind.Forks)
+            {
+                var aside = new Vector2(17f, shape == SpineShape.Bend ? 9f : 0f);
+                line = line.Select(place => place * new Vector2(0.55f, 0.4f) - aside).ToArray();
+            }
+            (_start, _end) = (line[0], line[^1]);
+            Nodes = new[] { CreateNode(_start), CreateNode(_end) };
 
-            Road = CreateRoad(edit, Baseline.Length);
-            RoadMesh = new RoadMesh(Model, Road, Baseline);
+            Road = Add(new Avenue(CreateLine(Nodes[0], Nodes[1], line[1..^1])));
+            AddLanes(Road.Spine.Length);
             Refresh();
         }
 
-        // A straight baseline needs none.
-        private ShaperEntry<Vector2> CreateEntry()
+        // ← ← ‖ → →, where the Spine is the center line.
+        private void AddLanes(float length)
         {
-            if (BaselineShape == BaselineShape.Straight) return null;
+            if (Kind == RoadKind.MovesOver)
+            {
+                Road.AddLane(Backward, -0.5f * LaneWidth, LaneWidth);
+                AddMovingLane(length);
+                return;
+            }
 
-            Shaper shaper = BaselineShape == BaselineShape.Bend ? new QuadraticBezierShaper() : new CubicBezierShaper();
-            var entry = shaper.CreateEntry();
-            entry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
-            foreach (var handle in _handles) entry.Handles.Add(handle);
-            return entry;
+            var lefts = new[] { 1.5f, 0.5f }.Select(side => Road.AddLane(Backward, -side * LaneWidth, LaneWidth))
+                .ToArray();
+            var inner = Road.AddLane(Forward, 0.5f * LaneWidth, LaneWidth);
+            var outer = Road.AddLane(Forward, 1.5f * LaneWidth, LaneWidth);
+
+            if (Kind == RoadKind.OuterEnds) Road.RemoveLane(Road.Split(outer, length * 0.65f));
+            else if (Kind == RoadKind.InnerGap)
+            {
+                Road.Split(inner, length * 0.73f);
+                Road.RemoveLane(Road.Split(inner, length * 0.31f));
+            }
+            else if (Kind == RoadKind.Leaves)
+            {
+                Road.RemoveLane(Road.Split(outer, length * 0.4f));
+                AddBranch(outer.End, true, 14f, outer);
+            }
+            else if (Kind == RoadKind.Forks)
+            {
+                AddBranch(Road.Spine.AddNode((length, LaneWidth)), true, 14f, inner, outer);
+                AddBranch(Road.Spine.AddNode((length, -LaneWidth)), false, 14f, lefts);
+            }
+            else
+            {
+                var rest = Road.Split(outer, length * 0.6f);
+                Road.RemoveLane(outer);
+                AddBranch(rest.Start, true, -14f, rest);
+            }
         }
 
-        // ← ← ‖ → →, where the baseline runs along the center line.
-        private static Road CreateRoad(RoadEdit edit, float length)
+        // One lane in three pieces that share their Nodes. The middle one goes over to the side.
+        private void AddMovingLane(float length)
         {
-            var road = new Road(length, LaneWidth, new Pivot(2), Backward, Backward, Forward, Forward);
-            var (from, to) = (length * 0.31f, length * 0.73f);
-            if (edit == RoadEdit.Cover) road.Cover(2, from, to, Transition, Cap.Linear);
-            else if (edit == RoadEdit.Insert) road.Insert(2, from, to, Transition, Cap.Linear);
-            else road.Drop(edit == RoadEdit.DropOuter ? 3 : 2, length * 0.65f, Transition);
+            var nodes = new[] { (0f, 0.5f), (0.35f, 0.5f), (0.65f, 1.5f), (1f, 1.5f) }
+                .Select(place => Road.Spine.AddNode((place.Item1 * length, place.Item2 * LaneWidth))).ToArray();
+            for (int i = 1; i < nodes.Length; i++) Road.AddLane(nodes[i - 1], nodes[i], LaneWidth);
+        }
 
-            return road;
+        // Another Avenue goes on with some lanes from a Node of the road. It turns away to one side, ahead of the Node,
+        // or behind it with a negative way.
+        private void AddBranch(Node node, bool isRight, float way, params Lane[] lanes)
+        {
+            var forward = Road.Spine.GetDirection(Road.Spine.GetPlace(node).Along);
+            var outward = new Vector2(forward.Y, -forward.X) * (isRight ? 1f : -1f);
+            var (corner, far) = (
+                node.Position + forward * way, CreateNode(node.Position + forward * way * 1.9f + outward * 11f));
+
+            var branch = Add(new Avenue(way > 0f ? CreateLine(node, far, corner) : CreateLine(far, node, corner)));
+            foreach (var lane in lanes) branch.Continue(lane);
+        }
+
+        // Lines --------------------
+        private Node CreateNode(Vector2 place)
+        {
+            var node = new Node(place);
+            _places.Add((place, position => node.Position = position));
+            return node;
+        }
+
+        // A straight one needs no corners.
+        private Segment CreateLine(Node from, Node to, params Vector2[] corners)
+        {
+            if (corners.Length == 0) return new Segment(from, to);
+
+            Shaper shaper = corners.Length == 1 ? new QuadraticBezierShaper() : new CubicBezierShaper();
+            var entry = shaper.CreateEntry();
+            entry.Values[ShaperValues.TargetSegmentLength] = 0.5f;
+            foreach (var corner in corners)
+            {
+                var handle = new ControlHandle(corner);
+                _places.Add((corner, position => handle.Position = position));
+                entry.Handles.Add(handle);
+            }
+
+            return new Segment(from, to, entry);
         }
 
         // Edit --------------------
-        // Turns the baseline around its other end, until it runs toward a position. It keeps its shape and length.
-        protected override void TurnBaseline(Node end, Vector2 position)
+        // Turns the Spine around its other end, until it runs toward a position. It keeps its shape and length.
+        protected override void Move(Node end, Vector2 position)
         {
-            var other = Nodes[0] == end ? Nodes[1] : Nodes[0];
-            var way = position - other.Position;
+            var isEnd = end == Nodes[1];
+            var origin = Nodes[isEnd ? 0 : 1].Position;
+            var way = position - origin;
             if (way.Length() < 1f) return;
 
-            var (center, start) = end == Nodes[1] ? (_places[0], _places[^1]) : (_places[^1], _places[0]);
-            var turn = Matrix3x2.CreateRotation(MathF.Atan2(way.Y, way.X) - GetAngle(start - center));
-            var origin = other.Position;
+            var (center, start) = isEnd ? (_start, _end) : (_end, _start);
+            var turn = Matrix3x2.CreateRotation(GetAngle(way) - GetAngle(start - center));
+            foreach (var (place, move) in _places) move(origin + Vector2.Transform(place - center, turn));
 
-            end.Position = GetPlace(start);
-            for (int i = 0; i < _handles.Length; i++) _handles[i].Position = GetPlace(_places[i + 1]);
-
-            Vector2 GetPlace(Vector2 place) => origin + Vector2.Transform(place - center, turn);
             static float GetAngle(Vector2 direction) => MathF.Atan2(direction.Y, direction.X);
-        }
-
-        // Lifetime --------------------
-        public override void Dispose()
-        {
-            RoadMesh.Dispose();
-            Model.Dispose();
-            Baseline.Dispose();
-            foreach (var handle in _handles) handle.Dispose();
-            foreach (var node in Nodes) node.Dispose();
         }
     }
 }

@@ -100,6 +100,60 @@ namespace BlackThunder.UniEngine.Tests
             CheckNear(GetPositions(up.AddWay(0f, 10f, 3f, 3f)), new Vector2(4f, 1f), new Vector2(4f, 11f));
         }
 
+        // A single place is where a way beside the source goes through, also around a bend and at the ends.
+        [TestCase(-2f)]
+        [TestCase(0f)]
+        [TestCase(3f)]
+        public void APlaceLiesOnTheWayThatLeadsThere(float side)
+        {
+            using var scene = new Scene(
+                Vector2.Zero, new Vector2(10f, 0f), new Vector2(10f, 10f), new Vector2(25f, 10f));
+            var way = scene.AddWay(0f, 35f, side, side);
+            way.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 1f;
+
+            foreach (var distance in new[] { 0f, 4f, 10f, 15f, 20f, 35f })
+            {
+                Assert.That(scene.Shaper.TryGetPosition(distance, side, out var position), Is.True);
+                Assert.That(GetPositions(way).Min(each => Vector2.Distance(each, position)),
+                    Is.LessThan(1e-4f), $"{distance}");
+            }
+
+            Assert.That(scene.Shaper.TryGetPosition(4f, side, out var place), Is.True);
+            CheckNear(place, new Vector2(4f, -side));
+            Assert.That(scene.Shaper.TryGetPosition(15f, side, out place), Is.True);
+            CheckNear(place, new Vector2(10f + side, 5f));
+            scene.Nodes[0].Position = new Vector2(-2f, 0f);
+            Assert.That(scene.Shaper.TryGetPosition(4f, side, out place), Is.True);
+            CheckNear(place, new Vector2(2f, -side));
+        }
+
+        [Test]
+        public void APlaceOutsideOfTheSourceIsNotFound()
+        {
+            using var scene = new Scene(Vector2.Zero, new Vector2(10f, 0f));
+            foreach (var (distance, side) in new[]
+            {
+                (-0.1f, 0f), (10.1f, 0f), (float.NaN, 0f), (float.PositiveInfinity, 0f), (5f, float.NaN),
+                (5f, float.NegativeInfinity),
+            })
+            {
+                Assert.That(scene.Shaper.TryGetPosition(distance, side, out var position), Is.False);
+                Assert.That(position, Is.EqualTo(Vector2.Zero));
+            }
+
+            // A small error of a float is still inside.
+            Assert.That(scene.Shaper.TryGetPosition(10.000001f, 1f, out var end), Is.True);
+            CheckNear(end, new Vector2(10f, -1f));
+
+            // Without a shape, and after its end.
+            scene.Nodes[1].Position = Vector2.Zero;
+            Assert.That(scene.Shaper.TryGetPosition(0f, 1f, out _), Is.EqualTo(scene.Baseline.Hinges.Count > 1));
+            scene.Nodes[1].Position = new Vector2(10f, 0f);
+            Assert.That(scene.Shaper.TryGetPosition(5f, 1f, out _), Is.True);
+            scene.Shaper.Dispose();
+            Assert.That(scene.Shaper.TryGetPosition(5f, 1f, out _), Is.False);
+        }
+
         [TestCase(0f)]
         [TestCase(0.5f)]
         [TestCase(1f)]

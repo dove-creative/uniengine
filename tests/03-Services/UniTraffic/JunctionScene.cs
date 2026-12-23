@@ -2,136 +2,65 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using BlackThunder.GeoSystem.Geometry.Planar;
-using BlackThunder.UniEngine.Mep;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
-using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 using static BlackThunder.UniEngine.Tests.JunctionFixture;
-using static BlackThunder.UniEngine.Tests.RoadMeshFixture;
+using static BlackThunder.UniEngine.Tests.TrafficFixture;
 
 namespace BlackThunder.UniEngine.Tests
 {
     // A junction on the ground with straight roads around (0, 0), and a drawing of it that is worked out from the
-    // numbers of the roads alone. The meshes are compared with the drawing at many places, as they are seen from
-    // above.
-    internal class JunctionScene : IDisposable
+    // numbers of the roads alone. The Design is compared with the drawing at many places, as it is seen from above.
+    internal class JunctionScene
     {
         // Front --------------------
         public Junction Junction { get; }
-        public IReadOnlyDictionary<char, Arm> Arms { get; }
-        public IReadOnlyDictionary<char, RoadLines> Roads => _roads;
-        public JunctionLines Lines { get; private set; }
-        public JunctionMesh Mesh { get; private set; }
+        public IReadOnlyDictionary<char, AvenueEnd> Ends { get; }
+        public DesignManager Designs { get; } = new();
+        public Design Design => Designs.GetDesign(Junction);
 
         // Internal
-        private const float LineWidth = 0.15f;
         private const float StopWidth = 0.6f;
         // Near the edge of something nothing is asked about it. Curves are made of straight pieces of half a meter.
         private float _margin;
-        private readonly Dictionary<char, RoadLines> _roads = new();
-        private readonly Dictionary<char, Place> _places = new();
-
-        // Where a road comes to the junction, with its lanes as they are seen from the middle. Offsets count from the
-        // middle of the road to the left.
-        public class Place
-        {
-            public char Name;
-            public float Angle;
-            public float Distance;
-            public int In;
-            public int Out;
-            public float Shoulder;
-            public bool HasZone;
-            // It starts at the junction.
-            public bool IsReversed;
-            public Vector2 Outward => new(MathF.Cos(Angle * MathF.PI / 180f), MathF.Sin(Angle * MathF.PI / 180f));
-            public float Half => (In + Out) * LaneWidth / 2f;
-            // The center line, and the left side of the lanes out of the junction.
-            public float Center => Out * LaneWidth - Half;
-            public float OutLeft => HasZone ? Center - LaneWidth : Center;
-
-            public Vector2 Get(float offset, float outward = 0f) =>
-                Outward * (Distance + outward) + new Vector2(-Outward.Y, Outward.X) * offset;
-            // Where a lane meets the junction, counted from the right for its drivers.
-            public Vector2 GetIn(int lane) => Get(Half - (lane + 0.5f) * LaneWidth);
-            public Vector2 GetOut(int lane) => Get((lane + 0.5f) * LaneWidth - Half);
-        }
+        private readonly Dictionary<char, Place> _places;
 
 
         // Content --------------------
         // Construction
-        public JunctionScene(string picture, float distance = 12f, float shoulder = 1f, bool isReversed = false)
+        public JunctionScene(IEnumerable<Place> places, (char From, char To)? through = null)
         {
-            Junction = CreateJunction(picture, out var arms, isReversed);
-            Arms = arms;
+            _places = places.ToDictionary(place => place.Name);
+            Junction = CreateJunction(_places.Values, out var ends, through);
+            Ends = ends;
 
-            foreach (var (name, angle, inbound, outbound) in Pictures[picture])
-                AddLines(new Place
-                {
-                    Name = name,
-                    Angle = angle,
-                    Distance = distance,
-                    In = inbound,
-                    Out = outbound,
-                    Shoulder = shoulder,
-                    HasZone = picture == "Zone" && name == 'E',
-                    IsReversed = isReversed,
-                });
+            foreach (var end in ends.Values) Designs.Add(end.Avenue);
+            Designs.Add(Junction);
+            Designs.Update();
         }
 
-        public JunctionScene(IEnumerable<Place> places)
-        {
-            var arms = new Dictionary<char, Arm>();
-            (Junction, Arms) = (new Junction(), arms);
-
-            foreach (var place in places)
-            {
-                var road = CreateRoad(place.In, place.Out, place.IsReversed);
-                if (place.HasZone) CoverInner(road, place.In, place.Out, place.IsReversed);
-                arms.Add(place.Name,
-                    Junction.Add(road, place.IsReversed ? RoadSide.Start : RoadSide.End, place.Angle));
-                AddLines(place);
-            }
-        }
-
-        private void AddLines(Place place)
-        {
-            var road = Arms[place.Name].Road;
-            var (near, far) = (new Node(), new Node());
-            PlaceNodes(place, near, far);
-
-            road.Shoulder = place.Shoulder;
-            _places.Add(place.Name, place);
-            _roads.Add(place.Name, new RoadLines(
-                road, place.IsReversed ? new Segment(near, far) : new Segment(far, near)));
-        }
-
-        public JunctionScene Build()
-        {
-            Lines = new JunctionLines(Junction, _roads.Values.ToArray());
-            Mesh = new JunctionMesh(new Model(), Lines);
-            return this;
-        }
+        public JunctionScene(string picture, float distance = 12f, float shoulder = 1f, bool isReversed = false) :
+            this(GetPlaces(picture, distance, shoulder, isReversed), picture == "Through" ? ('W', 'E') : null) { }
 
         // Roads --------------------
         public void Move(char name, float angle, float distance)
         {
-            var baseline = (Segment)_roads[name].Baseline;
             (_places[name].Angle, _places[name].Distance) = (angle, distance);
-            var place = _places[name];
-            var (near, far) = place.IsReversed ? (baseline.From, baseline.To) : (baseline.To, baseline.From);
-            PlaceNodes(place, (Node)near, (Node)far);
+            JunctionFixture.Move(_places[name], Ends[name].Avenue);
+            Designs.Update();
         }
 
         public Place GetPlace(char name) => _places[name];
 
-        private static void PlaceNodes(Place place, Node near, Node far) =>
-            (far.Position, near.Position) = (place.Get(place.Center, RoadLength), place.Get(place.Center));
+        // For the message of a failure.
+        public override string ToString() => string.Join("; ", _places.Values.Select(place => $"{place.Name} at "
+            + $"{place.Angle}, {place.Distance}, {place.In} in, {place.Out} out, shoulder {place.Shoulder}"))
+            + $"; through {Junction.Through != null}; " + string.Join(" ", Describe(Junction, Ends));
 
         // Drawing --------------------
-        // The roads around the junction, counterclockwise.
-        private Place[] SortPlaces() => _places.Values.OrderBy(place => (place.Angle % 360f + 360f) % 360f).ToArray();
+        // The roads around the junction, counterclockwise. One without a lane to another one does not belong to it.
+        public Place[] SortPlaces() => _places.Values.Where(place => Junction.Ends.Contains(Ends[place.Name]))
+            .OrderBy(place => (place.Angle % 360f + 360f) % 360f).ToArray();
 
         // Straight where both directions are the same, otherwise a curve with its corner where they meet, and over to
         // the side where they do not.
@@ -195,22 +124,30 @@ namespace BlackThunder.UniEngine.Tests
         private (Vector2[][] Dashed, Vector2[][] Yellow) DrawThrough()
         {
             var (dashed, yellow) = (new List<Vector2[]>(), new List<Vector2[]>());
-            if (Junction.Through is not { } arms) return (dashed.ToArray(), yellow.ToArray());
+            if (Junction.Through is not { } ends) return (dashed.ToArray(), yellow.ToArray());
 
-            foreach (var (from, to) in new[] { (Find(arms.From), Find(arms.To)), (Find(arms.To), Find(arms.From)) })
-                for (int i = 1; i <= Math.Min(from.In, to.Out); i++)
+            foreach (var (from, to) in new[] { (Find(ends.From), Find(ends.To)), (Find(ends.To), Find(ends.From)) })
+                for (int i = 0; i < Math.Min(from.In, to.Out); i++)
                 {
-                    var line = Join(from, from.Half - i * LaneWidth, to, i * LaneWidth - to.Half);
-                    if (i < from.In && i < to.Out) dashed.Add(line);
-                    else if (i == from.In && i == to.Out && from.Out > 0 && to.In > 0) yellow.Add(line);
+                    var line = Join(from, from.GetInLeft(i), to, to.GetOutLeft(i));
+                    if (i < from.In - 1 && i < to.Out - 1) dashed.Add(line);
+                    else if (i == from.In - 1 && i == to.Out - 1 && from.Out > 0 && to.In > 0) yellow.Add(line);
                 }
 
             return (dashed.ToArray(), yellow.ToArray());
         }
 
-        private Place Find(Arm arm) => _places[Arms.Single(each => each.Value == arm).Key];
+        private Place Find(AvenueEnd end) => _places[Ends.Single(each => each.Value == end).Key];
+
+        // The left sides of both lanes that a lane of the junction joins.
+        private Vector2[] DrawGuide(Lane lane)
+        {
+            var (from, start, to, end) = Read(lane, Ends);
+            return Join(_places[from], _places[from].GetInLeft(start), _places[to], _places[to].GetOutLeft(end));
+        }
 
         // Checks --------------------
+        // The box in the middle is not a part of the drawing.
         public void Check(float gap = 0.37f, float margin = 0.04f)
         {
             _margin = margin;
@@ -221,16 +158,14 @@ namespace BlackThunder.UniEngine.Tests
             var inside = DrawAround(place => place.Half);
             var outlines = corners.Select(corner => Join(corner.From, corner.From.Half, corner.To, -corner.To.Half))
                 .ToArray();
-            var guides = Junction.Guides.Select(guide => (From: Find(guide.From), To: Find(guide.To)))
-                .Where(guide => guide.From.In > 0 && guide.To.Out > 0)
-                .Select(guide => Join(guide.From, guide.From.Center, guide.To, guide.To.OutLeft)).ToArray();
+            var guides = Junction.Guides.Select(DrawGuide).ToArray();
             var (dashed, yellow) = DrawThrough();
-            var through = Junction.Through is { } arms
-                ? new[] { Find(arms.From), Find(arms.To) }
+            var through = Junction.Through is { } ends
+                ? new[] { Find(ends.From), Find(ends.To) }
                 : Array.Empty<Place>();
             var stops = places.Length < 3 ? Array.Empty<Place>() : places.Except(through).ToArray();
 
-            var tiles = GetTiles(Mesh.Structure);
+            var tiles = new[] { Design }.GetTiles();
             var reach = edge.Max(point => MathF.Max(MathF.Abs(point.X), MathF.Abs(point.Y))) + 2f;
             var asked = 0;
             for (float x = -reach; x <= reach; x += gap)
@@ -244,7 +179,7 @@ namespace BlackThunder.UniEngine.Tests
                 for (float offset = -place.Half + 0.2f; offset < place.Half; offset += 0.45f)
                     foreach (var outward in new[] { 0.05f, 0.3f, 0.55f, 0.65f }) Ask(place.Get(offset, outward));
             Assert.That(asked, Is.GreaterThan(300));
-            CheckSeenFromAbove(Mesh.Structure);
+            CheckSeenFromAbove(tiles);
 
             Vector2[] DrawAround(Func<Place, float> getHalf) => corners.SelectMany(corner =>
                 Join(corner.From, getHalf(corner.From), corner.To, -getHalf(corner.To))
@@ -253,7 +188,7 @@ namespace BlackThunder.UniEngine.Tests
             void Ask(Vector2 point)
             {
                 asked++;
-                var found = tiles.Where(tile => tile.Covers(point)).Select(tile => tile.Material).ToHashSet();
+                var found = tiles.Look(point);
                 Compare(RoadMaterial.Pavement, GetDistance(edge.Append(edge[0]).ToArray(), point) < _margin
                     ? null : IsInside(edge, point));
                 Compare(RoadMaterial.White, Combine(outlines.Select(line => IsOnOutline(line, point))
@@ -261,13 +196,14 @@ namespace BlackThunder.UniEngine.Tests
                 Compare(RoadMaterial.WhiteGuide, IsOn(guides));
                 Compare(RoadMaterial.WhiteDashed, IsOn(dashed));
                 Compare(RoadMaterial.Yellow, IsOn(yellow));
-                Compare(RoadMaterial.Zone, false);
+                Compare(RoadMaterial.WhiteHatch, false);
+                Compare(RoadMaterial.YellowHatch, false);
 
                 void Compare(RoadMaterial material, bool? isThere)
                 {
                     if (isThere == null) return;
-                    Assert.That(found.Contains(material), Is.EqualTo(isThere),
-                        $"{material} at {point}, where there is {string.Join(", ", found)}");
+                    Assert.That(found.Contains(material), Is.EqualTo(isThere), () =>
+                        $"{material} at {point}, where there is {string.Join(", ", found)}: {this}");
                 }
 
                 bool? IsOn(Vector2[][] lines) => Combine(lines.Select(line => IsNear(line, point, LineWidth / 2f)));
@@ -301,20 +237,6 @@ namespace BlackThunder.UniEngine.Tests
                 MathF.Abs(outward - StopWidth / 2f) - StopWidth / 2f,
                 MathF.Max(place.Center - offset, offset - place.Half));
             return MathF.Abs(distance) < _margin ? null : distance < 0f;
-        }
-
-        private static bool? Combine(IEnumerable<bool?> answers)
-        {
-            var all = answers.ToArray();
-            return all.Contains(true) ? true : all.Contains(null) ? null : false;
-        }
-
-        private static Vector2 GetRight(Vector2 way) => Vector2.Normalize(new Vector2(way.Y, -way.X));
-
-        // Lifetime --------------------
-        public void Dispose()
-        {
-            foreach (var lines in _roads.Values) lines.Dispose();
         }
     }
 }

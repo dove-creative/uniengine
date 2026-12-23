@@ -4,55 +4,91 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
-using BlackThunder.LineCraft;
 using BlackThunder.UniEngine.Mep;
+using BlackThunder.UniTraffic;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Roads on the ground that can be turned by their ends. Only tables and the Nodes of the baselines are changed, and
-    // the meshes are made by UniTraffic.
+    // Avenues on the ground that can be turned by the ends of their lines. Only Nodes and handles are moved, and
+    // UniTraffic draws what follows from that.
     internal abstract class DemoScene : IDisposable
     {
         // Front --------------------
         // How much of the ground there is to see, in meters.
         public abstract Vector2 Size { get; }
-        public abstract IReadOnlyList<IReadOnlySegment<Vector2, float>> Baselines { get; }
         // The ends that can be dragged.
         public abstract IReadOnlyList<Node> Nodes { get; }
-        // The ways of the vehicles through a junction, with the name of the road that each one comes from.
-        public virtual IReadOnlyList<(char Road, Segment Path)> Ways => Array.Empty<(char, Segment)>();
+        // The lanes to show, with a letter for each group of them that has its own color.
+        public abstract IReadOnlyList<(char Group, Lane Lane)> Lanes { get; }
+
+        // Traffic
+        public IReadOnlyList<Avenue> Avenues => _avenues;
+        public DesignManager Designs { get; } = new();
+        public BuilderManager Builders { get; }
+        // The squares of the ground that were built the last time.
+        public IReadOnlyList<RoadBuilder> Changed { get; private set; }
 
         // Mesh
         public Model Model { get; } = new();
         public MeshBuffer Mesh { get; } = new();
-        public abstract IReadOnlyList<Structure> Structures { get; }
 
         // Internal
         protected const float LaneWidth = 3f;
+        protected const float Shoulder = 1f;
+        protected const LaneDirection Forward = LaneDirection.Forward;
+        protected const LaneDirection Backward = LaneDirection.Backward;
+        private const float RegionSize = 10f;
+        private readonly List<Avenue> _avenues = new();
 
 
         // Content --------------------
+        // Construction
+        protected DemoScene() => Builders = new BuilderManager(Model, Designs, RegionSize);
+
+        protected Avenue Add(Avenue avenue)
+        {
+            avenue.Shoulder = Shoulder;
+            _avenues.Add(avenue);
+            Designs.Add(avenue);
+            return avenue;
+        }
+
         // Edit
         public void Turn(Node end, Vector2 position)
         {
-            // The Nodes and handles move one after another, and the meshes follow at the end.
-            var edits = Structures.Select(structure => structure.Edit()).ToArray();
-            TurnBaseline(end, position);
-            foreach (var edit in edits) edit.Dispose();
-
+            Move(end, position);
             Refresh();
         }
 
-        protected abstract void TurnBaseline(Node end, Vector2 position);
+        protected abstract void Move(Node end, Vector2 position);
 
+        // The lanes follow at once, and the designs and meshes when they are asked to.
         protected void Refresh()
         {
+            Designs.Update();
+            Changed = Builders.Update();
             Mesh.Clear();
             Model.WriteTo(Mesh);
         }
 
         // Lifetime
-        public abstract void Dispose();
+        public virtual void Dispose()
+        {
+            Builders.Dispose();
+            Model.Dispose();
+            // An Avenue that goes on from another one ends first.
+            foreach (var avenue in Enumerable.Reverse(_avenues))
+            {
+                var line = (Segment)avenue.Spine.Line;
+                var (nodes, handles) = (
+                    new[] { (Node)line.From, (Node)line.To }, line.ShaperEntry?.Handles.ToArray());
+                avenue.Dispose();
+                line.Dispose();
+                foreach (var handle in handles ?? Array.Empty<ControlHandle<Vector2>>()) handle.Dispose();
+                foreach (var node in nodes)
+                    if (!node.IsDisposed) node.Dispose();
+            }
+        }
     }
 }

@@ -2,9 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
-using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
-using BlackThunder.LineCraft;
 using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
@@ -17,40 +15,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         ThreeWay,
         Through,
         FiveWay,
-        Zone,
+        Gap,
     }
 
-    // Straight roads around the middle of a junction. Each one turns around the middle by its outer end, as far as its
-    // neighbors leave room.
+    // Straight Avenues around the middle of a Junction. Each one turns around the middle by its outer end, as far as
+    // its neighbors leave room.
     internal class JunctionScene : DemoScene
     {
         // Front --------------------
         public override Vector2 Size => new(2f * (_arms.Max(arm => arm.Distance) + RoadLength) + 6f);
         public JunctionKind Kind { get; }
         public Junction Junction { get; } = new();
-        public JunctionLines Lines { get; }
-        public JunctionMesh JunctionMesh { get; }
 
         // Roads
-        public override IReadOnlyList<IReadOnlySegment<Vector2, float>> Baselines =>
-            _arms.Select(arm => arm.Baseline).ToArray();
         // The outer ends.
-        public override IReadOnlyList<Node> Nodes => _arms.Select(arm => (Node)arm.Baseline.From).ToArray();
-        public override IReadOnlyList<(char Road, Segment Path)> Ways => Junction.Links
-            .Select(link => (_arms.First(arm => arm.Lines.Road == link.FromArm.Road).Name, Lines.GetPath(link)))
-            .ToArray();
-        public override IReadOnlyList<Structure> Structures { get; }
+        public override IReadOnlyList<Node> Nodes => _arms.Select(arm => (Node)arm.Avenue.Spine.Line.From).ToArray();
+        // Those through the Junction, by the road that each one comes from.
+        public override IReadOnlyList<(char Group, Lane Lane)> Lanes => Junction.Lanes.Select(lane => (
+            _arms.First(arm => arm.End.Inbound.Any(each => each.End == lane.Start)).Name, lane)).ToArray();
 
         // Internal
         // A dashed line comes back every 6 m, so it ends with a gap before the junction.
         private const float RoadLength = 18f;
-        private const float Shoulder = 1f;
         // Between the corners of two neighbors.
         private const float LeastRoom = 1f;
-        private readonly ArmView[] _arms;
+        private readonly Arm[] _arms;
 
-        // A road that ends at the junction.
-        private class ArmView
+        // An Avenue that ends at the Junction.
+        private class Arm
         {
             public char Name;
             // Where it lies, seen from the middle, in degrees.
@@ -59,8 +51,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             public float Distance;
             public int In;
             public int Out;
-            public Segment Baseline;
-            public RoadLines Lines;
+            public Avenue Avenue;
+            public AvenueEnd End => Avenue.GetEnd(SpineSide.End);
             public float Half => (In + Out) * LaneWidth / 2f + Shoulder;
         }
 
@@ -72,23 +64,27 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Kind = kind;
             _arms = CreateArms(kind);
             foreach (var arm in _arms) AddRoad(arm);
-            if (kind == JunctionKind.Through) Junction.Through = (Junction.Arms[0], Junction.Arms[2]);
-            Junction.ConnectLanes();
-            foreach (var guide in GetGuides(kind)) Junction.AddGuide(Find(guide[0]), Find(guide[1]));
 
-            Lines = new JunctionLines(Junction, _arms.Select(arm => arm.Lines).ToArray());
-            JunctionMesh = new JunctionMesh(Model, Lines);
-            var meshes = _arms.Select(arm => new RoadMesh(Model, arm.Lines).Structure).Append(JunctionMesh.Structure);
-            // Nobody stops in the middle of a road that goes on.
-            if (kind != JunctionKind.Through) meshes = meshes.Append(new CenterBox(Model, Lines).Structure);
-            Structures = meshes.ToArray();
+            // Nobody stops in the middle of a road that goes on, so it has no box.
+            if (kind == JunctionKind.Through) Junction.Through = (_arms[0].End, _arms[2].End);
+            else Junction.HasBox = true;
+            Junction.ConnectLanes(_arms.Select(arm => arm.End).ToArray());
+            foreach (var guide in GetGuides(kind)) Junction.AddGuide(FindInnermost(guide[0], guide[1]));
+            Designs.Add(Junction);
             Refresh();
+        }
 
-            Arm Find(char name) => Junction.Arms[Array.FindIndex(_arms, arm => arm.Name == name)];
+        // The lane from one road to another that lies farthest to the left for its drivers.
+        private Lane FindInnermost(char from, char to)
+        {
+            var (inbound, outbound) = (Find(from).Inbound, Find(to).Outbound);
+            return inbound.SelectMany(lane => lane.Next).Last(lane => outbound.Any(each => each.Start == lane.End));
+
+            AvenueEnd Find(char name) => _arms.First(arm => arm.Name == name).End;
         }
 
         // The number of lanes into the junction and out of it.
-        private static ArmView[] CreateArms(JunctionKind kind) => kind switch
+        private static Arm[] CreateArms(JunctionKind kind) => kind switch
         {
             JunctionKind.Wide => new[]
             {
@@ -120,7 +116,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             },
         };
 
-        private static ArmView Create(char name, float angle, float distance, int inbound, int outbound) => new()
+        private static Arm Create(char name, float angle, float distance, int inbound, int outbound) => new()
         {
             Name = name,
             Angle = angle,
@@ -134,41 +130,46 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             JunctionKind.ThreeWay => new[] { "WN" },
             JunctionKind.Through => Array.Empty<string>(),
             JunctionKind.FiveWay => new[] { "WA", "DW", "BC" },
-            JunctionKind.Zone => new[] { "WN", "WE", "SE" },
+            JunctionKind.Gap => new[] { "WN", "WE", "SE" },
             _ => new[] { "WN", "ES" },
         };
 
-        // The baseline is the center line, and the lanes out of the junction lie on its left.
-        private void AddRoad(ArmView arm)
+        // The Spine is the center line, and the lanes out of the Junction lie on its left.
+        private void AddRoad(Arm arm)
         {
-            var lanes = Enumerable.Repeat(LaneDirection.Backward, arm.Out)
-                .Concat(Enumerable.Repeat(LaneDirection.Forward, arm.In)).ToArray();
-            var road = new Road(RoadLength, LaneWidth, new Pivot(arm.Out), lanes) { Shoulder = Shoulder };
-            if (Kind == JunctionKind.Zone && arm.Name == 'E')
-                road.Cover(arm.Out - 1, RoadLength - 9f, RoadLength, 3f);
+            var line = new Segment(new Node(new Vector2(RoadLength, 0f)), new Node());
+            arm.Avenue = Add(new Avenue(line));
+            for (int i = arm.Out - 1; i >= 0; i--) arm.Avenue.AddLane(Backward, -(i + 0.5f) * LaneWidth, LaneWidth);
+            for (int i = 0; i < arm.In; i++) arm.Avenue.AddLane(Forward, (i + 0.5f) * LaneWidth, LaneWidth);
 
-            arm.Baseline = new Segment(new Node(), new Node());
+            // The inner lane that leaves only starts farther away.
+            if (Kind == JunctionKind.Gap && arm.Name == 'E')
+            {
+                var inner = arm.Avenue.Lanes[arm.Out - 1];
+                arm.Avenue.Split(inner, RoadLength - 8f);
+                arm.Avenue.RemoveLane(inner);
+            }
+
             Place(arm);
-            arm.Lines = new RoadLines(road, arm.Baseline);
-            Junction.Add(road, RoadSide.End, arm.Lines.GetAngle(RoadSide.End));
         }
 
-        private static void Place(ArmView arm)
+        private static void Place(Arm arm)
         {
             var (sine, cosine) = MathF.SinCos(arm.Angle * MathF.PI / 180f);
             var outward = new Vector2(cosine, sine);
             // From the middle of the road to its center line, toward the lanes that come in.
             var side = new Vector2(-outward.Y, outward.X) * (arm.Out - arm.In) * LaneWidth / 2f;
-            (((Node)arm.Baseline.From).Position, ((Node)arm.Baseline.To).Position) = (
+            var line = arm.Avenue.Spine.Line;
+            (((Node)line.From).Position, ((Node)line.To).Position) = (
                 side + outward * (arm.Distance + RoadLength), side + outward * arm.Distance);
         }
 
         // Edit --------------------
-        protected override void TurnBaseline(Node end, Vector2 position)
+        protected override void Move(Node end, Vector2 position)
         {
             if (position.Length() < 1f) return;
 
-            var arm = _arms.First(arm => arm.Baseline.From == end);
+            var arm = _arms.First(arm => arm.Avenue.Spine.Line.From == end);
             var others = _arms.Where(other => other != arm).ToArray();
             var after = others.Min(other => Modulo(other.Angle - arm.Angle) - GetLeastGap(arm, other));
             var before = others.Min(other => Modulo(arm.Angle - other.Angle) - GetLeastGap(arm, other));
@@ -179,7 +180,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // The outer lines of two roads have to meet before both roads end.
-        private static float GetLeastGap(ArmView arm, ArmView other)
+        private static float GetLeastGap(Arm arm, Arm other)
         {
             for (int angle = 20; angle < 120; angle++)
             {
@@ -196,14 +197,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Lifetime --------------------
         public override void Dispose()
         {
-            foreach (var arm in _arms)
-            {
-                arm.Lines.Dispose();
-                var ends = new[] { (Node)arm.Baseline.From, (Node)arm.Baseline.To };
-                arm.Baseline.Dispose();
-                foreach (var node in ends) node.Dispose();
-            }
-            Model.Dispose();
+            Junction.Dispose();
+            base.Dispose();
         }
     }
 }

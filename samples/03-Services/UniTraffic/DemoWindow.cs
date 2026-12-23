@@ -10,28 +10,29 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
     internal class DemoWindow : Window
     {
         // Internal
-        private readonly LaneTableView _table = new();
         private readonly SceneViewport _viewport = new();
         private readonly TextBlock _status = new() { VerticalAlignment = VerticalAlignment.Center };
-        // In the order of RoadEdit, and then of JunctionKind.
+        // In the order of RoadKind, and then of JunctionKind.
         private readonly ComboBox _scenes = new()
         {
             ItemsSource = new[]
             {
-                "도로: zone으로 덮기", "도로: 바깥 차로 빼기", "도로: zone 끼워 넣기", "도로: 안쪽 차로 빼기",
-                "교차로: 4차로끼리", "교차로: 4차로와 2차로", "교차로: 3차로와 2차로", "교차로: 삼거리",
-                "교차로: 지나가는 도로", "교차로: 오거리", "교차로: zone이 닿는 도로",
+                "도로: 바깥 차선이 끝남", "도로: 안쪽 차선이 끊김", "도로: 차선이 옮겨 감", "도로: 차선이 갈라져 나감",
+                "도로: 두 갈래로 갈라짐", "도로: 차선이 들어와 합쳐짐",
+                "교차로: 4차선끼리", "교차로: 4차선과 2차선", "교차로: 3차선과 2차선", "교차로: 삼거리",
+                "교차로: 지나가는 도로", "교차로: 오거리", "교차로: 안쪽 차선이 빈 도로",
             },
             SelectedIndex = 0,
         };
-        // In the order of BaselineShape.
+        // In the order of SpineShape.
         private readonly ComboBox _shape = new()
         {
-            ItemsSource = new[] { "곧은 기준선", "굽은 기준선", "두 번 굽은 기준선" },
+            ItemsSource = new[] { "곧은 Spine", "굽은 Spine", "두 번 굽은 Spine" },
             SelectedIndex = 0,
         };
         private readonly CheckBox _triangles = new() { Content = "삼각형 보기" };
-        private readonly CheckBox _ways = new() { Content = "차가 다니는 길 보기" };
+        private readonly CheckBox _lanes = new() { Content = "차선 보기", IsChecked = true };
+        private readonly CheckBox _regions = new() { Content = "격자 보기" };
 
 
         // Content
@@ -49,7 +50,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _scenes.SelectionChanged += (_, _) => ShowScene();
             _shape.SelectionChanged += (_, _) => ShowScene();
             _triangles.Click += (_, _) => _viewport.ShowsTriangles = _triangles.IsChecked == true;
-            _ways.Click += (_, _) => _viewport.ShowsWays = _ways.IsChecked == true;
+            _lanes.Click += (_, _) => _viewport.ShowsLanes = _lanes.IsChecked == true;
+            _regions.Click += (_, _) => _viewport.ShowsRegions = _regions.IsChecked == true;
             _viewport.Changed += Update;
 
             var reset = new Button { Content = "처음 자리로" };
@@ -60,11 +62,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             };
 
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14d };
-            tools.Children.AddRange(new Control[] { _scenes, _shape, _ways, _triangles, reset });
+            tools.Children.AddRange(new Control[] { _scenes, _shape, _lanes, _regions, _triangles, reset });
             var hint = new TextBlock
             {
-                Text = "도로는 차로 표와 그 표로 만든 메시를 함께 보여 줍니다. 흰 점은 기준선의 끝이며, 끌면 기준선이 돌고 "
-                    + "도로와 교차로가 따라옵니다. 빈 곳을 끌면 시점이 돌고, 오른쪽 버튼으로 끌면 옮겨지며, 휠로 확대합니다.",
+                Text = "빨간 선은 Avenue의 Spine이고, 화살표는 차선입니다. 흰 점은 Spine의 끝이며, 끌면 Spine이 돌고 도로와 "
+                    + "교차로가 따라옵니다. 빈 곳을 끌면 시점이 돌고, 오른쪽 버튼으로 끌면 옮겨지며, 휠로 확대합니다.",
                 TextWrapping = TextWrapping.Wrap,
                 Foreground = new SolidColorBrush(Color.Parse("#A9B2BC")),
             };
@@ -72,10 +74,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var root = new Grid
             {
                 Margin = new Thickness(20d),
-                RowDefinitions = new RowDefinitions("Auto,Auto,Auto,*,Auto"),
+                RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"),
                 RowSpacing = 12d,
             };
-            root.Children.AddRange(new Control[] { tools, hint, _table, _viewport, _status });
+            root.Children.AddRange(new Control[] { tools, hint, _viewport, _status });
             for (int i = 0; i < root.Children.Count; i++) Grid.SetRow(root.Children[i], i);
 
             Content = root;
@@ -84,23 +86,20 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private void ShowScene()
         {
-            var edits = Enum.GetValues<RoadEdit>().Length;
+            var roads = Enum.GetValues<RoadKind>().Length;
             var index = _scenes.SelectedIndex;
-            _viewport.Show(index < edits
-                ? new RoadScene((RoadEdit)index, (BaselineShape)_shape.SelectedIndex)
-                : new JunctionScene((JunctionKind)(index - edits)));
+            _viewport.Show(index < roads
+                ? new RoadScene((RoadKind)index, (SpineShape)_shape.SelectedIndex)
+                : new JunctionScene((JunctionKind)(index - roads)));
         }
 
         private void Update()
         {
             var scene = _viewport.Scene;
-            var blueprints = scene.Structures.Select(structure => structure.Blueprint).ToArray();
-            var road = (scene as RoadScene)?.Road;
-            (_table.Road, _table.IsVisible, _shape.IsVisible) = (road, road != null, road != null);
-            _ways.IsVisible = road == null;
-            _status.Text = (road != null ? $"도로 길이 {road.Length:0.0} m   " : $"차로 연결 {scene.Ways.Count}개   ")
-                + $"면 {blueprints.Sum(blueprint => blueprint.Surfaces.Count + blueprint.Areas.Count)}개   "
-                + $"선 {blueprints.Sum(blueprint => blueprint.Shapes.Count)}개   "
+            _shape.IsVisible = scene is RoadScene;
+            var built = scene.Changed.Count(region => region.Element != null);
+            _status.Text = $"Avenue {scene.Avenues.Count}개   차선 {scene.Lanes.Count}개   "
+                + $"격자 {scene.Builders.Builders.Count}칸 (방금 그린 칸 {built})   "
                 + $"삼각형 {scene.Mesh.Indices.Values.Sum(indices => indices.Count) / 3}개";
         }
     }

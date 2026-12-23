@@ -13,11 +13,11 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Draws the written mesh of a scene, and turns its baselines by their ends.
+    // Draws the written mesh of a scene, and turns its Avenues by the ends of their lines.
     internal class SceneViewport : Control
     {
         // Front
-        public DemoScene Scene { get; private set; } = new RoadScene(RoadEdit.Cover, BaselineShape.Straight);
+        public DemoScene Scene { get; private set; } = new RoadScene(RoadKind.OuterEnds, SpineShape.Straight);
         public bool ShowsTriangles
         {
             get => _showsTriangles;
@@ -27,12 +27,23 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 InvalidateVisual();
             }
         }
-        public bool ShowsWays
+        // With the Spines beside them.
+        public bool ShowsLanes
         {
-            get => _showsWays;
+            get => _showsLanes;
             set
             {
-                _showsWays = value;
+                _showsLanes = value;
+                InvalidateVisual();
+            }
+        }
+        // Those that were built the last time stand out.
+        public bool ShowsRegions
+        {
+            get => _showsRegions;
+            set
+            {
+                _showsRegions = value;
                 InvalidateVisual();
             }
         }
@@ -40,7 +51,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // Internal --------------------
         private bool _showsTriangles;
-        private bool _showsWays;
+        private bool _showsLanes = true;
+        private bool _showsRegions;
 
         // View, from straight above when the pitch is a right angle
         private const float StartDistance = 90f;
@@ -62,9 +74,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly Vector4 _edgeColor = new(0.45f, 0.65f, 0.85f, 1f);
         private static readonly IBrush _background = new SolidColorBrush(Color.Parse("#111315"));
         private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
-        private static readonly IPen _baselinePen = new Pen(new SolidColorBrush(Color.Parse("#2ED3E6")), 2d);
+        private static readonly IPen _spinePen = new Pen(new SolidColorBrush(Color.Parse("#FF4B4B")), 2d);
+        private static readonly IPen _regionPen = new Pen(new SolidColorBrush(Color.Parse("#4E6E8E")), 1d);
+        private static readonly IPen _changedPen = new Pen(new SolidColorBrush(Color.Parse("#FFC86B")), 1.8d);
         // By the names of the roads that the vehicles come from.
-        private static readonly Dictionary<char, IPen> _wayPens = new[]
+        private static readonly Dictionary<char, IPen> _lanePens = new[]
         {
             ("W", "#6F80F2"), ("NA", "#F4F06A"), ("EB", "#E560DA"), ("C", "#F59A52"), ("SD", "#6BEE8A"),
         }.SelectMany(pair => pair.Item1.Select(name => (name, pair.Item2))).ToDictionary(
@@ -121,7 +135,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             (float)Bounds.Height / 2f - view.Y / view.Z * FocalLength,
             1f / view.Z);
 
-        // A place of the planar baseline lies on the ground.
+        // A place of a planar line lies on the ground.
         private Point ToScreen(Vector2 place)
         {
             var point = ToImage(ToView(new Vector3(place.X, 0f, place.Y)));
@@ -151,9 +165,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             if (TryDrawMesh(out var image))
                 using (image) context.DrawImage(image, area);
-            if (ShowsWays)
-                foreach (var (road, path) in Scene.Ways) DrawWay(context, path, _wayPens[road]);
-            DrawBaselines(context);
+            if (ShowsRegions) DrawRegions(context);
+            if (ShowsLanes)
+                foreach (var (group, lane) in Scene.Lanes) DrawLane(context, lane.Path, _lanePens[group]);
+            DrawSpines(context);
         }
 
         private bool TryDrawMesh(out WriteableBitmap bitmap)
@@ -206,7 +221,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
 
         // With an arrow at its end.
-        private void DrawWay(DrawingContext context, Segment path, IPen pen)
+        private void DrawLane(DrawingContext context, Segment path, IPen pen)
         {
             var places = DrawLine(context, path.Hinges, pen);
             if (places.Length < 2) return;
@@ -234,15 +249,32 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             return places;
         }
 
-        // The lines themselves would hide the ones that are painted there, and only come while an end is held.
-        private void DrawBaselines(DrawingContext context)
+        // The ones that were just built come last, because neighbors have a side in common.
+        private void DrawRegions(DrawingContext context)
         {
-            if (_hovered != null)
-                foreach (var baseline in Scene.Baselines) DrawLine(context, baseline.Hinges, _baselinePen);
+            foreach (var region in Scene.Builders.Builders.OrderBy(region => Scene.Changed.Contains(region)))
+            {
+                var (left, bottom) = (region.Left, region.Bottom);
+                var corners = new[]
+                {
+                    new Vector2(left, bottom), new Vector2(left + region.Width, bottom),
+                    new Vector2(left + region.Width, bottom + region.Height), new Vector2(left, bottom + region.Height),
+                }.Select(ToScreen).ToArray();
+                for (int i = 0; i < corners.Length; i++)
+                    context.DrawLine(
+                        Scene.Changed.Contains(region) ? _changedPen : _regionPen, corners[i], corners[(i + 1) % 4]);
+            }
+        }
+
+        // They would hide the lines that are painted there, and only come with the lanes or while an end is held.
+        private void DrawSpines(DrawingContext context)
+        {
+            if (ShowsLanes || _hovered != null)
+                foreach (var avenue in Scene.Avenues) DrawLine(context, avenue.Spine.Line.Hinges, _spinePen);
 
             foreach (var node in Scene.Nodes)
                 context.DrawEllipse(
-                    node == _hovered ? _hoverBrush : Brushes.White, _baselinePen, ToScreen(node.Position), 6d, 6d);
+                    node == _hovered ? _hoverBrush : Brushes.White, _spinePen, ToScreen(node.Position), 6d, 6d);
         }
 
         // Input --------------------

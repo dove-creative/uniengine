@@ -124,6 +124,24 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             }
         }
 
+        /// <summary>
+        /// Finds a single place beside the source, as a distance along it and one to its right. A way that leads there
+        /// goes through the same position.
+        /// </summary>
+        public bool TryGetPosition(float distance, float side, out Vector2 position)
+        {
+            position = default;
+            var hinges = Source.Hinges;
+            if (IsDisposed || hinges.Count < 2 || !Location.IsFinite(side)) return false;
+
+            var length = hinges[hinges.Count - 1].Distance;
+            var gap = Math.Max(UniMath.Epsilon, length * LengthTolerance);
+            if (!(distance >= -gap) || !(distance <= length + gap)) return false;
+
+            position = GetPosition(hinges, Math.Clamp(distance, 0f, length), gap, side);
+            return true;
+        }
+
         // Every hinge of the source counts, and a longer way between two of them is divided evenly.
         private bool TryGetPlaces(
             IReadOnlyList<Hinge<Vector2, float>> hinges,

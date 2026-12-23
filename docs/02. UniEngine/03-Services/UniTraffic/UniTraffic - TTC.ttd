@@ -1,0 +1,465 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 7,
+  "pages": [
+    {
+      "id": "2741ed2a54",
+      "name": "페이지 1",
+      "nodes": [
+        {
+          "id": "6abce91635",
+          "type": "box",
+          "x": 180,
+          "y": 640,
+          "width": 220,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Lane",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "a5131eccf5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Width",
+              "x": 330,
+              "y": 670,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "e4d994f655",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Start",
+              "x": 190,
+              "y": 670,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "f9080bed4e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "End",
+              "x": 260,
+              "y": 670,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "7bffbe74fb",
+          "type": "box",
+          "x": 80,
+          "y": 520,
+          "width": 190,
+          "height": 70,
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Avenue",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "16fb3c2c99",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Spine",
+              "x": 90,
+              "y": 550,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "1c60181dae",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Lanes",
+              "x": 180,
+              "y": 550,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "fe8109e74d",
+          "type": "box",
+          "text": "Avenue Designer",
+          "x": 160,
+          "y": 370,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "9ff4ceb709",
+          "type": "box",
+          "x": 320,
+          "y": 520,
+          "width": 100,
+          "height": 70,
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Junction",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "ccfcb9f93b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Lanes",
+              "x": 330,
+              "y": 550,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "b3c4061443",
+          "type": "box",
+          "text": "Junction Designer",
+          "x": 300,
+          "y": 370,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "8fb87ca4a6",
+          "type": "box",
+          "text": "Joint Designer",
+          "x": 440,
+          "y": 370,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "90b9aa532d",
+          "type": "box",
+          "text": "Road Builder",
+          "x": 90,
+          "y": 180,
+          "width": 120,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "4f87af93e3",
+          "type": "text",
+          "text": "Builders",
+          "x": 40,
+          "y": 40,
+          "width": 64,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "9f6821f994",
+          "type": "text",
+          "text": "Designers",
+          "x": 40,
+          "y": 240,
+          "width": 75,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "2800f97cc3",
+          "type": "text",
+          "text": "Scheme",
+          "x": 40,
+          "y": 480,
+          "width": 61,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "7476dac3e7",
+          "type": "box",
+          "text": "Node",
+          "x": 230,
+          "y": 750,
+          "width": 60,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "6efc38c2f7",
+          "type": "box",
+          "x": 80,
+          "y": 280,
+          "width": 220,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Design Manager",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "44fccfc8d6",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Designs",
+              "x": 90,
+              "y": 310,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "2224e16e3c",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Joint Designers",
+              "x": 200,
+              "y": 310,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "77cd30489d",
+          "type": "box",
+          "x": 80,
+          "y": 80,
+          "width": 140,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Builder Manager",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "b6b26404c1",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Builders",
+              "x": 90,
+              "y": 110,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "c928bbc158",
+          "type": "box",
+          "text": "Design",
+          "x": 90,
+          "y": 420,
+          "width": 90,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12
+        }
+      ],
+      "lines": [
+        {
+          "id": "085613fdda",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 480],
+            [520, 480]
+          ]
+        },
+        {
+          "id": "2794c462e2",
+          "from": "6abce91635",
+          "fromCell": [0, 0],
+          "fromSide": "top",
+          "to": "1c60181dae",
+          "toCell": [0, 0],
+          "toSide": "bottom",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "dashed": true,
+          "points": [
+            [290, 640],
+            [290, 605],
+            [220, 605],
+            [220, 570]
+          ]
+        },
+        {
+          "id": "c6274ec51f",
+          "from": "6abce91635",
+          "fromCell": [0, 0],
+          "fromSide": "top",
+          "to": "ccfcb9f93b",
+          "toCell": [0, 0],
+          "toSide": "bottom",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "dashed": true,
+          "points": [
+            [290, 640],
+            [290, 605],
+            [370, 605],
+            [370, 570]
+          ]
+        },
+        {
+          "id": "7846d4a9e6",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 240],
+            [520, 240]
+          ]
+        },
+        {
+          "id": "f60d3fdbba",
+          "from": "e4d994f655",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "7476dac3e7",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [220, 690],
+            [220, 720],
+            [260, 720],
+            [260, 750]
+          ]
+        },
+        {
+          "id": "315f7263ec",
+          "from": "f9080bed4e",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "7476dac3e7",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [290, 690],
+            [290, 720],
+            [260, 720],
+            [260, 750]
+          ]
+        },
+        {
+          "id": "d4757a2e50",
+          "from": "b6b26404c1",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "90b9aa532d",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [150, 130],
+            [150, 180]
+          ]
+        },
+        {
+          "id": "1e374e124b",
+          "from": "44fccfc8d6",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "c928bbc158",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [135, 330],
+            [135, 420]
+          ]
+        }
+      ]
+    }
+  ]
+}
