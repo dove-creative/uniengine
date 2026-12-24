@@ -112,8 +112,11 @@ namespace BlackThunder.UniEngine.Tests
                     var expected = state.Active && (state.Selected || !state.RejectNode)
                         && (!state.Selected || !ReferenceEquals(previous, state.Scene.Existing))
                         && (previous == null || !state.RejectSegment);
+                    var creations = state.Scene.Input.Creations;
+                    var count = creations.Count;
                     var success = state.Scene.Input.Creator.TryConfirm(out var result);
                     Assert.That(success, Is.EqualTo(expected));
+                    Assert.That(creations.Skip(count), Is.EqualTo(expected ? new[] { result } : creations.Take(0)));
                     if (!expected)
                     {
                         Assert.That(result.Node, Is.Null);

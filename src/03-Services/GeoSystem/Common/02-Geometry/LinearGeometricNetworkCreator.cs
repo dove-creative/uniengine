@@ -14,6 +14,8 @@ namespace BlackThunder.GeoSystem.Geometry
 
         // Property
         public bool IsDisposed { get; private set; }
+        /// <inheritdoc />
+        public event Action<NetworkCreation<TPosition>> Created;
 
         // Control
         public NetworkNodeFactory<TPosition> NodeFactory { get; }
@@ -64,6 +66,14 @@ namespace BlackThunder.GeoSystem.Geometry
         }
 
         public bool TryConfirm(out NetworkCreation<TPosition> creation)
+        {
+            if (!TryCreate(out creation)) return false;
+            Created?.Invoke(creation);
+
+            return true;
+        }
+
+        private bool TryCreate(out NetworkCreation<TPosition> creation)
         {
             creation = default;
             EnterEdit();

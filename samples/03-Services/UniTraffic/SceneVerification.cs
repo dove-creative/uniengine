@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
@@ -34,6 +35,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 VerifyArms(scene);
             }
 
+            foreach (var (name, template) in DraftScene.Templates)
+            {
+                VerifyDraft(name, template);
+                VerifyDraftJunctions(name, template);
+            }
+            VerifyStation();
             VerifyTextures();
             Console.WriteLine($"UniTraffic sample verification passed ({_count} checks).");
         }
@@ -150,6 +157,171 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 return Enumerable.Range(0, angles.Length)
                     .OrderBy(i => (angles[i] - angles[0] + MathF.Tau) % MathF.Tau).ToArray();
             }
+        }
+
+        // Straight roads are drawn from point to point, moved and erased, as the pointer would do it.
+        private static void VerifyDraft(string name, Template template)
+        {
+            using var scene = new DraftScene();
+            scene.Brush.Template = template;
+            Require(scene.Mesh.Positions.Count == 0 && scene.Nodes.Count == 0, "a draft starts without a road");
+
+            // The last one would turn too far, and the point is not put.
+            Require(Click(scene, -40f, 0f) && Click(scene, -10f, 0f) && Click(scene, 18f, 20f)
+                && !Click(scene, 10f, -20f), $"a road turns by a right angle at most ({name})");
+            Require(scene.Avenues.Count == 2 && scene.Nodes.Count == 3 && scene.IsDrawing,
+                $"a road lies between each point and the next one ({name})");
+            Require(scene.Junctions.Single().Lanes.Count == template.Lanes.Count
+                && scene.Lanes.Count == 3 * template.Lanes.Count,
+                $"each lane goes around the bend into the next road ({name})");
+            CheckGround(scene, name);
+
+            // The road follows, and goes right on into the next one when both lie in one line.
+            var (first, bend) = (scene.Nodes[0], scene.Nodes[1]);
+            scene.Turn(first, new Vector2(-38f, -20f));
+            Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
+                $"roads in one line need no Junction ({name})");
+            CheckGround(scene, name);
+            scene.Turn(first, new Vector2(-10f, 30f));
+            Require(first.Position == new Vector2(-38f, -20f), $"no point goes where a road breaks ({name})");
+            scene.Turn(first, new Vector2(-40f, 0f));
+            Require(scene.Junctions.Count() == 1, $"a road bends again ({name})");
+
+            // From another place to the start of the first road, and then a third road to the bend.
+            scene.Stop();
+            Require(Click(scene, -60f, 5f) && Click(scene, -40f, 0f, first), $"a road comes to another one ({name})");
+            Require(!scene.IsDrawing && scene.Avenues.Count == 3, "a road that has come to another one ends there");
+            Require(Click(scene, 5f, -30f) && Click(scene, -10f, 0f, bend)
+                && scene.Junctions.Any(junction => junction.Ends.Count == 3), $"a third road comes to a bend ({name})");
+            CheckGround(scene, name);
+
+            // A point that has no road yet goes together with what is drawn next.
+            Require(Click(scene, 40f, -25f) && scene.Nodes.Count == 6, "a new road starts at a place of its own");
+            scene.EraseLast();
+            Require(scene.Avenues.Count == 3 && !scene.IsDrawing && scene.Nodes.Count == 4 && !bend.IsDisposed,
+                $"no point is left without a road ({name})");
+            Require(scene.Junctions.All(junction => junction.Ends.Count == 2),
+                $"the others are joined again without the erased road ({name})");
+            CheckGround(scene, name);
+
+            scene.EraseAll();
+            Require(scene.Avenues.Count == 0 && scene.Nodes.Count == 0 && scene.Builders.Builders.Count == 0
+                && !scene.Junctions.Any(), "nothing is left when all is erased");
+            Require(Click(scene, 0f, 0f) && Click(scene, 20f, 0f) && scene.Avenues.Count == 1,
+                "the ground can be used again");
+        }
+
+        // A bend at a right angle, a road that comes to the middle of another one, and one that goes on across it. The
+        // corner begins 5 m behind the edges of the pavement, and the curve in it leaves a sixth of it to one side.
+        private static void VerifyDraftJunctions(string name, Template template)
+        {
+            const float Corner = 5f;
+            var isOneWay = template.Lanes.Count == 1;
+            using var scene = new DraftScene();
+            scene.Brush.Template = template;
+            var width = scene.Sides.Right - scene.Sides.Left;
+
+            Click(scene, -40f, -20f);
+            Click(scene, 0f, -20f);
+            Click(scene, 0f, 20f);
+            var outer = width + Corner;
+            CheckJunctions((outer * outer - Corner * Corner) * 5f / 6f, "a bend");
+            scene.EraseAll();
+
+            // The pointer is on the pavement, but not on the line in the middle.
+            Click(scene, -40f, 0f);
+            Click(scene, 40f, 0f);
+            scene.Stop();
+            Click(scene, 0f, 30f);
+            var road = scene.Avenues[0];
+            scene.Point(new Vector2(0f, width * 0.4f), null);
+            Require(scene.IsOnRoad && scene.CanDraw && scene.End == Vector2.Zero,
+                "the pointer goes to the line in the middle of a road");
+            Require(scene.Click() && !scene.IsDrawing && scene.Avenues.Count == 3 && scene.Avenues[0] == road,
+                $"a road comes to the middle of another one ({name})");
+            var corners = 2f * Corner * Corner / 6f;
+            CheckJunctions((width + 2f * Corner) * width + Corner * width + corners, "a road that ends at another one");
+            Require(scene.Junctions.Single().Lanes.Select(lane => (lane.Previous[0].Avenue, lane.Next[0].Avenue))
+                .Distinct().Count() == (isOneWay ? 2 : 6), $"vehicles go from each road to the others ({name})");
+
+            // In the Junction the pointer goes to its point.
+            scene.Point(new Vector2(width * 0.4f, 0f), null);
+            Require(scene.End == Vector2.Zero && scene.IsOnRoad, "the pointer goes to the point of a Junction");
+            Require(scene.Click() && Click(scene, 0f, -30f) && scene.Avenues.Count == 4,
+                $"a road goes on across another one ({name})");
+            CheckJunctions((width + 2f * Corner) * width + 2f * Corner * width + 2f * corners, "a crossing");
+
+            scene.EraseLast();
+            scene.EraseLast();
+            Require(!scene.Junctions.Any() && scene.Avenues.Count == 2, $"both halves go right on again ({name})");
+            Require(IsNear(GetArea(scene, RoadMaterial.Pavement), 80f * width, 0.001f),
+                $"nothing of the Junction is left ({name})");
+
+            void CheckJunctions(float expected, string what)
+            {
+                CheckGround(scene, name);
+                var roads = scene.Avenues.Sum(avenue => avenue.Spine.Length * width);
+                Require(IsNear(GetArea(scene, RoadMaterial.Pavement) - roads, expected, 0.005f),
+                    $"the pavement of {what} has the area of its corners ({name}: "
+                    + $"{GetArea(scene, RoadMaterial.Pavement) - roads}, not {expected})");
+            }
+        }
+
+        private static bool Click(DraftScene scene, float x, float y, Node node = null)
+        {
+            scene.Point(new Vector2(x, y), node);
+            return scene.Click();
+        }
+
+        // Each road is as wide as its kind, and every vehicle that comes to a bend goes on.
+        private static void CheckGround(DraftScene scene, string name)
+        {
+            var width = scene.Sides.Right - scene.Sides.Left;
+            Require(scene.Avenues.All(avenue => IsNear(
+                GetArea(scene.Designs.GetDesign(avenue)), avenue.Spine.Length * width, 0.01f)),
+                $"the pavement is as wide as the kind of the road ({name})");
+            Require(scene.Junctions.Where(junction => junction.Ends.Count == 2).SelectMany(junction => junction.Ends)
+                .All(end => end.Inbound.All(lane => lane.Next.Count > 0)
+                    && end.Outbound.All(lane => lane.Previous.Count > 0)),
+                $"every lane goes on around a bend ({name})");
+            Require(scene.Mesh.Normals.All(normal => normal.Y > 0.99f), "a drawn road is seen from above");
+        }
+
+        // The Brush takes all roads of the city, and nobody gets stuck between them.
+        private static void VerifyStation()
+        {
+            using var scene = new StationScene();
+            var lanes = scene.Avenues.SelectMany(avenue => avenue.Lanes).ToArray();
+            // Where the roads leave the picture.
+            var outer = scene.Nodes.Where(node => node.Segments.OfType<Segment>().Count() == 1).ToArray();
+            Require(scene.Avenues.Count == 29 && scene.Nodes.Count == 27 && outer.Length == 10,
+                "all roads around the station are drawn");
+            Require(scene.Avenues.All(avenue => avenue.Lanes.Count > 0 && avenue.Spine.Length > 1f),
+                "every road is long enough between its Junctions");
+
+            // Backward from the lanes that leave the picture.
+            var ways = new HashSet<Lane>(lanes.Where(lane => lane.Next.Count == 0));
+            Require(ways.All(lane => outer.Any(node => Vector2.Distance(node.Position, lane.End.Position) < 15f)),
+                "a lane only ends where its road leaves the picture");
+            for (var last = ways.ToArray(); last.Length > 0;)
+                last = last.SelectMany(lane => lane.Previous).Distinct().Where(ways.Add).ToArray();
+            Require(lanes.All(ways.Contains), "every vehicle gets out of the picture");
+
+            Require(scene.Junctions.All(junction => junction.Lanes.All(lane => lane.Path.Length > 1f)),
+                "every lane goes across its Junction");
+            Require(!scene.Lawn.Any(place => scene.Designs.Designs.Any(design =>
+                design.Pavement.Any(area => area.Contains(place)))), "no road lies on the lawn");
+            Require(scene.Labels.All(label => MathF.Abs(label.Place.X) < scene.Size.X / 2f
+                && MathF.Abs(label.Place.Y) < scene.Size.Y / 2f), "all names lie in the picture");
+            Require(scene.Mesh.Normals.All(normal => normal.Y > 0.99f), "the city is seen from above");
+
+            // One point moves, and most of the city is not built again.
+            var node = scene.Nodes.OrderBy(node => node.Position.Length()).First();
+            var (count, place) = (scene.Builders.Builders.Count, node.Position + new Vector2(3f, -2f));
+            scene.Turn(node, place);
+            Require(node.Position == place && scene.Avenues.SelectMany(avenue => avenue.Lanes).SequenceEqual(lanes),
+                "the roads follow a point of the city");
+            Require(scene.Changed.Count > 0 && scene.Changed.Count < count / 2, "the rest of the city stays as it is");
         }
 
         private static void VerifyTextures()

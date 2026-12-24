@@ -43,8 +43,8 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             }
 
             _edges = Sort(edges);
-            // A division moves the edges a little, which can make them meet again. But all of them get shorter, so it
-            // ends, and mostly the second round finds nothing.
+            // A division moves the edges a little, which can make them meet again. But all that are divided get
+            // shorter, so it ends, and mostly the second round finds nothing.
             while (Divide()) { }
         }
 
@@ -68,7 +68,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // Division --------------------
         private bool Divide()
         {
-            var isDivided = false;
+            var areMeeting = false;
 
             for (int i = 0; i < _edges.Count; i++)
             {
@@ -76,18 +76,20 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
                 var (low, high) = (one.Low, one.High);
 
                 for (int j = i + 1; j < _edges.Count && _edges[j].From.X <= one.To.X; j++)
-                    if (_edges[j].Low <= high && _edges[j].High >= low) isDivided |= Meet(one, _edges[j]);
+                    if (_edges[j].Low <= high && _edges[j].High >= low) areMeeting |= Meet(one, _edges[j]);
             }
 
-            if (!isDivided) return false;
+            if (!areMeeting) return false;
+            var isDivided = false;
             var edges = new Dictionary<(GridPoint, GridPoint), Edge>();
 
             foreach (var edge in _edges)
             {
                 var from = edge.From;
-                foreach (var to in edge.Cuts == null
-                    ? new[] { edge.To }
-                    : edge.Cuts.OrderBy(cut => GetWay(edge, cut)).Append(edge.To))
+                var cuts = ChooseCuts(edge);
+                isDivided |= cuts.Count > 0;
+
+                foreach (var to in cuts.Append(edge.To))
                 {
                     // Points that have been rounded can lie the other way around.
                     if (Find(edges, from, to, out var sign) is { } part)
@@ -97,7 +99,27 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             }
 
             _edges = Sort(edges);
-            return true;
+            return isDivided;
+        }
+
+        // In the order of the edge, and only those that leave nothing as long as the edge itself. Otherwise the two
+        // diagonals of a rectangle that is one step wide would become each other without an end. What is left out is
+        // found again in the next round.
+        private static List<GridPoint> ChooseCuts(Edge edge)
+        {
+            var chosen = new List<GridPoint>();
+            if (edge.Cuts == null) return chosen;
+            var (last, length) = (edge.From, GridPoint.GetDistanceSquared(edge.From, edge.To));
+
+            foreach (var cut in edge.Cuts.OrderBy(cut => GetWay(edge, cut)))
+            {
+                if (GridPoint.GetDistanceSquared(last, cut) >= length
+                    || GridPoint.GetDistanceSquared(cut, edge.To) >= length) continue;
+                chosen.Add(cut);
+                last = cut;
+            }
+
+            return chosen;
         }
 
         private static double GetWay(Edge edge, GridPoint point) =>

@@ -227,6 +227,29 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void CreatedComesAfterTheCreationIsComplete()
+        {
+            // Creator table: subscribers see the new anchor, can edit the creator, and cannot undo the creation.
+            using var scene = new NetworkCreatorScene();
+            var creator = scene.Creator;
+            creator.Begin();
+            creator.Created += creation =>
+            {
+                Assert.That(creator.AnchorNode, Is.SameAs(creation.Node));
+                if (creation.Segment != null) creator.Finish();
+            };
+            Assert.That(creator.TryConfirm(out _), Is.True);
+            scene.Detection = new Detection<Vector2>(Vector2.One);
+            Assert.That(creator.TryConfirm(out var second), Is.True);
+            Assert.That((creator.IsCreating, scene.Creations.Last().Segment), Is.EqualTo((false, second.Segment)));
+
+            creator.Begin();
+            creator.Created += _ => throw new ArithmeticException();
+            Assert.Throws<ArithmeticException>(() => creator.TryConfirm(out _));
+            Assert.That((creator.AnchorNode, scene.Nodes[^1].IsDisposed), Is.EqualTo((scene.Nodes[^1], false)));
+        }
+
+        [Test]
         public void SegmentDetectionCanResolveLocationInsideTheNodeFactory()
         {
             // Creator table: Position + Segment creates a Pin through the inverse location API.

@@ -14,6 +14,7 @@ namespace BlackThunder.UniEngine.Tests
         public LinearGeometricNetworkCreator<Vector2> Creator { get; }
         public List<INode<Vector2>> Nodes { get; } = new();
         public List<IReadOnlySegment<Vector2>> Segments { get; } = new();
+        public List<NetworkCreation<Vector2>> Creations { get; } = new();
         public bool RejectNode { get; set; }
         public bool RejectSegment { get; set; }
         public bool ThrowNode { get; set; }
@@ -24,7 +25,11 @@ namespace BlackThunder.UniEngine.Tests
         public int DetectionCount { get; private set; }
 
 
-        public NetworkCreatorScene() => Creator = new(GetDetection, CreateNode, CreateSegment);
+        public NetworkCreatorScene()
+        {
+            Creator = new(GetDetection, CreateNode, CreateSegment);
+            Creator.Created += Creations.Add;
+        }
 
         private Detection<Vector2> GetDetection()
         {

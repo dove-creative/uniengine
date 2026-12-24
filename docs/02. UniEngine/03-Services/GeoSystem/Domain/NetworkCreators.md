@@ -11,7 +11,7 @@ Network Creator는 외부에서 감지한 위치·노드·구간과 Factory를 �
 
 ## 계약과 책임
 
-공통 `INetworkCreator<P>`는 감지 공급자, Node·Segment Factory, 생성 시작·확정·취소·종료를 제공한다. Geometry의 `IGeometricNetworkCreator<P>` 아래에 Linear와 Bezier 계약을 두고, RouteSystem의 `IRouteNetworkCreator<P>`는 공통 계약을 직접 확장한다. 위치 타입만 필요하며 회전 타입과 특정 입력 장치에 의존하지 않는다.
+공통 `INetworkCreator<P>`는 감지 공급자, Node·Segment Factory, 생성 시작·확정·취소·종료와 생성을 알리는 이벤트를 제공한다. Geometry의 `IGeometricNetworkCreator<P>` 아래에 Linear와 Bezier 계약을 두고, RouteSystem의 `IRouteNetworkCreator<P>`는 공통 계약을 직접 확장한다. 위치 타입만 필요하며 회전 타입과 특정 입력 장치에 의존하지 않는다.
 
 현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 노드를 하나씩 차례로 이어 간다는 뜻이며, Segment Factory가 만드는 구간의 모양은 제한하지 않는다. Bezier와 Route는 분류 인터페이스만 제공한다. 제어점 편집과 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다.
 
@@ -40,6 +40,8 @@ Begin은 감지를 한 번 읽고 Anchor 단계로 진입한다. 이미 생성 �
 | Connect | Node 있음 | SelectNextNode | 기존 노드에 직선 구간 생성 후 기준 노드 이동 |
 
 TryConfirm은 성공한 결과를 `NetworkCreation<P>`로 반환한다. Node는 이번에 선택·생성한 노드이고, Segment는 이번에 생성한 구간이다. 첫 노드 확정에는 Segment가 없다. IsNewNode로 새 노드와 기존 노드 선택을 구분한다. 호출자는 이 결과를 사용하여 그룹에 등록하거나 표시한다.
+
+확정이 성공할 때마다 Created가 같은 결과로 한 번 호출된다. 생성에 다른 작업을 덧붙이는 도구가 확정을 부르는 쪽과 따로 있을 때 쓴다. 이때 생성은 이미 끝나 있으므로 처리기에서 Cancel이나 Finish를 부를 수 있다. 처리기의 예외는 TryConfirm을 부른 쪽에 전달되며, 생성한 결과는 그대로 남는다. 만들 수 있는지를 정하는 일은 Created가 아니라 Factory가 맡는다.
 
 Cancel은 Connect에서 현재 연결 기준을 비우고 Anchor로 돌아간다. Anchor에서 다시 취소하면 Idle이 된다. Finish는 어느 단계에서든 Idle로 돌아간다. 두 동작 모두 이미 확정한 생성 결과를 제거하지 않는다. 따라서 첫 노드를 확정한 직후 취소해도 그 노드는 호출자의 결과로 남는다.
 

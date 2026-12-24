@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.GeoSystem.RouteSystem.Planar;
 using BlackThunder.UniEngine.Mep;
 using BlackThunder.UniTraffic;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
@@ -21,6 +22,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public abstract IReadOnlyList<Node> Nodes { get; }
         // The lanes to show, with a letter for each group of them that has its own color.
         public abstract IReadOnlyList<(char Group, Lane Lane)> Lanes { get; }
+        // Names of places on the ground.
+        public virtual IReadOnlyList<(string Text, Vector2 Place)> Labels => Array.Empty<(string, Vector2)>();
+        // The corners of a green area between the roads, if there is one.
+        public virtual IReadOnlyList<Vector2> Lawn => Array.Empty<Vector2>();
 
         // Traffic
         public IReadOnlyList<Avenue> Avenues => _avenues;
@@ -46,12 +51,30 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Construction
         protected DemoScene() => Builders = new BuilderManager(Model, Designs, RegionSize);
 
-        protected Avenue Add(Avenue avenue)
+        protected Avenue Add(Avenue avenue, float shoulder = Shoulder)
         {
-            avenue.Shoulder = Shoulder;
+            avenue.Shoulder = shoulder;
             _avenues.Add(avenue);
             Designs.Add(avenue);
             return avenue;
+        }
+
+        // The whole one, also when the Spine only follows a part of it.
+        protected static Segment GetLine(Avenue avenue) => (Segment)(
+            avenue.Spine.Line is Clip clip ? clip.SegmentSource : avenue.Spine.Line);
+
+        // With its line, and with the ends of it that no other line uses.
+        protected void Remove(Avenue avenue)
+        {
+            var line = GetLine(avenue);
+            var (nodes, handles) = (
+                new[] { (Node)line.From, (Node)line.To }, line.ShaperEntry?.Handles.ToArray());
+            _avenues.Remove(avenue);
+            avenue.Dispose();
+            line.Dispose();
+            foreach (var handle in handles ?? Array.Empty<ControlHandle<Vector2>>()) handle.Dispose();
+            foreach (var node in nodes)
+                if (!node.IsDisposed && node.IsIsolated) node.Dispose();
         }
 
         // Edit
@@ -79,17 +102,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Designs.Dispose();
             Model.Dispose();
             // An Avenue that goes on from another one ends first.
-            foreach (var avenue in Enumerable.Reverse(_avenues))
-            {
-                var line = (Segment)avenue.Spine.Line;
-                var (nodes, handles) = (
-                    new[] { (Node)line.From, (Node)line.To }, line.ShaperEntry?.Handles.ToArray());
-                avenue.Dispose();
-                line.Dispose();
-                foreach (var handle in handles ?? Array.Empty<ControlHandle<Vector2>>()) handle.Dispose();
-                foreach (var node in nodes)
-                    if (!node.IsDisposed) node.Dispose();
-            }
+            while (_avenues.Count > 0) Remove(_avenues[^1]);
         }
     }
 }

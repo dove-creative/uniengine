@@ -83,9 +83,20 @@ namespace BlackThunder.UniTraffic
             if (ends.Any(end => end.Avenue == null || end.Avenue.IsDisposed) || ends.Distinct().Count() != ends.Length)
                 throw new ArgumentException("The ends must exist and be different.", nameof(ends));
 
-            foreach (var (from, to) in ends.SelectMany(end => new TurnRule(end, ends, Through).Turns).ToArray())
+            foreach (var (from, to) in FindTurns(ends))
                 if (Find(from, to) == null) AddLane(from, to);
         }
+
+        // By the angles that the Avenues have now. Lanes that the rule does not have any more end.
+        internal void ReconnectLanes(params AvenueEnd[] ends)
+        {
+            var kept = FindTurns(ends).Select(turn => Find(turn.From, turn.To)).ToArray();
+            foreach (var lane in _lanes.Except(kept).ToArray()) RemoveLane(lane);
+            ConnectLanes(ends);
+        }
+
+        private (Lane From, Lane To)[] FindTurns(AvenueEnd[] ends) =>
+            ends.SelectMany(end => new TurnRule(end, ends, Through).Turns).ToArray();
 
         /// <summary>
         /// Adds a lane from the end of one that comes in to the start of one that leaves.

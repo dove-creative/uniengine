@@ -120,19 +120,20 @@ namespace BlackThunder.UniEngine.Tests
             return isInside;
         }
 
-        // The line on the left of each lane, counted from the right, where both roads have the same kind of line.
+        // The line on the left of each lane, counted from the right, where both roads have the same kind of line. The
+        // center line lies on the left of the innermost lanes.
         private (Vector2[][] Dashed, Vector2[][] Yellow) DrawThrough()
         {
             var (dashed, yellow) = (new List<Vector2[]>(), new List<Vector2[]>());
             if (Junction.Through is not { } ends) return (dashed.ToArray(), yellow.ToArray());
 
             foreach (var (from, to) in new[] { (Find(ends.From), Find(ends.To)), (Find(ends.To), Find(ends.From)) })
-                for (int i = 0; i < Math.Min(from.In, to.Out); i++)
-                {
-                    var line = Join(from, from.GetInLeft(i), to, to.GetOutLeft(i));
-                    if (i < from.In - 1 && i < to.Out - 1) dashed.Add(line);
-                    else if (i == from.In - 1 && i == to.Out - 1 && from.Out > 0 && to.In > 0) yellow.Add(line);
-                }
+            {
+                for (int i = 0; i < Math.Min(from.In, to.Out) - 1; i++)
+                    dashed.Add(Join(from, from.GetInLeft(i), to, to.GetOutLeft(i)));
+                if (from is { In: > 0, Out: > 0 } && to is { In: > 0, Out: > 0 })
+                    yellow.Add(Join(from, from.Center, to, to.Center));
+            }
 
             return (dashed.ToArray(), yellow.ToArray());
         }

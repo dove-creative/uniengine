@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
 using Avalonia;
@@ -13,7 +14,8 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Draws the written mesh of a scene, and turns its Avenues by the ends of their lines.
+    // Draws the written mesh of a scene, and turns its Avenues by the ends of their lines. On a draft it also draws
+    // what comes next, and a click puts a point.
     internal class SceneViewport : Control
     {
         // Front
@@ -55,7 +57,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private bool _showsRegions;
 
         // View, from straight above when the pitch is a right angle
-        private const float StartDistance = 90f;
+        private const float LeastStartDistance = 90f;
+        private const float LeastDistance = 12f;
+        // In front of the eye.
+        private const float NearDepth = 0.1f;
+        // A large scene is seen from farther away, so that it does not reach behind the eye.
+        private float StartDistance => Math.Max(LeastStartDistance, Scene.Size.X);
         private Vector3 _target;
         private float _distance;
         private float _yaw;
@@ -65,7 +72,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Input
         private PointerUpdateKind _pressed = PointerUpdateKind.Other;
         private Point _pointer;
+        private Point _start;
         private Node _hovered;
+        // A click lets the pointer move a little.
+        private const double ClickDistance = 4d;
+        private bool _isDragging;
 
         // Style
         private const int Sharpness = 2;
@@ -77,6 +88,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IPen _spinePen = new Pen(new SolidColorBrush(Color.Parse("#FF4B4B")), 2d);
         private static readonly IPen _regionPen = new Pen(new SolidColorBrush(Color.Parse("#4E6E8E")), 1d);
         private static readonly IPen _changedPen = new Pen(new SolidColorBrush(Color.Parse("#FFC86B")), 1.8d);
+        private static readonly IPen _groundPen = new Pen(new SolidColorBrush(Color.Parse("#24282C")), 1d);
+        private const float GroundStep = 10f;
+        private static readonly IBrush _lawnBrush = new SolidColorBrush(Color.Parse("#1F3D28"));
+        private static readonly IBrush _labelBrush = new SolidColorBrush(Color.Parse("#B0101418"));
+        private static readonly Typeface _labelFont = new("Segoe UI, Malgun Gothic");
+        private static readonly IPen _draftPen = new Pen(new SolidColorBrush(Color.Parse("#6BEE8A")), 2d);
+        private static readonly IPen _refusedPen = new Pen(
+            new SolidColorBrush(Color.Parse("#FF9C7A")), 2d, new DashStyle(new[] { 3d, 3d }, 0d));
         // By the names of the roads that the vehicles come from.
         private static readonly Dictionary<char, IPen> _lanePens = new[]
         {
@@ -96,11 +115,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             ResetView();
         }
 
-        // It ends the scene before it.
+        // The scene before it does not end. The view stays between scenes of about the same size.
         public void Show(DemoScene scene)
         {
-            Scene.Dispose();
+            var distance = StartDistance;
             Scene = scene;
+            if (StartDistance != distance) ResetView();
             Refresh();
         }
 
@@ -112,7 +132,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // The next pointer event finds what is under it again.
-        private void Refresh()
+        public void Refresh()
         {
             _hovered = null;
             InvalidateVisual();
@@ -136,11 +156,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             1f / view.Z);
 
         // A place of a planar line lies on the ground.
-        private Point ToScreen(Vector2 place)
+        private Vector3 ToView(Vector2 place) => ToView(new Vector3(place.X, 0f, place.Y));
+
+        private Point ToScreen(Vector2 place) => ToScreen(ToView(place));
+        private Point ToScreen(Vector3 view)
         {
-            var point = ToImage(ToView(new Vector3(place.X, 0f, place.Y)));
+            var point = ToImage(view);
             return new Point(point.X, point.Y);
         }
+
+        private bool IsAhead(Vector2 place) => ToView(place).Z > NearDepth;
 
         // The place on the ground under the pointer. Null when the ground is seen from its side there.
         private Vector2? ToGround(Point point)
@@ -162,6 +187,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             var area = new Rect(Bounds.Size);
             context.FillRectangle(_background, area);
+            if (Scene is DraftScene) DrawGround(context);
+            DrawLawn(context);
 
             if (TryDrawMesh(out var image))
                 using (image) context.DrawImage(image, area);
@@ -169,6 +196,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (ShowsLanes)
                 foreach (var (group, lane) in Scene.Lanes) DrawLane(context, lane.Path, _lanePens[group]);
             DrawSpines(context);
+            foreach (var (text, place) in Scene.Labels)
+                if (IsAhead(place)) DrawLabel(context, text, ToScreen(place));
+            if (Scene is DraftScene draft) DrawDraft(context, draft);
         }
 
         private bool TryDrawMesh(out WriteableBitmap bitmap)
@@ -218,15 +248,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         private static bool IsFacing(Vector3 a, Vector3 b, Vector3 c) =>
-            MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > 0.1f && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
+            MathF.Min(a.Z, MathF.Min(b.Z, c.Z)) > NearDepth && Vector3.Dot(Vector3.Cross(b - a, c - a), a) < 0f;
 
         // With an arrow at its end.
         private void DrawLane(DrawingContext context, Segment path, IPen pen)
         {
-            var places = DrawLine(context, path.Hinges, pen);
-            if (places.Length < 2) return;
+            DrawLine(context, path.Hinges, pen);
+            if (path.Hinges.Count < 2 || !path.Hinges.TakeLast(2).All(hinge => IsAhead(hinge.Position))) return;
 
-            var (before, tip) = (places[^2], places[^1]);
+            var (before, tip) = (ToScreen(path.Hinges[^2].Position), ToScreen(path.Hinges[^1].Position));
             var way = (tip - before) / Math.Max(Point.Distance(before, tip), 1e-6d);
             var side = new Avalonia.Vector(-way.Y, way.X);
             var head = new StreamGeometry();
@@ -241,12 +271,22 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             context.DrawGeometry(pen.Brush, null, head);
         }
 
-        private Point[] DrawLine(DrawingContext context, IEnumerable<Hinge<Vector2, float>> hinges, IPen pen)
+        private void DrawLine(DrawingContext context, IReadOnlyList<Hinge<Vector2, float>> hinges, IPen pen)
         {
-            var places = hinges.Select(hinge => ToScreen(hinge.Position)).ToArray();
-            for (int i = 1; i < places.Length; i++) context.DrawLine(pen, places[i - 1], places[i]);
+            for (int i = 1; i < hinges.Count; i++) DrawStep(context, pen, hinges[i - 1].Position, hinges[i].Position);
+        }
 
-            return places;
+        // Only what lies before the eye.
+        private void DrawStep(DrawingContext context, IPen pen, Vector2 from, Vector2 to)
+        {
+            var (start, end) = (ToView(from), ToView(to));
+            if (start.Z <= NearDepth && end.Z <= NearDepth) return;
+            if (start.Z <= NearDepth) start = Cut(end, start);
+            else if (end.Z <= NearDepth) end = Cut(start, end);
+            context.DrawLine(pen, ToScreen(start), ToScreen(end));
+
+            static Vector3 Cut(Vector3 ahead, Vector3 behind) =>
+                Vector3.Lerp(ahead, behind, (ahead.Z - NearDepth) / (ahead.Z - behind.Z));
         }
 
         // The ones that were just built come last, because neighbors have a side in common.
@@ -259,9 +299,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 {
                     new Vector2(left, bottom), new Vector2(left + region.Width, bottom),
                     new Vector2(left + region.Width, bottom + region.Height), new Vector2(left, bottom + region.Height),
-                }.Select(ToScreen).ToArray();
+                };
                 for (int i = 0; i < corners.Length; i++)
-                    context.DrawLine(
+                    DrawStep(context,
                         Scene.Changed.Contains(region) ? _changedPen : _regionPen, corners[i], corners[(i + 1) % 4]);
             }
         }
@@ -272,16 +312,69 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (ShowsLanes || _hovered != null)
                 foreach (var avenue in Scene.Avenues) DrawLine(context, avenue.Spine.Line.Hinges, _spinePen);
 
-            foreach (var node in Scene.Nodes)
+            foreach (var node in Scene.Nodes.Where(node => IsAhead(node.Position)))
                 context.DrawEllipse(
                     node == _hovered ? _hoverBrush : Brushes.White, _spinePen, ToScreen(node.Position), 6d, 6d);
+        }
+
+        // Only as long as all of it lies before the eye.
+        private void DrawLawn(DrawingContext context)
+        {
+            if (Scene.Lawn.Count == 0 || Scene.Lawn.Any(place => !IsAhead(place))) return;
+
+            var lawn = new PolylineGeometry(Scene.Lawn.Select(ToScreen).ToArray(), true);
+            context.DrawGeometry(_lawnBrush, null, lawn);
+        }
+
+        private static void DrawLabel(DrawingContext context, string text, Point middle)
+        {
+            var label = new FormattedText(
+                text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, _labelFont, 13d, Brushes.White);
+            var size = new Size(label.Width, label.Height);
+            var area = new Rect(middle - new Point(size.Width / 2d, size.Height / 2d), size);
+            context.DrawRectangle(_labelBrush, null, area.Inflate(new Thickness(6d, 2d)), 4d, 4d);
+            context.DrawText(label, area.TopLeft);
+        }
+
+        // Draft --------------------
+        // Squares to see how long a road gets.
+        private void DrawGround(DrawingContext context)
+        {
+            var (columns, rows) = ((int)(Scene.Size.X / GroundStep / 2f), (int)(Scene.Size.Y / GroundStep / 2f));
+
+            for (int x = -columns; x <= columns; x++)
+                DrawStep(context, _groundPen, new Vector2(x, -rows) * GroundStep, new Vector2(x, rows) * GroundStep);
+            for (int y = -rows; y <= rows; y++)
+                DrawStep(
+                    context, _groundPen, new Vector2(-columns, y) * GroundStep, new Vector2(columns, y) * GroundStep);
+        }
+
+        // The Spine of the next road with both edges of its pavement, or only the place where it would start.
+        private void DrawDraft(DrawingContext context, DraftScene draft)
+        {
+            if (_isDragging || !IsPointerOver) return;
+            var pen = draft.CanDraw ? _draftPen : _refusedPen;
+            context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
+
+            var way = draft.End - draft.Start;
+            if (way.Length() < 0.01f) return;
+            var right = Vector2.Normalize(new Vector2(way.Y, -way.X));
+            foreach (var side in new[] { draft.Sides.Left, 0f, draft.Sides.Right })
+                DrawStep(context, pen, draft.Start + right * side, draft.End + right * side);
+        }
+
+        private void Aim(DraftScene draft)
+        {
+            if (ToGround(_pointer) is not { } place) return;
+            draft.Point(place, _hovered);
+            Changed?.Invoke();
         }
 
         // Input --------------------
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
-            _pointer = e.GetPosition(this);
+            (_pointer, _start, _isDragging) = (e.GetPosition(this), e.GetPosition(this), false);
             _pressed = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
             _hovered = _pressed == PointerUpdateKind.LeftButtonPressed ? FindNode() : null;
             e.Pointer.Capture(this);
@@ -293,8 +386,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             base.OnPointerMoved(e);
             var (from, to) = (_pointer, e.GetPosition(this));
             _pointer = to;
+            if (_pressed != PointerUpdateKind.Other) _isDragging |= Point.Distance(_start, to) > ClickDistance;
 
-            if (_pressed == PointerUpdateKind.Other) _hovered = FindNode();
+            if (_pressed == PointerUpdateKind.Other)
+            {
+                _hovered = FindNode();
+                if (Scene is DraftScene draft) Aim(draft);
+            }
+            else if (!_isDragging) return;
             else if (_hovered != null) Turn(_hovered);
             else if (_pressed == PointerUpdateKind.LeftButtonPressed)
             {
@@ -320,20 +419,52 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            _pressed = PointerUpdateKind.Other;
+            var isClick = !_isDragging;
+            var pressed = _pressed;
+            (_pressed, _isDragging) = (PointerUpdateKind.Other, false);
             _hovered = FindNode();
             e.Pointer.Capture(null);
+
+            if (Scene is DraftScene draft)
+            {
+                Aim(draft);
+                if (isClick && pressed == PointerUpdateKind.LeftButtonPressed) Click(draft);
+                else if (isClick && pressed == PointerUpdateKind.RightButtonPressed) Stop();
+            }
+            InvalidateVisual();
+        }
+
+        private void Click(DraftScene draft)
+        {
+            if (!draft.Click()) return;
+            Refresh();
+            _hovered = FindNode();
+            Aim(draft);
+        }
+
+        // The next road starts somewhere else.
+        public void Stop()
+        {
+            if (Scene is not DraftScene draft) return;
+            draft.Stop();
+            Refresh();
+        }
+
+        protected override void OnPointerExited(PointerEventArgs e)
+        {
+            base.OnPointerExited(e);
             InvalidateVisual();
         }
 
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
         {
             base.OnPointerWheelChanged(e);
-            _distance = Math.Clamp(_distance * MathF.Pow(0.9f, (float)e.Delta.Y), 12f, 220f);
+            _distance = Math.Clamp(
+                _distance * MathF.Pow(0.9f, (float)e.Delta.Y), LeastDistance, StartDistance * 2.5f);
             InvalidateVisual();
         }
 
-        private Node FindNode() => Scene.Nodes
+        private Node FindNode() => Scene.Nodes.Where(node => IsAhead(node.Position))
             .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
             .Where(each => each.Distance < 12d)
             .OrderBy(each => each.Distance)

@@ -84,9 +84,10 @@ namespace BlackThunder.UniEngine.Tests
             // Its width goes evenly from four lanes to two, and it lies on both roads a little.
             Assert.That(scene.Design.GetTiles().GetArea(RoadMaterial.Pavement),
                 Is.EqualTo(20f * 3f * W + 0.05f * (4f + 2f) * W).Within(0.1f));
-            // The innermost lanes of both roads are not the same one from the right, so no line between lanes goes on.
+            // Only the center line goes on, because the innermost lanes are not the same ones from the right.
             Assert.That(scene.Design.Lines.Select(line => line.Material),
-                Is.EqualTo(new[] { RoadMaterial.White, RoadMaterial.White }));
+                Is.EqualTo(new[] { RoadMaterial.White, RoadMaterial.White, RoadMaterial.Yellow }));
+            scene.Check();
         }
 
         // From a wide shoulder to a road without one the edge comes nearer than the outer line, which still lies on

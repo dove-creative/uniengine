@@ -83,11 +83,14 @@ namespace BlackThunder.UniTraffic
             : node.Segments.OfType<LanePath>().Select(path => path.Lane);
 
         // From now on it ends somewhere else.
-        internal void EndAt(Node node)
+        internal void EndAt(Node node) => Exchange(ConnectionSide.To, node);
+
+        // From now on it starts or ends at another Node.
+        internal void Exchange(ConnectionSide side, Node node)
         {
             _isMoving = true;
-            _path.DisconnectNode(ConnectionSide.To);
-            _path.ConnectNode(ConnectionSide.To, node);
+            _path.DisconnectNode(side);
+            _path.ConnectNode(side, node);
             _isMoving = false;
         }
 

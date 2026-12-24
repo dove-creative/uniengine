@@ -198,6 +198,20 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(mesh.Triangles.Count, Is.LessThan(20));
         }
 
+        // Each side passes both ends of the other one, one step of the grid away. Divided there, both would only take
+        // the place of each other, again and again.
+        [TestCase(1f)]
+        [TestCase(4f)]
+        [TestCase(1000f)]
+        public void SidesThatPassEachOtherOneStepAwayAreDividedOnce(float height)
+        {
+            const float Step = 1f / 4096f;
+            var left = CreateArea(new(-1f, 0f), new(0f, 0f), new(Step, height), new(-1f, height));
+            var right = CreateArea(new(Step, 0f), new(1f, 0f), new(1f, height), new(0f, height));
+
+            Assert.That(Area.Unite(left, right).GetArea(), Is.EqualTo(2f * height).Within(Step * height));
+        }
+
         // Four sides around a yard, and one more thing in the yard.
         [Test]
         public void HolesStayOpen()

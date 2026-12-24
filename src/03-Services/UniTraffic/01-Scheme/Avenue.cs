@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.UniTraffic
 {
@@ -42,6 +43,8 @@ namespace BlackThunder.UniTraffic
         private const float MeetingCosine = 0.5f;
         private readonly List<Lane> _lanes = new();
         private float _shoulder;
+        // Raised once when the Avenue is disposed.
+        internal event Action Ended;
 
 
         // Content --------------------
@@ -248,6 +251,22 @@ namespace BlackThunder.UniTraffic
             Refresh();
         }
 
+        // Puts another Node in the place of one, at which some lanes start or end. So they go on into those of another
+        // Avenue, or do not any more.
+        internal void Exchange(Node node, Node other)
+        {
+            var neighbors = FindNeighbors();
+            if (!Spine.Has(other)) Spine.SetPlace(other, Spine.GetPlace(node));
+            foreach (var lane in _lanes)
+            {
+                if (lane.Start == node) lane.Exchange(ConnectionSide.From, other);
+                if (lane.End == node) lane.Exchange(ConnectionSide.To, other);
+            }
+
+            Spine.Release(node);
+            Refresh(neighbors);
+        }
+
         // Checks --------------------
         private void Check(LaneWay way, Lane self = null)
         {
@@ -364,6 +383,7 @@ namespace BlackThunder.UniTraffic
             foreach (var lane in _lanes.ToArray()) Remove(lane);
             Spine.Dispose();
             foreach (var avenue in neighbors) avenue.Spine.Refresh();
+            Ended?.Invoke();
         }
     }
 }

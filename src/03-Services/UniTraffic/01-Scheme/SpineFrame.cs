@@ -77,8 +77,9 @@ namespace BlackThunder.UniTraffic
         private void AddSeam(float along, IEnumerable<SpineNode> nodes)
         {
             var seam = new Seam { Along = along, Links = nodes.Select(node => new Link(_spine, node)).ToList() };
-            var gap = nodes.Select(node => _spine.GetPlace(node).Side)
-                .SelectMany(side => new[] { side - 1f, side, side + 1f })
+            // Lanes that only start here bend, too, and those outside have the longest way.
+            var gap = _spine.Nodes.Select(_spine.GetPlace).Where(place => place.Along == along)
+                .Select(place => place.Side).SelectMany(side => new[] { side - 1f, side, side + 1f })
                 .Max(side => Vector2.Distance(_spine.GetPlainPosition(along, side), GetTarget(seam, side)));
             seam.Length = gap <= MinGap
                 ? 0f : Math.Min(Math.Max(gap * LengthOfGap, LaneWay.HingeGap), _spine.Length / 2f);

@@ -38,9 +38,9 @@ namespace BlackThunder.UniTraffic
         // Nodes that are nearer to each other have no lane between them.
         internal const float MinGap = 0.1f;
         // How far a Node of another Avenue may lie before or behind an end and still be there: a little, and for each
-        // unit of its distance to the side as much as both Spines can be turned to each other.
+        // unit of its distance to the side as much as both Spines can be turned to each other, which is 60 degrees.
         private const float MeetingGap = 0.05f;
-        private const float MeetingSine = 0.5f;
+        private const float MeetingSine = 0.8661f;
         private const float EndTolerance = 0.00001f;
         private const float SideStep = 0.0001f;
         // Another number after each change that shows on the ground.
@@ -120,13 +120,26 @@ namespace BlackThunder.UniTraffic
             {
                 var direction = GetDirection(along);
                 var way = node.Position - GetPlainPosition(along, 0f);
-                if (MathF.Abs(Vector2.Dot(way, direction)) > MeetingGap + way.Length() * MeetingSine) continue;
+                if (MathF.Abs(Vector2.Dot(way, direction)) > MeetingGap + way.Length() * MeetingSine
+                    || !IsAcross(node, way)) continue;
                 var side = way.Length() * MathF.Sign(Vector2.Dot(way, new Vector2(direction.Y, -direction.X)));
                 return new SpinePoint(along, MathF.Round(side / SideStep) * SideStep);
             }
 
             throw new ArgumentException(
                 "The Node of another Avenue does not lie at an end of the Spine.", nameof(node));
+        }
+
+        // Whether the way to a Node goes straight across the Spine that keeps it. Otherwise a Node far away would also
+        // lie beside an end that is turned to it.
+        private bool IsAcross(Node node, Vector2 way)
+        {
+            if (!(node is SpineNode { Spine: { IsFit: true } other }) || !other.Has(node)) return true;
+            var (along, side) = other.GetPlace(node);
+            var position = other.GetPlainPosition(along, side);
+
+            return new[] { way.Length(), -way.Length() }.Any(step =>
+                Vector2.Distance(position - other.GetPlainPosition(along, side + step), way) <= MeetingGap);
         }
 
         internal void SetPlace(Node node, SpinePoint place) => _places[node] = place;

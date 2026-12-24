@@ -20,6 +20,12 @@ namespace BlackThunder.GeoSystem.Geometry
         bool IsCreating { get; }
         bool IsDisposed { get; }
 
+        /// <summary>
+        /// Raised after each confirmation that succeeded, with what TryConfirm is about to return. The creation is
+        /// complete by then, so that it stays when a subscriber throws, and the creator can be edited again.
+        /// </summary>
+        event Action<NetworkCreation<TPosition>> Created;
+
         void Begin();
         void Update();
         bool TryConfirm(out NetworkCreation<TPosition> creation);

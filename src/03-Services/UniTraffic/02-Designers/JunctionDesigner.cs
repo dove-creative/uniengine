@@ -239,7 +239,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // Every line between two lanes goes on into the line of the same kind at the same place, counted from the right
-        // side in each direction.
+        // side in each direction. The center line lies on the left of all lanes, however many there are.
         private void DrawThrough(DesignSketch sketch, JunctionArm[] arms)
         {
             if (Junction.Through is not { } ends) return;
@@ -249,7 +249,14 @@ namespace BlackThunder.UniTraffic
             var centers = new HashSet<(Vector2, Vector2)>();
 
             foreach (var (from, to) in new[] { (one, other), (other, one) })
-                foreach (var (lane, next) in from.End.Inbound.Zip(to.End.Outbound, (lane, next) => (lane, next)))
+            {
+                var (inbound, outbound) = (from.End.Inbound, to.End.Outbound);
+                var pairs = inbound.Zip(outbound, (lane, next) => (lane, next));
+                if (inbound.Count > 0 && outbound.Count > 0 && inbound.Count != outbound.Count
+                    && from.GetLeftLine(inbound.Last()) == RoadMaterial.Yellow)
+                    pairs = pairs.Append((inbound.Last(), outbound.Last()));
+
+                foreach (var (lane, next) in pairs)
                 {
                     var (start, end) = (from.GetLeft(lane), to.GetLeft(next));
                     if (from.GetLeftLine(lane) is not { } line || line != to.GetLeftLine(next)) continue;
@@ -259,6 +266,7 @@ namespace BlackThunder.UniTraffic
                     centers.Add((start, end));
                     sketch.AddLine(line, DesignPath.Create(CreateCurve(from, start, to, end)));
                 }
+            }
         }
     }
 }

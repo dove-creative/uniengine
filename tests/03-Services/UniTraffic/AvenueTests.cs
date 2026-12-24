@@ -343,6 +343,21 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        // The other end of the lane is far away, but lies across the end of a Spine that is turned to it.
+        [Test]
+        public void ALaneGoesOnAtItsNearEnd([Values] LaneDirection direction)
+        {
+            var avenue = CreateAvenue(direction);
+            var branch = new Avenue(CreateCurve(new Vector2(Length, 0f), new Vector2(75f, 0f), new Vector2(95f, 21f)));
+            var (lane, next) = (avenue.Lanes[0], branch.Continue(avenue.Lanes[0]));
+
+            Assert.That(direction == F ? next.Start : next.End, Is.SameAs(direction == F ? lane.End : lane.Start));
+            Assert.That(branch.GetDirection(next), Is.EqualTo(direction));
+            // Nothing lies beside its other end.
+            var far = new Avenue(new Segment(new Node(new Vector2(-1f, 50f)), new Node(new Vector2(30f, 80f))));
+            Assert.Throws<ArgumentException>(() => far.Continue(lane));
+        }
+
         [Test]
         public void OnlyFreeEndsOfOtherAvenuesGoOn()
         {

@@ -304,10 +304,12 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Ends --------------------
-        // The whole Avenue goes on in the next one, also at a small angle.
+        // The whole Avenue goes on in the next one, up to an angle of 60 degrees.
         [TestCase(0f)]
         [TestCase(12f)]
         [TestCase(-20f)]
+        [TestCase(45f)]
+        [TestCase(-59.9f)]
         public void AnAvenueGoesOnInTheNextOne(float angle)
         {
             var road = CreateAvenue(B, F, F);
