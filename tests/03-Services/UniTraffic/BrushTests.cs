@@ -40,14 +40,16 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(-45f, 4.971f)]
         [TestCase(90f, 12f)]
         [TestCase(-90f, 12f)]
+        [TestCase(120f, 17.124f)]
+        [TestCase(-149f, 30.241f)]
         public void RoadsGoOnWithTheirLanes(float angle, float cut)
         {
             var hand = new BrushHand(Wide);
             hand.Click(0f, 0f);
             hand.Click(40f, 0f);
             var (sine, cosine) = MathF.SinCos(angle * MathF.PI / 180f);
-            Assert.That(hand.Click(40f + 35f * cosine, 35f * sine), Is.True);
-            Assert.That(hand.Click(80f + 35f * cosine, 35f * sine), Is.True);
+            Assert.That(hand.Click(40f + 70f * cosine, 70f * sine), Is.True);
+            Assert.That(hand.Click(80f + 70f * cosine, 70f * sine), Is.True);
 
             Assert.That((hand.Roads.Count, hand.Points.Count), Is.EqualTo((3, 4)));
             Assert.That(hand.Junctions.Length, Is.EqualTo(cut > 0f ? 2 : 0));
@@ -63,11 +65,9 @@ namespace BlackThunder.UniEngine.Tests
             hand.CheckGround();
         }
 
-        // The ground is as wide in a bend as on the roads, and all lines go on.
-        [TestCase(30f, 0.001f)]
-        [TestCase(60f, 0.02f)]
-        [TestCase(90f, 0.08f)]
-        public void ABendIsAsWideAsItsRoads(float angle, float tolerance)
+        // The ground is as wide in a bend as on the roads, however far they turn, and all lines go on.
+        [Test]
+        public void ABendIsAsWideAsItsRoads([Values(30f, 60f, 90f, 127f, 149f)] float angle)
         {
             var hand = new BrushHand(Wide);
             hand.Click(-40f, 0f);
@@ -81,9 +81,9 @@ namespace BlackThunder.UniEngine.Tests
 
             var tiles = designs.GetTiles();
             var across = Vector2.Normalize(new Vector2(cosine - 1f, sine));
-            var width = Enumerable.Range(-2000, 4000)
+            var width = Enumerable.Range(-4000, 8000)
                 .Count(i => tiles.Look(across * i * 0.01f).Contains(RoadMaterial.Pavement)) * 0.01f;
-            Assert.That(width, Is.EqualTo(14f).Within(14f * tolerance + 0.02f));
+            Assert.That(width, Is.EqualTo(14f).Within(0.1f));
             Assert.That(designs.GetDesign(hand.Junctions.Single()).Lines.Select(line => line.Material),
                 Is.EquivalentTo(new[]
                 {
@@ -158,6 +158,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(4f)]
         [TestCase(-30f)]
         [TestCase(90f)]
+        [TestCase(-130f)]
         public void RoadsOfDifferentWidthsAreJoined(float angle)
         {
             var hand = new BrushHand(OneWay);
@@ -170,7 +171,7 @@ namespace BlackThunder.UniEngine.Tests
             var (narrow, wide) = (hand.Roads[0], hand.Roads[1]);
             Assert.That(FindNext(narrow.Lanes[0]), Is.EqualTo(new[] { wide.Lanes[3] }));
             var length = GetCuts(narrow).End + GetCuts(wide).Start;
-            if (angle < 90f) Assert.That(length, Is.GreaterThanOrEqualTo(3f * 5f * cosine - 0.01f));
+            if (cosine > 0.01f) Assert.That(length, Is.GreaterThanOrEqualTo(3f * 5f * cosine - 0.01f));
             hand.CheckGround();
         }
 
@@ -192,7 +193,7 @@ namespace BlackThunder.UniEngine.Tests
         // Refusals --------------------
         // Neither a point nor a road is left, and another point can be taken instead.
         [TestCase(30f, 0f, TestName = "BackOverTheRoad")]
-        [TestCase(39f, 30f, TestName = "MoreThanARightAngle")]
+        [TestCase(10f, 15f, TestName = "TooNearToTheRoad")]
         [TestCase(43f, 3f, TestName = "TooShortForItsBend")]
         [TestCase(40.9f, 0f, TestName = "TooShort")]
         public void APointIsRefused(float x, float y)
@@ -475,8 +476,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(GetCuts(hand.Roads[0]).End, Is.GreaterThan(1f));
             hand.CheckGround();
 
-            // Too sharp here, and on the point beside it.
-            foreach (var place in new[] { new Vector2(42f, 60f), new Vector2(80f, 0f), new Vector2(0f, 0.5f) })
+            // The roads are too near to each other here, and too short on both sides.
+            foreach (var place in new[] { new Vector2(40f, 160f), new Vector2(80f, 0f), new Vector2(0f, 0.5f) })
                 Assert.That(hand.Brush.TryMove(hand.Points[1], place), Is.False, $"{place}");
             Assert.That(hand.Points[1].Position, Is.EqualTo(new Vector2(42f, 12f)));
 
@@ -556,7 +557,7 @@ namespace BlackThunder.UniEngine.Tests
             hand.CheckGround();
         }
 
-        // Two roads can be left that would not have been drawn like that. They can still be used.
+        // Two roads are left that turn by more than a right angle. They can still be used.
         [Test]
         public void WhatIsLeftOfACrossingStaysUsable()
         {
@@ -569,7 +570,6 @@ namespace BlackThunder.UniEngine.Tests
             hand.Lift();
             hand.Erase(hand.Roads[0]);
 
-            // They turn by more than a right angle.
             Assert.That(hand.Junctions.Single().Ends.Count, Is.EqualTo(2));
             Assert.That(hand.Roads.SelectMany(road => road.Lanes).Count(lane => FindNext(lane).Length == 1),
                 Is.EqualTo(2));

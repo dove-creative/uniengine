@@ -62,8 +62,9 @@ namespace BlackThunder.UniEngine.Tests
         public Place[] SortPlaces() => _places.Values.Where(place => Junction.Ends.Contains(Ends[place.Name]))
             .OrderBy(place => (place.Angle % 360f + 360f) % 360f).ToArray();
 
-        // Straight where both directions are the same, otherwise a curve with its corner where they meet, and over to
-        // the side where they do not.
+        // Where both directions meet, the part of a circle that touches both ways there, stretched along each of them
+        // as far as the end lies from the corner. Straight where they are the same, and over to the side where they do
+        // not meet.
         public static Vector2[] DrawCurve(Vector2 from, Vector2 leaving, Vector2 to, Vector2 arriving)
         {
             var way = to - from;
@@ -71,16 +72,21 @@ namespace BlackThunder.UniEngine.Tests
             var ahead = (way.X * arriving.Y - way.Y * arriving.X) / turn;
             var before = (leaving.X * way.Y - leaving.Y * way.X) / turn;
             var distance = way.Length();
-            var isSimple = MathF.Abs(turn) > 1e-3f && ahead > 0f && before > 0f;
 
-            if (isSimple) (ahead, before) = (MathF.Min(ahead, distance) / 1.5f, MathF.Min(before, distance) / 1.5f);
-            else
+            if (MathF.Abs(turn) > 1e-3f && ahead > 0f && before > 0f)
             {
-                Assert.That(Vector2.Dot(leaving, arriving), Is.GreaterThan(0f), "The drawing knows no half turns.");
-                (ahead, before) = (distance / 2f, distance / 2f);
+                var angle = MathF.Acos(Vector2.Dot(leaving, arriving));
+                var corner = from + leaving * ahead;
+                return Enumerable.Range(0, 101).Select(i => corner + (from - corner) * GetPart(1f - i / 100f)
+                    + (to - corner) * GetPart(i / 100f)).ToArray();
+
+                // How far the circle has come away from one of the ways, compared with the other end.
+                float GetPart(float rate) =>
+                    MathF.Pow(MathF.Sin(angle * rate / 2f) / MathF.Sin(angle / 2f), 2f);
             }
 
-            var points = new[] { from, from + leaving * ahead, to - arriving * before, to };
+            Assert.That(Vector2.Dot(leaving, arriving), Is.GreaterThan(0f), "The drawing knows no half turns.");
+            var points = new[] { from, from + leaving * distance / 2f, to - arriving * distance / 2f, to };
             return Enumerable.Range(0, 101).Select(i =>
             {
                 var (t, s) = (i / 100f, 1f - i / 100f);

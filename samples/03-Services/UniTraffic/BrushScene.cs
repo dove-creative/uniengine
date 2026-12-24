@@ -60,7 +60,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // The next point starts somewhere else.
-        public void Stop()
+        public virtual void Stop()
         {
             if (Brush.Creator.AnchorNode is not Node anchor) return;
             Brush.Creator.Cancel();

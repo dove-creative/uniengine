@@ -58,8 +58,7 @@ namespace BlackThunder.UniEngine.Tests
 
             public Planar.Segment AddBezier(params Vector2[] points)
             {
-                var curve = AddCurve(points[0], points[points.Length - 1],
-                    points.Length == 3 ? new QuadraticBezierShaper() : new CubicBezierShaper());
+                var curve = AddCurve(points[0], points[points.Length - 1], new CubicBezierShaper());
                 foreach (var point in points.Skip(1).Take(points.Length - 2))
                     curve.ShaperEntry.Handles.Add(Own(new Planar.ControlHandle(point)));
                 return curve;
@@ -85,6 +84,23 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(Vector2.Distance(positions[i], others[i]), Is.LessThan(1e-4f), $"At {i}");
         }
 
+        // The part of a circle that touches both ways from the corner, stretched along each of them as far as the end
+        // lies from there.
+        private static void CheckRound(Planar.Segment curve, Vector2 corner)
+        {
+            var positions = GetPositions(curve);
+            var (start, end) = (positions[0] - corner, positions[^1] - corner);
+            var angle = Math.PI - Math.Acos(Vector2.Dot(Vector2.Normalize(start), Vector2.Normalize(end)));
+            var round = Enumerable.Range(0, 2001).Select(i => corner
+                + start * GetPart(1d - i / 2000d) + end * GetPart(i / 2000d)).ToArray();
+
+            Assert.That(positions.Length, Is.GreaterThan(10));
+            foreach (var position in positions)
+                Assert.That(round.Min(place => Vector2.Distance(place, position)), Is.LessThan(0.01f), $"{position}");
+
+            float GetPart(double rate) => (float)Math.Pow(Math.Sin(angle * rate / 2d) / Math.Sin(angle / 2d), 2d);
+        }
+
         // Shapes --------------------
         [TestCase(false)]
         [TestCase(true)]
@@ -93,7 +109,12 @@ namespace BlackThunder.UniEngine.Tests
             var (from, to) = (new Vector2(1f, 2f), new Vector2(7f, 6f));
             using var scene = new Scene(from, 0f, to, 90f, isReversed);
 
-            CheckSame(scene.AddCurve(from, to), scene.AddBezier(from, new Vector2(7f, 2f), to));
+            // A quarter of an ellipse around (1, 6).
+            var curve = scene.AddCurve(from, to);
+            CheckRound(curve, new Vector2(7f, 2f));
+            foreach (var place in GetPositions(curve))
+                Assert.That(new Vector2((place.X - 1f) / 6f, (6f - place.Y) / 4f).Length(),
+                    Is.EqualTo(1f).Within(0.001f));
             Assert.That(scene.Shaper.TryGetCorner(from, to, out var corner), Is.True);
             Assert.That(Vector2.Distance(corner, new Vector2(7f, 2f)), Is.LessThan(1e-4f));
         }
@@ -105,7 +126,23 @@ namespace BlackThunder.UniEngine.Tests
             for (int side = -2; side <= 2; side++)
             {
                 var (from, to) = (new Vector2(0f, side), new Vector2(6f - side, 6f));
-                CheckSame(scene.AddCurve(from, to), scene.AddBezier(from, new Vector2(6f - side, side), to));
+                CheckRound(scene.AddCurve(from, to), new Vector2(6f - side, side));
+            }
+        }
+
+        // However far they turn, all of them go around the same middle.
+        [Test]
+        public void CurvesSideBySideStayAsFarApart([Values(5f, 45f, 90f, 120f, 150f, 175f)] float angle)
+        {
+            var middle = new Vector2(0f, 10f);
+            var end = GetDirection(angle - 90f);
+            using var scene = new Scene(Vector2.Zero, 0f, middle + end * 10f, angle);
+
+            foreach (var radius in new[] { 2f, 6f, 10f, 14f })
+            {
+                var curve = scene.AddCurve(new Vector2(0f, 10f - radius), middle + end * radius);
+                foreach (var position in GetPositions(curve))
+                    Assert.That(Vector2.Distance(position, middle), Is.EqualTo(radius).Within(radius * 0.018f));
             }
         }
 
@@ -180,6 +217,40 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        // The ends do not lie across from each other, so that one of them is nearer to the corner.
+        [TestCase(5f)]
+        [TestCase(-5f)]
+        public void ACurveDoesNotJumpAtAHalfTurn(float ahead)
+        {
+            var (from, to) = (Vector2.Zero, new Vector2(ahead, 6f));
+            var last = default(Vector2?);
+            for (float angle = 150f; angle <= 210f; angle += 0.5f)
+            {
+                using var scene = new Scene(from, 0f, to, angle);
+                var curve = scene.AddCurve(from, to);
+                Assert.That(curve.TryGetTransform(new Location(0.5f, LocationKind.Rate), out Vector2 middle, out _));
+                if (last is { } before) Assert.That(Vector2.Distance(before, middle), Is.LessThan(0.1f), $"{angle}");
+                last = middle;
+            }
+        }
+
+        // The start lies in the line of the target, and the curve goes around to come from the other side.
+        [TestCase(195f)]
+        [TestCase(225f)]
+        [TestCase(300f)]
+        public void ACurveHasRoomBeyondAHalfTurn(float angle)
+        {
+            var (from, to) = (Vector2.Zero, GetDirection(angle) * -8f);
+            using var scene = new Scene(from, 0f, to, angle);
+            var curve = scene.AddCurve(from, to);
+            curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.01f;
+
+            var positions = GetPositions(curve);
+            Assert.That(Vector2.Normalize(positions[1] - positions[0]).X, Is.GreaterThan(0.995f));
+            Assert.That(Vector2.Dot(Vector2.Normalize(positions[^1] - positions[^2]), GetDirection(angle)),
+                Is.GreaterThan(0.995f));
+        }
+
         [Test]
         public void ACurveLeavesAndArrivesInTheDirectionsOfTheSegments()
         {
@@ -218,12 +289,11 @@ namespace BlackThunder.UniEngine.Tests
             ((Planar.Node)scene.Target.To).Position = to + new Vector2(10f, 10f);
             Assert.That(updates, Is.EqualTo(1));
             Assert.That((curve.From.Position, curve.To.Position), Is.EqualTo((from, to)));
-            // Both lines of direction meet at the start now.
             ((Planar.Node)scene.Target.To).Position = to + new Vector2(5f, 10f);
-            CheckSame(curve, scene.AddBezier(from, new Vector2(3f, 0f), to));
+            CheckRound(curve, new Vector2(3f, 0f));
 
             ((Planar.Node)curve.To).Position = new Vector2(8f, 6f);
-            CheckSame(curve, scene.AddBezier(from, new Vector2(5f, 0f), new Vector2(8f, 6f)));
+            CheckRound(curve, new Vector2(5f, 0f));
         }
 
         [Test]
@@ -309,7 +379,7 @@ namespace BlackThunder.UniEngine.Tests
             (way.ShaperEntry.Values[OffsetShaper.FromSide], way.ShaperEntry.Values[OffsetShaper.ToSide]) = (2f, 2f);
             var curve = scene.Own(new Planar.Segment(end, scene.CreateNode(to), scene.Shaper.CreateEntry()));
             curve.ShaperEntry.Values[ShaperValues.TargetSegmentLength] = 0.25f;
-            CheckSame(curve, scene.AddBezier(new Vector2(0f, -2f), new Vector2(6f, -2f), to));
+            CheckRound(curve, new Vector2(6f, -2f));
 
             // The source turns by a quarter around its end.
             ((Planar.Node)scene.Source.From).Position = new Vector2(0f, -10f);

@@ -15,16 +15,13 @@ namespace BlackThunder.UniTraffic
         public IReadOnlyList<float> Cuts { get; }
         // How long each road has to be apart from that.
         public float Remainder { get; }
-        // Whether two roads turn farther than one can be drawn, and whether vehicles can go on between each road and
-        // another one. After a third road was taken away, two can be left that would not have been drawn like that.
-        public bool IsSharp { get; }
+        // Whether vehicles can go on between each road and another one.
         public bool LeadsOn { get; }
 
         // Internal --------------------
-        // The cosine of the angle between two roads that are too near to each other, which is 30 degrees, of the one
-        // between two roads that turn at a right angle, and of a turn from which a road is bent, which is 5 degrees.
+        // The cosine of the angle between two roads that are too near to each other, which is 30 degrees, and of a turn
+        // from which a road is bent, which is 5 degrees.
         private const float NarrowCosine = 0.8655f;
-        private const float RightCosine = 0.0001f;
         private const float BentCosine = 0.9961947f;
         // Of the edge of the pavement around a corner.
         private const float Radius = 5f;
@@ -43,11 +40,9 @@ namespace BlackThunder.UniTraffic
             bool hasJunction,
             IReadOnlyList<float> cuts,
             float remainder = 0f,
-            bool isSharp = false,
             bool leadsOn = true)
         {
-            (HasJunction, Cuts, Remainder) = (hasJunction, cuts, remainder);
-            (IsSharp, LeadsOn) = (isSharp, leadsOn);
+            (HasJunction, Cuts, Remainder, LeadsOn) = (hasJunction, cuts, remainder, leadsOn);
         }
 
         // Null when two roads lie too near to each other.
@@ -72,7 +67,6 @@ namespace BlackThunder.UniTraffic
             // Counterclockwise. Between each road and the next one lies a corner.
             var order = Enumerable.Range(0, arms.Count)
                 .OrderBy(i => MathF.Atan2(arms[i].Way.Y, arms[i].Way.X)).ToArray();
-            var widest = 1f;
 
             for (int i = 0; i < order.Length; i++)
             {
@@ -81,7 +75,6 @@ namespace BlackThunder.UniTraffic
                 var (sine, cosine) = (GetCross(one, other), Vector2.Dot(one, other));
                 if (cosine > NarrowCosine) return null;
 
-                widest = Math.Min(widest, cosine);
                 var (ownCut, nextCut) = GetCorner(-arms[own].Left, arms[next].Right, sine, cosine);
                 cuts[own] = Math.Max(cuts[own], ownCut);
                 cuts[next] = Math.Max(cuts[next], nextCut);
@@ -89,8 +82,7 @@ namespace BlackThunder.UniTraffic
 
             var leadsOn = order.All(i =>
                 order.Any(j => j != i && (arms[i].LeadsTo(arms[j]) || arms[j].LeadsTo(arms[i]))));
-            return new BrushJoin(
-                true, cuts, isSharp: arms.Count == 2 && widest > RightCosine, leadsOn: leadsOn);
+            return new BrushJoin(true, cuts, leadsOn: leadsOn);
         }
 
         // How far from the point the corner between two roads begins on both, when their edges lie so far from the

@@ -74,15 +74,14 @@ namespace BlackThunder.UniTraffic
         public BrushJoin FindJoin(INode<Vector2> point) =>
             BrushJoin.Find(FindEnds(point).Select(end => end.Stroke.GetArm(end.Side)).ToArray());
 
-        // Whether the roads at some points do not turn too far, and are long enough.
+        // Whether the roads at some points do not lie too near to each other, and are long enough.
         public bool Fits(IReadOnlyCollection<INode<Vector2>> points)
         {
             var strokes = _strokes
                 .Where(stroke => points.Contains(stroke.From) || points.Contains(stroke.To)).ToArray();
             var joins = strokes.SelectMany(stroke => new[] { stroke.From, stroke.To }).Distinct()
-                .Select(point => (Point: point, Ends: FindEnds(point), Join: FindJoin(point))).ToArray();
-            if (joins.Any(each => each.Join == null || each.Join.IsSharp && points.Contains(each.Point)))
-                return false;
+                .Select(point => (Ends: FindEnds(point), Join: FindJoin(point))).ToArray();
+            if (joins.Any(each => each.Join == null)) return false;
 
             // What each end gives, and how much it needs besides.
             var ends = joins.SelectMany(each => each.Ends.Zip(each.Join.Cuts, (end, cut) =>

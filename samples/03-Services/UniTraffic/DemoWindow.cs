@@ -5,6 +5,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
 
@@ -59,6 +60,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         };
         private readonly Button _eraseLast = new() { Content = "마지막 길 지우기" };
         private readonly Button _eraseAll = new() { Content = "모두 지우기" };
+        private readonly Button _copy = new() { Content = "행동 복사" };
 
         // Both
         private readonly CheckBox _triangles = new() { Content = "삼각형 보기" };
@@ -90,6 +92,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             };
             _eraseLast.Click += (_, _) => Erase(_draft.EraseLast);
             _eraseAll.Click += (_, _) => Erase(_draft.EraseAll);
+            _copy.Click += (_, _) => Copy();
             _scenes.SelectionChanged += (_, _) => ShowScene();
             _shape.SelectionChanged += (_, _) => ShowScene();
             _triangles.Click += (_, _) => _viewport.ShowsTriangles = _triangles.IsChecked == true;
@@ -107,7 +110,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14d };
             tools.Children.AddRange(new Control[]
             {
-                _scenes, _shape, _templates, _eraseLast, _eraseAll, _lanes, _regions, _triangles, reset,
+                _scenes, _shape, _templates, _eraseLast, _eraseAll, _copy, _lanes, _regions, _triangles, reset,
             });
 
             var root = new Grid
@@ -141,6 +144,22 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _viewport.Refresh();
         }
 
+        // Another program can hold the clipboard, and the roads do not get lost for that.
+        private async void Copy()
+        {
+            try
+            {
+                await Clipboard.SetTextAsync(_draft.Log.ToString());
+                // The text stays there when the window is closed.
+                await Clipboard.FlushAsync();
+                _status.Text = $"행동 {_draft.Log.Count}줄을 복사했습니다.";
+            }
+            catch (Exception exception)
+            {
+                _status.Text = $"복사하지 못했습니다. {exception.Message}";
+            }
+        }
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
@@ -152,8 +171,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var scene = _viewport.Scene;
             _scenes.IsVisible = !IsMaking;
             _shape.IsVisible = scene is RoadScene;
-            foreach (var control in new Control[] { _templates, _eraseLast, _eraseAll }) control.IsVisible = IsMaking;
+            foreach (var control in new Control[] { _templates, _eraseLast, _eraseAll, _copy })
+                control.IsVisible = IsMaking;
             _eraseLast.IsEnabled = _eraseAll.IsEnabled = _draft.Avenues.Count > 0;
+            _copy.IsEnabled = _draft.Log.Count > 0;
             _hint.Text = (IsMaking
                 ? "땅을 누르면 점이 놓이고, 다음 점까지 곧은 길이 생깁니다. 오른쪽 버튼이나 Esc로 끊고 다른 곳에서 다시 "
                     + "시작합니다. 흰 점이나 길의 중간을 누르면 거기에 잇거나 거기서 시작하고, 흰 점을 끌면 길이 따라옵니다. "
@@ -172,7 +193,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             (false, false) => "여기서는 시작할 수 없습니다.",
             (true, true) => $"길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"
                 + (_draft.IsOnRoad ? ", 이 길에 잇습니다." : ""),
-            _ => "길을 낼 수 없습니다. 너무 짧거나, 90° 넘게 꺾이거나, 다른 길과 30° 안쪽이거나, 이어질 차선이 없습니다.",
+            _ => "길을 낼 수 없습니다. 너무 짧거나, 다른 길과 30° 안쪽이거나, 이어질 차선이 없습니다.",
         };
     }
 }

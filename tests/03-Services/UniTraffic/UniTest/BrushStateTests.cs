@@ -86,7 +86,6 @@ namespace BlackThunder.UniEngine.Tests
                 public double[] Cuts;
                 public bool IsDirect;
                 public bool IsNarrow;
-                public bool IsSharp;
                 public bool LeadsOn = true;
                 public double Remainder;
             }
@@ -154,7 +153,7 @@ namespace BlackThunder.UniEngine.Tests
                 if (_anchor == null) return new Vector2(Pick(-100f, 100f), Pick(-100f, 100f));
                 var before = FindAt(_records, _anchor).FirstOrDefault();
                 var way = !isAhead || before == null ? Vector2.UnitX : before.Way * (before.To == _anchor ? 1f : -1f);
-                var turn = isAhead && before != null ? Pick(-1.8f, 1.8f) : Pick(-MathF.PI, MathF.PI);
+                var turn = isAhead && before != null ? Pick(-2.7f, 2.7f) : Pick(-MathF.PI, MathF.PI);
                 if (isAhead && _random.Next(4) == 0) turn = Pick(-0.15f, 0.15f);
                 var length = _random.Next(8) == 0 ? Pick(0.05f, 2f) : Pick(10f, 60f);
 
@@ -251,10 +250,9 @@ namespace BlackThunder.UniEngine.Tests
             private static Record[] FindAt(List<Record> records, Spot spot) =>
                 records.Where(record => record.Has(spot)).ToArray();
 
-            // Whether all roads at some points are long enough and turn as they may.
+            // Whether all roads at some points are long enough and far enough from each other.
             private static bool Fits(List<Record> records, params Spot[] spots) =>
-                spots.All(spot => !Meet(records, spot).IsSharp)
-                && records.Where(record => spots.Any(record.Has)).All(record =>
+                records.Where(record => spots.Any(record.Has)).All(record =>
                 {
                     var meetings = new[] { Meet(records, record.From), Meet(records, record.To) };
                     return meetings.All(meeting => !meeting.IsNarrow) && record.Way.Length() - meetings.Sum(meeting =>
@@ -281,7 +279,6 @@ namespace BlackThunder.UniEngine.Tests
                 if (ends.Length == 2)
                 {
                     var turn = Math.Abs(180d - angles[0].Angle);
-                    meeting.IsSharp = turn > 90d + 0.006d;
                     if (turn < 5d && FindCommon(ends[0], ends[1]) > 0)
                     {
                         meeting.IsDirect = true;

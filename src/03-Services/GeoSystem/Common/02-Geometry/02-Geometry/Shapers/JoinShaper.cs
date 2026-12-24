@@ -11,7 +11,8 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
     /// <summary>
     /// Makes the curve that goes on from the end of one segment and into the end of another. Only the directions come
     /// from the two segments, and the shaped one itself says where the curve starts and ends. So one shaper can have
-    /// entries for any number of segments, such as all the lines of a road that go on into another road.
+    /// entries for any number of segments, such as all the lines of a road that go on into another road. They turn
+    /// like circles around the same middle, and stay as far apart as they are at both ends.
     /// </summary>
     public class JoinShaper : Shaper, IEventSubject<int>, ISourceShaper, IGeoLockable
     {
@@ -108,27 +109,34 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
                 return true;
             }
 
-            var (leaving, arriving) = GetReaches(from, to, start, end);
-            if (IsAhead(leaving) && IsAhead(arriving) && leaving <= distance && arriving <= distance)
-                return BezierSampling.TryCreate(
-                    new[] { from, GetAhead(from, start, leaving), to }, targetLength, positions);
-
-            (leaving, arriving) = GetHandleReaches(leaving, arriving, distance);
+            var (leaving, arriving) = GetHandleReaches(from, to, start, end, distance);
             return BezierSampling.TryCreate(
                 new[] { from, GetAhead(from, start, leaving), GetAhead(to, end, -arriving), to },
                 targetLength,
                 positions);
         }
 
-        // Where the ends would meet far away or behind, the curve turns right around, and its handles stop where those
-        // of a quadratic curve with its corner at the distance between the ends would be. For a half turn that is
-        // nearly a half circle. Otherwise the curve only moves over to the side.
-        private (double Leaving, double Arriving) GetHandleReaches(double leaving, double arriving, double distance)
+        // Up to a half turn, a curve goes around like a part of a circle, which is stretched when one end lies farther
+        // from the corner than the other. Turning farther, it stays beside its ends. A curve that turns to both sides
+        // only moves over.
+        private (double Leaving, double Arriving) GetHandleReaches(
+            Vector2 from, Vector2 to, (double X, double Y) start, (double X, double Y) end, double distance)
         {
-            var isTurningAround = leaving > 0d == arriving > 0d;
-            return isTurningAround ? (Limit(leaving), Limit(arriving)) : (distance / 2d, distance / 2d);
+            var (leaving, arriving) = GetReaches(from, to, start, end);
+            var isAhead = leaving > 0d;
+            if (isAhead != arriving > 0d) return (distance / 2d, distance / 2d);
 
-            double Limit(double reach) => (reach > 0d ? Math.Min(reach, distance) : distance) * 2d / 3d;
+            // Of half the turn. The handles are 4 / 3 * cosine / (1 + cosine) times as long as the way to the corner,
+            // which is written without that way here, because it has no end at a half turn.
+            var way = (X: (double)to.X - from.X, Y: (double)to.Y - from.Y);
+            var dot = Math.Clamp(Dot(start, end), -1d, 1d);
+            var (sine, cosine) = (Math.Sqrt((1d - dot) / 2d), Math.Sqrt((1d + dot) / 2d) * (isAhead ? 1d : -1d));
+            // Behind a half turn an end can lie near to the line of the other one, and still needs some room to turn.
+            var room = distance * Math.Max(0d, -cosine);
+            return (GetReach(Cross(way, end)), GetReach(Cross(start, way)));
+
+            double GetReach(double side) =>
+                Math.Min((Math.Abs(side) / sine + room) / (1d + cosine), distance) * 2d / 3d;
         }
 
         private bool IsStraight(

@@ -275,8 +275,8 @@ namespace BlackThunder.UniTraffic
 
         // Edit --------------------
         /// <summary>
-        /// Moves a point of its roads, which follow. Nothing moves when a road would get too short or turn too far
-        /// away from the next one. Where more than two roads meet, their lanes are connected by the rule again.
+        /// Moves a point of its roads, which follow. Nothing moves when a road would get too short or come too near to
+        /// the next one. Where more than two roads meet, their lanes are connected by the rule again.
         /// </summary>
         public bool TryMove(Node point, Vector2 position)
         {

@@ -28,6 +28,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public (float Left, float Right) Sides => (
             Brush.Template.Lanes.Min(lane => lane.DeltaPosition - lane.Width / 2f) - Brush.Template.Shoulder,
             Brush.Template.Lanes.Max(lane => lane.DeltaPosition + lane.Width / 2f) + Brush.Template.Shoulder);
+        // All that was done since the ground was empty.
+        public DraftLog Log { get; } = new();
 
         // Kinds of roads
         public static IReadOnlyList<(string Name, Template Template)> Templates { get; } = new[]
@@ -36,6 +38,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             ("왕복 4차선", Create(-1.5f, -0.5f, 0.5f, 1.5f)),
             ("일방통행 1차선", Create(0f)),
         };
+
+        // Internal
+        // Before it goes to the line of a road.
+        private (Vector2 Place, bool IsAtNode) _pointer;
 
 
         // Content --------------------
@@ -51,6 +57,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // line in the middle, and on a Junction to its point.
         public void Point(Vector2 place, Node node)
         {
+            _pointer = (node?.Position ?? place, node != null);
             Pointed = node != null ? new Detection<Vector2>(node.Position, node)
                 : Avenues.Select(avenue => FindOn(avenue, place)).Where(each => each.HasValue)
                     .OrderBy(each => Vector2.Distance(each.Value.Position, place)).FirstOrDefault()
@@ -83,25 +90,45 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public bool Click()
         {
             var isOnRoad = IsOnRoad;
-            if (!CanDraw || !Brush.Creator.TryConfirm(out var creation)) return false;
-            if (creation.Segment != null && isOnRoad) Stop();
+            NetworkCreation<Vector2> creation = default;
+            var isDone = CanDraw && Brush.Creator.TryConfirm(out creation);
+            var kind = Templates.First(each => each.Template == Brush.Template).Name;
+            Log.AddClick(kind, _pointer.Place, _pointer.IsAtNode, isOnRoad, isDone);
+            if (!isDone) return false;
+
+            if (creation.Segment != null && isOnRoad) base.Stop();
             Refresh();
 
             return true;
         }
 
+        public override void Stop()
+        {
+            if (IsDrawing) Log.AddStop();
+            base.Stop();
+        }
+
         // Edit --------------------
+        protected override void Move(Node end, Vector2 position)
+        {
+            var from = end.Position;
+            base.Move(end, position);
+            Log.AddDrag(end, from, position, end.Position == position);
+        }
+
         public void EraseLast()
         {
-            Stop();
+            base.Stop();
             if (Avenues.Count > 0) Remove(Avenues[^1]);
+            Log.AddEraseLast();
             Refresh();
         }
 
         public void EraseAll()
         {
-            Stop();
+            base.Stop();
             while (Avenues.Count > 0) Remove(Avenues[^1]);
+            Log.Clear();
             Refresh();
         }
     }

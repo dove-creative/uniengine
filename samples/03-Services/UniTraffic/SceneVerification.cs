@@ -40,6 +40,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 VerifyDraft(name, template);
                 VerifyDraftJunctions(name, template);
             }
+            VerifyLog();
             VerifyStation();
             VerifyTextures();
             Console.WriteLine($"UniTraffic sample verification passed ({_count} checks).");
@@ -101,28 +102,29 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(scene.Builders.Update().Count == 0, "nothing is built again without a change");
         }
 
-        // Straight roads with corners of about 3 m each way between the edges of their pavements, where the curve
-        // leaves a sixth of the corner to the pavement.
+        // The ground between straight roads, without the quarters of circles of about 3 m in its corners.
         private static void VerifyJunction(JunctionScene scene)
         {
-            var (pavement, lanes) = scene.Kind switch
+            const float Radius = 3f;
+            var (ground, corners, lanes) = scene.Kind switch
             {
-                JunctionKind.Wide => (370f, 16),
-                JunctionKind.Crossing => (250f, 14),
-                JunctionKind.Uneven => (208f, 12),
-                JunctionKind.ThreeWay => (223f, 8),
-                JunctionKind.Through => (237.5f, 6),
-                JunctionKind.Gap => (250f, 13),
-                _ => (0f, 20),
+                JunctionKind.Wide => (400f, 4, 16),
+                JunctionKind.Crossing => (280f, 4, 14),
+                JunctionKind.Uneven => (238f, 4, 12),
+                JunctionKind.ThreeWay => (238f, 2, 8),
+                JunctionKind.Through => (252.5f, 2, 6),
+                JunctionKind.Gap => (280f, 4, 13),
+                _ => (0f, 0, 20),
             };
 
             Require(scene.Lanes.Count == lanes && scene.Lanes.All(each => each.Lane.Path.Length > 1f),
                 $"every lane goes on as in the picture ({scene.Kind})");
             // The junction lies on the ends of the roads a little, which nobody sees in the mesh.
             var roads = scene.Avenues.Sum(avenue => GetArea(scene.Designs.GetDesign(avenue)));
-            if (pavement > 0f)
+            if (ground > 0f)
                 Require(
-                    IsNear(GetArea(scene, RoadMaterial.Pavement) - roads, pavement, 0.002f),
+                    IsNear(GetArea(scene, RoadMaterial.Pavement) - roads,
+                        ground - corners * Radius * Radius * MathF.PI / 4f, 0.002f),
                     $"the pavement fills the junction ({scene.Kind})");
             Require(
                 scene.Mesh.Indices.ContainsKey((int)RoadMaterial.WhiteGuide) == (scene.Kind != JunctionKind.Through),
@@ -166,9 +168,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Brush.Template = template;
             Require(scene.Mesh.Positions.Count == 0 && scene.Nodes.Count == 0, "a draft starts without a road");
 
-            // The last one would turn too far, and the point is not put.
+            // The last one would lie too near to the road before it, and the point is not put.
             Require(Click(scene, -40f, 0f) && Click(scene, -10f, 0f) && Click(scene, 18f, 20f)
-                && !Click(scene, 10f, -20f), $"a road turns by a right angle at most ({name})");
+                && !Click(scene, -10f, 10f), $"a road does not turn back to the one before it ({name})");
             Require(scene.Avenues.Count == 2 && scene.Nodes.Count == 3 && scene.IsDrawing,
                 $"a road lies between each point and the next one ({name})");
             Require(scene.Junctions.Single().Lanes.Count == template.Lanes.Count
@@ -182,8 +184,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
                 $"roads in one line need no Junction ({name})");
             CheckGround(scene, name);
-            scene.Turn(first, new Vector2(-10f, 30f));
-            Require(first.Position == new Vector2(-38f, -20f), $"no point goes where a road breaks ({name})");
+            scene.Turn(first, new Vector2(10f, 30f));
+            Require(first.Position == new Vector2(-38f, -20f),
+                $"no point goes where two roads lie too near to each other ({name})");
             scene.Turn(first, new Vector2(-40f, 0f));
             Require(scene.Junctions.Count() == 1, $"a road bends again ({name})");
 
@@ -211,8 +214,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "the ground can be used again");
         }
 
-        // A bend at a right angle, a road that comes to the middle of another one, and one that goes on across it. The
-        // corner begins 5 m behind the edges of the pavement, and the curve in it leaves a sixth of it to one side.
+        // A bend at a right angle and a sharper one, a road that comes to the middle of another one, and one that goes
+        // on across it. The corner begins 5 m behind the edges of the pavement, and is a part of a circle.
         private static void VerifyDraftJunctions(string name, Template template)
         {
             const float Corner = 5f;
@@ -224,8 +227,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Click(scene, -40f, -20f);
             Click(scene, 0f, -20f);
             Click(scene, 0f, 20f);
-            var outer = width + Corner;
-            CheckJunctions((outer * outer - Corner * Corner) * 5f / 6f, "a bend");
+            CheckJunctions(GetBend(MathF.PI / 2f), "a bend");
+            scene.EraseAll();
+
+            var turn = 127f * MathF.PI / 180f;
+            Click(scene, -50f, 20f);
+            Click(scene, 0f, 20f);
+            Click(scene, 50f * MathF.Cos(turn), 20f - 50f * MathF.Sin(turn));
+            CheckJunctions(GetBend(turn), "a sharp bend");
             scene.EraseAll();
 
             // The pointer is on the pavement, but not on the line in the middle.
@@ -239,7 +248,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "the pointer goes to the line in the middle of a road");
             Require(scene.Click() && !scene.IsDrawing && scene.Avenues.Count == 3 && scene.Avenues[0] == road,
                 $"a road comes to the middle of another one ({name})");
-            var corners = 2f * Corner * Corner / 6f;
+            var corners = 2f * Corner * Corner * (1f - MathF.PI / 4f);
             CheckJunctions((width + 2f * Corner) * width + Corner * width + corners, "a road that ends at another one");
             Require(scene.Junctions.Single().Lanes.Select(lane => (lane.Previous[0].Avenue, lane.Next[0].Avenue))
                 .Distinct().Count() == (isOneWay ? 2 : 6), $"vehicles go from each road to the others ({name})");
@@ -257,6 +266,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(IsNear(GetArea(scene, RoadMaterial.Pavement), 80f * width, 0.001f),
                 $"nothing of the Junction is left ({name})");
 
+            // Between the edges, which go around the same middle. The inner one begins 5 m before both edges meet.
+            float GetBend(float turn)
+            {
+                var inner = Corner / MathF.Tan(turn / 2f);
+                return ((inner + width) * (inner + width) - inner * inner) * turn / 2f;
+            }
+
             void CheckJunctions(float expected, string what)
             {
                 CheckGround(scene, name);
@@ -265,6 +281,53 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                     $"the pavement of {what} has the area of its corners ({name}: "
                     + $"{GetArea(scene, RoadMaterial.Pavement) - roads}, not {expected})");
             }
+        }
+
+        // Everything that can be done on the ground is written, and doing it again makes the same roads.
+        private static void VerifyLog()
+        {
+            using var scene = new DraftScene();
+            scene.Brush.Template = DraftScene.Templates[1].Template;
+            Click(scene, -20.5f, 5f);
+            Click(scene, 20f, 5f);
+            Click(scene, 20.5f, 5f);
+            scene.Stop();
+            scene.Stop();
+            scene.Brush.Template = DraftScene.Templates[2].Template;
+            scene.Brush.Template = DraftScene.Templates[0].Template;
+            Click(scene, 0.1f, 6f);
+            Click(scene, 0.1f, -25f);
+            Click(scene, 25f, -25f);
+            var end = scene.Nodes.Single(node => node.Position == new Vector2(25f, -25f));
+            Click(scene, 25f, -25f, end);
+            scene.Stop();
+
+            // The steps of a drag are one line. It stops where the road gets too short, and then goes on.
+            scene.Turn(end, new Vector2(25f, -26f));
+            scene.Turn(end, new Vector2(1f, -25f));
+            scene.Turn(end, new Vector2(26f, -30f));
+            scene.Turn(end, new Vector2(1f, -25f));
+            Click(scene, 26f, -30f, end);
+            Click(scene, 45f, -30f);
+            scene.EraseLast();
+
+            var expected = string.Join("\n",
+                "종류 왕복 4차선", "누름 (-20.5, 5)", "누름 (20, 5)", "누름 (20.5, 5) 안 됨", "끊기",
+                "종류 왕복 2차선", "누름 (0.1, 6) 길 위", "누름 (0.1, -25)", "누름 (25, -25)", "누름 (25, -25) 점, 안 됨",
+                "끊기", "끌기 (25, -25) → (26, -30)", "끌기 (26, -30) → (1, -25) 안 됨", "누름 (26, -30) 점",
+                "누름 (45, -30)", "마지막 길 지우기");
+            Require(scene.Log.ToString() == expected, $"every action is written in order:\n{scene.Log}\n");
+
+            using var again = new DraftScene();
+            DraftLog.Replay(expected.Replace("\n", "\r\n"), again);
+            Require(again.Log.ToString() == expected, $"a written action has the same result again:\n{again.Log}\n");
+            Require(again.Nodes.Select(node => node.Position).SequenceEqual(scene.Nodes.Select(node => node.Position))
+                && again.Mesh.Positions.SequenceEqual(scene.Mesh.Positions), "the same roads are made again");
+
+            scene.EraseAll();
+            Require(scene.Log.Count == 0, "nothing is written about roads that are all erased");
+            Click(scene, 0f, 0f);
+            Require(scene.Log.ToString() == "종류 왕복 2차선\n누름 (0, 0)", "the kind of the road is written again");
         }
 
         private static bool Click(DraftScene scene, float x, float y, Node node = null)

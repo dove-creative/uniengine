@@ -154,7 +154,7 @@ using var join = new JoinShaper(west, ConnectionSide.To, north, ConnectionSide.F
 
 using var turn = new Segment((Node)west.To, (Node)north.From, join.CreateEntry());
 join.TryGetCorner(west.To.Position, north.From.Position, out var corner);
-// The curve turns at corner = (0, 0): a quadratic Bezier curve from (-5, 0) to (0, 5).
+// The curve turns at corner = (0, 0): a quarter of a circle around (-5, 5).
 ```
 
 객체의 결과를 관찰할 때는 해당 객체의 EventHub에 리스너를 등록한다. GeoEvents는 복합 값이므로 마스크로 확인한다.
