@@ -35,11 +35,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 VerifyArms(scene);
             }
 
-            foreach (var (name, template) in DraftScene.Templates)
+            foreach (var template in DraftScene.Templates)
             {
+                var name = TemplateSketch.Describe(template);
                 VerifyDraft(name, template);
                 VerifyDraftJunctions(name, template);
             }
+            VerifySketch();
+            VerifyKinds();
+            VerifyTools();
             VerifyLog();
             VerifyStation();
             VerifyTextures();
@@ -283,18 +287,186 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
         }
 
+        // A kind of road is edited as its lines are dragged. The places are those of the edges, from the left.
+        private static void VerifySketch()
+        {
+            var sketch = new TemplateSketch(DraftScene.Templates[1]);
+            Check("an edited kind begins as it was loaded", 1f, -6f, -3f, -3f, 0f, 0f, 3f, 3f, 6f);
+            Require(sketch.FindEdges().SequenceEqual(new[] { (0, false), (1, false), (2, true), (3, true) }),
+                "the edges away from the Spine can be moved");
+
+            // Wider and narrower
+            Require(sketch.MoveEdge(2, true, 4.1f) && !sketch.MoveEdge(2, true, 3.9f), "an edge moves in steps");
+            Check("the lanes outside of a wider one move along", 1f, -6f, -3f, -3f, 0f, 0f, 4f, 4f, 7f);
+            sketch.MoveEdge(1, false, 100f);
+            Check("a lane does not get too narrow", 1f, -5f, -2f, -2f, 0f, 0f, 4f, 4f, 7f);
+            sketch.MoveEdge(3, true, 100f);
+            Check("a lane does not get too wide", 1f, -5f, -2f, -2f, 0f, 0f, 4f, 4f, 9f);
+
+            // To the side
+            Require(!sketch.MoveLane(2, 5f) && !sketch.MoveLane(1, -4f), "a lane stops at the ones beside it");
+            sketch.MoveLane(3, 8f);
+            Check("the outermost lane leaves a gap", 1f, -5f, -2f, -2f, 0f, 0f, 4f, 5.5f, 10.5f);
+            sketch.MoveLane(2, 100f);
+            Check("a lane goes as far as there is a gap", 1f, -5f, -2f, -2f, 0f, 1.5f, 5.5f, 5.5f, 10.5f);
+            sketch.MoveLane(0, -100f);
+            Check("the outermost lane does not go too far away",
+                1f, -15f, -12f, -2f, 0f, 1.5f, 5.5f, 5.5f, 10.5f);
+            sketch.MoveLane(0, 0f);
+            Check("a lane comes back to the ones beside it", 1f, -5f, -2f, -2f, 0f, 1.5f, 5.5f, 5.5f, 10.5f);
+
+            // Spine and shoulder
+            Require(sketch.MoveSpine(1.6f) == 1.5f, "the Spine moves in steps");
+            Check("the lanes stay where they are", 1f, -6.5f, -3.5f, -3.5f, -1.5f, 0f, 4f, 4f, 9f);
+            Require(sketch.MoveSpine(-100f) == -6.5f && sketch.MoveSpine(-1f) == 0f, "the Spine stays on the lanes");
+            Require(sketch.SetShoulder(2.4f) && sketch.Template.Shoulder == 2.5f && sketch.SetShoulder(-1f)
+                && sketch.Template.Shoulder == 0f && sketch.SetShoulder(100f)
+                && sketch.Template.Shoulder == TemplateSketch.MostShoulder,
+                "the shoulder has a least and a most width");
+
+            // Direction, more and less lanes
+            sketch.Load(DraftScene.Templates[0]);
+            sketch.Turn(0);
+            Require(sketch.Lanes.All(lane => lane.Direction == LaneDirection.Forward)
+                && TemplateSketch.Describe(sketch.Template) == "일방통행 2차선, 폭 8 m", "a lane is turned");
+            sketch.MoveEdge(1, true, 4f);
+            Require(sketch.AddLane(true) && sketch.AddLane(false), "a lane is added on both sides");
+            Check("a new lane is like the one beside it", 1f, -6f, -3f, -3f, 0f, 0f, 4f, 4f, 8f);
+            Require(sketch.RemoveLane(1), "a lane is taken away");
+            Check("the others stay where they are", 1f, -6f, -3f, 0f, 4f, 4f, 8f);
+            while (sketch.AddLane(true)) { }
+            Require(sketch.Lanes.Count == TemplateSketch.MostLanes && !sketch.CanAdd, "a road has only so many lanes");
+            while (sketch.RemoveLane(0)) { }
+            Require(sketch.Lanes.Count == 1 && !sketch.CanRemove, "the last lane stays");
+
+            // One lane alone, with the Spine on it
+            sketch.Load(DraftScene.Templates[2]);
+            Require(sketch.FindEdges().SequenceEqual(new[] { (0, false), (0, true) }),
+                "both of its edges can be moved");
+            sketch.MoveEdge(0, true, 2f);
+            Check("the other edge stays", 1f, -1.5f, 2f);
+            Require(!TemplateSketch.IsSame(sketch.Template, DraftScene.Templates[2])
+                && TemplateSketch.IsSame(
+                    DraftScene.Templates[2], new TemplateSketch(DraftScene.Templates[2]).Template),
+                "an edited kind is another one, and the loaded one has not changed");
+
+            void Check(string what, float shoulder, params float[] edges) => Require(
+                sketch.Template.Shoulder == shoulder && sketch.Lanes.SelectMany(lane => new[]
+                    { TemplateSketch.GetLeft(lane), TemplateSketch.GetRight(lane) }).SequenceEqual(edges), what);
+        }
+
+        // Roads of very different kinds look right alone, and go on into each other.
+        private static void VerifyKinds()
+        {
+            var narrow = new Template(0f, new LaneData(0f, LaneDirection.Forward, 2f));
+            // With a hatched gap of 2 m in the middle.
+            var wide = new Template(2.5f,
+                new LaneData(-6.125f, LaneDirection.Backward, 2.25f),
+                new LaneData(-2.5f, LaneDirection.Backward, 5f),
+                new LaneData(3.625f, LaneDirection.Forward, 3.25f));
+            // All on one side of the Spine.
+            var beside = new Template(0.5f,
+                new LaneData(1.75f, LaneDirection.Backward, 3.5f), new LaneData(5.25f, LaneDirection.Forward, 3.5f));
+            var kinds = new[] { narrow, wide, beside, DraftScene.Templates[1] };
+
+            foreach (var kind in kinds)
+            {
+                var name = TemplateSketch.Describe(kind);
+                var (left, right) = new TemplateSketch(kind).Pavement;
+                using var scene = new TemplateScene(kind, (left + right) / 2f, new Vector2(40f, 20f));
+                Require(IsNear(GetArea(scene, RoadMaterial.Pavement), 40f * (right - left), 0.001f),
+                    $"the preview is as wide as the kind of the road ({name})");
+                Require(IsNear(scene.Mesh.Positions.Average(position => position.X) + 100f, 100f, 0.02f)
+                    && IsNear(-scene.Mesh.Positions.Min(position => position.X), (right - left) / 2f, 0.001f),
+                    $"the preview lies in the middle ({name})");
+                Require(MathF.Abs(GetArea(scene, RoadMaterial.YellowHatch) - (kind == wide ? 80f : 0f)) < 8f,
+                    $"a gap between the lanes is hatched ({name}: {GetArea(scene, RoadMaterial.YellowHatch)})");
+            }
+
+            foreach (var first in kinds)
+                foreach (var second in kinds.Where(kind => kind != first))
+                {
+                    var name = $"{TemplateSketch.Describe(first)} and {TemplateSketch.Describe(second)}";
+                    using var scene = new DraftScene();
+                    scene.Brush.Template = first;
+                    Require(Click(scene, -50f, 0f) && Click(scene, 0f, 0f), $"the first road is drawn ({name})");
+                    scene.Brush.Template = second;
+                    Require(Click(scene, 20f, 45f), $"a road bends into one of another kind ({name})");
+                    CheckRoads();
+                    scene.EraseAll();
+
+                    scene.Brush.Template = first;
+                    Require(Click(scene, -50f, 0f) && Click(scene, 50f, 0f), $"the first road is drawn again ({name})");
+                    scene.Stop();
+                    scene.Brush.Template = second;
+                    Require(Click(scene, 0f, 40f) && Click(scene, 0f, 0f) && scene.Avenues.Count == 3,
+                        $"a road comes to the middle of another kind ({name})");
+                    CheckRoads();
+                    Require(Click(scene, 0f, 0f, scene.Nodes.Single(node => node.Position == Vector2.Zero))
+                        && Click(scene, 0f, -40f), $"it goes on across the other one ({name})");
+                    CheckRoads();
+
+                    void CheckRoads()
+                    {
+                        Require(scene.Junctions.Single().Lanes.Count > 0, $"the roads meet ({name})");
+                        foreach (var avenue in scene.Avenues)
+                        {
+                            var (left, right) = DraftScene.GetSides(avenue);
+                            Require(IsNear(GetArea(scene.Designs.GetDesign(avenue)),
+                                avenue.Spine.Length * (right - left), 0.01f), $"a road keeps its own width ({name})");
+                        }
+                        Require(scene.Mesh.Normals.All(normal => normal.Y > 0.99f), $"all is seen from above ({name})");
+                    }
+                }
+        }
+
+        // Each tool only does what it is for.
+        private static void VerifyTools()
+        {
+            using var scene = new DraftScene();
+            Require(scene.Tool == DraftTool.Create && !scene.CanTurn, "a draft begins with the tool that draws");
+            Require(Click(scene, -40f, 0f) && Click(scene, 40f, 0f) && scene.IsDrawing, "the first tool draws");
+
+            scene.Tool = DraftTool.Move;
+            Require(!scene.IsDrawing && scene.CanTurn, "another tool ends the drawing, and points can be moved");
+            Require(!Click(scene, 0f, 20f) && !Click(scene, 0f, 0f) && scene.Avenues.Count == 1 && scene.Erased == null,
+                "a click does nothing while points are moved");
+
+            scene.Tool = DraftTool.Create;
+            Require(Click(scene, 0f, 30f) && Click(scene, 0f, 0f) && scene.Avenues.Count == 3
+                && scene.Junctions.Single().Ends.Count == 3 && scene.Erased == null, "a road comes to the first one");
+            var (left, right, side) = (scene.Avenues[0], scene.Avenues[2], scene.Avenues[1]);
+            if (GetMiddle(side).X != 0f) (right, side) = (side, right);
+
+            scene.Tool = DraftTool.Erase;
+            Require(!scene.CanTurn && !Click(scene, 20f, 20f) && scene.Avenues.Count == 3,
+                "nothing is erased where no road is");
+            scene.Point(new Vector2(1f, 20f), null);
+            Require(scene.Erased == side, "the road under the pointer would be erased");
+            scene.Point(new Vector2(-2f, 0.5f), null);
+            Require(scene.Erased == left, "the nearest road would be erased in a Junction");
+            Require(Click(scene, 1f, 20f) && side.IsDisposed && scene.Avenues.Count == 2 && !scene.Junctions.Any()
+                && scene.Erased == null, "one road is erased, and the others go right on again");
+            Require(!Click(scene, 1f, 20f), "an erased road is not there any more");
+            Require(Click(scene, -20f, 1f) && left.IsDisposed && scene.Avenues.Single() == right
+                && scene.Nodes.Count == 2, "any road can be erased, not only the last one");
+            CheckGround(scene, "tools");
+
+            static Vector2 GetMiddle(Avenue avenue) => avenue.Spine.GetPosition((avenue.Spine.Length / 2f, 0f));
+        }
+
         // Everything that can be done on the ground is written, and doing it again makes the same roads.
         private static void VerifyLog()
         {
             using var scene = new DraftScene();
-            scene.Brush.Template = DraftScene.Templates[1].Template;
+            scene.Brush.Template = DraftScene.Templates[1];
             Click(scene, -20.5f, 5f);
             Click(scene, 20f, 5f);
             Click(scene, 20.5f, 5f);
             scene.Stop();
             scene.Stop();
-            scene.Brush.Template = DraftScene.Templates[2].Template;
-            scene.Brush.Template = DraftScene.Templates[0].Template;
+            scene.Brush.Template = DraftScene.Templates[2];
+            scene.Brush.Template = DraftScene.Templates[0];
             Click(scene, 0.1f, 6f);
             Click(scene, 0.1f, -25f);
             Click(scene, 25f, -25f);
@@ -311,11 +483,27 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Click(scene, 45f, -30f);
             scene.EraseLast();
 
+            // An edited kind of road, and one road that is erased.
+            var sketch = new TemplateSketch(DraftScene.Templates[0]);
+            sketch.MoveEdge(1, true, 3.5f);
+            sketch.SetShoulder(0.5f);
+            scene.Brush.Template = sketch.Template;
+            Click(scene, -30f, -20f);
+            Click(scene, -10.5f, -28f);
+            Click(scene, 0f, -45f);
+            scene.Tool = DraftTool.Erase;
+            Click(scene, -40f, -24f);
+            Click(scene, -20f, -24f);
+
+            const string Narrow = "종류 갓길 1, (-1.5, 3) 뒤로, (1.5, 3) 앞으로";
             var expected = string.Join("\n",
-                "종류 왕복 4차선", "누름 (-20.5, 5)", "누름 (20, 5)", "누름 (20.5, 5) 안 됨", "끊기",
-                "종류 왕복 2차선", "누름 (0.1, 6) 길 위", "누름 (0.1, -25)", "누름 (25, -25)", "누름 (25, -25) 점, 안 됨",
+                "종류 갓길 1, (-4.5, 3) 뒤로, (-1.5, 3) 뒤로, (1.5, 3) 앞으로, (4.5, 3) 앞으로",
+                "누름 (-20.5, 5)", "누름 (20, 5)", "누름 (20.5, 5) 안 됨", "끊기",
+                Narrow, "누름 (0.1, 6) 길 위", "누름 (0.1, -25)", "누름 (25, -25)", "누름 (25, -25) 점, 안 됨",
                 "끊기", "끌기 (25, -25) → (26, -30)", "끌기 (26, -30) → (1, -25) 안 됨", "누름 (26, -30) 점",
-                "누름 (45, -30)", "마지막 길 지우기");
+                "누름 (45, -30)", "마지막 길 지우기",
+                "종류 갓길 0.5, (-1.5, 3) 뒤로, (1.75, 3.5) 앞으로", "누름 (-30, -20)", "누름 (-10.5, -28)",
+                "누름 (0, -45)", "끊기", "지우기 (-20, -24)");
             Require(scene.Log.ToString() == expected, $"every action is written in order:\n{scene.Log}\n");
 
             using var again = new DraftScene();
@@ -326,8 +514,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             scene.EraseAll();
             Require(scene.Log.Count == 0, "nothing is written about roads that are all erased");
+            (scene.Tool, scene.Brush.Template) = (DraftTool.Create, DraftScene.Templates[0]);
             Click(scene, 0f, 0f);
-            Require(scene.Log.ToString() == "종류 왕복 2차선\n누름 (0, 0)", "the kind of the road is written again");
+            Require(scene.Log.ToString() == $"{Narrow}\n누름 (0, 0)", "the kind of the road is written again");
         }
 
         private static bool Click(DraftScene scene, float x, float y, Node node = null)

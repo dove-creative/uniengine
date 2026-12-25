@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text.RegularExpressions;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
@@ -28,19 +29,26 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private const string Click = "누름";
         private const string Stop = "끊기";
         private const string Drag = "끌기";
+        private const string Erase = "지우기";
         private const string EraseLast = "마지막 길 지우기";
         private const string AtNode = "점";
         private const string OnRoad = "길 위";
         private const string Refused = "안 됨";
+        private const string Shoulder = "갓길";
+        private const string Forward = "앞으로";
+        private const string Backward = "뒤로";
         private static readonly Regex _place = new(@"\(([^,()]+), ([^,()]+)\)");
+        private static readonly Regex _shoulder = new($"^{Kind} {Shoulder} ([^,]+)");
+        private static readonly Regex _lane = new($@"\(([^,()]+), ([^,()]+)\) ({Forward}|{Backward})");
 
 
         // Content --------------------
         // Writing
         // The kind of the road only counts when something is clicked.
-        public void AddClick(string kind, Vector2 place, bool isAtNode, bool isOnRoad, bool isDone)
+        public void AddClick(Template template, Vector2 place, bool isAtNode, bool isOnRoad, bool isDone)
         {
-            if (_kind != kind) _entries.Add(new Entry($"{Kind} {kind}"));
+            var kind = Write(template);
+            if (_kind != kind) _entries.Add(new Entry(kind));
             _kind = kind;
 
             var notes = new[] { isAtNode ? AtNode : isOnRoad ? OnRoad : null, isDone ? null : Refused };
@@ -67,6 +75,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         public void AddStop() => _entries.Add(new Entry(Stop));
+        public void AddErase(Vector2 place) => _entries.Add(new Entry($"{Erase} {Write(place)}"));
         public void AddEraseLast() => _entries.Add(new Entry(EraseLast));
 
         public void Clear()
@@ -79,27 +88,50 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private static string Write(Vector2 place) => FormattableString.Invariant($"({place.X}, {place.Y})");
 
+        // Each lane with its place beside the Spine and its width.
+        private static string Write(Template template) => string.Join(", ", template.Lanes
+            .Select(lane => $"{Write(new Vector2(lane.DeltaPosition, lane.Width))} "
+                + (lane.Direction == LaneDirection.Forward ? Forward : Backward))
+            .Prepend(FormattableString.Invariant($"{Kind} {Shoulder} {template.Shoulder}")));
+
+        private static Template ReadTemplate(string line) => new(
+            Read(_shoulder.Match(line).Groups[1]), _lane.Matches(line).Select(match => new LaneData(
+                Read(match.Groups[1]),
+                match.Groups[3].Value == Forward ? LaneDirection.Forward : LaneDirection.Backward,
+                Read(match.Groups[2]))).ToArray());
+
+        private static float Read(Group number) => float.Parse(number.Value, CultureInfo.InvariantCulture);
+
         // Doing it again
         public static void Replay(string text, DraftScene draft)
         {
             const StringSplitOptions Trimmed = StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries;
             foreach (var line in text.Split('\n', Trimmed))
             {
-                var places = _place.Matches(line).Select(match => new Vector2(
-                    float.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture),
-                    float.Parse(match.Groups[2].Value, CultureInfo.InvariantCulture))).ToArray();
+                var places = _place.Matches(line)
+                    .Select(match => new Vector2(Read(match.Groups[1]), Read(match.Groups[2]))).ToArray();
 
                 if (line == Stop) draft.Stop();
                 else if (line == EraseLast) draft.EraseLast();
-                else if (line.StartsWith(Kind))
-                    draft.Brush.Template = DraftScene.Templates.First(each => line == $"{Kind} {each.Name}").Template;
+                else if (_shoulder.IsMatch(line)) draft.Brush.Template = ReadTemplate(line);
                 else if (line.StartsWith(Click) && places.Length == 1)
                 {
+                    draft.Tool = DraftTool.Create;
                     var isAtNode = line[(line.IndexOf(')') + 1)..].Split(',', Trimmed).Contains(AtNode);
                     draft.Point(places[0], isAtNode ? FindNode(places[0]) : null);
                     draft.Click();
                 }
-                else if (line.StartsWith(Drag) && places.Length == 2) draft.Turn(FindNode(places[0]), places[1]);
+                else if (line.StartsWith(Drag) && places.Length == 2)
+                {
+                    draft.Tool = DraftTool.Move;
+                    draft.Turn(FindNode(places[0]), places[1]);
+                }
+                else if (line.StartsWith(Erase) && places.Length == 1)
+                {
+                    draft.Tool = DraftTool.Erase;
+                    draft.Point(places[0], null);
+                    draft.Click();
+                }
                 else throw new FormatException($"Unknown action: {line}");
             }
 

@@ -5,9 +5,18 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
+using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
+    // What a click or a drag on a draft does.
+    internal enum DraftTool
+    {
+        Create,
+        Move,
+        Erase,
+    }
+
     // Empty ground, on which straight roads are drawn from point to point, and also from and to the middle of one that
     // is there already. The Brush says where one can be drawn, makes it and joins it with the others. The scene only
     // tells it what is pointed at.
@@ -15,6 +24,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
     {
         // Front --------------------
         public override Vector2 Size => new(110f, 64f);
+        public override bool CanTurn => Tool == DraftTool.Move;
+
+        // The next road starts somewhere else after another tool was used.
+        public DraftTool Tool
+        {
+            get => _tool;
+            set
+            {
+                if (_tool == value) return;
+                Stop();
+                (_tool, Erased) = (value, null);
+            }
+        }
 
         // The next road
         public bool IsDrawing => Brush.Creator.AnchorNode != null;
@@ -24,6 +46,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public Vector2 End => Pointed.Position;
         // Whether the pointer is on a road, or at a point of one.
         public bool IsOnRoad => Pointed.Node is { IsIsolated: false } || Pointed.Segment != null;
+        // The road that a click would erase.
+        public Avenue Erased { get; private set; }
         // From the Spine to the left and the right edge of the pavement.
         public (float Left, float Right) Sides => (
             Brush.Template.Lanes.Min(lane => lane.DeltaPosition - lane.Width / 2f) - Brush.Template.Shoulder,
@@ -31,22 +55,21 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // All that was done since the ground was empty.
         public DraftLog Log { get; } = new();
 
-        // Kinds of roads
-        public static IReadOnlyList<(string Name, Template Template)> Templates { get; } = new[]
+        // The kinds of roads that are there at first.
+        public static IReadOnlyList<Template> Templates { get; } = new[]
         {
-            ("왕복 2차선", Create(-0.5f, 0.5f)),
-            ("왕복 4차선", Create(-1.5f, -0.5f, 0.5f, 1.5f)),
-            ("일방통행 1차선", Create(0f)),
+            Create(-0.5f, 0.5f), Create(-1.5f, -0.5f, 0.5f, 1.5f), Create(0f),
         };
 
         // Internal
+        private DraftTool _tool;
         // Before it goes to the line of a road.
         private (Vector2 Place, bool IsAtNode) _pointer;
 
 
         // Content --------------------
         // Construction
-        public DraftScene() : base(Templates[0].Template) => Refresh();
+        public DraftScene() : base(Templates[0]) => Refresh();
 
         // The lanes on the left of the Spine come toward its start.
         private static Template Create(params float[] sides) => new(Shoulder, sides.Select(side =>
@@ -58,6 +81,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public void Point(Vector2 place, Node node)
         {
             _pointer = (node?.Position ?? place, node != null);
+            // The nearest one, where some of them meet.
+            Erased = Tool != DraftTool.Erase ? null : Avenues.Where(avenue => FindOn(avenue, place).HasValue)
+                .OrderBy(avenue => Vector2.Distance(GetNearest(GetLine(avenue), place), place)).FirstOrDefault();
             Pointed = node != null ? new Detection<Vector2>(node.Position, node)
                 : Avenues.Select(avenue => FindOn(avenue, place)).Where(each => each.HasValue)
                     .OrderBy(each => Vector2.Distance(each.Value.Position, place)).FirstOrDefault()
@@ -74,10 +100,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var way = (to.Position - from.Position) / length;
             var along = Vector2.Dot(place - from.Position, way);
             var side = Vector2.Dot(place - from.Position, new Vector2(way.Y, -way.X));
-            var lanes = avenue.Lanes.Select(lane => (avenue.Spine.GetPlace(lane.Start).Side, lane.Width)).ToArray();
-            if (along < 0f || along > length
-                || side < lanes.Min(lane => lane.Side - lane.Width / 2f) - avenue.Shoulder
-                || side > lanes.Max(lane => lane.Side + lane.Width / 2f) + avenue.Shoulder) return null;
+            var (left, right) = GetSides(avenue);
+            if (along < 0f || along > length || side < left || side > right) return null;
 
             // Before the Avenue begins or behind its end lies a Junction.
             var start = Vector2.Distance(from.Position, avenue.Spine.GetPosition((0f, 0f)));
@@ -86,14 +110,27 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 : new Detection<Vector2>(from.Position + way * along, segment: line);
         }
 
-        // Puts a point where the pointer is. A road that has come to another one ends there.
-        public bool Click()
+        private static Vector2 GetNearest(Segment line, Vector2 place)
+        {
+            var (from, way) = (((Node)line.From).Position, ((Node)line.To).Position - ((Node)line.From).Position);
+            return from + way * Math.Clamp(Vector2.Dot(place - from, way) / way.LengthSquared(), 0f, 1f);
+        }
+
+        // Does what the tool is for, where the pointer is.
+        public bool Click() => Tool switch
+        {
+            DraftTool.Create => Put(),
+            DraftTool.Erase => Erase(),
+            _ => false,
+        };
+
+        // A road that has come to another one ends there.
+        private bool Put()
         {
             var isOnRoad = IsOnRoad;
             NetworkCreation<Vector2> creation = default;
             var isDone = CanDraw && Brush.Creator.TryConfirm(out creation);
-            var kind = Templates.First(each => each.Template == Brush.Template).Name;
-            Log.AddClick(kind, _pointer.Place, _pointer.IsAtNode, isOnRoad, isDone);
+            Log.AddClick(Brush.Template, _pointer.Place, _pointer.IsAtNode, isOnRoad, isDone);
             if (!isDone) return false;
 
             if (creation.Segment != null && isOnRoad) base.Stop();
@@ -116,10 +153,31 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Log.AddDrag(end, from, position, end.Position == position);
         }
 
+        // From the Spine to the left and the right edge of the pavement of a road that is there.
+        public static (float Left, float Right) GetSides(Avenue avenue)
+        {
+            var lanes = avenue.Lanes.Select(lane => (avenue.Spine.GetPlace(lane.Start).Side, lane.Width)).ToArray();
+            return (lanes.Min(lane => lane.Side - lane.Width / 2f) - avenue.Shoulder,
+                lanes.Max(lane => lane.Side + lane.Width / 2f) + avenue.Shoulder);
+        }
+
+        private bool Erase()
+        {
+            if (Erased == null) return false;
+
+            Remove(Erased);
+            Erased = null;
+            Log.AddErase(_pointer.Place);
+            Refresh();
+
+            return true;
+        }
+
         public void EraseLast()
         {
             base.Stop();
             if (Avenues.Count > 0) Remove(Avenues[^1]);
+            Erased = null;
             Log.AddEraseLast();
             Refresh();
         }
@@ -128,6 +186,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             base.Stop();
             while (Avenues.Count > 0) Remove(Avenues[^1]);
+            Erased = null;
             Log.Clear();
             Refresh();
         }

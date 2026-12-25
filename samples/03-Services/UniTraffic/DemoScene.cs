@@ -20,6 +20,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public abstract Vector2 Size { get; }
         // The ends that can be dragged.
         public abstract IReadOnlyList<Node> Nodes { get; }
+        public virtual bool CanTurn => true;
         // The lanes to show, with a letter for each group of them that has its own color.
         public abstract IReadOnlyList<(char Group, Lane Lane)> Lanes { get; }
         // Names of places on the ground.

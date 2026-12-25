@@ -15,11 +15,11 @@ using BlackThunder.UniTraffic;
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
     // Draws the written mesh of a scene, and turns its Avenues by the ends of their lines. On a draft it also draws
-    // what comes next, and a click puts a point.
+    // what comes next, and a click does what the tool is for.
     internal class SceneViewport : Control
     {
         // Front
-        public DemoScene Scene { get; private set; } = new RoadScene(RoadKind.OuterEnds, SpineShape.Straight);
+        public DemoScene Scene { get; private set; }
         public bool ShowsTriangles
         {
             get => _showsTriangles;
@@ -83,7 +83,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly Dictionary<int, RoadTexture> _textures = Enum.GetValues<RoadMaterial>()
             .ToDictionary(material => (int)material, RoadTexture.Create);
         private static readonly Vector4 _edgeColor = new(0.45f, 0.65f, 0.85f, 1f);
-        private static readonly IBrush _background = new SolidColorBrush(Color.Parse("#111315"));
+        private readonly IBrush _background;
         private static readonly IBrush _hoverBrush = new SolidColorBrush(Color.Parse("#FFC86B"));
         private static readonly IPen _spinePen = new Pen(new SolidColorBrush(Color.Parse("#FF4B4B")), 2d);
         private static readonly IPen _regionPen = new Pen(new SolidColorBrush(Color.Parse("#4E6E8E")), 1d);
@@ -96,6 +96,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IPen _draftPen = new Pen(new SolidColorBrush(Color.Parse("#6BEE8A")), 2d);
         private static readonly IPen _refusedPen = new Pen(
             new SolidColorBrush(Color.Parse("#FF9C7A")), 2d, new DashStyle(new[] { 3d, 3d }, 0d));
+        private static readonly IPen _erasedPen = new Pen(new SolidColorBrush(Color.Parse("#FF6B57")), 2d);
+        private static readonly IBrush _erasedBrush = new SolidColorBrush(Color.Parse("#70FF4B3A"));
         // By the names of the roads that the vehicles come from.
         private static readonly Dictionary<char, IPen> _lanePens = new[]
         {
@@ -108,8 +110,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // Content --------------------
         // Construction
-        public SceneViewport()
+        public SceneViewport(DemoScene scene, IBrush background = null)
         {
+            Scene = scene;
+            _background = background ?? new SolidColorBrush(Color.Parse("#111315"));
             ClipToBounds = true;
             RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
             ResetView();
@@ -349,10 +353,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                     context, _groundPen, new Vector2(-columns, y) * GroundStep, new Vector2(columns, y) * GroundStep);
         }
 
-        // The Spine of the next road with both edges of its pavement, or only the place where it would start.
+        // The Spine of the next road with both edges of its pavement, or only the place where it would start. Or the
+        // road that would be erased.
         private void DrawDraft(DrawingContext context, DraftScene draft)
         {
             if (_isDragging || !IsPointerOver) return;
+            if (draft.Erased is { IsDisposed: false } road) DrawErased(context, road);
+            if (draft.Tool != DraftTool.Create) return;
             var pen = draft.CanDraw ? _draftPen : _refusedPen;
             context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
 
@@ -361,6 +368,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var right = Vector2.Normalize(new Vector2(way.Y, -way.X));
             foreach (var side in new[] { draft.Sides.Left, 0f, draft.Sides.Right })
                 DrawStep(context, pen, draft.Start + right * side, draft.End + right * side);
+        }
+
+        // Only as long as all of it lies before the eye.
+        private void DrawErased(DrawingContext context, Avenue road)
+        {
+            var (left, right) = DraftScene.GetSides(road);
+            var length = road.Spine.Length;
+            var corners = new SpinePoint[] { (0f, left), (length, left), (length, right), (0f, right) }
+                .Select(road.Spine.GetPosition).ToArray();
+            if (corners.All(IsAhead)) context.DrawGeometry(
+                _erasedBrush, _erasedPen, new PolylineGeometry(corners.Select(ToScreen).ToArray(), true));
         }
 
         private void Aim(DraftScene draft)
@@ -394,7 +412,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 if (Scene is DraftScene draft) Aim(draft);
             }
             else if (!_isDragging) return;
-            else if (_hovered != null) Turn(_hovered);
+            else if (_hovered != null && Scene.CanTurn) Turn(_hovered);
             else if (_pressed == PointerUpdateKind.LeftButtonPressed)
             {
                 _yaw += (float)(to.X - from.X) * 0.006f;
@@ -464,10 +482,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             InvalidateVisual();
         }
 
-        private Node FindNode() => Scene.Nodes.Where(node => IsAhead(node.Position))
-            .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
-            .Where(each => each.Distance < 12d)
-            .OrderBy(each => each.Distance)
-            .Select(each => each.Node).FirstOrDefault();
+        // No point stands out while a road is looked for.
+        private Node FindNode()
+        {
+            if (Scene is DraftScene { Tool: DraftTool.Erase }) return null;
+
+            return Scene.Nodes.Where(node => IsAhead(node.Position))
+                .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
+                .Where(each => each.Distance < 12d)
+                .OrderBy(each => each.Distance)
+                .Select(each => each.Node).FirstOrDefault();
+        }
     }
 }
