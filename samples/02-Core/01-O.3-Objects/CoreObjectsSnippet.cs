@@ -24,6 +24,29 @@ namespace BlackThunder.UniEngine.Samples
             }
         }
 
+        public static void Reuse()
+        {
+            // The function runs only when the pool keeps no buffer. Settings shared by all buffers belong here.
+            var pool = new ObjectPool<PathBuffer>(() => new PathBuffer(maxDepth: 64), capacity: 8);
+
+            var buffer = pool.Rent();
+            try
+            {
+                // Values of this use are set after renting.
+                buffer.Start = 3;
+                buffer.Cells.Add(4);
+            }
+            finally
+            {
+                // Returning resets the buffer, so the pool keeps nothing of this use.
+                pool.Return(buffer);
+            }
+
+            var again = pool.Rent();
+            // again is the same buffer: Start = 0, Cells is empty, and Cells still has room for 64 cells.
+            pool.Return(again);
+        }
+
         /// <summary>
         /// Counts down from a start value; each enumeration keeps its own cursor.
         /// </summary>
@@ -60,6 +83,23 @@ namespace BlackThunder.UniEngine.Samples
             }
 
             void IEnumerationSource<int>.EndEnumeration(long enumerationId) => _cursors.Remove(enumerationId);
+        }
+
+        /// <summary>
+        /// Holds one search for a path. Its list is worth keeping, because every search fills it again.
+        /// </summary>
+        private class PathBuffer : IReusable
+        {
+            public int Start { get; set; }
+            public List<int> Cells { get; }
+
+            public PathBuffer(int maxDepth) => Cells = new List<int>(maxDepth);
+
+            public void Reset()
+            {
+                Start = 0;
+                Cells.Clear();
+            }
         }
     }
 }

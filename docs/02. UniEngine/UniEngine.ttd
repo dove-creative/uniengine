@@ -1,7 +1,7 @@
 {
   "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
-  "version": 6,
+  "version": 8,
   "pages": [
     {
       "id": "6e24a9ee8c",
@@ -620,7 +620,7 @@
           "x": 880,
           "y": 1280,
           "width": 230,
-          "height": 80,
+          "height": 110,
           "fontSize": 11,
           "fill": "none"
         },
@@ -641,6 +641,16 @@
           "x": 1010,
           "y": 1320,
           "width": 80,
+          "height": 20,
+          "fontSize": 11
+        },
+        {
+          "id": "73f4be2d15",
+          "type": "box",
+          "text": "IReusable",
+          "x": 900,
+          "y": 1350,
+          "width": 90,
           "height": 20,
           "fontSize": 11
         },
@@ -817,7 +827,7 @@
           "text": "",
           "x": 880,
           "y": 1160,
-          "width": 140,
+          "width": 240,
           "height": 80,
           "fontSize": 11,
           "fill": "none"
@@ -833,12 +843,22 @@
           "fontSize": 11
         },
         {
+          "id": "c61d08f7a9",
+          "type": "box",
+          "text": "Object Pool",
+          "x": 1020,
+          "y": 1200,
+          "width": 80,
+          "height": 20,
+          "fontSize": 11
+        },
+        {
           "id": "KYLoQSvmB3j1J3uejw99-16",
           "type": "box",
           "text": "Objects",
           "x": 880,
           "y": 1160,
-          "width": 140,
+          "width": 240,
           "height": 20,
           "bold": true,
           "fontSize": 11

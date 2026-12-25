@@ -29,7 +29,7 @@ public class AppendWork : Work
 }
 ```
 
-이후 각 예제는 독립적인 트리이다. 실행 코드를 작성하는 파일 상단에는 다음 두 네임스페이스를 둔다.
+이후 각 예제는 독립적인 트리이다. 실행 코드를 작성하는 파일 상단에는 다음 두 네임스페이스를 둔다. 두 번째는 FrameContext를 직접 만들 때 필요하다.
 
 ```csharp
 using BlackThunder.UniEngine.StateMachines.Usm;
@@ -60,6 +60,22 @@ var result = root.Update(frame);
 | frame.Nexts | first, second 순서의 두 컨텍스트. 각 자식의 Reports에서 작업 수명을 확인할 수 있다. |
 | frame.UpdateCount | 루트 한 번과 자식 두 번을 합한 3이다. |
 
+위 예제는 방문 순서와 갱신 횟수를 읽으려고 FrameContext를 만들어 넘겼다. 결과만 필요하면 입력만 넘긴다. 이때는 노드가 컨텍스트를 빌려 쓰므로 매 갱신에 컨텍스트를 새로 만들지 않는다.
+
+```csharp
+var next = root.Update("input");
+```
+
+입력이 없으면 `root.Update()`처럼 인자를 생략한다. `root.Update(null)`은 컨텍스트로 null을 넘긴 호출이 되어 거부된다.
+
+기록을 매 갱신에 읽는 호스트는 컨텍스트 하나를 비워서 다시 쓴다.
+
+```csharp
+frame.Reset();
+frame.Payload = "input";
+root.Update(frame);
+```
+
 실행 중인 자식이 있으면 Sequence는 그 위치를 기억한다. 성공한 회차를 다음 전이기 갱신에서 반복하려면 `new Sequence(LoopType.Conditional)`로 구성한다.
 
 ## 결정표로 상태 전환하기
@@ -81,7 +97,7 @@ var machine = new Node(
     });
 
 machine.Initialize();
-var result = machine.Update(new FrameContext("job"));
+var result = machine.Update("job");
 ```
 
 prepare와 finish가 한 번의 외부 갱신에서 실행되고, GoTo(null)에서 부모가 ChildCompleted와 'job-prepared-finished'를 반환한다. 규칙의 When은 **자식의 상세 상태**를 검사한다. 예를 들어 prepare의 내부를 Sequence로 교체했다면 정상 완료 조건도 Success에서 ChildCompleted로 바꾼다. 두 상태를 같은 규칙에서 처리할 때는 When에 조건 함수를 전달한다.
@@ -116,7 +132,7 @@ var route = new Node(
     });
 
 route.Initialize();
-var result = route.Update(new FrameContext("locked"));
+var result = route.Update("locked");
 ```
 
 door가 Failure를 반환하면 그 자식의 StopOnFailure 정책에 따라 detour가 즉시 실행된다. 부모 결과는 ChildCompleted와 'locked-detour'이다. door에서 정책을 생략하면 이 호출의 결과는 Running이고, 다음 평가에서 다시 door부터 시도한다.
@@ -132,7 +148,7 @@ var root = new Node(
 
 root.Initialize();
 direct.SetNext("idle");
-root.Update(new FrameContext());
+root.Update();
 
 direct.SetNext("move");
 root.ReframeOption = ReframeOption.Update;
@@ -140,12 +156,12 @@ var frame = new FrameContext();
 var moving = root.Update(frame);
 
 direct.SetNext(null);
-var done = root.Update(new FrameContext());
+var done = root.Update();
 ```
 
 idle과 move는 기본 Work를 사용하므로 선택되면 Running을 유지한다. 두 번째 외부 Update에서는 idle을 Preempted로 정지하고 move를 시작한다. Reframe이 루트와 move를 한 번 더 갱신하므로 moving은 Running이고 frame.UpdateCount는 4이다. 마지막 SetNext(null)은 다음 갱신에서 부모를 ChildCompleted로 끝낸다.
 
-호스트가 활성 트리를 외부 사유로 중단할 때는 `root.Stop(new FrameContext())`을 호출한다. 활성 자손은 HaltedByParent, 루트는 기본값 HaltedByExternal로 정지한다. 같은 프레임에서 조건을 다시 검사하는 방법과 재실행 예산은 [USM 실행](Execution.md)에 있다.
+호스트가 활성 트리를 외부 사유로 중단할 때는 `root.Stop()`을 호출한다. 활성 자손은 HaltedByParent, 루트는 기본값 HaltedByExternal로 정지한다. 같은 프레임에서 조건을 다시 검사하는 방법과 재실행 예산은 [USM 실행](Execution.md)에 있다.
 
 ## 병렬 결과 읽기
 
@@ -161,7 +177,7 @@ var root = new Node(
     });
 
 root.Initialize();
-var result = root.Update(new FrameContext("input"));
+var result = root.Update("input");
 if (result.TryGetResult<System.Collections.Generic.IReadOnlyList<OperationInfo>>(out var children))
 {
     var left = children[0];   // Success, "input-left"

@@ -1,0 +1,188 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 8,
+  "pages": [
+    {
+      "id": "b41d7e90c2",
+      "name": "페이지",
+      "nodes": [
+        {
+          "id": "5e0a93c7f1",
+          "type": "box",
+          "x": 60,
+          "y": 40,
+          "width": 400,
+          "height": 110,
+          "columns": [240, 160],
+          "rows": [20, 90],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Object Pool<T> : IDisposable",
+              "runs": [
+                {
+                  "text": "Object Pool<T>",
+                  "bold": true
+                },
+                {
+                  "text": " : IDisposable"
+                }
+              ],
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "다 쓴 객체를 보관했다가 다시 빌려주는 객체",
+          "detail": "- `T`: `IReusable`을 구현한 참조형\n- 대상: 만드는 비용이 큰 몸체, 다른 객체와 연결되는 객체는 제외\n- 빌려준 객체는 추적하지 않음, 반납은 빌린 쪽의 책임\n- 동시 접근은 지원하지 않음, 여러 스레드에서는 스레드마다 하나",
+          "children": [
+            {
+              "id": "c2b6f04d18",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Create",
+              "x": 80,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "보관한 객체가 없을 때 호출하는 생성 함수",
+              "detail": "- 생성할 때 지정, 이후 변경 불가"
+            },
+            {
+              "id": "71a8e35b9d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Capacity",
+              "x": 180,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "보관할 객체 수의 상한",
+              "detail": "- 생성할 때 지정, 이후 변경 불가\n- 빌려준 객체의 수는 제한하지 않음"
+            },
+            {
+              "id": "e94c60d2a7",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Items",
+              "x": 80,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "반납되어 다음 대여를 기다리는 객체",
+              "detail": "- Reset을 마친 객체만 보관\n- 수는 `Count`로 확인"
+            },
+            {
+              "id": "0f7d21b8e6",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Rent",
+              "x": 320,
+              "y": 80,
+              "width": 50,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "보관한 객체 하나를 대여",
+              "detail": "- 보관한 객체가 없으면 Create로 생성"
+            },
+            {
+              "id": "a65b9c3e04",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Return",
+              "x": 390,
+              "y": 80,
+              "width": 50,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "다 쓴 객체를 초기화하여 보관",
+              "detail": "- Reset이 실패하거나 Capacity를 넘으면 버림\n- 이미 보관 중인 객체는 거부"
+            },
+            {
+              "id": "38d1f7a20c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Dispose",
+              "x": 320,
+              "y": 110,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "보관한 객체를 모두 버리고 풀의 사용을 종료",
+              "detail": "- 이후 Rent는 거부, 반납된 객체는 버림\n- 버리는 객체가 `IDisposable`이면 폐기"
+            }
+          ]
+        },
+        {
+          "id": "d80e4b16f3",
+          "type": "box",
+          "x": 60,
+          "y": 250,
+          "width": 160,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "IReusable",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "처음 상태로 되돌려 다시 쓸 수 있는 객체의 계약",
+          "detail": "- 사용이 끝난 뒤 다른 객체가 참조를 보관하지 않는 객체만 구현",
+          "children": [
+            {
+              "id": "92c5a7e1b0",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Reset",
+              "x": 80,
+              "y": 290,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이전 사용의 흔적을 제거",
+              "detail": "- 값과 외부 참조는 비우고 다시 쓸 버퍼와 내부 객체는 유지\n- 생성할 때 정한 설정은 유지"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "4b9f02d6c8",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 200],
+            [480, 200]
+          ]
+        }
+      ]
+    }
+  ]
+}

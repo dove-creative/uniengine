@@ -35,7 +35,7 @@ Level 4의 Bootstrapper는 Configuration·예외 정책·Log·Main을 준비하�
 
 ### 1-3. 구현 범위
 
-공통 도구·계약·ValueEnumerator, PropertyBag, Handle·Token, AdaptiveCollections, EventStream과 LifecycleHub·EventHub, Bootstrapper에는 구현이 있다. EventStream.Main은 기본 틱 스트림을 제공하며 시간 계산과 실행 루프는 호스트가 담당한다. Bootstrapper는 초기화가 완료되기 전의 실행 순서와 실패 정리를 조율한다. 수학 계산과 Transform의 근사 비교·직렬화는 Infrastructure에서 제공한다.
+공통 도구·계약·ValueEnumerator·ObjectPool, PropertyBag, Handle·Token, AdaptiveCollections, EventStream과 LifecycleHub·EventHub, Bootstrapper에는 구현이 있다. EventStream.Main은 기본 틱 스트림을 제공하며 시간 계산과 실행 루프는 호스트가 담당한다. Bootstrapper는 초기화가 완료되기 전의 실행 순서와 실패 정리를 조율한다. 수학 계산과 Transform의 근사 비교·직렬화는 Infrastructure에서 제공한다.
 
 ### 1-4. 상세 문서
 

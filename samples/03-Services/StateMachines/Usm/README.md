@@ -30,10 +30,10 @@ all 명령에도 포함된다. 별도 인자는 받지 않는다.
 | Matrix + Sequence | Sequence의 ChildCompleted 결과와 Payload로 다음 자식을 결정하고 같은 갱신에서 완료한다. |
 | Selector + StopOnFailure | 정책이 없으면 다음 평가에서 첫 후보를 다시 선택하고, 있으면 실패 직후 다음 후보를 실행한다. |
 | Direct + child-first Stop | SetNext로 실행 중인 자식을 전환하고 자식부터 부모 순서로 정지한다. |
-| LoopType + Reframe | Conditional은 다음 전이기 갱신에서 반복하고, Reframe 요청은 같은 프레임에서 소비·재등록한다. |
+| LoopType + Reframe | Conditional은 다음 전이기 갱신에서 반복하고, Reframe 요청은 같은 프레임에서 소비·재등록한다. 반복할 때는 FrameContext 하나를 비워서 다시 쓴다. |
 | Parallel | AllSuccess·AnySuccess의 완료 기준과 자식별 상태·결과 스냅샷을 비교한다. |
 
-각 트리는 자기 Work·Transitioner·자식 인스턴스를 소유한다. 예시마다 루트를 한 번 초기화하고 새 FrameContext로 갱신한다. 실행 후에도 Running인 Selector·반복 트리는 명시적으로 정지한다.
+각 트리는 자기 Work·Transitioner·자식 인스턴스를 소유한다. 예시마다 루트를 한 번 초기화한다. 결과만 쓰는 갱신에는 입력만 넘기고, 방문한 자식이나 갱신 횟수를 읽는 갱신에는 FrameContext를 만들어 넘긴다. 실행 후에도 Running인 Selector·반복 트리는 명시적으로 정지한다.
 
 CountingWork는 시작 횟수와 누적 갱신 횟수를 보여 주는 작업이다. 지정한 횟수에 도달하면 성공 또는 실패한다. 작업을 확장하면서 기본 Work의 콜백도 사용하려고 Start·Update에서 base 메서드를 호출한다.
 

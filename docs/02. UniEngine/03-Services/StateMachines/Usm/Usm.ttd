@@ -1,0 +1,1170 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 8,
+  "pages": [
+    {
+      "id": "1dab09d749",
+      "name": "페이지-1",
+      "paper": {
+        "width": 1700,
+        "height": 1500,
+        "scale": 1,
+        "visible": true
+      },
+      "nodes": [
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-1",
+          "type": "box",
+          "x": 420,
+          "y": 80,
+          "width": 460,
+          "height": 130,
+          "rows": [20, 110],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Node",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-2",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Work",
+              "x": 680,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-3",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Transitioner",
+              "x": 780,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-89",
+              "type": "box",
+              "cell": [1, 0],
+              "x": 540,
+              "y": 110,
+              "width": 120,
+              "height": 90,
+              "rows": [20, 70],
+              "cells": [
+                {
+                  "row": 0,
+                  "column": 0,
+                  "text": "Properties",
+                  "fontSize": 12
+                },
+                {
+                  "row": 1,
+                  "column": 0,
+                  "fontSize": 12,
+                  "fill": "none"
+                }
+              ],
+              "children": [
+                {
+                  "id": "bJlkd1sbOM1R5w2T9uEr-90",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Reframe Option",
+                  "x": 550,
+                  "y": 140,
+                  "width": 100,
+                  "height": 20,
+                  "fontSize": 12
+                },
+                {
+                  "id": "bJlkd1sbOM1R5w2T9uEr-91",
+                  "type": "box",
+                  "cell": [1, 0],
+                  "text": "Abort Policies",
+                  "x": 550,
+                  "y": 170,
+                  "width": 100,
+                  "height": 20,
+                  "fontSize": 12
+                }
+              ]
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-116",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Children",
+              "x": 440,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-5",
+          "type": "box",
+          "x": 480,
+          "y": 290,
+          "width": 240,
+          "height": 140,
+          "rows": [20, 120],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Work",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-7",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Check Condition",
+              "x": 500,
+              "y": 330,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-8",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Start",
+              "x": 620,
+              "y": 330,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-9",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Update",
+              "x": 620,
+              "y": 360,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-10",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Stop",
+              "x": 620,
+              "y": 390,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-12",
+          "type": "box",
+          "x": 1010,
+          "y": 290,
+          "width": 120,
+          "height": 140,
+          "rows": [20, 120],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Transitioner",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-14",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Start",
+              "x": 1030,
+              "y": 330,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-15",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Update",
+              "x": 1030,
+              "y": 360,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-16",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Stop",
+              "x": 1030,
+              "y": 390,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-20",
+          "type": "box",
+          "text": "Explicit Transitioner",
+          "x": 740,
+          "y": 490,
+          "width": 140,
+          "height": 40,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-24",
+          "type": "box",
+          "x": 1080,
+          "y": 490,
+          "width": 160,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Evaluation Transitioner",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-109",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Loop Type",
+              "x": 1100,
+              "y": 530,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-28",
+          "type": "box",
+          "x": 640,
+          "y": 580,
+          "width": 140,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Matrix Transitioner",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-29",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Decision Matrix",
+              "x": 660,
+              "y": 620,
+              "width": 100,
+              "height": 20,
+              "bold": true,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-36",
+          "type": "box",
+          "x": 160,
+          "y": 580,
+          "width": 440,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Decision Matrix Builder",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-38",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "From",
+              "x": 170,
+              "y": 610,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-39",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "From Entry",
+              "x": 170,
+              "y": 640,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-42",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "When",
+              "x": 260,
+              "y": 610,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-43",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "With",
+              "x": 350,
+              "y": 610,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-44",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "With Entry",
+              "x": 350,
+              "y": 640,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-45",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Build",
+              "x": 530,
+              "y": 610,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-117",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "GoTo",
+              "x": 440,
+              "y": 610,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-48",
+          "type": "box",
+          "text": "Selector",
+          "x": 1160,
+          "y": 620,
+          "width": 100,
+          "height": 40,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-49",
+          "type": "box",
+          "text": "Sequence",
+          "x": 1280,
+          "y": 620,
+          "width": 100,
+          "height": 40,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-61",
+          "type": "box",
+          "x": 240,
+          "y": 1040,
+          "width": 380,
+          "height": 90,
+          "columns": [220, 160],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Operation Info",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-63",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Result",
+              "x": 380,
+              "y": 1080,
+              "width": 60,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-74",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Detailed\nOperation Status",
+              "x": 260,
+              "y": 1080,
+              "width": 100,
+              "height": 30,
+              "fontSize": 12
+            },
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-85",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "TryGetResult",
+              "x": 480,
+              "y": 1080,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-65",
+          "type": "box",
+          "x": 240,
+          "y": 880,
+          "width": 140,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Decition Matrix",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-67",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Get Next",
+              "x": 260,
+              "y": 920,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-70",
+          "type": "box",
+          "x": 230,
+          "y": 1180,
+          "width": 160,
+          "height": 180,
+          "rows": [20, 160],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Detailed Operation Status",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "NeverRun\nRunning\nSuccess\nFailure\nHaltedBySelf\nPreempted\nChildFailed\nChildCompleted\nHaltedByParent\nHaltedByExternal",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-78",
+          "type": "box",
+          "x": 440,
+          "y": 1180,
+          "width": 120,
+          "height": 120,
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Operation Status",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "NeverRun\nRunning\nSuccess\nFailure\nHalted",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-86",
+          "type": "box",
+          "x": 680,
+          "y": 1040,
+          "width": 160,
+          "height": 100,
+          "rows": [20, 80],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Reframe Option",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "None\nUpdate\nCheckConditionThenUpdate",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-93",
+          "type": "box",
+          "x": 880,
+          "y": 1040,
+          "width": 100,
+          "height": 100,
+          "rows": [20, 80],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Abort Policies",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "None\nSelf\nLowerPriority\nStopOnFailure",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-97",
+          "type": "box",
+          "text": "Direct Transitioner",
+          "x": 820,
+          "y": 580,
+          "width": 160,
+          "height": 40,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-99",
+          "type": "box",
+          "x": 1090,
+          "y": 710,
+          "width": 100,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Loop Type",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "None\nConditional\nForced",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-103",
+          "type": "box",
+          "x": 1440,
+          "y": 490,
+          "width": 140,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Parallel",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "bJlkd1sbOM1R5w2T9uEr-121",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Completion Policy",
+              "x": 1460,
+              "y": 530,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-122",
+          "type": "box",
+          "x": 1430,
+          "y": 620,
+          "width": 160,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Parallel Completion Policy",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "All\nAny",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ]
+        },
+        {
+          "id": "f3a07c51e8",
+          "type": "box",
+          "x": 440,
+          "y": 860,
+          "width": 500,
+          "height": 130,
+          "columns": [260, 240],
+          "rows": [20, 20, 90],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "IReusable",
+              "bold": true,
+              "fontSize": 12,
+              "dashed": true
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Frame Context",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "외부 호출 한 번의 입력·출력과 방문한 노드별 기록",
+          "detail": "- 입력만 넘긴 호출: 노드가 풀에서 빌리고 반납\n- Frame Context를 넘긴 호출: 호출자가 소유, 풀에 들어가지 않음",
+          "children": [
+            {
+              "id": "6d92be40a5",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Payload",
+              "x": 460,
+              "y": 920,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "노드에 넘긴 입력이자 마지막으로 전달된 값"
+            },
+            {
+              "id": "b07e3f8c21",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Reports",
+              "x": 560,
+              "y": 920,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Node·Work·Transitioner의 시작·갱신·정지 기록",
+              "detail": "- `ExecutionReport`의 목록"
+            },
+            {
+              "id": "1c84d5f96a",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Nexts",
+              "x": 460,
+              "y": 950,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "방문 순서대로 모은 자식 노드의 Frame Context"
+            },
+            {
+              "id": "e5703ab9d4",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Max Node Updates",
+              "x": 560,
+              "y": 950,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "외부 호출 한 번에 허용하는 노드 갱신 횟수",
+              "detail": "- 트리 전체가 공유, 기본값 1024"
+            },
+            {
+              "id": "8f2ac6170b",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Get Or Add Next",
+              "x": 720,
+              "y": 920,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "자식 노드의 기록을 담을 Frame Context 반환",
+              "detail": "- 마지막으로 방문한 자식이면 같은 Frame Context\n- 그 밖에는 보관한 것을 먼저 쓰고, 없을 때만 생성"
+            },
+            {
+              "id": "47e9d03b5c",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Reset",
+              "x": 840,
+              "y": 920,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "입력과 기록, 사용한 갱신 횟수를 제거",
+              "detail": "- 갱신 한도는 유지\n- 자식의 Frame Context는 버리지 않고 루트가 다음 실행을 위해 보관\n- 실행 중이거나 자식의 것이면 거부"
+            },
+            {
+              "id": "da16f8b273",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Report",
+              "x": 720,
+              "y": 950,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 단계와 결과를 Reports에 추가"
+            }
+          ]
+        },
+        {
+          "id": "29b5e7d0c6",
+          "type": "box",
+          "text": "Object Pool<Frame Context>",
+          "x": 1000,
+          "y": 860,
+          "width": 180,
+          "height": 20,
+          "bold": true,
+          "fontSize": 12,
+          "dashed": true,
+          "summary": "입력만 넘긴 Update와 Stop에 Frame Context를 빌려주는 풀",
+          "detail": "- Core에서 정의\n- 루트의 Frame Context만 보관, 자식은 루트가 보관\n- 스레드마다 하나, 호출이 예외로 끝나도 반납"
+        }
+      ],
+      "lines": [
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-17",
+          "from": "bJlkd1sbOM1R5w2T9uEr-2",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "bJlkd1sbOM1R5w2T9uEr-5",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [720, 130],
+            [720, 240],
+            [600, 240],
+            [600, 290]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-18",
+          "from": "bJlkd1sbOM1R5w2T9uEr-3",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "bJlkd1sbOM1R5w2T9uEr-12",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [820, 130],
+            [820, 240],
+            [1070, 240],
+            [1070, 290]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-25",
+          "from": "bJlkd1sbOM1R5w2T9uEr-12",
+          "fromCell": [1, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-20",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1070, 430],
+            [1070, 450],
+            [810, 450],
+            [810, 490]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-26",
+          "from": "bJlkd1sbOM1R5w2T9uEr-12",
+          "fromCell": [1, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-24",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1070, 430],
+            [1070, 450],
+            [1160, 450],
+            [1160, 490]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-106",
+          "from": "bJlkd1sbOM1R5w2T9uEr-12",
+          "fromCell": [1, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-103",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1070, 430],
+            [1070, 450],
+            [1510, 450],
+            [1510, 490]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-47",
+          "from": "bJlkd1sbOM1R5w2T9uEr-20",
+          "fromCell": [0, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-28",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [810, 530],
+            [810, 560],
+            [710, 560],
+            [710, 580]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-98",
+          "from": "bJlkd1sbOM1R5w2T9uEr-20",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "bJlkd1sbOM1R5w2T9uEr-97",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [810, 530],
+            [810, 560],
+            [900, 560],
+            [900, 580]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-53",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [120, 840],
+            [1640, 840]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-68",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [120, 1000],
+            [1640, 1000]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-81",
+          "from": "bJlkd1sbOM1R5w2T9uEr-70",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "bJlkd1sbOM1R5w2T9uEr-78",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [390, 1190],
+            [440, 1190]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-75",
+          "from": "bJlkd1sbOM1R5w2T9uEr-74",
+          "fromCell": [0, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-70",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [310, 1110],
+            [310, 1180]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-111",
+          "to": "bJlkd1sbOM1R5w2T9uEr-48",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1210, 570],
+            [1210, 620]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-113",
+          "to": "bJlkd1sbOM1R5w2T9uEr-49",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [1210, 570],
+            [1210, 590],
+            [1330, 590],
+            [1330, 620]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-114",
+          "from": "bJlkd1sbOM1R5w2T9uEr-109",
+          "fromCell": [0, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-99",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1140, 550],
+            [1140, 710]
+          ]
+        },
+        {
+          "id": "bJlkd1sbOM1R5w2T9uEr-124",
+          "from": "bJlkd1sbOM1R5w2T9uEr-121",
+          "fromCell": [0, 0],
+          "to": "bJlkd1sbOM1R5w2T9uEr-122",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [1510, 550],
+            [1510, 620]
+          ]
+        }
+      ]
+    }
+  ]
+}

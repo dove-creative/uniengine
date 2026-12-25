@@ -60,6 +60,14 @@ tests/
 └─ 02-Core/
    ├─ 01-O.3-Objects/
    │  ├─ ValueEnumeratorTests.cs
+   │  ├─ ObjectPool/
+   │  │  ├─ ObjectPoolTests.cs
+   │  │  ├─ UniTest/
+   │  │  │  └─ ObjectPoolStateProjectTests.cs
+   │  │  └─ docs/
+   │  │     ├─ 01. Tables.md
+   │  │     ├─ 02. Plans.md
+   │  │     └─ 03. Results.md
    │  └─ docs/
    │     ├─ 01. Tables.md
    │     └─ 02. Plans.md
@@ -226,9 +234,10 @@ dotnet test tests/UniEngine.Tests.csproj -c Release
 - LineCraft의 선과 점의 자리, Rule이 만든 것의 갱신과 수명, 단면, 보·창살·입체 틀의 메시와 모서리, 평면 곡선 위의 살과 두 선 사이의 면, 선이 두른 면, 글로 쓴 Rule의 문법과 결과, GDL의 문장으로 고치는 축을 검증한다. `--filter 'TestCategory=LineCraft'`로 실행하며 [계획](03-Services/LineCraft/docs/02.%20Plans.md)과 [결과](03-Services/LineCraft/docs/03.%20Results.md)를 따른다.
 - UniTraffic의 차선이 Spine 옆에 놓이는 자리와 이어짐, 편집과 수명, 교차로의 차선 연결, 이들로 설계한 포장·빗금·선, 칸으로 나눈 메시를 검증한다. `--filter 'TestCategory=UniTraffic'`으로 실행하며 [계획](03-Services/UniTraffic/docs/02.%20Plans.md)과 [결과](03-Services/UniTraffic/docs/03.%20Results.md)를 따른다.
 - ScreenSystem의 여닫는 순서와 뒤로 가기, 입력 허용과 막기, 닫힘 알림을 검증한다. `--filter 'TestCategory=ScreenSystem'`으로 실행하며 [계획](03-Services/ScreenSystem/docs/02.%20Plans.md)과 [결과](03-Services/ScreenSystem/docs/03.%20Results.md)를 따른다.
-- StateMachines.Usm의 직접 생성·소유권·수명·종료·예외, FSM·Direct 전이·Payload·순환 제한, BT 선택·순서·선점·LoopType, Reframe·Parallel과 혼합 계층 검증. `--filter 'TestCategory=Usm'`으로 실행하며 [계획](03-Services/StateMachines/Usm/docs/02.%20Plans.md)과 [결과](03-Services/StateMachines/Usm/docs/03.%20Results.md)는 해당 모듈에서 관리한다.
+- StateMachines.Usm의 직접 생성·소유권·수명·종료·예외, FSM·Direct 전이·Payload·순환 제한, BT 선택·순서·선점·LoopType, Reframe·Parallel과 혼합 계층, 컨텍스트의 대여와 재사용 검증. `--filter 'TestCategory=Usm'`으로 실행하며 [계획](03-Services/StateMachines/Usm/docs/02.%20Plans.md)과 [결과](03-Services/StateMachines/Usm/docs/03.%20Results.md)는 해당 모듈에서 관리한다.
 - StateMachines.Scp 초안의 기존 NUnit 사례 5개를 이관하였다. `--filter 'TestCategory=Scp'`으로 실행하며 [계획](03-Services/StateMachines/Scp/docs/02.%20Plans.md)과 [결과](03-Services/StateMachines/Scp/docs/03.%20Results.md)는 해당 모듈에서 관리한다.
 - Math의 절대 오차·거리·방향·회전 비교, 스냅, 직선·이차 베지어 평가와 입력 실패 계약. NUnit 직접 사례이며 `--filter 'TestCategory=Math|TestCategory=VectorFunctions'`으로 실행한다. [검증 계획](01-Infrastructure/01-MT.1-Math/docs/02.%20Plans.md)과 [결과](01-Infrastructure/01-MT.1-Math/docs/03.%20Results.md)는 Math 모듈에서 관리하고 [VectorFunctions 계획](01-Infrastructure/01-MT.2-VectorFunctions/docs/02.%20Plans.md)·[결과](01-Infrastructure/01-MT.2-VectorFunctions/docs/03.%20Results.md)는 별도 모듈에서 관리한다.
+- ObjectPool의 대여·반납과 보관 상한, 이중 반납 거부, 초기화·폐기 실패, 폐기한 풀의 반납과 무할당 대여 검증
 - PropertyBag의 등록·형식 지정 조회·실패 시 상태 보존·회수·표준 사전 계약과 IPropertySubject 소비 시나리오·연속 상태 전이 검증
 - 공통 ValueEnumerator의 순회 수명과 실패 처리- AdaptiveCollection·AdaptiveDictionary·AdaptiveHashSet의 순회 중 변경·중단·복사본 처리
 - AdaptiveAction과 EventStream의 순회 소비 회귀 검증
@@ -247,6 +256,8 @@ dotnet test tests/UniEngine.Tests.csproj -c Release
 - ExceptionHandler의 보고 정책과 SafeInvoke 전체 오버로드
 
 Core 순회 범위의 상태와 동작 기준과 실행 구성은 ValueEnumerator의 [상태·동작 표](02-Core/01-O.3-Objects/docs/01.%20Tables.md)·[테스트 계획](02-Core/01-O.3-Objects/docs/02.%20Plans.md)과 Adaptive Collections의 [상태·동작 표](02-Core/02-E.2-AdaptiveCollections/docs/01.%20Tables.md)·[테스트 계획](02-Core/02-E.2-AdaptiveCollections/docs/02.%20Plans.md)을 따른다. Infrastructure 보강 당시의 전체 실행 기록과 모듈별 결과는 [Infrastructure 검증 결과](01-Infrastructure/docs/03.%20Results.md)에 있다.
+
+ObjectPool의 [상태·동작 표](02-Core/01-O.3-Objects/ObjectPool/docs/01.%20Tables.md), [테스트 계획](02-Core/01-O.3-Objects/ObjectPool/docs/02.%20Plans.md), [실행 결과](02-Core/01-O.3-Objects/ObjectPool/docs/03.%20Results.md)는 해당 테스트 파일 옆의 docs 폴더에서 관리한다.
 
 PropertyBag 모듈의 [상태·동작 표](02-Core/02-O.1-PropertyBag/docs/01.%20Tables.md), [테스트 계획](02-Core/02-O.1-PropertyBag/docs/02.%20Plans.md), [실행 결과](02-Core/02-O.1-PropertyBag/docs/03.%20Results.md)는 해당 모듈의 docs 폴더에서 관리한다.
 

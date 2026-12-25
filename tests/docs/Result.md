@@ -77,10 +77,12 @@ SceneProject와 PolyProject의 고정 경로·연속 상태 검증에 TryGetLoca
 - [Handle·Token](../02-Core/02-E.1-HandleToken/docs/03.%20Results.md)
 - [AdaptiveCollections](../02-Core/02-E.2-AdaptiveCollections/docs/03.%20Results.md)
 - [LifecycleHub](../02-Core/03-E.1-LifecycleHub/docs/03.%20Results.md)
+- [ObjectPool](../02-Core/01-O.3-Objects/ObjectPool/docs/03.%20Results.md)
 - [Property](../02-Core/02-O.1-PropertyBag/docs/03.%20Results.md)
 - [EventStream](../02-Core/02-E.3-EventStream/docs/03.%20Results.md)
 
 - [GeoSystem 공통·그룹](../03-Services/GeoSystem/Common/docs/03.%20Results.md)
+- [USM](../03-Services/StateMachines/Usm/docs/03.%20Results.md)
 
 ## 2026-11-26 Network Creator 검증
 
@@ -89,3 +91,7 @@ Linear Creator의 직접 사례 17개·고정 경로 1개·seed 0·1·2 연속 �
 최종 Release 전체 회귀 1,881개가 통과했고 실패·건너뜀은 0개이다. TRX 실행 구간은 227.930초이다. 전체 실행에서 Creator seed 0·1·2는 각각 466.584 ms·391.521 ms·372.630 ms였으며 모두 깊이 100/100에 도달했다. 상태 전이·연결·임시 객체 정리와 확정 결과의 비소유 수명을 검증했다.
 
 [모듈 결과](../03-Services/GeoSystem/Common/docs/03.%20Results.md) · [전체 회귀 기록](../03-Services/GeoSystem/Common/docs/Runs/NetworkCreators-FullSuite-20261126.log)
+
+## 2026-12-26 ObjectPool·USM 컨텍스트 검증
+
+ObjectPool의 대여·반납과 USM 컨텍스트의 재사용에 고정 경로 2개와 랜덤 연속 경로 6개를 더했다. 두 대상의 seed 0·1·2가 모두 깊이 100/100에 도달했으며, 세 seed의 합계는 ObjectPool 2,403.281 ms, USM 컨텍스트 6,953.668 ms이다. 전체 .NET Release 4,099개도 모두 통과했다. 사례별 집계와 한계는 [ObjectPool 결과](../02-Core/01-O.3-Objects/ObjectPool/docs/03.%20Results.md)와 [USM 결과](../03-Services/StateMachines/Usm/docs/03.%20Results.md)에 있다.

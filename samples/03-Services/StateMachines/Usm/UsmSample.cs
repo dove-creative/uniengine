@@ -66,19 +66,19 @@ namespace BlackThunder.UniEngine.Samples
                     });
 
                 root.Initialize();
-                var result = root.Update(new FrameContext("input"));
+                var result = root.Update("input");
                 Console.WriteLine(
                     $"{policy}: {result.DetailedOperationStatus}, "
                     + $"attempt updates: {attempt.Updates}, fallback updates: {fallback.Updates}");
 
                 if (result.IsRunning)
                 {
-                    root.Update(new FrameContext("input"));
+                    root.Update("input");
                     Console.WriteLine(
                         $"Next update: attempt updates: {attempt.Updates}, fallback updates: {fallback.Updates}");
                 }
 
-                root.Stop(new FrameContext());
+                root.Stop();
             }
         }
 
@@ -102,11 +102,11 @@ namespace BlackThunder.UniEngine.Samples
 
             root.Initialize();
             direct.SetNext("idle");
-            root.Update(new FrameContext());
+            root.Update();
             direct.SetNext("move");
-            root.Update(new FrameContext());
-            root.Stop(new FrameContext());
-            root.Stop(new FrameContext()); // Repeated Stop does not invoke callbacks again.
+            root.Update();
+            root.Stop();
+            root.Stop(); // Repeated Stop does not invoke callbacks again.
         }
 
         private static void RunLoopAndReframe()
@@ -119,16 +119,19 @@ namespace BlackThunder.UniEngine.Samples
                 children: new[] { new Node("step", step) });
 
             loop.Initialize();
+            var frame = new FrameContext();
             for (var tick = 1; tick <= 2; tick++)
             {
-                var frame = new FrameContext("input");
+                // The records are read every tick, so one context is cleared instead of making new ones.
+                frame.Reset();
+                frame.Payload = "input";
                 var result = loop.Update(frame);
                 Console.WriteLine(
                     $"Conditional tick {tick}: {result.DetailedOperationStatus}, "
                     + $"step updates: {step.Updates}, frame updates: {frame.UpdateCount}");
             }
 
-            loop.Stop(new FrameContext());
+            loop.Stop();
 
             var retry = new CountingWork("retry", updatesToComplete: 3);
             var replay = new Node("replay", retry);
@@ -158,9 +161,9 @@ namespace BlackThunder.UniEngine.Samples
                 children: new[] { new Node("slow", slow), new Node("fast", fast) });
 
             all.Initialize();
-            var first = all.Update(new FrameContext("input"));
+            var first = all.Update("input");
             PrintParallel("AllSuccess tick 1", first);
-            PrintParallel("AllSuccess tick 2", all.Update(new FrameContext("input")));
+            PrintParallel("AllSuccess tick 2", all.Update("input"));
             PrintParallel("Saved tick 1 snapshot", first);
             Console.WriteLine($"Work updates: slow={slow.Updates}, fast={fast.Updates}");
 
@@ -175,7 +178,7 @@ namespace BlackThunder.UniEngine.Samples
                 });
 
             any.Initialize();
-            PrintParallel("AnySuccess", any.Update(new FrameContext("input")));
+            PrintParallel("AnySuccess", any.Update("input"));
         }
 
         private static void PrintParallel(string label, OperationInfo result)

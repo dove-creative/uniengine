@@ -100,7 +100,7 @@ samples/
       └─ README.md
 ```
 
-Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource를 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic의 시각화 예시를 제공한다.
+Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource와 IReusable을 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic의 시각화 예시를 제공한다.
 
 ## 실행 예시
 
@@ -157,7 +157,7 @@ dotnet run --project samples/03-Services/UniTraffic/UniEngine.UniTraffic.Sample.
 | Infrastructure | [ExceptionHandler](01-Infrastructure/03-M.2-ExceptionHandler/README.md) | 예외 보고와 안전한 대리자 호출 |
 | Infrastructure | [LogSystem](01-Infrastructure/03-M.3-LogSystem/README.md) | 로그 기록과 버퍼 저장·폐기 |
 | Core | [Core Utilities](02-Core/01-O.1-Utilities/README.md) | 플래그 비트와 토큰 비교 |
-| Core | [Core Objects](02-Core/01-O.3-Objects/README.md) | IEnumerationSource와 ValueEnumerator |
+| Core | [Core Objects](02-Core/01-O.3-Objects/README.md) | IEnumerationSource와 ValueEnumerator, IReusable과 ObjectPool |
 | Core | [Bootstrapper](02-Core/04-Bootstrapper/README.md) | 호스트 초기화·기본 틱·종료 |
 
 ## 실행 환경

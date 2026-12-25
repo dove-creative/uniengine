@@ -1,6 +1,5 @@
 using System;
 using BlackThunder.UniEngine.StateMachines.Usm;
-using BlackThunder.UniEngine.StateMachines.Usm.Core;
 
 namespace BlackThunder.GeoSystem.RouteSystem
 {
@@ -47,7 +46,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             if (_onSegment == onSegment && _onRoute == onRoute) return _state;
             _onSegment = onSegment;
             _onRoute = onRoute;
-            _state = (TracerState)_root.Update(new FrameContext()).Result;
+            _state = (TracerState)_root.Update().Result;
             return _state;
         }
     }

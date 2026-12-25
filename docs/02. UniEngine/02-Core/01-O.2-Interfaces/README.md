@@ -13,13 +13,13 @@
 
 | 항목 | 설명 |
 | --- | --- |
-| 개요 | 초기화·제어 획득·순회 수명에 대한 공통 계약이다. |
+| 개요 | 초기화·제어 획득·재사용·순회 수명에 대한 공통 계약이다. |
 | 목적 | 소비자가 구체 객체의 저장 방식이나 구현 형식에 의존하지 않고 필요한 기능을 요청하게 한다. |
 | 구현 | 수명 단계별 요청과 필요한 상태를 인터페이스로 정의하고 실제 정책은 구현체에 둔다. |
 
 ## 구성과 역할
 
-IInitializable은 준비 진입점, IAcquirable은 제어 핸들의 획득, IEnumerationSource는 순회 세션의 시작·이동·종료를 정의한다. 각 객체는 자신의 역할에 해당하는 계약을 구현한다.
+IInitializable은 준비 진입점, IAcquirable은 제어 핸들의 획득, IReusable은 다시 쓰기 위한 초기화, IEnumerationSource는 순회 세션의 시작·이동·종료를 정의한다. 각 객체는 자신의 역할에 해당하는 계약을 구현한다.
 
 ## 대표 흐름
 
@@ -33,4 +33,5 @@ IInitializable은 준비 진입점, IAcquirable은 제어 핸들의 획득, IEnu
 | --- | --- |
 | [IInitializable](IInitializable.md) | 초기화 진입점을 공통으로 노출하는 계약이다. |
 | [IAcquirable](IAcquirable.md) | 객체를 제어할 수 있는 단일 프록시의 획득 상태와 획득 경로를 노출하는 계약이다. |
+| [IReusable](IReusable.md) | 다 쓴 객체를 처음 상태로 되돌려 다시 쓸 수 있게 하는 계약이다. |
 | [IEnumerationSource](IEnumerationSource.md) | 값 열거자가 사용할 순회의 시작·이동·종료를 제공하는 공통 계약이다. |

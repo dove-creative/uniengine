@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 
 namespace BlackThunder.UniEngine.StateMachines.Usm
@@ -34,6 +35,10 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         }
 
         // Internal
+        // Calls that overlap on a thread rent one context each, so few are ever kept.
+        private const int MaxKeptFrames = 8;
+        // A pool does not support concurrent access, and trees may be updated on different threads.
+        [ThreadStatic] private static ObjectPool<FrameContext> _frames;
         private static readonly ConditionalWeakTable<object, Node> _owners = new();
         private readonly Node[] _children;
         private Node _parent;
@@ -46,6 +51,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         private ReframeOption _reframe;
         private long _reframeVersion;
         private Node Root => _parent?.Root ?? this;
+        private static ObjectPool<FrameContext> Frames =>
+            _frames ??= new ObjectPool<FrameContext>(() => new FrameContext(), MaxKeptFrames);
 
         private class IdentityComparer : IEqualityComparer<object>
         {
@@ -144,6 +151,25 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             return Work.CheckCondition(input);
         }
 
+        /// <summary>
+        /// Updates the node with a context that is rented for this call only, so its records are not kept.
+        /// To read them, pass a context of your own instead.
+        /// </summary>
+        public OperationInfo Update(object payload = null)
+        {
+            if (payload is IFrameContext)
+                throw new ArgumentException("Pass a context as an IFrameContext, not as a payload.", nameof(payload));
+
+            var frame = Frames.Rent();
+            frame.Payload = payload;
+
+            try { return Update(frame); }
+            finally { Frames.Return(frame); }
+        }
+
+        /// <summary>
+        /// Updates the node with a context of the caller, which keeps the records of the call.
+        /// </summary>
         public OperationInfo Update(IFrameContext context)
         {
             RequireInitialized();
@@ -158,6 +184,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                 throw new InvalidOperationException("Node updates cannot overlap or run during stopping.");
 
             _cancelled = false;
+            frame.Enter();
             try
             {
                 RunOnce(frame);
@@ -196,6 +223,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             }
             finally
             {
+                frame.Exit();
                 if (_cancelled) _reframe = ReframeOption.None;
                 Volatile.Write(ref _updating, 0);
             }
@@ -266,6 +294,20 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             return LastResult;
         }
 
+        /// <summary>
+        /// Stops the node with a context that is rented for this call only, so its records are not kept.
+        /// </summary>
+        public void Stop(DetailedOperationStatus reason = DetailedOperationStatus.HaltedByExternal)
+        {
+            var frame = Frames.Rent();
+
+            try { Stop(frame, reason); }
+            finally { Frames.Return(frame); }
+        }
+
+        /// <summary>
+        /// Stops the node with a context of the caller, which keeps the records of the call.
+        /// </summary>
         public void Stop(
             IFrameContext context,
             DetailedOperationStatus reason = DetailedOperationStatus.HaltedByExternal)
@@ -278,10 +320,12 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             if (!IsActive && _updating == 0) return;
             _cancelled = true;
             _reframe = ReframeOption.None;
+            frame.Enter();
 
             try { StopCore(frame, reason); }
             finally
             {
+                frame.Exit();
                 if (_cancelled) _reframe = ReframeOption.None;
             }
         }
