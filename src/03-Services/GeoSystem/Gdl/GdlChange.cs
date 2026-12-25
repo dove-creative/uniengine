@@ -233,10 +233,14 @@ namespace BlackThunder.GeoSystem.Gdl
             "No point can be made there.",
             "The node factory must return a live new node on success.");
 
-        public INode<TPosition> AttachPoint(IReadOnlySegment<TPosition> line, Location location)
+        // Without a side the point lies on the line.
+        public INode<TPosition> AttachPoint(
+            IReadOnlySegment<TPosition> line, Location location, float? side = null)
         {
             var point = Create(
-                (out INode<TPosition> made) => Network.Space.TryAttachPoint(line, location, out made),
+                (out INode<TPosition> made) => side is { } beside
+                    ? Network.Space.TryAttachPoint(line, location, beside, out made)
+                    : Network.Space.TryAttachPoint(line, location, out made),
                 "No point can be attached there.",
                 "The space must return a live new point on success.");
             if (GdlNetwork<TPosition>.GetPin(point)?.AnchorSegment != line)

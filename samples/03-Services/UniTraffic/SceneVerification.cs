@@ -44,6 +44,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             VerifySketch();
             VerifyKinds();
             VerifyTools();
+            VerifyLanes();
             VerifyTexts();
             VerifyStation();
             VerifyTextures();
@@ -474,6 +475,100 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             static Vector2 GetMiddle(Avenue avenue) => avenue.Spine.GetPosition((avenue.Spine.Length / 2f, 0f));
         }
 
+        // Lanes are picked with one click after another, and the next one draws a road that branches off them.
+        private static void VerifyLanes()
+        {
+            using var scene = new DraftScene();
+            scene.Take(DraftScene.Templates[1]);
+            Click(scene, -50f, 0f);
+            Click(scene, 50f, 0f);
+            Require(scene.PointedLane == null, "no lane is picked while a road is drawn");
+            scene.Stop();
+            var road = scene.Avenues.Single();
+            var text = scene.Text;
+            Require(scene.FreeLanes.Count == 8, "every lane ends or starts at an end of the road");
+
+            // What a place on the road means
+            foreach (var (y, lane) in new[] { (-4.5f, 3), (-6.8f, 3), (-0.9f, 2), (0.9f, 1), (3.1f, 0) })
+            {
+                scene.Point(new Vector2(0f, y), null);
+                Require(scene.PointedLane is var (avenue, pointed, along) && avenue == road && along == 50f
+                    && pointed == road.Lanes[lane], $"a lane is pointed at {y} m beside the Spine");
+            }
+            foreach (var y in new[] { 0f, 0.7f, -0.7f, 7.2f })
+            {
+                scene.Point(new Vector2(0f, y), null);
+                Require(scene.PointedLane == null, $"no lane is meant {y} m beside the Spine");
+            }
+
+            // Picking
+            Require(Click(scene, 0f, -4.5f) && Is(3), "a lane is picked");
+            Require(Click(scene, 2f, 4.5f) && Is(0, 1, 2, 3), "all lanes up to another one are picked");
+            Require(Click(scene, 0f, 4.5f) && Is(1, 2, 3) && Click(scene, 0f, 1.5f) && Is(2, 3),
+                "outer lanes are taken out again");
+            Require(Click(scene, 20f, -4.5f) && Is(3) && scene.Picked.Along == 70f, "farther away it begins again");
+            Require(Click(scene, 20f, -4.5f) && scene.Picked == null, "the last lane is taken out");
+            Require(Click(scene, -48f, -4.5f) && scene.Picked.Along == 0f, "near to an end the lanes are picked there");
+            scene.Stop();
+            Require(scene.Picked == null && scene.Text == text && scene.Avenues.Single() == road,
+                "nothing has happened to the road");
+
+            // Drawing
+            Click(scene, -20f, -1.5f);
+            Require(!Click(scene, 20f, -30f) && scene.Picked != null
+                && scene.Text.EndsWith("-- 안 됨: r1의 30 m에서 차선 1개로 (20, -30)"), "an inner lane cannot leave");
+            scene.Stop();
+            Click(scene, -20f, -4.5f);
+            scene.Point(new Vector2(20f, -30f), null);
+            Require(scene.CanDraw && scene.Start == new Vector2(-20f, -4.5f) && scene.Sides == (-2.5f, 2.5f),
+                "the next road is as wide as the lane");
+            Require(scene.Click() && scene.Avenues.Count == 3 && scene.Junctions.Single().Branches.Count == 1
+                && scene.Template.Lanes.Count == 4, "a road branches off the lane");
+            Require(Click(scene, 40f, -30f) && scene.Avenues[^1].Lanes.Count == 1, "it goes on with the same lane");
+            scene.Stop();
+            Require(scene.Marks.Single() == new Vector2(-20f, -4.5f), "the place where it branches off is marked");
+            Require(scene.Mesh.Normals.All(normal => normal.Y > 0.99f), "a branch is seen from above");
+
+            // Another road comes to the point and not beside it.
+            scene.Point(new Vector2(-20f, -3f), null);
+            Require(scene.PointedLane == null && scene.End == new Vector2(-20f, 0f), "a Junction is at its point");
+
+            // Moving
+            scene.Tool = DraftTool.Move;
+            scene.Turn(scene.Nodes.Single(node => node.Position == new Vector2(-50f, 0f)), new Vector2(-50f, 12f));
+            scene.EndTurn();
+            Require(scene.Marks.Single() != new Vector2(-20f, -4.5f) && scene.Junctions.Count() == 2
+                && scene.Undo() && scene.Marks.Single() == new Vector2(-20f, -4.5f), "the branch moves with its road");
+
+            // Erasing
+            scene.Tool = DraftTool.Erase;
+            Require(Click(scene, -19f, -2f) && !scene.Junctions.Any(junction => junction.Branches.Count > 0)
+                && scene.Avenues.Count == 4 && scene.Marks.Count == 0 && scene.Undo(), "the branch comes off");
+            Require(Click(scene, -40f, 2f) && scene.Avenues.Count == 3 && scene.Marks.Count == 0
+                && scene.Undo() && scene.Marks.Count == 1, "the road goes, and the branch stays");
+            Require(Click(scene, 5f, -20f) && scene.Avenues.Count == 3 && scene.Marks.Count == 0,
+                "the branch goes, and the point beside the road with it");
+            Require(scene.Undo() && scene.Undo() && scene.Undo() && scene.Avenues.Single() == road,
+                "a branch is undone at once");
+
+            // A road parts at its end. The second branch begins where the first one has left some lanes free.
+            scene.Tool = DraftTool.Create;
+            Require(Click(scene, 50.4f, -4.5f) && Click(scene, 50f, -1.5f) && Is(2, 3) && scene.Picked.Along == 100f
+                && Click(scene, 100f, -20f), "two lanes branch off at the end");
+            scene.Stop();
+            Require(scene.FreeLanes.Count(free => free.Avenue == road) == 6, "the other lanes are free");
+            foreach (var lane in new[] { 0, 1 })
+            {
+                var place = road.Lanes[lane].Start.Position + new Vector2(0.4f, 0f);
+                Require(Click(scene, place.X, place.Y), "a free lane is picked over a Junction");
+            }
+            Require(Is(0, 1) && Click(scene, 100f, 20f) && scene.Junctions.Single().Branches.Count == 2
+                && road.Lanes.All(lane => lane.Next.Count + lane.Previous.Count == 1), "the road has two branches");
+
+            bool Is(params int[] lanes) =>
+                scene.Picked != null && scene.Picked.Lanes.SequenceEqual(lanes.Select(lane => road.Lanes[lane]));
+        }
+
         // Everything that is done on the ground is a text, and running all of it again makes the same roads.
         private static void VerifyTexts()
         {
@@ -487,7 +582,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Stop();
             scene.Stop();
             scene.Take(DraftScene.Templates[0]);
-            Click(scene, 0f, 6f);
+            Click(scene, 0f, 5.5f);
             Click(scene, 0f, -25f);
             Click(scene, 25f, -25f);
             var end = scene.Nodes.Single(node => node.Position == new Vector2(25f, -25f));

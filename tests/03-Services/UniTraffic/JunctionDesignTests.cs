@@ -71,6 +71,20 @@ namespace BlackThunder.UniEngine.Tests
             .Select(line => line.Material).Where(line => line is RoadMaterial.Yellow or RoadMaterial.WhiteDashed),
             Is.EquivalentTo(new[] { RoadMaterial.Yellow, RoadMaterial.WhiteDashed, RoadMaterial.WhiteDashed }));
 
+        // Nobody has to stop where a road only branches off another one.
+        [Test]
+        public void ABranchMakesNoCrossing()
+        {
+            var scene = CreateScene("ThreeWay");
+            Assert.That(CountStops(), Is.EqualTo(3));
+            scene.Junction.Branches = new[] { scene.Ends['N'] };
+            scene.Designs.Update();
+            Assert.That(CountStops(), Is.EqualTo(0));
+            Assert.Throws<ArgumentNullException>(() => scene.Junction.Branches = null);
+
+            int CountStops() => scene.Design.Lines.Count(line => line.Width > 0.5f);
+        }
+
         // Two roads of different widths go on into each other, without a stop line.
         [Test]
         public void AJunctionCanJoinTwoRoads()

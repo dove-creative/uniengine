@@ -18,17 +18,20 @@ namespace BlackThunder.UniTraffic
         // Internal
         private readonly List<Stroke> _strokes = new();
 
-        // Why the roads at some points cannot be like this. Two of them are too near to each other at the Point, or the
+        // Why the roads at some points cannot be like this. Those at the Point do not go on into each other, or the
         // Road is shorter than its corners need.
         public readonly struct Fault
         {
-            // Null for a road that is long enough, but too near to another one.
-            public readonly Stroke? Road;
+            // None for a road that is too short.
+            public readonly BrushFault Kind;
             public readonly INode<Vector2> Point;
+            public readonly Stroke? Road;
             public readonly float Needed;
 
-            public Fault(INode<Vector2> point) => (Road, Point, Needed) = (null, point, 0f);
-            public Fault(Stroke road, float needed) => (Road, Point, Needed) = (road, null, needed);
+            public Fault(BrushFault kind, INode<Vector2> point) =>
+                (Kind, Point, Road, Needed) = (kind, point, null, 0f);
+            public Fault(Stroke road, float needed) =>
+                (Kind, Point, Road, Needed) = (BrushFault.None, null, road, needed);
         }
 
         // A road between two points.
@@ -39,102 +42,160 @@ namespace BlackThunder.UniTraffic
             public readonly BrushRoad Road;
             // Null for one that is only thought of.
             public readonly RoadLine Line;
-            public readonly INode<Vector2> From;
-            public readonly INode<Vector2> To;
-            public readonly Vector2 Way;
+            public readonly BrushEnd From;
+            public readonly BrushEnd To;
+            public readonly Vector2 FromPlace;
+            public readonly Vector2 ToPlace;
+            public Vector2 Way => ToPlace - FromPlace;
 
             // Internal
+            // From the points to both places.
+            private readonly Vector2 _fromOffset;
+            private readonly Vector2 _toOffset;
             private readonly Template _template;
 
 
             // Content
-            public Stroke(BrushRoad road, INode<Vector2> from, INode<Vector2> to, Vector2 way) :
-                this(from, to, way, null, road.Line) => Road = road;
-            public Stroke(
-                INode<Vector2> from, INode<Vector2> to, Vector2 way, Template template, RoadLine line = null) =>
-                (Road, Line, From, To, Way, _template) = (null, line, from, to, way, template);
+            public Stroke(BrushRoad road, RoadLine line, Template template,
+                (BrushEnd End, Vector2 Place, Vector2 Offset) from, (BrushEnd End, Vector2 Place, Vector2 Offset) to)
+            {
+                (Road, Line, _template) = (road, line, template);
+                (From, FromPlace, _fromOffset) = from;
+                (To, ToPlace, _toOffset) = to;
+            }
 
-            public BrushArm GetArm(SpineSide side) => Road != null
-                ? new BrushArm(Road.Avenue.GetEnd(side), Way)
-                : new BrushArm(_template, side, Way);
+            // Both parts have the same lanes as the whole road.
+            public (Stroke Front, Stroke Back) Divide(INode<Vector2> point, Vector2 place)
+            {
+                var middle = (new BrushEnd(point), place, default(Vector2));
+                return (new Stroke(Road, Line, _template, (From, FromPlace, _fromOffset), middle),
+                    new Stroke(Road, Line, _template, middle, (To, ToPlace, _toOffset)));
+            }
+
+            public BrushEnd GetEnd(SpineSide side) => side == SpineSide.Start ? From : To;
+
+            public BrushArm GetArm(SpineSide side)
+            {
+                var end = GetEnd(side);
+                var offset = side == SpineSide.Start ? _fromOffset : _toOffset;
+                var shift = end.SourceSide == SpineSide.Start ? end.Side : -end.Side;
+                return Road != null
+                    ? new BrushArm(Road.Avenue.GetEnd(side), Way, offset, shift)
+                    : new BrushArm(_template, side, Way, offset, shift);
+            }
         }
 
 
         // Content --------------------
-        // As if one point lay somewhere else.
-        public BrushPlan(IEnumerable<BrushRoad> roads, INode<Vector2> moved = null, Vector2 position = default)
+        // As if one point lay somewhere else. Those beside a road move along with it.
+        public BrushPlan(
+            IReadOnlyCollection<BrushRoad> roads, INode<Vector2> moved = null, Vector2 position = default)
         {
-            _strokes.AddRange(roads.Select(road =>
-                new Stroke(road, road.From, road.To, GetPlace(road.To) - GetPlace(road.From))));
+            var lines = roads.Select(road => road.Line).ToHashSet();
+            _strokes.AddRange(roads.Select(road => new Stroke(
+                road, road.Line, null, Read(road.From, lines, GetPlace), Read(road.To, lines, GetPlace))));
 
-            Vector2 GetPlace(INode<Vector2> point) => point == moved ? position : point.Position;
+            Vector2 GetPlace(INode<Vector2> node) => node == moved ? position : BrushEnd.GetPlace(node, GetPlace);
         }
 
         // Of what the lines are now, whether there are roads on them already or not.
-        public BrushPlan(IEnumerable<RoadLine> lines)
+        public BrushPlan(IReadOnlyCollection<RoadLine> lines)
         {
-            foreach (var line in lines)
-            {
-                var (from, to) = (line.From, line.To);
-                var way = to.Position - from.Position;
-                _strokes.Add(line.Road != null
-                    ? new Stroke(line.Road, from, to, way) : new Stroke(from, to, way, line.Template, line));
-            }
+            _strokes.AddRange(lines.Select(line => new Stroke(line.Road, line, line.Template,
+                Read(new BrushEnd(line.From), lines, GetPlace), Read(new BrushEnd(line.To), lines, GetPlace))));
+
+            static Vector2 GetPlace(INode<Vector2> node) => node.Position;
+        }
+
+        private static (BrushEnd, Vector2, Vector2) Read(
+            BrushEnd end, IReadOnlyCollection<RoadLine> lines, Func<INode<Vector2>, Vector2> getPlace)
+        {
+            var place = getPlace(end.Node);
+            if (end.IsBranch && !lines.Contains(end.Source)) end = end.GoAlone();
+            return (end, place, end.IsBranch ? place - getPlace(end.Point) : default);
         }
 
         // Changes
-        public void Add(INode<Vector2> from, INode<Vector2> to, Vector2 way, Template template) =>
-            _strokes.Add(new Stroke(from, to, way, template));
+        public void Add((BrushEnd End, Vector2 Place) from, (BrushEnd End, Vector2 Place) to, Template template)
+        {
+            _strokes.Add(new Stroke(null, null, template, Read(from), Read(to)));
 
-        // Both halves have the same lanes as the whole road.
+            static (BrushEnd, Vector2, Vector2) Read((BrushEnd End, Vector2 Place) end) =>
+                (end.End, end.Place, end.End.IsBranch ? end.Place - end.End.Point.Position : default);
+        }
+
         public void Divide(BrushRoad road, INode<Vector2> point, Vector2 position)
         {
             var index = _strokes.FindIndex(stroke => stroke.Road == road);
-            _strokes[index] = new Stroke(road, road.From, point, position - road.From.Position);
-            _strokes.Insert(index + 1, new Stroke(road, point, road.To, road.To.Position - position));
+            var (front, back) = _strokes[index].Divide(point, position);
+            _strokes[index] = front;
+            _strokes.Insert(index + 1, back);
         }
 
         // Points --------------------
         public (Stroke Stroke, SpineSide Side)[] FindEnds(INode<Vector2> point) => _strokes
-            .Where(stroke => stroke.From == point || stroke.To == point)
-            .Select(stroke => (stroke, stroke.From == point ? SpineSide.Start : SpineSide.End)).ToArray();
+            .Where(stroke => stroke.From.Point == point || stroke.To.Point == point)
+            .Select(stroke => (stroke, stroke.From.Point == point ? SpineSide.Start : SpineSide.End)).ToArray();
 
-        // The cuts are in the order of the ends. Null when two roads lie too near to each other.
-        public BrushJoin FindJoin(INode<Vector2> point) =>
-            BrushJoin.Find(FindEnds(point).Select(end => end.Stroke.GetArm(end.Side)).ToArray());
+        // For each end the number of the one that it branches off, or -1.
+        public static int[] FindSources((Stroke Stroke, SpineSide Side)[] ends) => ends.Select(each =>
+        {
+            var own = each.Stroke.GetEnd(each.Side);
+            return own.IsBranch
+                ? Array.FindIndex(ends, end => end.Stroke.Line == own.Source && end.Side == own.SourceSide) : -1;
+        }).ToArray();
+
+        // The cuts are in the order of the ends. Null when the roads cannot meet like this.
+        public BrushJoin FindJoin(INode<Vector2> point)
+        {
+            var ends = FindEnds(point);
+            return BrushJoin.Find(GetArms(ends), FindSources(ends));
+        }
+
+        private static BrushArm[] GetArms((Stroke Stroke, SpineSide Side)[] ends) =>
+            ends.Select(end => end.Stroke.GetArm(end.Side)).ToArray();
 
         // How much of a road is left out at one of its ends. Where others were taken away it can be less than its
         // corners need.
         public float FindCut(RoadLine line, SpineSide side)
         {
+            var stroke = _strokes.Find(each => each.Line == line);
             var other = side == SpineSide.Start ? SpineSide.End : SpineSide.Start;
-            var room = (line.To.Position - line.From.Position).Length() - FindCut(other) - MinLength;
+            var room = stroke.Way.Length() - FindCut(other) - MinLength;
             return Math.Max(0f, Math.Min(FindCut(side), room));
 
             float FindCut(SpineSide side)
             {
-                var point = side == SpineSide.Start ? line.From : line.To;
+                var point = stroke.GetEnd(side).Point;
                 var index = Array.FindIndex(FindEnds(point), end => end.Stroke.Line == line && end.Side == side);
                 return FindJoin(point)?.Cuts[index] ?? 0f;
             }
         }
 
-        // Whether the roads at some points do not lie too near to each other, and are long enough.
+        // The points of all roads that lie somewhere else than now.
+        public IEnumerable<INode<Vector2>> FindMoved() => _strokes
+            .Where(stroke => stroke.FromPlace != stroke.From.Node.Position || stroke.ToPlace != stroke.To.Node.Position)
+            .SelectMany(stroke => new[] { stroke.From.Point, stroke.To.Point }).Distinct();
+
+        // Whether the roads at some points can go on into each other, and are long enough.
         public bool Fits(IReadOnlyCollection<INode<Vector2>> points) => FindFault(points) == null;
 
         public Fault? FindFault(IReadOnlyCollection<INode<Vector2>> points)
         {
-            var strokes = _strokes
-                .Where(stroke => points.Contains(stroke.From) || points.Contains(stroke.To)).ToArray();
-            var joins = strokes.SelectMany(stroke => new[] { stroke.From, stroke.To }).Distinct()
+            var strokes = _strokes.Where(stroke =>
+                points.Contains(stroke.From.Point) || points.Contains(stroke.To.Point)).ToArray();
+            var joins = strokes.SelectMany(stroke => new[] { stroke.From.Point, stroke.To.Point }).Distinct()
                 .Select(point => (Point: point, Ends: FindEnds(point), Join: FindJoin(point))).ToArray();
-            foreach (var (point, _, join) in joins)
-                if (join == null) return new Fault(point);
+            foreach (var (point, ends, _) in joins)
+            {
+                var fault = BrushJoin.FindFault(GetArms(ends), FindSources(ends));
+                if (fault != BrushFault.None) return new Fault(fault, point);
+            }
 
             // What each end gives, and how much it needs besides.
-            var ends = joins.SelectMany(each => each.Ends.Zip(each.Join.Cuts, (end, cut) =>
+            var needs = joins.SelectMany(each => each.Ends.Zip(each.Join.Cuts, (end, cut) =>
                 (end.Stroke, Cut: cut, each.Join.Remainder)));
-            foreach (var road in ends.GroupBy(end => (end.Stroke.From, end.Stroke.To, end.Stroke.Way))
+            foreach (var road in needs.GroupBy(end => (end.Stroke.From.Point, end.Stroke.To.Point, end.Stroke.Way))
                 .Where(road => road.Count() == 2))
             {
                 var needed = road.Sum(end => end.Cut) + Math.Max(MinLength, road.Max(end => end.Remainder));

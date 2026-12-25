@@ -14,10 +14,11 @@ namespace BlackThunder.UniTraffic
         // Front --------------------
         public RoadLine Line { get; }
         public Avenue Avenue { get; }
-        // Points at which the road was joined last. The line can have others in the meantime.
-        public INode<Vector2> From { get; private set; }
-        public INode<Vector2> To { get; private set; }
-        public bool HasChanged => Line.From != From || Line.To != To || HasMoved(From) || HasMoved(To);
+        // Where the road was joined last. The line can end somewhere else in the meantime.
+        public BrushEnd From { get; private set; }
+        public BrushEnd To { get; private set; }
+        public bool HasChanged => !From.IsSame(new BrushEnd(Line.From)) || !To.IsSame(new BrushEnd(Line.To))
+            || HasMoved(Line.From) || HasMoved(Line.To);
 
         // Whether it can be divided: all lanes go straight on from one end to the other.
         public bool IsPlain => Avenue.Lanes.Count > 0 && Avenue.Lanes.Select(Avenue.GetWay).All(way =>
@@ -27,7 +28,7 @@ namespace BlackThunder.UniTraffic
         private readonly Clip _clip;
         private readonly SegmentPin _start;
         private readonly SegmentPin _end;
-        // Where both points were then.
+        // Where the line started and ended then.
         private Vector2 _fromPlace;
         private Vector2 _toPlace;
 
@@ -51,16 +52,16 @@ namespace BlackThunder.UniTraffic
         // The nearest place on the line.
         public Vector2 GetNearest(Vector2 position)
         {
-            var (start, way) = (From.Position, To.Position - From.Position);
+            var (start, way) = (Line.From.Position, Line.To.Position - Line.From.Position);
             return start + way * Math.Clamp(Vector2.Dot(position - start, way) / way.LengthSquared(), 0f, 1f);
         }
 
         // Takes over what the line is now.
         public void Follow() => (From, To, _fromPlace, _toPlace) =
-            (Line.From, Line.To, Line.From.Position, Line.To.Position);
+            (new BrushEnd(Line.From), new BrushEnd(Line.To), Line.From.Position, Line.To.Position);
 
-        public bool HasMoved(INode<Vector2> point) =>
-            point == From && point.Position != _fromPlace || point == To && point.Position != _toPlace;
+        public bool HasMoved(INode<Vector2> node) => node == From.Node && node.Position != _fromPlace
+            || node == To.Node && node.Position != _toPlace;
 
         // How much of the line is left out at a point.
         public float GetCut(SpineSide side) => GetPin(side).Location.Value;

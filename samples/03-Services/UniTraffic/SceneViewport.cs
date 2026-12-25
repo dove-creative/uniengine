@@ -76,6 +76,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private Node _hovered;
         // A click lets the pointer move a little.
         private const double ClickDistance = 4d;
+        // How far from a point the pointer still means it.
+        private const double NodeReach = 12d;
         private bool _isDragging;
 
         // Style
@@ -95,6 +97,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IBrush _labelBrush = new SolidColorBrush(Color.Parse("#B0101418"));
         private static readonly Typeface _labelFont = new("Segoe UI, Malgun Gothic");
         private static readonly IPen _draftPen = new Pen(new SolidColorBrush(Color.Parse("#6BEE8A")), 2d);
+        private static readonly IPen _freeLanePen = new Pen(new SolidColorBrush(Color.Parse("#6BEE8A")), 1.4d);
+        private static readonly IBrush _pickedBrush = new SolidColorBrush(Color.Parse("#806BEE8A"));
+        private static readonly IBrush _pointedBrush = new SolidColorBrush(Color.Parse("#406BEE8A"));
         private static readonly IPen _refusedPen = new Pen(
             new SolidColorBrush(Color.Parse("#FF9C7A")), 2d, new DashStyle(new[] { 3d, 3d }, 0d));
         private static readonly IPen _erasedPen = new Pen(new SolidColorBrush(Color.Parse("#FF6B57")), 2d);
@@ -363,9 +368,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // road that would be erased.
         private void DrawDraft(DrawingContext context, DraftScene draft)
         {
+            if (draft.Tool == DraftTool.Create && !draft.IsDrawing) DrawLanes(context, draft);
             if (_isDragging || !IsPointerOver) return;
             if (draft.Erased != null) DrawErased(context, draft.ErasedGround);
-            if (draft.Tool != DraftTool.Create) return;
+            if (draft.Tool != DraftTool.Create || draft.PointedLane != null) return;
             var pen = draft.CanDraw ? _draftPen : _refusedPen;
             context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
 
@@ -374,6 +380,32 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var right = Vector2.Normalize(new Vector2(way.Y, -way.X));
             foreach (var side in new[] { draft.Sides.Left, 0f, draft.Sides.Right })
                 DrawStep(context, pen, draft.Start + right * side, draft.End + right * side);
+        }
+
+        // Those that are picked or would be, all along their road, and the places where a road can branch off them.
+        private void DrawLanes(DrawingContext context, DraftScene draft)
+        {
+            foreach (var place in draft.FreeLanes.Select(free => free.Place).Where(IsAhead))
+                context.DrawEllipse(null, _freeLanePen, ToScreen(place), 4.5d, 4.5d);
+            if (draft.Picked is { } picked)
+            {
+                foreach (var lane in picked.Lanes) DrawLane(picked.Avenue, lane, picked.Along, _pickedBrush);
+                if (IsAhead(picked.Position)) context.DrawEllipse(null, _draftPen, ToScreen(picked.Position), 9d, 9d);
+            }
+            if (draft.PointedLane is var (avenue, pointed, along) && IsPointerOver && !_isDragging)
+                DrawLane(avenue, pointed, draft.Picked?.Avenue == avenue ? draft.Picked.Along : along, _pointedBrush);
+
+            void DrawLane(Avenue avenue, Lane lane, float along, IBrush brush)
+            {
+                var (spine, side) = (avenue.Spine, avenue.Spine.GetPlace(lane.Start).Side);
+                var (left, right) = (side - lane.Width / 2f, side + lane.Width / 2f);
+                var corners = new[] { (0f, left), (spine.Length, left), (spine.Length, right), (0f, right) }
+                    .Select(place => spine.GetPosition(place)).ToArray();
+                if (!corners.All(IsAhead)) return;
+
+                context.DrawGeometry(brush, null, new PolylineGeometry(corners.Select(ToScreen).ToArray(), true));
+                context.DrawEllipse(_draftPen.Brush, null, ToScreen(spine.GetPosition((along, side))), 4.5d, 4.5d);
+            }
         }
 
         // Its parts lie on each other and are one ground. Only as long as all of it lies before the eye.
@@ -491,14 +523,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             InvalidateVisual();
         }
 
-        // No point stands out while a road is looked for.
+        // No point stands out while a road is looked for. As long as lanes can be picked, those beside a point come
+        // before it.
         private Node FindNode()
         {
             if (Scene is DraftScene { Tool: DraftTool.Erase }) return null;
+            var reach = Scene is DraftScene { Tool: DraftTool.Create, IsDrawing: false, Picked: null }
+                ? Math.Clamp(DraftScene.SpineReach * FocalLength / _distance, 6d, NodeReach) : NodeReach;
 
             return Scene.Nodes.Where(node => IsAhead(node.Position))
                 .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
-                .Where(each => each.Distance < 12d)
+                .Where(each => each.Distance < reach)
                 .OrderBy(each => each.Distance)
                 .Select(each => each.Node).FirstOrDefault();
         }

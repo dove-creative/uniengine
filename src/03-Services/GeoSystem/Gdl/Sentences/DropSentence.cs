@@ -30,13 +30,14 @@ namespace BlackThunder.GeoSystem.Gdl
                 return;
             }
 
-            // Points go first, so that those which are meant as well do not get free when their line goes.
+            // Points go first, so that those which are meant as well do not get free when their line goes. Where the
+            // lines end is found before any of them goes, so that it does not depend on their order.
             var made = new List<INode<TPosition>>();
-            foreach (var thing in things.OrderBy(thing => thing is not INode<TPosition>))
+            foreach (var (thing, ends) in things.OrderBy(thing => thing is not INode<TPosition>)
+                .Select(thing => (thing, FindEnds(change, thing as INode<TPosition>, things))).ToArray())
             {
                 foreach (var attached in change.Network.FindAttached(thing))
                     change.Release(attached, attached.Position);
-                var ends = FindEnds(change, thing as INode<TPosition>, things);
                 change.Drop(thing);
 
                 foreach (var (line, side, place) in ends)

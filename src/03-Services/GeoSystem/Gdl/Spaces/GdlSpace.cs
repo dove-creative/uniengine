@@ -30,6 +30,11 @@ namespace BlackThunder.GeoSystem.Gdl
         public virtual IReadOnlyList<GdlValueKind> ValueKinds { get; } = Array.Empty<GdlValueKind>();
         public virtual IReadOnlyList<GdlLineKind<TPosition>> LineKinds { get; } =
             Array.Empty<GdlLineKind<TPosition>>();
+        /// <summary>
+        /// Whether a point can also lie beside the line that it is attached to, as in ON a AT 3 SIDE 1. SIDE is only a
+        /// word of the language then.
+        /// </summary>
+        public virtual bool HasSides => false;
 
         // Internal
         internal SentenceLanguage Language => _language ??= GdlParser<TPosition>.CreateLanguage(this);
@@ -72,6 +77,16 @@ namespace BlackThunder.GeoSystem.Gdl
         /// </summary>
         public abstract bool TryAttachPoint(
             IReadOnlySegment<TPosition> line, Location location, out INode<TPosition> point);
+
+        /// <summary>
+        /// Makes a point that stays beside a location of a line. What the side means is up to a space that has sides.
+        /// </summary>
+        public virtual bool TryAttachPoint(
+            IReadOnlySegment<TPosition> line, Location location, float side, out INode<TPosition> point)
+        {
+            point = null;
+            return false;
+        }
 
         public abstract bool TryCreateLine(
             INode<TPosition> from, INode<TPosition> to, out IReadOnlySegment<TPosition> line);

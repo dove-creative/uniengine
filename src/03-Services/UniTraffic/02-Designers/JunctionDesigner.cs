@@ -94,10 +94,13 @@ namespace BlackThunder.UniTraffic
                 sketch.AddSeam(
                     arm.Edge.Left, arm.Edge.Right, arm.Avenue.Spine.GetDirection(arm.End.Along));
 
-            if (groups.Count > 2)
-                foreach (var arm in arms.Where(arm => !GoesThrough(arm))) arm.DrawStops(sketch, StopWidth);
+            var roads = groups.Count(group => !group.Arms.All(IsBranch));
+            if (roads > 2)
+                foreach (var arm in arms.Where(arm => !GoesThrough(arm) && !IsBranch(arm)))
+                    arm.DrawStops(sketch, StopWidth);
             DrawGuides(sketch, arms);
             DrawThrough(sketch, arms);
+            if (roads == 1) DrawBranches(sketch, arms);
             if (Junction.HasBox) sketch.AddLine(RoadMaterial.White, CenterBox.Create(corners));
 
             return new Design(sketch);
@@ -163,6 +166,8 @@ namespace BlackThunder.UniTraffic
 
         private bool GoesThrough(JunctionArm arm) =>
             Junction.Through is { } ends && (arm.End == ends.From || arm.End == ends.To);
+
+        private bool IsBranch(JunctionArm arm) => Junction.Branches.Contains(arm.End);
 
         // Corners --------------------
         private Corner CreateCorner(JunctionArm arm, JunctionArm next, bool isBetweenBranches)
@@ -265,6 +270,35 @@ namespace BlackThunder.UniTraffic
 
                     centers.Add((start, end));
                     sketch.AddLine(line, DesignPath.Create(CreateCurve(from, start, to, end)));
+                }
+            }
+        }
+
+        // Where a road ends in branches, the lines on both sides of their lanes go on into them. Between two branches
+        // the line parts, and each of them has it up to where its own outer line begins.
+        private void DrawBranches(DesignSketch sketch, JunctionArm[] arms)
+        {
+            var starts = new HashSet<(Vector2, JunctionArm)>();
+
+            foreach (var lane in Junction.Lanes)
+            {
+                var (from, to) = (Find(arms, lane.Start), Find(arms, lane.End));
+                if (from == null || to == null || IsBranch(from) == IsBranch(to)) continue;
+                var inbound = lane.Previous.First(other => other.Avenue != null);
+                var outbound = lane.Next.First(other => other.Avenue != null);
+                var isLeaving = IsBranch(to);
+                var branch = isLeaving ? to : from;
+
+                foreach (var (line, start, end) in new[]
+                {
+                    (isLeaving ? from.GetLeftLine(inbound) : to.GetLeftLine(outbound),
+                        from.GetLeft(inbound), to.GetLeft(outbound)),
+                    (isLeaving ? from.GetRightLine(inbound) : to.GetRightLine(outbound),
+                        from.GetRight(inbound), to.GetRight(outbound)),
+                })
+                {
+                    if (line is not { } material || !starts.Add((isLeaving ? start : end, branch))) continue;
+                    sketch.AddLine(material, DesignPath.Create(CreateCurve(from, start, to, end)));
                 }
             }
         }

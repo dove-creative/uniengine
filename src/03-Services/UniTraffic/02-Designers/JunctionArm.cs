@@ -54,24 +54,25 @@ namespace BlackThunder.UniTraffic
         // Lanes --------------------
         private Vector2 GetPosition(int side) => _shape.GetPosition((End.Along, _sides[side]));
 
-        // The side on the left of a lane for its driver.
-        private int GetLeftSide(Lane lane)
+        // The side on the left or on the right of a lane for its driver.
+        private int GetSide(Lane lane, bool isLeft = true)
         {
             var way = Avenue.GetWay(lane);
             var offset = (IsStart ? way.From : way.To).Side;
             var band = Enumerable.Range(0, _bands.Count)
                 .OrderBy(i => Math.Abs((_sides[i] + _sides[i + 1]) / 2f - offset)).First();
-            return Avenue.GetDirection(lane) == LaneDirection.Forward ? band : band + 1;
+            return Avenue.GetDirection(lane) == LaneDirection.Forward == isLeft ? band : band + 1;
         }
 
-        public Vector2 GetLeft(Lane lane) => GetPosition(GetLeftSide(lane));
+        public Vector2 GetLeft(Lane lane) => GetPosition(GetSide(lane));
+        public Vector2 GetRight(Lane lane) => GetPosition(GetSide(lane, false));
 
         // The line there, but nothing for an outer one, which is there anyway.
-        public RoadMaterial? GetLeftLine(Lane lane)
-        {
-            var side = GetLeftSide(lane);
-            return side == 0 || side == _bands.Count ? null : Band.GetLine(_bands, side);
-        }
+        public RoadMaterial? GetLeftLine(Lane lane) => GetLine(GetSide(lane));
+        public RoadMaterial? GetRightLine(Lane lane) => GetLine(GetSide(lane, false));
+
+        private RoadMaterial? GetLine(int side) =>
+            side == 0 || side == _bands.Count ? null : Band.GetLine(_bands, side);
 
         // Across all lanes that come in side by side, with the Avenue on the right.
         public void DrawStops(DesignSketch sketch, float width)

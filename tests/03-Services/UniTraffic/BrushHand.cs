@@ -67,7 +67,11 @@ namespace BlackThunder.UniEngine.Tests
         {
             _detection = detection;
             Brush.Creator.Update();
-            var (isFirst, points, roads) = (Brush.Creator.AnchorNode == null, Points.Count, Roads.Count);
+            // A road that branches off splits the other one, unless it does so at an end of it.
+            var isPicked = Brush.Lanes != null;
+            var isSplit = Brush.Lanes is { } lanes && lanes.Along != 0f && lanes.Along != lanes.Avenue.Spine.Length;
+            var isFirst = Brush.Creator.AnchorNode == null && !isPicked;
+            var (points, roads) = (Points.Count, Roads.Count);
             CanDraw = Brush.CanDraw;
             var isDone = Brush.Creator.TryConfirm(out var creation);
 
@@ -75,11 +79,16 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(isDone, Is.EqualTo(isFirst && !isOnRoad || CanDraw));
             Assert.That(Points.Count - points, Is.EqualTo(isDone && creation.IsNewNode ? 1 : 0));
             Assert.That(Roads.Count - roads, Is.EqualTo(!isDone ? 0
-                : (creation.Segment != null ? 1 : 0) + (isOnRoad && creation.IsNewNode ? 1 : 0)));
+                : (creation.Segment != null ? 1 : 0) + (isOnRoad && creation.IsNewNode ? 1 : 0) + (isSplit ? 1 : 0)));
             if (creation.Segment != null) Assert.That(GetLine(Roads[^1]), Is.SameAs(creation.Segment));
 
             return isDone;
         }
+
+        // The next road branches off these lanes.
+        public void Pick(Avenue road, float along, params Lane[] lanes) =>
+            Brush.Lanes = new LanePick(road, along, lanes);
+        public void Pick(Avenue road, float along, int lane) => Pick(road, along, road.Lanes[lane]);
 
         // The next point does not go on from the last one.
         public void Lift()

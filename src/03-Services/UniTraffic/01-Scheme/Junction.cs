@@ -48,6 +48,20 @@ namespace BlackThunder.UniTraffic
             }
         }
         /// <summary>
+        /// The ends of Avenues that only branch off some lanes of another one here, such as a ramp. They have no stop
+        /// line, and do not make a crossing out of the Junction. The rule does not know them, so their lanes are added
+        /// one by one.
+        /// </summary>
+        public IReadOnlyCollection<AvenueEnd> Branches
+        {
+            get => _branches;
+            set
+            {
+                _branches = value?.ToArray() ?? throw new ArgumentNullException(nameof(value));
+                Version++;
+            }
+        }
+        /// <summary>
         /// Whether a white line goes around the middle, only for its looks.
         /// </summary>
         public bool HasBox
@@ -67,6 +81,7 @@ namespace BlackThunder.UniTraffic
         private readonly List<Lane> _guides = new();
         private readonly Dictionary<Lane, JoinShaper> _shapers = new();
         private (AvenueEnd From, AvenueEnd To)? _through;
+        private AvenueEnd[] _branches = Array.Empty<AvenueEnd>();
         private bool _hasBox;
 
 

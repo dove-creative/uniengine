@@ -174,7 +174,7 @@ namespace BlackThunder.UniEngine.Tests
             if (third != null) editor.Run($"DEFINE road c FROM p2, {third} WITH one");
             var (before, places) = (Describe(editor), FindPlaces());
             var junction = editor.Junctions.Single();
-            Assert.That(editor.GetName(editor.FindPoint(junction)), Is.EqualTo("p2"));
+            Assert.That(editor.FindPoints(junction).Select(editor.GetName), Is.EqualTo(new[] { "p2" }));
             editor.Run("SINGLE DROP p2");
 
             Assert.That((editor.Roads.Count, editor.Junctions.Count, junction.IsDisposed),

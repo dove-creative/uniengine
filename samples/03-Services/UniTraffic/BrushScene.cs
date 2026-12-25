@@ -75,7 +75,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The next point starts somewhere else.
         public virtual void Stop()
         {
-            if (Brush.Creator.AnchorNode != null) Brush.Creator.Cancel();
+            if (Brush.Creator.AnchorNode != null || Brush.Lanes != null) Brush.Creator.Cancel();
         }
 
         // Lifetime

@@ -27,7 +27,8 @@ namespace BlackThunder.GeoSystem.Gdl
 
         // Together with the words of the domain.
         public static SentenceLanguage CreateLanguage(GdlSpace<TPosition> space) => new(
-            _keywords.Concat(space.ValueKinds.SelectMany(kind => kind.Keywords)),
+            _keywords.Concat(space.ValueKinds.SelectMany(kind => kind.Keywords))
+                .Concat(space.HasSides ? new[] { GdlTerm.Side } : Enumerable.Empty<string>()),
             new[] { GdlTerm.Selected },
             (message, line, column) => new GdlException(message, line, column));
 
@@ -109,9 +110,10 @@ namespace BlackThunder.GeoSystem.Gdl
             if (distance < 0f) throw place.Fail("The distance from an end of the line cannot be negative.");
             var isFromLast = TryTake("FROM");
             if (isFromLast) TakeName("last");
+            var side = _space.HasSides && TryTake(GdlTerm.Side) ? TakeNumber() : (float?)null;
 
             return new AttachSentence<TPosition>(
-                start, name.Value, line, new Location(distance, isForward: !isFromLast));
+                start, name.Value, line, new Location(distance, isForward: !isFromLast), side);
         }
 
         private GdlSentence<TPosition> ReadPoints(SentenceToken start)

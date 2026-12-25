@@ -14,6 +14,8 @@ namespace BlackThunder.GeoSystem.Gdl
         public const string From = "from";
         public const string To = "to";
         public const string Handles = "handles";
+        // Only for a space that has sides.
+        public const string Side = "SIDE";
 
         public SentenceToken Token { get; }
         // Null for something without a name in the text.

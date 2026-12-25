@@ -6,7 +6,8 @@ namespace BlackThunder.UniTraffic
 {
     /// <summary>
     /// Draws straight roads on the ground from point to point. Each click is a text of TDL that runs in its editor, so
-    /// it can be read and undone like one that was written. A point on a road splits it there.
+    /// it can be read and undone like one that was written. A point on a road splits it there, and a road can also
+    /// branch off some lanes of another one.
     /// </summary>
     public class Brush : IDisposable
     {
@@ -16,12 +17,19 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public Template Template
         {
-            get => _template;
-            set
-            {
-                _template = value ?? throw new ArgumentNullException(nameof(value));
-                _creator.LineKind = (Editor.Kind, value);
-            }
+            get => _creator.Template;
+            set => _creator.Template = value ?? throw new ArgumentNullException(nameof(value));
+        }
+        /// <summary>
+        /// The lanes from which the next road branches off, or null for a road that starts at a point. That road has
+        /// these lanes and not those of the Template, and so do all that go on from its end. It leads vehicles away
+        /// when it is drawn toward where they drive, and otherwise brings others to these lanes. Picking some leaves
+        /// the last point, and drawing or canceling lets go of them.
+        /// </summary>
+        public LanePick Lanes
+        {
+            get => _creator.Lanes;
+            set => _creator.Lanes = value;
         }
         /// <summary>
         /// Tells of the roads, and knows what they are called.
@@ -35,23 +43,18 @@ namespace BlackThunder.UniTraffic
         /// <summary>
         /// Whether a road can be drawn to the place that the Creator has detected last, or can start there.
         /// </summary>
-        public bool CanDraw
-        {
-            get
-            {
-                if (!Creator.IsCreating) return false;
-                var place = Read(Creator.CurrentDetection);
-                return Creator.AnchorNode == null
-                    ? Editor.Network.CanStart(place)
-                    : Editor.Network.CanLay(new RoadNetwork.Place(Creator.AnchorNode), place, Template);
-            }
-        }
+        public bool CanDraw => _creator.CanDraw;
+        /// <summary>
+        /// Where the next road would start, and of which kind it would be, if it led to the place that the Creator has
+        /// detected last. Null as long as nothing is there to start from.
+        /// </summary>
+        public (Vector2 Start, Template Template)? Next =>
+            _creator.Start is { } start ? (start, _creator.Next) : ((Vector2, Template)?)null;
 
         // Internal
         private const float EndTolerance = 0.001f;
-        private readonly LinearGeometricNetworkCreator<Vector2> _creator;
+        private readonly BrushCreator _creator;
         private readonly bool _ownsEditor;
-        private Template _template;
 
 
         // Content --------------------
@@ -66,8 +69,7 @@ namespace BlackThunder.UniTraffic
             if (getCurrentDetection == null) throw new ArgumentNullException(nameof(getCurrentDetection));
 
             (Editor, _ownsEditor) = (editor ?? new TdlEditor(), editor == null);
-            _creator = new LinearGeometricNetworkCreator<Vector2>(() => Tidy(getCurrentDetection()), Editor);
-            Template = template;
+            _creator = new BrushCreator(Editor, template, () => Tidy(getCurrentDetection()));
         }
 
         // Places
@@ -80,15 +82,11 @@ namespace BlackThunder.UniTraffic
                 return new Detection<Vector2>(detection.Position);
 
             var place = road.GetNearest(detection.Position);
-            foreach (var end in new[] { road.From, road.To })
+            foreach (var end in new INode<Vector2>[] { road.Line.From, road.Line.To })
                 if (Vector2.Distance(end.Position, place) <= EndTolerance)
                     return new Detection<Vector2>(end.Position, end);
             return new Detection<Vector2>(place, segment: road.Line);
         }
-
-        private RoadNetwork.Place Read(Detection<Vector2> detection) => detection.Node != null
-            ? new RoadNetwork.Place(detection.Node)
-            : new RoadNetwork.Place(null, detection.Position, Editor.Network.Find(detection.Segment));
 
         // Lifetime
         /// <summary>

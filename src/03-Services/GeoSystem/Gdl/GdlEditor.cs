@@ -128,6 +128,13 @@ namespace BlackThunder.GeoSystem.Gdl
             _network.GetName(thing ?? throw new ArgumentNullException(nameof(thing)));
 
         /// <summary>
+        /// Finds names that nothing has had yet, such as p4 and p5 for p. A tool that writes a text of its own gives
+        /// them to what it makes there.
+        /// </summary>
+        public IReadOnlyList<string> FindFreeNames(string letter, int count) => _network
+            .FindFreeNames(letter ?? throw new ArgumentNullException(nameof(letter))).Take(count).ToArray();
+
+        /// <summary>
         /// Finds the lines that a name means as one way, each in the direction in which it goes on from the one before.
         /// It is empty when the name means anything else, or lines that do not follow each other.
         /// </summary>

@@ -9,6 +9,7 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
 using static BlackThunder.UniEngine.Tests.TdlFixture;
+using static BlackThunder.UniEngine.Tests.TrafficFixture;
 
 namespace BlackThunder.UniEngine.Tests
 {
@@ -18,7 +19,11 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(0), TestCase(1), TestCase(2), Category("RandomContinuous")]
         public Task RandomTexts(int seed) => RandomContinuousTest.RunAsync(
             new InfrastructureContinuousProject(
-                _ => new[] { "Road", "Road on", "Split", "Click", "Move", "Drop", "Template", "Drag", "Undo" },
+                _ => new[]
+                {
+                    "Road", "Road on", "Branch", "Branch off", "Split", "Click", "Move", "Drop", "Part", "Template",
+                    "Drag", "Undo",
+                },
                 history => new Run(seed).Verify(history)), seed);
 
         // Every text is remembered with what the roads were before it. An Undo has to give that back, and a refused
@@ -69,6 +74,7 @@ namespace BlackThunder.UniEngine.Tests
                 var roads = _editor.Roads.Select(road => _editor.GetName(BrushHand.GetLine(road))).ToArray();
                 var (point, road) = (Pick(points), Pick(roads));
 
+                _brush.Lanes = null;
                 if (action == "Undo") Undo();
                 else if (action == "Click") Click(road);
                 else if (action == "Drag" && point != null) Drag((Node)_editor.Find(point)[0]);
@@ -82,6 +88,11 @@ namespace BlackThunder.UniEngine.Tests
                     Try($"DEFINE road {Pick(new[] { "a", "b", "c" })} FROM {start ?? Write(PickPlace(from))}, {end} "
                         + $"WITH {Pick(new[] { "two", "four", "one" })}");
                 }
+                else if (action.StartsWith("Branch") && road != null && roads.Length < MaxRoads)
+                    Branch(_editor.FindRoads(road).Single(), action == "Branch off");
+                else if (action == "Part" && _editor.Junctions.Count > 0)
+                    Try("SINGLE DROP " + string.Join(", ",
+                        _editor.FindPoints(Pick(_editor.Junctions.ToArray())).Select(_editor.GetName)));
                 else if (action == "Split" && road != null)
                 {
                     var length = BrushHand.GetLine(_editor.FindRoads(road).Single()).Length;
@@ -121,18 +132,66 @@ namespace BlackThunder.UniEngine.Tests
             private void Click(string road)
             {
                 if (_random.Next(4) == 0 && _brush.Creator.AnchorNode != null) _brush.Creator.Cancel();
-                var line = road == null || _random.Next(2) == 0
-                    ? null : BrushHand.GetLine(_editor.FindRoads(road).Single());
-                var place = PickPlace(Vector2.Zero);
+                Click(road == null || _random.Next(2) == 0 ? null : _editor.FindRoads(road).Single(),
+                    PickPlace(Vector2.Zero));
+            }
+
+            private void Click(Avenue road, Vector2 place)
+            {
+                var line = road == null ? null : BrushHand.GetLine(road);
                 if (line != null) place = Vector2.Lerp(line.From.Position, line.To.Position, _random.NextSingle());
                 _pointed = new Detection<Vector2>(place, segment: line);
                 _brush.Creator.Update();
                 var (before, anchor, canDraw) = (Describe(_editor), _brush.Creator.AnchorNode, _brush.CanDraw);
                 var count = _editor.Sentences.Count;
+                var isFirst = anchor == null && _brush.Lanes == null;
 
-                Assert.That(_brush.Creator.TryConfirm(out _), Is.EqualTo(canDraw || anchor == null && line == null));
+                Assert.That(_brush.Creator.TryConfirm(out _), Is.EqualTo(canDraw || isFirst && line == null));
                 if (_editor.Sentences.Count > count) _before.Push((before, anchor));
                 else Assert.That(Describe(_editor), Is.EqualTo(before));
+            }
+
+            // Off some lanes of a road, at one of its ends or somewhere on the way, by a text or by a click. Mostly it
+            // is one that fits: the outer lanes, away to their side.
+            private void Branch(Avenue road, bool isDrawn)
+            {
+                var length = road.Spine.Length;
+                var along = _random.Next(4) switch { 0 => 0f, 1 => length, _ => length * _random.NextSingle() };
+                if (along < 0.1f) along = 0f;
+                if (length - along < 0.1f) along = length;
+                var lanes = road.Lanes.OrderBy(lane => road.GetWay(lane).From.Side).ToArray();
+                var (first, count, isRight) = (
+                    _random.Next(lanes.Length), _random.Next(1, lanes.Length + 1), _random.Next(2) == 0);
+                var isOuter = _random.Next(4) > 0;
+                if (isOuter) first = isRight ? lanes.Length - count : 0;
+                var pick = new LanePick(road, along, lanes.Skip(first).Take(count).ToArray());
+                var place = pick.Position + PickPlace(Vector2.Zero);
+                if (isOuter)
+                {
+                    var angle = (_random.Next(2) == 0 ? 1f : -1f) * (1.6f - 1.3f * _random.NextSingle());
+                    var way = road.Spine.GetDirection(0f) * MathF.Sin(angle)
+                        + GetRight(road.Spine.GetDirection(0f)) * (isRight ? MathF.Cos(angle) : -MathF.Cos(angle));
+                    place = pick.Position + way * _random.Next(30, 90);
+                }
+
+                if (isDrawn)
+                {
+                    _brush.Lanes = pick;
+                    Click(_random.Next(3) == 0 ? Pick(_editor.Roads.ToArray()) : null, place);
+                    return;
+                }
+
+                var isStart = _random.Next(2) == 0;
+                var sides = pick.Lanes.Select(road.GetWay).ToArray();
+                var (left, right) = (sides[0], sides[^1]);
+                var middle = (left.From.Side - left.Width / 2f + right.From.Side + right.Width / 2f) / 2f;
+                var data = pick.Lanes.Zip(sides, (lane, way) => new LaneData(
+                    (way.From.Side - middle) * (isStart ? -1f : 1f),
+                    road.GetDirection(lane) == LaneDirection.Forward != isStart
+                        ? LaneDirection.Forward : LaneDirection.Backward, lane.Width));
+                Try($"DEFINE point q ON {_editor.GetName(BrushHand.GetLine(road))} AT 0{(isStart ? "" : " FROM last")} "
+                    + FormattableString.Invariant($"SIDE {middle} DEFINE template u AS ")
+                    + $"{new Template(1f, data.ToArray())} DEFINE road g FROM q, {Write(place)} WITH u");
             }
 
             // There and back again, which nobody can see afterwards.

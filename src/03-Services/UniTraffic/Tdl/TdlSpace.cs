@@ -16,6 +16,7 @@ namespace BlackThunder.UniTraffic
         public RoadKind Road { get; }
         public override IReadOnlyList<GdlValueKind> ValueKinds { get; }
         public override IReadOnlyList<GdlLineKind<Vector2>> LineKinds { get; }
+        public override bool HasSides => true;
 
         // Internal
         private readonly RoadNetwork _network;
@@ -26,6 +27,15 @@ namespace BlackThunder.UniTraffic
         {
             (_network, Road) = (network, new RoadKind(network));
             (ValueKinds, LineKinds) = (new[] { Road.ValueKind }, new[] { Road });
+        }
+
+        // DEFINE point p ON a AT 0 FROM last SIDE 4.5
+        // Only a road has lanes on its sides.
+        public override bool TryAttachPoint(
+            IReadOnlySegment<Vector2> line, Location location, float side, out INode<Vector2> point)
+        {
+            point = line is RoadLine road ? new LanePoint(road, location, side) : null;
+            return point != null;
         }
 
         public override void CopySettings(IReadOnlySegment<Vector2> source, IReadOnlySegment<Vector2> target)

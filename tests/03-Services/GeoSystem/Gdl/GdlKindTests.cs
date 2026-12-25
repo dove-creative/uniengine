@@ -4,9 +4,11 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Gdl;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.UniEngine.Sentences;
 using NUnit.Framework;
 using INode = BlackThunder.GeoSystem.Geometry.Planar.INode;
+using SegmentPin = BlackThunder.GeoSystem.RouteSystem.Planar.SegmentPin;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Tests
@@ -50,8 +52,32 @@ namespace BlackThunder.UniEngine.Tests
             public override object GetValue(IReadOnlySegment<Vector2> line) => ((Pipe)line).Size;
         }
 
+        // A valve above or below a pipe.
+        private class Valve : SegmentPin
+        {
+            public float Height { get; }
+            public Valve(Pipe pipe, Location location, float height)
+            {
+                Height = height;
+                Connect(pipe, location);
+            }
+            protected override bool TryFindPosition(out Vector2 position)
+            {
+                var isThere = base.TryFindPosition(out position);
+                position += Vector2.UnitY * Height;
+                return isThere;
+            }
+        }
+
         private class PipeSpace : PlanarGdlSpace
         {
+            public override bool HasSides => true;
+            public override bool TryAttachPoint(
+                IReadOnlySegment<Vector2> line, Location location, float side, out INode<Vector2> point)
+            {
+                point = line is Pipe pipe ? new Valve(pipe, location, side) : null;
+                return point != null;
+            }
             public PipeKind Pipe { get; } = new();
             public override IReadOnlyList<GdlValueKind> ValueKinds => new[] { Pipe.ValueKind };
             public override IReadOnlyList<GdlLineKind<Vector2>> LineKinds => new[] { Pipe };
@@ -99,6 +125,48 @@ namespace BlackThunder.UniEngine.Tests
             }));
             Assert.That(editor.GetName(editor.Find("big")[0]), Is.EqualTo("big"));
             Assert.That(editor.GetName(new object()), Is.Null);
+        }
+
+        // What lies beside a line is up to the domain, and follows the line like any attached point.
+        [Test]
+        public void APointLiesBesideALine()
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE size s AS 1 WIDE\nDEFINE tube a FROM (0, 0), (10, 0) WITH s\n"
+                + "DEFINE point v ON a AT 2 FROM last SIDE 1.5\nDEFINE point w ON a AT 3 SIDE -2");
+            Assert.That(Find("v", "w"), Is.EqualTo(new[] { new Vector2(8f, 1.5f), new Vector2(3f, -2f) }));
+            Assert.That(editor.Sentences.TakeLast(2), Is.EqualTo(new[]
+            {
+                "DEFINE point v ON a AT 2 FROM last SIDE 1.5", "DEFINE point w ON a AT 3 SIDE -2",
+            }));
+
+            // Both keep their sides, on whatever part of the line they are.
+            editor.Run("DEFINE point p ON a AT 5 SPLIT a AT p MOVE a BY (0, 1)");
+            Assert.That(Find("w"), Is.EqualTo(new[] { new Vector2(3f, -1f) }));
+            Assert.That(((ISegmentPin)editor.Find("v").Single()).AnchorSegment, Is.SameAs(editor.Find("t1").Single()));
+            Assert.That(editor.Undo() && editor.Undo() && editor.Names.Count == 0, Is.True);
+
+            var error = Assert.Throws<GdlException>(() =>
+                editor.Run("DEFINE line l FROM (0, 0), (9, 0) DEFINE point v ON l AT 1 SIDE 1"));
+            Assert.That(error.Message, Does.Contain("No point can be attached there"));
+            using var plain = new GdlEditor<Vector2>(new PlanarGdlSpace());
+            error = Assert.Throws<GdlException>(() =>
+                plain.Run("DEFINE line l FROM (0, 0), (9, 0) DEFINE point v ON l AT 1 SIDE 1"));
+            Assert.That(error.Message, Does.Contain("no word 'SIDE'"));
+
+            Vector2[] Find(params string[] names) =>
+                names.Select(name => ((INode)editor.Find(name).Single()).Position).ToArray();
+        }
+
+        // A tool that writes a text of its own does not take a name that something has or had.
+        [Test]
+        public void NamesAreFreeUntilTheyAreGiven()
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE line l FROM (0, 0), (9, 0) DEFINE point p4 AS (1, 1) DROP p1");
+            Assert.That(editor.FindFreeNames("p", 3), Is.EqualTo(new[] { "p3", "p5", "p6" }));
+            Assert.That(editor.FindFreeNames("x", 1), Is.EqualTo(new[] { "x1" }));
+            Assert.That(editor.FindFreeNames("p", 1), Is.EqualTo(new[] { "p3" }));
         }
 
         // The domain hears of a text first, and can refuse all of it.

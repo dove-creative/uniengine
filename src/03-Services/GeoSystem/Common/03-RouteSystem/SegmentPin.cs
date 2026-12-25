@@ -86,11 +86,17 @@ namespace BlackThunder.GeoSystem.RouteSystem
         private void UpdatePosition(int events)
         {
             var position = default(TPosition);
-            IsValid = AnchorSegment != null && !AnchorSegment.IsDisposed
-                && AnchorSegment.TryGetPosition(_location, out position);
+            IsValid = AnchorSegment != null && !AnchorSegment.IsDisposed && TryFindPosition(out position);
             if (IsValid) Position = position;
             OnUpdated(events | (int)RouteEvents.Shape);
         }
+
+        /// <summary>
+        /// Finds where the pin is, from its anchor and its location. Returns false when it has no place there. It is
+        /// asked again whenever one of both changes.
+        /// </summary>
+        protected virtual bool TryFindPosition(out TPosition position) =>
+            AnchorSegment.TryGetPosition(_location, out position);
 
         /// <summary>
         /// Puts a pin without a valid place back to where it was last.

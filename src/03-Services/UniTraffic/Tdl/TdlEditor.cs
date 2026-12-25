@@ -65,10 +65,11 @@ namespace BlackThunder.UniTraffic
             .Where(line => line.IsPresent && line.Road != null).Select(line => line.Road.Avenue).ToArray();
 
         /// <summary>
-        /// Finds the point at which a Junction lies. SINGLE DROP takes both away, and the roads end where the Junction
-        /// has begun. Null for a Junction of someone else.
+        /// Finds the point at which a Junction lies, and behind it those at which roads branch off there. SINGLE DROP
+        /// takes the Junction away with all of them, and the roads end where it has begun. It is empty for a Junction
+        /// of someone else.
         /// </summary>
-        public INode<Vector2> FindPoint(Junction junction) => Network.FindPoint(junction);
+        public IReadOnlyList<INode<Vector2>> FindPoints(Junction junction) => Network.FindPoints(junction);
 
         /// <summary>
         /// Finds what a name means, or null when it is no template.
