@@ -126,7 +126,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | [SpatialSystem Lab](01-Infrastructure/04-T.1-SpatialSystem/README.md) | 도형을 드래그해 접촉·Trigger 알림, 레이어 필터, 월드 범위, 광선과 주변 탐지의 결과를 확인한다. |
 | [SelectionSystem Lab](01-Infrastructure/04-T.2-SelectionSystem/README.md) | 포커스, 클릭·드래그 선택, 겹친 대상의 순환과 선택 집합의 변경 알림을 확인한다. |
 | [CameraSystem Lab](03-Services/CameraSystem/README.md) | 2D 지도와 3D 도시를 끌고 확대하고 돌리며 잡은 지점의 유지, 확대 한도와 월드 경계, 세 카메라의 차이를 확인한다. |
-| [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 Route 기준과 Segment 기준의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. |
+| [GeoSystem Lab](03-Services/GeoSystem/README.md) | 노드를 드래그해 Pin·Clip·Route·Hold의 변화를 확인한다. Tracer 비교 창에서는 Route 기준과 Segment 기준의 위치, Route 해제 후의 상태와 Wheel 분기 선택을 살펴본다. 편집기 창에서는 마우스와 GDL의 문장으로 망을 그리고 고친다. |
 | [MEP](03-Services/Mep/README.md) | 벽의 창문에 점을 추가하고 끌며 창틀과 고리가 따라오는 범위를 확인한다. 편집을 끝내 저장했다가 다시 이어서 편집한다. |
 | [LineCraft](03-Services/LineCraft/README.md) | 선과 점을 끌고 더하고 지우며 꺾인 보와 창살이 따라오는 범위, 코드와 글로 쓴 Rule의 결과, 모서리의 모양을 확인한다. |
 | [UniTraffic](03-Services/UniTraffic/README.md) | 차선으로 만든 여섯 가지 도로와 일곱 가지 교차로를 보고, Spine을 돌리며 차선과 노면이 따라오는 것과 다시 그리는 칸을 확인한다. |

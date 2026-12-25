@@ -42,11 +42,17 @@ tests/
 │  │     ├─ 01. Tables.md
 │  │     ├─ 02. Plans.md
 │  │     └─ 03. Results.md
-│  └─ 03-M.3-LogSystem/
-│     ├─ LogTests.cs
-│     ├─ LogScenarios.cs
-│     ├─ UniTest/
-│     │  └─ LogStateProjectTests.cs
+│  ├─ 03-M.3-LogSystem/
+│  │  ├─ LogTests.cs
+│  │  ├─ LogScenarios.cs
+│  │  ├─ UniTest/
+│  │  │  └─ LogStateProjectTests.cs
+│  │  └─ docs/
+│  │     ├─ 01. Tables.md
+│  │     ├─ 02. Plans.md
+│  │     └─ 03. Results.md
+│  └─ 03-M.4-Sentences/
+│     ├─ SentenceReaderTests.cs
 │     └─ docs/
 │        ├─ 01. Tables.md
 │        ├─ 02. Plans.md
@@ -207,15 +213,17 @@ dotnet test tests/UniEngine.Tests.csproj -c Release
 - Selection System의 Collider 직접 선택 집합·수명·알림·Ray hit·Snap·재선택과 Unity 2D·3D 화면 검색을 검증한다. 공통 범주는 SelectionSystem, Unity 범주는 SelectionSystemUnity이며 [계획](01-Infrastructure/04-T.2-SelectionSystem/docs/02.%20Plans.md)·[결과](01-Infrastructure/04-T.2-SelectionSystem/docs/03.%20Results.md)를 따른다.
 
 - Spatial System의 CollisionSpace·ColliderHandle·Subject 집계·접촉점·필터·콜백·수명과 Unity·Rapier·Simplex 연결을 검증한다. PhysicalSpace는 미구현이며 현재 검증 대상에서 제외한다. `TestCategory=SpatialSystem`, Unity의 `SpatialSystemUnity`, Windows x64 Rapier DLL을 쓰는 `SpatialSystemRapier`, 점·선분·삼각형을 다루는 `SpatialSystemSimplex`를 구분하며, 실행한 .NET·Unity 버전과 실제 결과는 모듈의 검증 기록에 둔다. [계획](01-Infrastructure/04-T.1-SpatialSystem/docs/02.%20Plans.md)·[결과](01-Infrastructure/04-T.1-SpatialSystem/docs/03.%20Results.md)를 따른다.
+- Sentences의 낱말과 그 자리, 값과 이름 읽기, 언어마다의 예외를 검증한다. `--filter 'TestCategory=Sentences'`로 실행하며 [계획](01-Infrastructure/03-M.4-Sentences/docs/02.%20Plans.md)과 [결과](01-Infrastructure/03-M.4-Sentences/docs/03.%20Results.md)를 따른다.
 - Simplex의 점·선분·삼각형 거리, 통과하는 삼각형, 반경·상자·광선 검색을 검증한다. `--filter 'TestCategory=Simplex'`로 실행하며 [계획](01-Infrastructure/02-T.1-Simplex/docs/02.%20Plans.md)과 [결과](01-Infrastructure/02-T.1-Simplex/docs/03.%20Results.md)를 따른다.
 - GeoSystem의 Navigation 양방향 연결·Location과 Planar 구간·Shaper와 그 항목·Hinge·Pin·Clip·Route, Solid 직선의 계산·알림·수명 전파와 잠금을 검증한다. `--filter 'TestCategory=GeoSystem'`으로 실행하며 [공통 계획](03-Services/GeoSystem/Common/docs/02.%20Plans.md)·[결과](03-Services/GeoSystem/Common/docs/03.%20Results.md)와 [Planar 계획](03-Services/GeoSystem/Planar/docs/02.%20Plans.md)·[결과](03-Services/GeoSystem/Planar/docs/03.%20Results.md), [Solid 계획](03-Services/GeoSystem/Solid/docs/02.%20Plans.md)·[결과](03-Services/GeoSystem/Solid/docs/03.%20Results.md)를 따른다.
 - GeoSystem의 ECS World와 두 Agency, 편집과 ECS 편집, ECS Tracer를 도메인 객체의 결과와 견주어 검증한다. `--filter 'TestCategory=GeoSystemWorld'`로 실행하고 유니티쪽 Agency만의 동작은 Unity의 `GeoSystemWorldUnity` 범주이며 [계획](03-Services/GeoSystem/World/docs/02.%20Plans.md)과 [결과](03-Services/GeoSystem/World/docs/03.%20Results.md)를 따른다.
 - GeoSystem의 도메인 객체와 두 Agency의 속도와 메모리는 테스트와 따로 [벤치마크](03-Services/GeoSystem/Benchmarks/README.md)로 견준다.
+- GDL의 문장과 그 오류, 되돌리기와 기록, 선 나누기, 마우스로 그리는 Creator, 꺼낸 World의 편집을 검증한다. `--filter 'TestCategory=Gdl'`로 실행하며 [계획](03-Services/GeoSystem/Gdl/docs/02.%20Plans.md)과 [결과](03-Services/GeoSystem/Gdl/docs/03.%20Results.md)를 따른다.
 - GeoSystem의 저장과 불러오기, 겹치는 파일의 병합, 깨진 파일의 거부, 값의 JSON 변환을 검증한다. `--filter 'TestCategory=GeoSystemStorage'`로 실행하며 [계획](03-Services/GeoSystem/Storage/docs/02.%20Plans.md)과 [결과](03-Services/GeoSystem/Storage/docs/03.%20Results.md)를 따른다.
 - CameraSystem의 공통 조작 계약과 2D 맵형, 3D 자유형·플라이형 카메라의 이동·드래그·확대·회전·월드 경계를 검증한다. 실제 물리 엔진을 쓰는 사례는 SpatialSystemRapier 범주에도 속한다. `--filter 'TestCategory=CameraSystem'`으로 실행하며 [계획](03-Services/CameraSystem/docs/02.%20Plans.md)과 [결과](03-Services/CameraSystem/docs/03.%20Results.md)를 따른다.
 - MEP의 메시 구조와 만들기·지우기·이동, 다섯 대상의 Split·Merge, 주변 찾기와 Weld, 변경 알림과 층 연결, 출력·저장·복원을 검증한다. `--filter 'TestCategory=Mep'`으로 실행하며 [계획](03-Services/Mep/docs/02.%20Plans.md)과 [결과](03-Services/Mep/docs/03.%20Results.md)를 따른다.
 - Landscaping의 점·선·다각형 배치, 기하 연산, 미리보기 수명과 소품 재사용, 2D·3D 밀도 검사를 검증한다. 3D 사례는 실제 물리 엔진을 쓰므로 SpatialSystemRapier 범주에도 속한다. `--filter 'TestCategory=Landscaping'`으로 실행하며 [계획](03-Services/Landscaping/docs/02.%20Plans.md)과 [결과](03-Services/Landscaping/docs/03.%20Results.md)를 따른다.
-- LineCraft의 선과 점의 자리, Rule이 만든 것의 갱신과 수명, 단면, 보·창살·입체 틀의 메시와 모서리, 평면 곡선 위의 살과 두 선 사이의 면, 선이 두른 면, 글로 쓴 Rule과 선의 문법과 결과를 검증한다. `--filter 'TestCategory=LineCraft'`로 실행하며 [계획](03-Services/LineCraft/docs/02.%20Plans.md)과 [결과](03-Services/LineCraft/docs/03.%20Results.md)를 따른다.
+- LineCraft의 선과 점의 자리, Rule이 만든 것의 갱신과 수명, 단면, 보·창살·입체 틀의 메시와 모서리, 평면 곡선 위의 살과 두 선 사이의 면, 선이 두른 면, 글로 쓴 Rule의 문법과 결과, GDL의 문장으로 고치는 축을 검증한다. `--filter 'TestCategory=LineCraft'`로 실행하며 [계획](03-Services/LineCraft/docs/02.%20Plans.md)과 [결과](03-Services/LineCraft/docs/03.%20Results.md)를 따른다.
 - UniTraffic의 차선이 Spine 옆에 놓이는 자리와 이어짐, 편집과 수명, 교차로의 차선 연결, 이들로 설계한 포장·빗금·선, 칸으로 나눈 메시를 검증한다. `--filter 'TestCategory=UniTraffic'`으로 실행하며 [계획](03-Services/UniTraffic/docs/02.%20Plans.md)과 [결과](03-Services/UniTraffic/docs/03.%20Results.md)를 따른다.
 - ScreenSystem의 여닫는 순서와 뒤로 가기, 입력 허용과 막기, 닫힘 알림을 검증한다. `--filter 'TestCategory=ScreenSystem'`으로 실행하며 [계획](03-Services/ScreenSystem/docs/02.%20Plans.md)과 [결과](03-Services/ScreenSystem/docs/03.%20Results.md)를 따른다.
 - StateMachines.Usm의 직접 생성·소유권·수명·종료·예외, FSM·Direct 전이·Payload·순환 제한, BT 선택·순서·선점·LoopType, Reframe·Parallel과 혼합 계층 검증. `--filter 'TestCategory=Usm'`으로 실행하며 [계획](03-Services/StateMachines/Usm/docs/02.%20Plans.md)과 [결과](03-Services/StateMachines/Usm/docs/03.%20Results.md)는 해당 모듈에서 관리한다.

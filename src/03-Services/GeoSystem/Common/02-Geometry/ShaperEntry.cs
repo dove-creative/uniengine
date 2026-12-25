@@ -156,5 +156,35 @@ namespace BlackThunder.GeoSystem.Geometry
             var handles = _handles.Select(handle => handle.Position).ToArray();
             return Shaper.TryShape(from, to, _values, handles, positions);
         }
+
+        // The entries of both parts are new ones with the same values, which no segment has yet.
+        internal bool TrySplit(
+            TPosition from,
+            TPosition to,
+            float distance,
+            Func<TPosition, ControlHandle<TPosition>> createHandle,
+            out TPosition place,
+            out ShaperEntry<TPosition> front,
+            out ShaperEntry<TPosition> back)
+        {
+            (front, back) = (null, null);
+            var handles = _handles.Select(handle => handle.Position).ToArray();
+            if (!Shaper.TrySplit(
+                from, to, _values, handles, distance, out place, out var frontHandles, out var backHandles))
+            {
+                return false;
+            }
+
+            (front, back) = (CreatePart(frontHandles), CreatePart(backHandles));
+            return true;
+
+            ShaperEntry<TPosition> CreatePart(IReadOnlyList<TPosition> positions)
+            {
+                var part = new ShaperEntry<TPosition>(Shaper);
+                foreach (var (name, value) in _values) part._values[name] = value;
+                foreach (var position in positions) part._handles.Add(createHandle(position));
+                return part;
+            }
+        }
     }
 }

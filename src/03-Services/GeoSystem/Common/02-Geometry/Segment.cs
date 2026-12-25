@@ -8,7 +8,7 @@ namespace BlackThunder.GeoSystem.Geometry
     /// A segment that is made of its hinges. It is a straight line between its nodes until it gets the entry of a
     /// shaper, which then decides where they are. Every place, rotation and location follows from them.
     /// </summary>
-    public class Segment<TPosition, TRotation> : SegmentBase<TPosition, TRotation>, IShapedSegment
+    public class Segment<TPosition, TRotation> : SegmentBase<TPosition, TRotation>, IShapedSegment<TPosition>
     {
         // Front
         /// <summary>

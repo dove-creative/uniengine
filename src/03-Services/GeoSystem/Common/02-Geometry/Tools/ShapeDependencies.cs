@@ -16,6 +16,11 @@ namespace BlackThunder.GeoSystem.Geometry
         void OnShaperChanged();
     }
 
+    internal interface IShapedSegment<TPosition> : IShapedSegment
+    {
+        ShaperEntry<TPosition> ShaperEntry { get; set; }
+    }
+
     internal interface ISourceShaper
     {
         IEnumerable<IReadOnlySegment> Sources { get; }

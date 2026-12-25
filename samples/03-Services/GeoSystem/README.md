@@ -1,6 +1,6 @@
 # GeoSystem 시각화 예제
 
-노드를 드래그해 Pin·Clip·Route·Hold의 변화를 보고, 두 Tracer의 위치 기준과 Wheel의 분기 선택을 비교하는 데스크톱 예제이다.
+노드를 드래그해 Pin·Clip·Route·Hold의 변화를 보고, 두 Tracer의 위치 기준과 Wheel의 분기 선택을 비교하고, 마우스와 GDL의 문장으로 망을 그리는 데스크톱 예제이다.
 
 ## 실행
 
@@ -25,7 +25,8 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | 인자 없음 | 시각화 창을 연다. |
 | `help` 또는 `--help` | 실행 방법을 출력한다. |
 | `tracer` | Tracer와 Wheel 비교 창을 바로 연다. 기본 창의 'Tracer와 Wheel 열기' 버튼으로도 열 수 있다. |
-| `verify` | 기본 장면 17개 조건과 Tracer 장면 9개 조건을 창 없이 검사한다. |
+| `editor` | GDL 편집기를 바로 연다. 기본 창의 'GDL 편집기 열기' 버튼으로도 열 수 있다. |
+| `verify` | 기본 장면 17개 조건과 Tracer 장면 9개 조건, 편집기 장면 10개 조건을 창 없이 검사한다. |
 
 검증에 실패하거나 알 수 없는 명령을 지정하면 종료 코드 1을 반환한다. `samples/UniEngine.Samples.csproj`의 콘솔 명령과 `all` 실행에는 이 독립 프로젝트가 포함되지 않는다.
 
@@ -62,6 +63,37 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 
 오른쪽 패널에는 현재 말단, 위치·회전, 직전 이동 결과와 잔여 거리, FIFO 예약 순서가 표시된다. 그래프에 포커스를 두고 Space를 누르면 1 unit씩 이동한다.
 
+## GDL 편집기
+
+```powershell
+dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.csproj -c Release -- editor
+```
+
+왼쪽에서 마우스로 그리고, 오른쪽에서 그린 것이 어떤 [GDL](../../../docs/02.%20UniEngine/03-Services/GeoSystem/GDL.md) 문장이 되었는지 본다. 아래의 글 상자에 문장을 직접 써서 실행해도 같다. 점과 선에는 문장에서 쓰는 이름이 붙어 있다.
+
+그리기에서는 다음과 같이 한다.
+
+| 조작 | 결과 |
+| --- | --- |
+| 빈 곳 누르기 | 점을 놓고 앞의 점과 잇는다. |
+| 선의 중간 누르기 | 선을 그 자리에서 나누고 잇는다. |
+| Alt를 누른 채 선의 중간 누르기 | 나누지 않고 점만 붙인다. 붙은 점은 노란색이다. |
+| 이미 있는 점 누르기 | 그 점에 잇거나, 그 점에서 시작한다. |
+| 오른쪽 버튼 또는 `Esc` | 이어 그리기를 끊는다. |
+
+고르기에서는 다음과 같이 한다. 고른 것은 문장에서 selected로 쓴다.
+
+| 조작 | 결과 |
+| --- | --- |
+| 점이나 선 누르기 | 고른다. `Shift`를 누르면 더 고르거나 뺀다. |
+| 점, 선, 곡선의 보라색 손잡이 끌기 | 옮긴다. 놓을 때 문장 하나가 된다. |
+| `Delete` | 고른 것을 이어진 것까지 지운다. |
+| `Shift`+`Delete` | 고른 것만 지운다. |
+
+`Ctrl`+`Z`나 되돌리기 버튼은 누르기 한 번이나 글 하나를 되돌린다. 글 상자에서는 `Ctrl`+`Enter`로 실행하며, 이때 `Ctrl`+`Z`는 글자를 되돌린다. 선에 붙이는 키는 위의 목록에서 Ctrl이나 Shift로 바꿀 수 있다. 0.5 칸에 맞추기를 끄면 누른 자리에 그대로 놓는다. 곡선은 처음에 들어 있는 글처럼 문장으로 만든다.
+
+실행한 문장은 골라서 복사할 수 있다. 빈 편집기의 글 상자에 붙여 넣고 실행하면 같은 망이 다시 만들어진다.
+
 ## 구성
 
 | 파일 | 책임 |
@@ -71,6 +103,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | [DemoWindow.cs](DemoWindow.cs) | 버튼·슬라이더를 시나리오에 연결하고 타이머와 표시 상태를 관리한다. |
 | [SceneVerification.cs](SceneVerification.cs) | 창 없이 실제 시나리오의 결과를 검사한다. |
 | [TracerDemoScene.cs](TracerDemoScene.cs) · [TracerWindow.cs](TracerWindow.cs) | 두 Tracer의 배치·이동, 곡선 분기, Wheel 정책과 예약을 비교하는 장면과 창이다. |
+| [EditorScene.cs](EditorScene.cs) · [EditorViewport.cs](EditorViewport.cs) · [EditorWindow.cs](EditorWindow.cs) | GDL로 고치는 망과, 마우스를 문장으로 바꾸는 화면, 문장 목록과 글 상자가 있는 창이다. |
 
 UniEngine 본체는 기존 POCO 라이브러리이며 예제가 `ProjectReference`로 참조한다. Avalonia 의존성은 이 실행 프로젝트에만 있다. UI는 입력에 따라 시나리오 메서드를 호출하고, 동기 변경 전파가 끝난 뒤 `Changed`를 받아 결과를 다시 그린다. 창을 닫거나 초기화할 때 시나리오가 자신이 만든 객체와 구독을 정리한다.
 

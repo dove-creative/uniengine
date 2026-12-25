@@ -67,7 +67,7 @@ namespace BlackThunder.LineCraft
         }
 
         // Place
-        internal override float GetDistance(float length) => _location.ToDistance(length);
+        internal override float GetDistance(LinePath path) => _location.ToDistance(path.Length);
 
         internal void SetLocation(Location location)
         {

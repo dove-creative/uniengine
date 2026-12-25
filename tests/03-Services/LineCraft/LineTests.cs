@@ -318,6 +318,91 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        // Pins --------------------
+        // The second leg goes against the direction of the route.
+        [TestCase(0, 1f, true, LocationKind.Distance, 1f)]
+        [TestCase(0, 1f, false, LocationKind.Distance, 3f)]
+        [TestCase(0, 0.25f, true, LocationKind.Rate, 1f)]
+        [TestCase(1, 1f, true, LocationKind.Distance, 5f)]
+        [TestCase(1, 0.5f, false, LocationKind.Distance, 4.5f)]
+        [TestCase(1, 0.25f, false, LocationKind.Rate, 4.5f)]
+        public void APointIsWhereItsPinIs(int leg, float value, bool isForward, LocationKind kind, float distance)
+        {
+            var nodes = new[] { new Node(), new Node(new Vector3(4f, 0f, 0f)), new Node(new Vector3(4f, 0f, 2f)) };
+            var legs = new[] { new Segment(nodes[0], nodes[1]), new Segment(nodes[2], nodes[1]) };
+            var route = new Route<Vector3, Quaternion>();
+            route.Append(new SegmentView(legs[0], true));
+            route.Append(new SegmentView(legs[1], false));
+            using var line = new Line(route);
+            using var pin = new SegmentPin<Vector3, Quaternion>(legs[leg], new Location(value, kind, isForward));
+            var point = line.AddPoint(pin);
+
+            Assert.That((point.Pin, point.Origin, point.IsActive), Is.EqualTo((pin, PointOrigin.Added, true)));
+            Assert.That(point.Distance, Is.EqualTo(distance).Within(1e-5f));
+            CheckNear(point.Position, pin.Position);
+            foreach (var node in nodes)
+            {
+                node.Position += new Vector3(0.5f, -1f, 1f);
+                CheckNear(point.Position, pin.Position);
+            }
+
+            // A route can also be a part of the way.
+            var whole = new Route<Vector3, Quaternion>();
+            whole.Append(new SegmentView(new Segment(new Node(new Vector3(-9f, 0f, 0f)), nodes[0]), true));
+            whole.Append(new SegmentView(route, true));
+            using var other = new Line(whole);
+            using var end = new SegmentPin<Vector3, Quaternion>(route, new Location(0.5f, isForward: false));
+            CheckNear(other.AddPoint(pin).Position, pin.Position);
+            CheckNear(other.AddPoint(end).Position, end.Position);
+
+            // The way goes on behind the leg, but not for this pin.
+            pin.Location = new Location(legs[leg].Length + 0.5f);
+            Assert.That((pin.IsValid, point.IsActive), Is.EqualTo((false, false)));
+            pin.Location = new Location(legs[leg].Length + 0.5f, isForward: false);
+            Assert.That((pin.IsValid, point.IsActive), Is.EqualTo((false, false)));
+        }
+
+        [Test]
+        public void APointGoesAwayWithItsPin()
+        {
+            var (first, second) = (new Segment(new Node(), new Node(new Vector3(4f, 0f, 0f))),
+                new Segment(new Node(), new Node(new Vector3(0f, 0f, 9f))));
+            using var line = new Line(first);
+            var pin = new SegmentPin<Vector3, Quaternion>(first, new Location(1f));
+            var point = line.AddPoint(pin);
+            var events = 0;
+            line.EventHub.Connect(this).OnUpdatedWhen(LineEvents.Points, () => events++);
+
+            // Beyond the end, on another segment, on none, and back.
+            pin.Location = new Location(5f);
+            Assert.That((point.IsActive, line.Points.Count, events), Is.EqualTo((false, 2, 1)));
+            pin.Location = new Location(2f);
+            Assert.That((point.IsActive, point.Distance, events), Is.EqualTo((true, 2f, 2)));
+            pin.Connect(second, new Location(1f));
+            Assert.That((point.IsActive, events), Is.EqualTo((false, 3)));
+            pin.Connect(first, new Location(3f));
+            pin.Disconnect();
+            Assert.That((point.IsActive, events), Is.EqualTo((false, 5)));
+            pin.Connect(first, new Location(3f));
+
+            // The line does not own the pin, but the point ends with it.
+            var other = line.AddPoint(pin);
+            Assert.That((point.IsActive, other.IsActive, line.Points.Count), Is.EqualTo((true, false, 3)));
+            point.Dispose();
+            point.Dispose();
+            Assert.That((point.IsDisposed, pin.IsDisposed, other.IsActive), Is.EqualTo((true, false, true)));
+            pin.Dispose();
+            Assert.That((other.IsDisposed, line.Points.Count, line.IsDisposed), Is.EqualTo((true, 2, false)));
+
+            Assert.Throws<ArgumentException>(() => line.AddPoint(pin));
+            Assert.Throws<ArgumentNullException>(() => line.AddPoint((ISegmentPin)null));
+            using var last = new SegmentPin<Vector3, Quaternion>(first, new Location(1f));
+            var end = line.AddPoint(last);
+            line.Dispose();
+            Assert.That((end.IsDisposed, last.IsDisposed), Is.EqualTo((true, false)));
+            Assert.Throws<ObjectDisposedException>(() => line.AddPoint(last));
+        }
+
         // Events --------------------
         [Test]
         public void EachMoveIsReportedOnce()
@@ -379,7 +464,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(line.Points, Is.Empty);
             Assert.DoesNotThrow(point.Dispose);
             Assert.Throws<ObjectDisposedException>(() => line.Divide(2));
-            Assert.Throws<ObjectDisposedException>(() => line.AddPoint(default));
+            Assert.Throws<ObjectDisposedException>(() => line.AddPoint(new Location(0f)));
             Assert.Throws<ObjectDisposedException>(() => point.Location = default);
 
             segment.Dispose();

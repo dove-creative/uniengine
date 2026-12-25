@@ -95,14 +95,20 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
                 Foreground = _muted
             });
             root.Children.Add(heading);
-            var openTracer = new Button
+            var openTracer = new Button { Content = "Tracer와 Wheel 열기" };
+            openTracer.Click += (_, _) => new TracerWindow().Show(this);
+            var openEditor = new Button { Content = "GDL 편집기 열기" };
+            openEditor.Click += (_, _) => new EditorWindow().Show(this);
+            var windows = new StackPanel
             {
-                Content = "Tracer와 Wheel 열기",
+                Orientation = Orientation.Horizontal,
+                Spacing = 8d,
                 HorizontalAlignment = HorizontalAlignment.Right,
                 VerticalAlignment = VerticalAlignment.Top
             };
-            openTracer.Click += (_, _) => new TracerWindow().Show(this);
-            root.Children.Add(openTracer);
+            windows.Children.Add(openTracer);
+            windows.Children.Add(openEditor);
+            root.Children.Add(windows);
 
             var body = new Grid { ColumnDefinitions = new ColumnDefinitions("*,20,304") };
             Grid.SetRow(body, 1);

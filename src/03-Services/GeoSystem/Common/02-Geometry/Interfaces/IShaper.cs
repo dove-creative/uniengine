@@ -22,5 +22,23 @@ namespace BlackThunder.GeoSystem.Geometry
             IReadOnlyDictionary<string, float> values,
             IReadOnlyList<TPosition> handles,
             ICollection<TPosition> positions);
+
+        /// <summary>
+        /// Divides a shape at a distance from its start. With the handles that come out, the same shaper makes the two
+        /// parts: one up to the place, and one from there on. False means that the shaper cannot do it.
+        /// </summary>
+        bool TrySplit(
+            TPosition from,
+            TPosition to,
+            IReadOnlyDictionary<string, float> values,
+            IReadOnlyList<TPosition> handles,
+            float distance,
+            out TPosition place,
+            out IReadOnlyList<TPosition> frontHandles,
+            out IReadOnlyList<TPosition> backHandles)
+        {
+            (place, frontHandles, backHandles) = (default, null, null);
+            return false;
+        }
     }
 }

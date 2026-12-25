@@ -2,16 +2,26 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.UniEngine.Sentences;
 
 namespace BlackThunder.LineCraft
 {
-    // Reads the text of an SdlRule.
+    // Reads the text of an SdlRule. A name always means what it was given to last.
     internal class RuleParser : SentenceReader
     {
         // Internal
         private const string SayHowFar =
             "Say how far it goes with BETWEEN, or with < or <= as in 1 < x.index < 3 or 2 <= x.index.";
         private static readonly string[] _signs = { "=", "!=", "<", "<=", ">", ">=" };
+        private static readonly SentenceLanguage _language = new(
+            new[]
+            {
+                "DEFINE", "SHAPE", "DIVIDE", "PLACE", "FILL", "AS", "AT", "FROM", "WHERE", "DROP", "IS", "NOT", "AND",
+                "BETWEEN", "EACH", "WHOLE",
+            },
+            new[] { "baseline", "baselines", "blueprints" },
+            (message, line, column) => new SdlException(message, line, column));
+        private readonly Dictionary<string, object> _named = new();
         private readonly List<MeshPlan> _meshes = new();
 
         private class ModelName
@@ -29,7 +39,7 @@ namespace BlackThunder.LineCraft
         // A condition with the points that it is about.
         private class Choice
         {
-            public Token Token;
+            public SentenceToken Token;
             public PointSet Points;
             public Condition Condition;
         }
@@ -37,7 +47,7 @@ namespace BlackThunder.LineCraft
 
         // Content --------------------
         // Text
-        private RuleParser(string text) : base(text) { }
+        private RuleParser(string text) : base(text, _language) { }
 
         public static IReadOnlyList<MeshPlan> Read(string text)
         {
@@ -62,7 +72,7 @@ namespace BlackThunder.LineCraft
         {
             var name = TakeNewName();
             Take("AS");
-            Add(name, ReadContent());
+            _named[name.Value] = ReadContent();
         }
 
         private object ReadContent()
@@ -136,7 +146,7 @@ namespace BlackThunder.LineCraft
 
             var mesh = new MeshPlan(section, lines);
             _meshes.Add(mesh);
-            if (hasName) Add(name, mesh);
+            if (hasName) _named[name.Value] = mesh;
         }
 
         // DIVIDE --------------------
@@ -299,7 +309,7 @@ namespace BlackThunder.LineCraft
             throw FailRangeSign();
         }
 
-        private SdlException FailRangeSign() =>
+        private SentenceException FailRangeSign() =>
             Next.Fail($"A range goes up with < or <=, such as 1 < x.index <= 3 or 2 <= x.index, not {Next}.");
 
         private Condition ReadCondition()
@@ -387,13 +397,29 @@ namespace BlackThunder.LineCraft
                 : new PointSet { Line = TakeLine() };
             Take(".");
             TakeName("points");
-            if (TryTakeAlias(out var name)) Add(name, points);
+            if (TryTakeAlias(out var name)) _named[name.Value] = points;
 
             return points;
         }
 
         // Names --------------------
-        private bool TryTakeAlias(out Token name)
+        // What the next word is the name of, or nothing.
+        private object FindNamed() =>
+            Next.Kind == TokenKind.Name && _named.TryGetValue(Next.Value, out var value) ? value : null;
+
+        private T TakeNamed<T>() where T : class
+        {
+            var token = Next;
+            var expected = Describe(typeof(T));
+            if (token.Kind != TokenKind.Name) throw token.Fail($"Expected the name of {expected}, not {token}.");
+            var value = FindNamed() ?? throw token.Fail($"Nothing has the name {token}.");
+            if (value is not T named) throw token.Fail($"{token} is {Describe(value.GetType())}, not {expected}.");
+            Take();
+
+            return named;
+        }
+
+        private bool TryTakeAlias(out SentenceToken name)
         {
             var hasName = TryTake("AS") || Next.Kind == TokenKind.Name;
             name = hasName ? TakeNewName() : default;
@@ -401,7 +427,8 @@ namespace BlackThunder.LineCraft
             return hasName;
         }
 
-        protected override string Describe(Type type) =>
+        // What a name stands for.
+        private static string Describe(Type type) =>
             type == typeof(Section) ? "a section"
             : type == typeof(ModelName) ? "a model"
             : type == typeof(LineName) ? "a line"

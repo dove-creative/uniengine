@@ -1,15 +1,29 @@
 using System;
+using System.Collections.Generic;
+using BlackThunder.GeoSystem.Gdl;
+using BlackThunder.UniEngine.Mathematics;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
     public enum LinearNetworkCreatorState { Idle, PutFirstNode, SelectFirstNode, PutNextNode, SelectNextNode }
 
+    /// <summary>
+    /// Puts points and connects each one with the one before. A confirmation becomes sentences of GDL, which are run as
+    /// one text.
+    /// </summary>
     public class LinearGeometricNetworkCreator<TPosition> : ILinearGeometricNetworkCreator<TPosition>
     {
         // Front
         public INode<TPosition> AnchorNode { get; private set; }
         public Detection<TPosition> CurrentDetection { get; private set; }
-        public LinearNetworkCreatorState State { get; private set; }
+        public LinearNetworkCreatorState State => (IsCreating, AnchorNode, CurrentDetection.Node) switch
+        {
+            (false, _, _) => LinearNetworkCreatorState.Idle,
+            (_, null, null) => LinearNetworkCreatorState.PutFirstNode,
+            (_, null, _) => LinearNetworkCreatorState.SelectFirstNode,
+            (_, _, null) => LinearNetworkCreatorState.PutNextNode,
+            _ => LinearNetworkCreatorState.SelectNextNode,
+        };
         public bool IsCreating { get; private set; }
 
         // Property
@@ -21,14 +35,22 @@ namespace BlackThunder.GeoSystem.Geometry
         public NetworkNodeFactory<TPosition> NodeFactory { get; }
         public NetworkSegmentFactory<TPosition> SegmentFactory { get; }
         public Func<Detection<TPosition>> GetCurrentDetections { get; }
+        /// <summary>
+        /// Whether a new point in the middle of a line is only attached to it. Otherwise the line is split there. When
+        /// the creator has factories of its own, the node factory decides what happens on a line, and not this.
+        /// </summary>
+        public bool IsAttaching { get; set; }
 
         // Internal
-        private readonly LinearNetworkCreatorStateMachine _machine = new();
+        private readonly GdlEditor<TPosition> _editor;
         private bool _editing;
 
 
         // Content --------------------
         // Construction
+        /// <summary>
+        /// Makes the points and lines with factories. Nothing can be undone.
+        /// </summary>
         public LinearGeometricNetworkCreator(
             Func<Detection<TPosition>> getCurrentDetections,
             NetworkNodeFactory<TPosition> nodeFactory,
@@ -38,6 +60,19 @@ namespace BlackThunder.GeoSystem.Geometry
                 ?? throw new ArgumentNullException(nameof(getCurrentDetections));
             NodeFactory = nodeFactory ?? throw new ArgumentNullException(nameof(nodeFactory));
             SegmentFactory = segmentFactory ?? throw new ArgumentNullException(nameof(segmentFactory));
+            _editor = new GdlEditor<TPosition>(CreateNode, segmentFactory);
+        }
+
+        /// <summary>
+        /// Draws in an editor, which writes down every confirmation and can undo it.
+        /// </summary>
+        public LinearGeometricNetworkCreator(
+            Func<Detection<TPosition>> getCurrentDetections, GdlEditor<TPosition> editor)
+        {
+            GetCurrentDetections = getCurrentDetections
+                ?? throw new ArgumentNullException(nameof(getCurrentDetections));
+            _editor = editor ?? throw new ArgumentNullException(nameof(editor));
+            (NodeFactory, SegmentFactory) = (editor.NodeFactory, editor.SegmentFactory);
         }
 
         // Editing
@@ -47,10 +82,8 @@ namespace BlackThunder.GeoSystem.Geometry
             try
             {
                 if (IsCreating) return;
-                var detection = GetCurrentDetections();
-                CurrentDetection = detection;
+                CurrentDetection = GetCurrentDetections();
                 IsCreating = true;
-                SelectState();
             }
             finally { _editing = false; }
         }
@@ -77,109 +110,126 @@ namespace BlackThunder.GeoSystem.Geometry
         {
             creation = default;
             EnterEdit();
-            INode<TPosition> node = null;
-            IReadOnlySegment<TPosition> segment = null;
-            var ownsNode = false;
-            var committed = false;
             try
             {
                 if (!IsCreating) return false;
                 RefreshDetection();
-                var detection = CurrentDetection;
-                var selected = detection.Node != null;
-                if (selected && detection.Node.IsDisposed) return false;
-                if (!selected && detection.Segment != null && detection.Segment.IsDisposed) return false;
-
-                if (selected) node = detection.Node;
-                else
-                {
-                    ownsNode = true;
-                    if (!NodeFactory(detection, out node)) return false;
-                    if (node == null || node.IsDisposed)
-                        throw new InvalidOperationException("The node factory must return a live new node on success.");
-                    if (ReferenceEquals(node, AnchorNode))
-                    {
-                        ownsNode = false;
-                        throw new InvalidOperationException("The node factory must not return the existing anchor.");
-                    }
-                }
-
-                if (AnchorNode != null)
-                {
-                    if (ReferenceEquals(AnchorNode, node)) return false;
-                    if (!SegmentFactory(AnchorNode, node, out segment)) return false;
-                    if (segment == null || segment.IsDisposed
-                        || !ReferenceEquals(segment.From, AnchorNode) || !ReferenceEquals(segment.To, node))
-                    {
-                        throw new InvalidOperationException(
-                            "The factory must return a live segment connecting the requested endpoints.");
-                    }
-                    if (AnchorNode.IsDisposed || node.IsDisposed)
-                        throw new InvalidOperationException("A factory disposed an endpoint during creation.");
-                }
-
-                AnchorNode = node;
-                creation = new NetworkCreation<TPosition>(node, segment, ownsNode);
-                committed = true;
-                SelectState();
-                return true;
+                return TryDraw(CurrentDetection, out creation);
             }
-            finally
-            {
-                try
-                {
-                    if (!committed)
-                    {
-                        try { segment?.Dispose(); }
-                        finally
-                        {
-                            if (ownsNode && !ReferenceEquals(node, AnchorNode)) node?.Dispose();
-                        }
-                    }
-                }
-                finally { _editing = false; }
-            }
+            finally { _editing = false; }
         }
 
         public void Cancel()
         {
             EnterEdit();
-            try
-            {
-                if (AnchorNode != null) AnchorNode = null;
-                else IsCreating = false;
-                SelectState();
-                if (!IsCreating) CurrentDetection = default;
-            }
-            finally { _editing = false; }
+            if (AnchorNode != null) AnchorNode = null;
+            else (IsCreating, CurrentDetection) = (false, default);
+            _editing = false;
         }
 
         public void Finish()
         {
             EnterEdit();
-            try { Reset(); }
-            finally { _editing = false; }
+            Reset();
+            _editing = false;
         }
 
-        // State and lifetime
+        // Drawing --------------------
+        // Says in sentences what is new: the point, the parts of a line that it splits, and the line that leads to it.
+        private bool TryDraw(Detection<TPosition> detection, out NetworkCreation<TPosition> creation)
+        {
+            creation = default;
+            var (anchor, node, line) = (AnchorNode, detection.Node, detection.Segment);
+            if (_editor.IsGone(node ?? (object)line)) return false;
+
+            var sentences = new List<GdlSentence<TPosition>>();
+            Func<INode<TPosition>> getNode = () => node;
+            if (node == null && (line == null || _editor.Space == null))
+            {
+                var point = new PointSentence<TPosition>(default, null, detection);
+                sentences.Add(point);
+                getNode = () => point.Point;
+            }
+            else if (node == null)
+            {
+                // The detection has decided that the place is on the line, so it does not have to be exactly there.
+                if (!line.TryGetLocation(detection.Position, out var location, epsilon: line.Length / 2f)) return false;
+                node = FindEnd(line, location);
+                if (node == null) getNode = Put(line, location);
+            }
+
+            if (anchor != null && anchor == node) return false;
+            var way = anchor == null ? null : new LineSentence<TPosition>(default, null, new[]
+            {
+                new GdlEnd<TPosition>(new GdlTerm(() => anchor)), new GdlEnd<TPosition>(new GdlTerm(getNode)),
+            });
+            if (way != null) sentences.Add(way);
+
+            var made = default(NetworkCreation<TPosition>);
+            if (sentences.Count == 0) Complete();
+            else if (!_editor.TryRun(sentences, Complete, TakeBack)) return false;
+            creation = made;
+            return true;
+
+            Func<INode<TPosition>> Put(IReadOnlySegment<TPosition> target, Location location)
+            {
+                var point = new AttachSentence<TPosition>(default, null, new GdlTerm(() => target), location);
+                sentences.Add(point);
+                if (IsAttaching) return () => point.Point;
+
+                var split = new SplitSentence<TPosition>(
+                    default, new GdlTerm(() => target), new GdlTerm(() => point.Point));
+                sentences.Add(split);
+                return () => split.Point;
+            }
+
+            void Complete()
+            {
+                made = new NetworkCreation<TPosition>(getNode(), way?.Lines[0], node == null);
+                AnchorNode = made.Node;
+            }
+
+            void TakeBack()
+            {
+                if (AnchorNode == made.Node) AnchorNode = anchor;
+            }
+        }
+
+        // There is a point already at each end of a line.
+        private static INode<TPosition> FindEnd(IReadOnlySegment<TPosition> line, Location location) =>
+            (location.Value <= UniMath.Epsilon ? line.From
+                : line.Length - location.Value <= UniMath.Epsilon ? line.To
+                : null) as INode<TPosition>;
+
+        // The anchor is not new, so it must not be cleaned up like something that was made for this confirmation.
+        private bool CreateNode(Detection<TPosition> detection, out INode<TPosition> node)
+        {
+            node = null;
+            var isMade = false;
+            var isAnchor = false;
+            try
+            {
+                isMade = NodeFactory(detection, out node);
+            }
+            finally
+            {
+                isAnchor = node != null && node == AnchorNode;
+                if (isAnchor) node = null;
+            }
+
+            return !isMade || !isAnchor
+                ? isMade
+                : throw new InvalidOperationException("The node factory must not return the existing anchor.");
+        }
+
+        // State and lifetime --------------------
         private void RefreshDetection()
         {
-            var detection = GetCurrentDetections();
-            CurrentDetection = detection;
-            if (AnchorNode != null && AnchorNode.IsDisposed) AnchorNode = null;
-            SelectState();
+            CurrentDetection = GetCurrentDetections();
+            if (_editor.IsGone(AnchorNode)) AnchorNode = null;
         }
 
-        private void SelectState() =>
-            State = _machine.Select(IsCreating, AnchorNode != null, CurrentDetection.Node != null);
-
-        private void Reset()
-        {
-            IsCreating = false;
-            AnchorNode = null;
-            CurrentDetection = default;
-            SelectState();
-        }
+        private void Reset() => (IsCreating, AnchorNode, CurrentDetection) = (false, null, default);
 
         private void EnterEdit()
         {
@@ -192,12 +242,8 @@ namespace BlackThunder.GeoSystem.Geometry
         {
             if (IsDisposed) return;
             EnterEdit();
-            try
-            {
-                Reset();
-                IsDisposed = true;
-            }
-            finally { _editing = false; }
+            Reset();
+            (IsDisposed, _editing) = (true, false);
         }
     }
 }

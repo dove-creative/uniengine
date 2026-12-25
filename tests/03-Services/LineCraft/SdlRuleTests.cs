@@ -51,6 +51,24 @@ namespace BlackThunder.UniEngine.Tests
         private static readonly Rule _nothing = new CodeRule(_ => { });
 
 
+        // Names --------------------
+        [Test]
+        public void ANameMeansWhatItWasGivenToLast()
+        {
+            using var line = CreateLine(Vector3.Zero, new Vector3(4f, 0f, 0f)).AddPoints(1f);
+            using var structure = new Structure(new Model(), new SdlRule(@"
+                DEFINE s AS square(0.2)
+                SHAPE s m FROM baseline
+                DEFINE s AS square(0.6)
+                SHAPE s m FROM baseline
+                DIVIDE m FROM baseline.points"), line);
+            var bars = GetAllBars(structure.Blueprint).ToArray();
+
+            Assert.That(
+                bars.Select(bar => bar.Section.Outline.Max(point => point.X)), Is.EqualTo(new[] { 0.1f, 0.3f }));
+            Assert.That(bars.Select(bar => CountRings(bar, 4)), Is.EqualTo(new[] { 2, 3 }));
+        }
+
         // One line --------------------
         [Test]
         public void ASingleLineGetsAMeshAndProps()

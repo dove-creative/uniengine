@@ -16,8 +16,9 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public override void OnFrameworkInitializationCompleted()
         {
             if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
-                desktop.MainWindow = desktop.Args is { Length: 1 } && desktop.Args[0] == "tracer"
-                    ? new TracerWindow() : new DemoWindow();
+                desktop.MainWindow = desktop.Args is { Length: 1 } args
+                    ? args[0] == "tracer" ? new TracerWindow() : new EditorWindow()
+                    : new DemoWindow();
             base.OnFrameworkInitializationCompleted();
         }
     }

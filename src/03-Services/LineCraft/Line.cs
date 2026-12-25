@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.GeoSystem.RouteSystem;
 using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.LineCraft
@@ -48,11 +49,13 @@ namespace BlackThunder.LineCraft
         internal bool IsSettled { get; private set; } = true;
         // How far behind the start of the parent the line starts.
         internal float Offset { get; private protected set; }
+        // While this is true, the line stays as it is. Whoever changes its segment in several steps refreshes it then.
+        internal Func<bool> IsWaiting { get; set; } = () => false;
         private const float LengthTolerance = 0.00001f;
         private readonly EventHub<LineEvents> _eventHub;
         private readonly Line[] _sources;
         private readonly Dictionary<Point, FollowPoint> _followPoints = new();
-        private readonly List<ActualPoint> _addedPoints = new();
+        private readonly List<Point> _addedPoints = new();
         private readonly ActualPoint[] _ends;
         private readonly List<(object Node, ActualPoint Point)> _corners = new();
         private bool _isDetached;
@@ -124,6 +127,23 @@ namespace BlackThunder.LineCraft
         }
 
         /// <summary>
+        /// Adds a point that goes where a pin goes. It has a place as long as the pin is on the segment of the line, or
+        /// on one of those that its route goes along, and ends together with the pin.
+        /// </summary>
+        public PinnedPoint AddPoint(ISegmentPin pin)
+        {
+            ThrowIfDisposed();
+            if (pin == null) throw new ArgumentNullException(nameof(pin));
+            if (pin.IsDisposed) throw new ArgumentException("The pin is disposed.", nameof(pin));
+
+            var point = new PinnedPoint(this, pin);
+            _addedPoints.Add(point);
+            Refresh();
+
+            return point;
+        }
+
+        /// <summary>
         /// Adds the points between a number of equal parts. A longer line has wider parts.
         /// </summary>
         public IReadOnlyList<ActualPoint> Divide(int count)
@@ -139,7 +159,7 @@ namespace BlackThunder.LineCraft
             return points;
         }
 
-        internal void Remove(ActualPoint point)
+        internal void Remove(Point point)
         {
             _addedPoints.Remove(point);
             point.Release();
@@ -151,7 +171,7 @@ namespace BlackThunder.LineCraft
         internal void Refresh()
         {
             _hasToRefresh = true;
-            if (_isRefreshing) return;
+            if (_isRefreshing || IsWaiting()) return;
             _isRefreshing = true;
 
             try
@@ -242,7 +262,7 @@ namespace BlackThunder.LineCraft
             // Two points cannot have the same place. The first one gets it, so the line's own points come last.
             void Add(Point point)
             {
-                if (!path.TryGetPlace(point.GetDistance(path.Length), out var place)) return;
+                if (!path.TryGetPlace(point.GetDistance(path), out var place)) return;
 
                 var index = places.Count;
                 while (index > 0 && places[index - 1].Place.Distance > place.Distance) index--;
@@ -322,7 +342,7 @@ namespace BlackThunder.LineCraft
             _eventHub.Dispose();
             OnDisposed();
 
-            foreach (var point in _followPoints.Values.Concat<Point>(_addedPoints).Concat(_ends)) point.Release();
+            foreach (var point in _followPoints.Values.Concat(_addedPoints).Concat(_ends).ToArray()) point.Release();
             foreach (var corner in _corners) corner.Point.Release();
             (Path, Points) = (LinePath.Empty, Array.Empty<Point>());
         }

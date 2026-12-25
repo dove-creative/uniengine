@@ -128,6 +128,8 @@ IShaper의 TryShape는 양끝점 위치·읽기 전용 Values·Handle 위치열�
 
 끝점 누락, 필요한 Handle 수 불일치·폐기, 비유한 결과 또는 모든 점이 같은 위치인 경우 Hinges를 비우고 Length를 0으로 만든다. 연속 중복 위치를 합쳐도 원본 Handles는 유지한다. 입력이 유효해지면 다시 생성한다. 사용자 Shaper의 예외는 호출자에게 전달하며 기존 형상은 비우고 무효 상태를 알린다.
 
+IShaper의 TrySplit은 모양을 시작에서 잰 거리에서 둘로 나누고, 나뉜 자리와 두 조각이 쓸 Handle 위치를 돌려준다. 나눌 수 없는 Shaper는 false를 반환하며 이것이 기본 구현이다. 이차·삼차 베지어 곡선은 나눌 수 있고, 두 조각을 이으면 나누기 전의 곡선과 같다. 구간을 실제로 나누는 일은 [GDL](../GDL.md#4-2-split)의 SPLIT이 한다.
+
 Shaper 구현은 `BlackThunder.GeoSystem.Geometry.Planar` 네임스페이스에 둔다. `Shapers/`는 소스 폴더 분류이며 별도 네임스페이스를 만들지 않는다.
 
 | Planar Shaper 구현 | 입력과 형상 |
@@ -282,4 +284,4 @@ TraversalOptions와 CostPerUnit은 탐색에만 쓰이며 공간 조회와 연�
 
 각 인터페이스는 바로 상위의 읽기 전용 또는 변경 가능한 뷰에 접근자를 전달한다. 위치 타입이 있는 노드·구간을 직접 구현할 때는 해당 위치 타입의 읽기 전용 `Segments` 또는 `From`·`To`·`Nodes`도 같은 연결 정보로 구현한다. 기본 클래스 `Node<TPosition>`과 `Segment<TPosition, TRotation>`은 이 전달을 제공한다. Navigation 인터페이스만 직접 구현하는 경우에도 읽기 전용 뷰를 제공한다. 이렇게 하면 Unity Mono가 같은 getter에 대해 여러 기본 인터페이스 구현을 선택해야 하는 상황을 피할 수 있다.
 
-[Network Creator](NetworkCreators.md)는 이 노드·구간 계약을 사용하여 외부 감지와 Factory 기반의 생성 흐름을 제공한다.
+[Network Creator](NetworkCreators.md)는 이 노드·구간 계약을 사용하여 외부 감지에서 노드와 구간을 차례로 만드는 흐름을 제공하고, [GDL](../GDL.md)은 만들고 고치는 일을 문장으로 제공한다.

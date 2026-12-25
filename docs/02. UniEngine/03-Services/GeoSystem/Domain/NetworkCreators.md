@@ -1,10 +1,11 @@
 # Network Creator
 
-Network Creator는 외부에서 감지한 위치·노드·구간과 Factory를 사용하여 노드와 구간을 단계적으로 생성하는 도구이다.
+Network Creator는 외부에서 감지한 위치·노드·구간을 받아 노드와 구간을 단계적으로 생성하는 도구이다.
 
 ## 목차
 
 - 계약과 책임
+- 만드는 쪽
 - 감지와 Factory
 - Linear 생성 흐름
 - 실패와 수명
@@ -15,13 +16,26 @@ Network Creator는 외부에서 감지한 위치·노드·구간과 Factory를 �
 
 현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 노드를 하나씩 차례로 이어 간다는 뜻이며, Segment Factory가 만드는 구간의 모양은 제한하지 않는다. Bezier와 Route는 분류 인터페이스만 제공한다. 제어점 편집과 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다.
 
-입력 장치·히트 테스트·스냅·화면 표시와 그룹 등록은 호출자가 담당한다. Creator는 Update에서 그래프를 변경하지 않으며, TryConfirm으로 명시적으로 확정할 때만 Factory를 호출한다. 내부 USM은 Idle → Create → Anchor·Connect → Put·Select 계층에서 현재 동작을 선택한다.
+입력 장치·히트 테스트·스냅·화면 표시와 그룹 등록은 호출자가 담당한다. Creator는 Update에서 그래프를 변경하지 않으며, TryConfirm으로 명시적으로 확정할 때만 변경한다. 확정한 내용은 [GDL](../GDL.md)의 문장이 되어 글 하나로 실행된다. 그래서 확정 하나는 전부 되거나 전혀 되지 않는다.
+
+## 만드는 쪽
+
+Linear Creator는 만들 때 무엇을 넘기는지에 따라 두 가지로 쓴다. 단계와 취소, 실패의 규칙은 같다.
+
+| 넘기는 것 | 노드와 구간을 만드는 쪽 | 구간의 중간을 확정하면 | 되돌리기와 기록 |
+| --- | --- | --- | --- |
+| Node·Segment Factory | Factory | Node Factory가 정한다. | 없다. |
+| GdlEditor | 편집기의 공간 | 구간을 그 자리에서 나눈다. IsAttaching이 켜져 있으면 나누지 않고 Pin만 붙인다. | 편집기가 맡는다. |
+
+도메인이 노드와 구간의 생성을 직접 정해야 하면 Factory를 넘긴다. UniTraffic의 Brush처럼 구간을 나누는 일까지 스스로 하는 도구가 그렇다. GDL의 문장과 같은 망을 고치고 되돌려야 하면 편집기를 넘긴다.
+
+편집기를 넘기면 구간 위의 자리는 감지한 Position에서 가장 가까운 곳이다. 그곳이 구간의 끝이면 새로 만들지 않고 그 끝의 노드를 선택한 것으로 본다.
 
 ## 감지와 Factory
 
 `Detection<P>`는 Position·Node·Segment를 가진 불변 값이다. GetCurrentDetections 공급자는 한 시점의 감지 결과 하나를 반환한다. 여러 후보의 우선순위와 스냅은 공급자가 결정하며 Position에는 최종 배치 위치를 넣는다. Node와 Segment가 함께 있으면 Node 선택을 우선한다. Node가 없으면 감지 결과 전체를 Node Factory에 전달한다.
 
-Detection은 Location을 저장하지 않는다. 구간 위의 앵커가 필요한 Factory는 Segment.TryGetLocation(Position, ...)으로 구간 내 위치를 얻는다. 구간 선택만으로 원본 구간을 분할하거나 원본 그래프에 새 연결을 추가하지 않는다. 이런 편집은 Factory와 호출자의 도메인 정책이다.
+아래의 Factory 규칙은 Factory를 넘겼을 때의 것이다. Detection은 Location을 저장하지 않는다. 구간 위의 앵커가 필요한 Factory는 Segment.TryGetLocation(Position, ...)으로 구간 내 위치를 얻는다. 구간 선택만으로 원본 구간을 분할하거나 원본 그래프에 새 연결을 추가하지 않는다. 이런 편집은 Factory와 호출자의 도메인 정책이다.
 
 Node Factory는 감지 결과로 새 노드를 반환하고, Segment Factory는 전달받은 from·to 순서로 연결을 완료한 새 구간을 반환한다. 두 Factory의 bool은 도메인 조건에 따른 생성 가능 여부이다. 성공 시에는 살아 있는 객체가 필요하고 Linear 구간은 요청한 두 노드를 정확히 양끝으로 가져야 한다. 기존 노드의 선택은 Node Factory를 호출하지 않는다.
 
@@ -49,8 +63,10 @@ Cancel은 Connect에서 현재 연결 기준을 비우고 Anchor로 돌아간다
 
 ## 실패와 수명
 
-Factory가 false를 반환하면 결과는 기본값이고 현재 연결 기준은 유지한다. 실패한 시도에서 반환받은 구간을 먼저 폐기하고 새 후보 노드를 정리한다. 선택한 기존 노드와 앞서 확정한 노드는 폐기하지 않는다. Factory 예외와 계약 위반은 호출자에게 전달하며 같은 임시 객체 정리를 수행한다. 정리 중 예외도 숨기지 않으며 구간 정리가 실패해도 새 노드 정리를 시도한다.
+Factory가 false를 반환하면 결과는 기본값이고 현재 연결 기준은 유지한다. 실패한 시도에서 반환받은 구간을 먼저 폐기하고 새 후보 노드를 정리한다. 선택한 기존 노드와 앞서 확정한 노드는 폐기하지 않는다. Factory 예외와 계약 위반은 호출자에게 전달하며 같은 임시 객체 정리를 수행한다. 구간 정리가 실패해도 새 노드 정리를 시도하며, 정리하다 난 예외는 원래 예외와 함께 AggregateException으로 전달한다.
+
+편집기를 넘긴 Creator에서 확정을 되돌리면 연결 기준도 그 확정 전의 노드로 돌아간다. 그 사이에 취소하거나 종료했다면 돌아가지 않는다. 연결 기준인 노드를 문장으로 지우면 폐기한 것과 같이 다음 감지 갱신에서 Anchor로 돌아간다.
 
 감지 공급자의 예외는 마지막 감지와 상태를 유지한다. Factory와 감지 콜백에서 동일 Creator의 편집·폐기를 다시 호출하면 InvalidOperationException이다. 여러 스레드에서 동시에 편집하는 사용은 지원하지 않는다.
 
-성공한 생성 결과의 소유권은 호출자에게 있다. Creator의 Dispose는 자신의 생성 상태와 참조만 비우며 확정한 객체와 감지 대상은 폐기하지 않는다. 중복 Dispose는 아무 변화가 없고 폐기 이후 편집은 ObjectDisposedException이다.
+성공한 생성 결과의 소유권은 호출자에게 있다. 편집기를 넘겼을 때 되돌리기로 없어지는 결과는 편집기가 폐기한다. Creator의 Dispose는 자신의 생성 상태와 참조만 비우며 확정한 객체와 감지 대상은 폐기하지 않는다. 중복 Dispose는 아무 변화가 없고 폐기 이후 편집은 ObjectDisposedException이다.

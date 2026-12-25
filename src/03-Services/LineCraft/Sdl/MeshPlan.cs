@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.UniEngine.Sentences;
 
 namespace BlackThunder.LineCraft
 {
@@ -9,13 +10,13 @@ namespace BlackThunder.LineCraft
     internal class LineName
     {
         // Front
-        public Token Token { get; }
+        public SentenceToken Token { get; }
         // Nothing for the only line.
         public string Name { get; }
 
 
         // Content
-        public LineName(Token token, string name) => (Token, Name) = (token, name);
+        public LineName(SentenceToken token, string name) => (Token, Name) = (token, name);
 
         public Line FindIn(Blueprint blueprint)
         {
@@ -32,10 +33,10 @@ namespace BlackThunder.LineCraft
     // What the text calls the Rule of a further Blueprint.
     internal class RuleName
     {
-        public Token Token { get; }
+        public SentenceToken Token { get; }
         public string Name { get; }
 
-        public RuleName(Token token, string name) => (Token, Name) = (token, name);
+        public RuleName(SentenceToken token, string name) => (Token, Name) = (token, name);
     }
 
     // Everything that the text says about the mesh of one SHAPE. It has one line, or two or three that span a lattice. Each

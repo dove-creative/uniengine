@@ -56,6 +56,8 @@ namespace BlackThunder.LineCraft
         // The Node at each stop, if there is one, and then those that the path goes straight through.
         private object[] _nodes = Array.Empty<object>();
         private Vector3[] _directions = Array.Empty<Vector3>();
+        // Every segment and route that the path goes along, and which part of the way it is.
+        private (IReadOnlySegment Source, bool IsForward, float From, float To)[] _legs = { };
 
 
         // Content --------------------
@@ -64,7 +66,9 @@ namespace BlackThunder.LineCraft
         public LinePath(IReadOnlySegment segment)
         {
             var line = new List<(Vector3 Position, object Node)>();
-            var isConnected = TryAddLine(segment, true, line);
+            var legs = new List<(IReadOnlySegment Source, bool IsForward, int From, int To)>();
+            var isConnected = TryAddLine(segment, true, line, legs);
+            var ways = GetDistances(line);
             var passed = RemoveStraightPoints(line);
             if (!isConnected || line.Count < 2) return;
 
@@ -72,9 +76,8 @@ namespace BlackThunder.LineCraft
             _directions = Enumerable.Range(1, line.Count - 1)
                 .Select(i => Vector3.Normalize(line[i].Position - line[i - 1].Position)).ToArray();
 
-            var distances = new float[line.Count];
-            for (int i = 1; i < line.Count; i++)
-                distances[i] = distances[i - 1] + Vector3.Distance(line[i - 1].Position, line[i].Position);
+            _legs = legs.Select(leg => (leg.Source, leg.IsForward, ways[leg.From], ways[leg.To])).ToArray();
+            var distances = GetDistances(line);
             Stops = line.Select((each, i) =>
             {
                 var isBend = i > 0 && i < line.Count - 1;
@@ -82,14 +85,33 @@ namespace BlackThunder.LineCraft
             }).ToArray();
         }
 
-        // Nodes are asked directly, because a Node that moves tells its segments one after another.
-        private bool TryAddLine(IReadOnlySegment segment, bool isForward, List<(Vector3 Position, object Node)> line)
+        private static float[] GetDistances(IReadOnlyList<(Vector3 Position, object Node)> line)
         {
+            var distances = new float[line.Count];
+            for (int i = 1; i < line.Count; i++)
+                distances[i] = distances[i - 1] + Vector3.Distance(line[i - 1].Position, line[i].Position);
+
+            return distances;
+        }
+
+        // Nodes are asked directly, because a Node that moves tells its segments one after another.
+        private bool TryAddLine(
+            IReadOnlySegment segment,
+            bool isForward,
+            List<(Vector3 Position, object Node)> line,
+            List<(IReadOnlySegment Source, bool IsForward, int From, int To)> legs)
+        {
+            // It goes on from the last stop, or makes the first one.
+            var lastStop = Math.Max(line.Count - 1, 0);
             if (segment is IRoute route)
             {
                 var views = isForward ? route.Views : route.Views.Reverse();
-                return route.Views.Count > 0
-                    && views.All(view => TryAddLine(view.Source, view.IsForward == isForward, line));
+                if (route.Views.Count == 0
+                    || !views.All(view => TryAddLine(view.Source, view.IsForward == isForward, line, legs)))
+                    return false;
+
+                legs.Add((segment, isForward, lastStop, line.Count - 1));
+                return true;
             }
 
             if (!TryGetPosition(segment.From, out var from) || !TryGetPosition(segment.To, out var to)) return false;
@@ -107,6 +129,7 @@ namespace BlackThunder.LineCraft
             var between = positions.Skip(1).Take(positions.Length - 2);
             foreach (var position in isForward ? between : between.Reverse()) Add(position, null);
             Add(to, end);
+            legs.Add((segment, isForward, lastStop, line.Count - 1));
 
             return true;
 
@@ -213,6 +236,21 @@ namespace BlackThunder.LineCraft
         // Null for a bend in the middle of a segment.
         public object GetNode(int stop) => _nodes[stop];
         public bool HasNode(object node) => Array.IndexOf(_nodes, node) >= 0;
+
+        // How far along the path a pin is. NaN when it is somewhere else, or beyond an end of what it is pinned to.
+        public float GetDistance(ISegmentPin pin)
+        {
+            foreach (var (source, isForward, from, to) in _legs)
+            {
+                if (source != pin.AnchorSegment) continue;
+
+                var distance = pin.Location.ToDistance(to - from);
+                if (distance < -MinGap || distance > to - from + MinGap) return float.NaN;
+                return isForward ? from + distance : to - distance;
+            }
+
+            return float.NaN;
+        }
 
         // What is very near to a stop is at the stop.
         public bool TryGetPlace(float distance, out Place place)

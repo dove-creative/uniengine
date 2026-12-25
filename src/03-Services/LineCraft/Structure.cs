@@ -58,7 +58,7 @@ namespace BlackThunder.LineCraft
             : this(model, rule, others.Prepend(axis).ToArray()) { }
 
         /// <summary>
-        /// Takes all of the axes with their names at once, such as those of SdlLines.
+        /// Takes all of the axes with their names at once, such as GdlLines.
         /// </summary>
         public Structure(Model model, Rule rule, IReadOnlyList<(string Name, Line Line)> axes)
             : this(

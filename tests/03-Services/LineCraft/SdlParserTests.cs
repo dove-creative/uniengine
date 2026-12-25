@@ -46,6 +46,10 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("DIVIDE m FROM y, x DROP first < x.index <= 2 AND y.index = 1 FILL w AT 0 <= y.index <= last FROM m")]
         [TestCase("DIVIDE m FROM x WHERE 2 <= x.index AND first < x.index")]
         [TestCase("DIVIDE m FROM y, x DROP 1 < x.index AND y.index = 1 FILL w AT 0 <= y.index FROM m")]
+        // A name moves on to what it is given to, also when that is of another kind.
+        [TestCase("DEFINE d AS square(1) SHAPE d FROM h")]
+        [TestCase("SHAPE s m FROM h DIVIDE m FROM h.points x PLACE d AT (0, 0) FROM m.points")]
+        [TestCase("SHAPE s s FROM h, v FILL w FROM s")]
         public void SentencesWithoutMistakes(string text) => Assert.DoesNotThrow(() => new SdlRule(Names + text));
 
         // Mistakes --------------------
@@ -58,13 +62,14 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase(14, "SHAPE s from h")]
         [TestCase(7, "SHAPE d FROM h")]
         [TestCase(7, "SHAPE q FROM h")]
-        [TestCase(9, "SHAPE s m FROM h")]
+        [TestCase(24, "SHAPE s s FROM h SHAPE s FROM h")]
+        [TestCase(32, "SHAPE s m FROM h DIVIDE m FROM y")]
         [TestCase(9, "SHAPE s baseline FROM h")]
         [TestCase(14, "SHAPE s FROM s")]
         [TestCase(17, "SHAPE s FROM h, h")]
         [TestCase(20, "SHAPE s FROM h, v, h")]
         [TestCase(34, "SHAPE s FROM h, v, baselines['c'], baselines['d']")]
-        [TestCase(8, "DEFINE d AS square(1)")]
+        [TestCase(29, "DEFINE d AS square(1) PLACE d AT (0, 0) FROM n.points")]
         [TestCase(10, "DEFINE q square(1)")]
         [TestCase(8, "DEFINE AS square(1)")]
         [TestCase(20, "DEFINE q AS square(0)")]

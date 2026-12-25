@@ -6,7 +6,7 @@ using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.GeoSystem.Geometry.Planar
 {
-    public class Node : NavNode, INode
+    public class Node : NavNode, INode, IMovable<Vector2>
     {
         // Front
         public Vector2 Position

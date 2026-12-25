@@ -354,7 +354,61 @@ foreach (var segment in group.Segments.ToArray()) segment.Dispose();
 foreach (var node in group.Nodes.ToArray()) node.Dispose();
 ```
 
-기존 노드를 선택하려면 Detection의 node 인자에 전달한다. 구간 위의 Pin·Hold를 만드는 Factory는 Detection.Segment.TryGetLocation으로 위치를 해석한다. 구간 감지 자체가 원본 구간을 분할하지는 않는다. 취소와 실패·소유권 규칙은 [Network Creator](Domain/NetworkCreators.md)를 따른다.
+기존 노드를 선택하려면 Detection의 node 인자에 전달한다. 구간 위의 Pin·Hold를 만드는 Factory는 Detection.Segment.TryGetLocation으로 위치를 해석한다. Factory를 넘긴 Creator는 구간을 스스로 나누지 않는다. 취소와 실패·소유권 규칙은 [Network Creator](Domain/NetworkCreators.md)를 따른다.
+
+그린 것을 되돌리거나 문장으로도 고치려면 Factory 대신 편집기를 넘긴다. 쓰는 방법은 다음 절에 있다.
+
+## 문장으로 편집하고 되돌리기
+
+[GDL](GDL.md)의 글을 편집기에서 실행한다. 화면에 그릴 목록은 Added와 Removed로 맞춘다.
+
+```csharp
+using System.Numerics;
+using BlackThunder.GeoSystem.Gdl;
+using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Geometry.Planar;
+
+using var editor = new GdlEditor<Vector2>(new PlanarGdlSpace());
+editor.Added += Show;
+editor.Removed += Hide;
+editor.Selection = () => selectedObjects;
+
+editor.Run(@"
+    DEFINE point p0 AS (0, 0)
+    DEFINE point p1 AS (10, 0)
+    DEFINE line  a  FROM p0, p1 WITH quadratic((5, 4))
+");
+
+try
+{
+    // Nothing of a text is done when one of its sentences fails.
+    editor.Run("MOVE p1 TO (12, 0) MOVE nobody TO (0, 0)");
+}
+catch (GdlException error)
+{
+    ShowMistake(error.Line, error.Column, error.Message);
+}
+
+editor.Run("DROP selected");
+editor.Undo();                                  // the same objects are back
+
+var line = (Segment)editor.Find("a")[0];
+```
+
+같은 편집기에 마우스로 그린다. 누를 때마다 문장이 되고, 선의 중간을 누르면 선이 나뉜다.
+
+```csharp
+using var creator = new LinearGeometricNetworkCreator<Vector2>(() => detection, editor);
+creator.Begin();
+
+void OnPointerPressed(bool isSpecialKeyDown)
+{
+    creator.IsAttaching = isSpecialKeyDown;     // only attach a point to a line, and do not split it
+    creator.TryConfirm(out _);
+}
+```
+
+이름으로 객체를 찾는 Find는 묶음도 찾으므로 목록을 돌려준다. 직접 그리고 고쳐 보려면 [GeoSystem 시각화 예제](../../../../samples/03-Services/GeoSystem/README.md)의 편집기를 연다.
 
 ## World에서 편집하고 저장
 

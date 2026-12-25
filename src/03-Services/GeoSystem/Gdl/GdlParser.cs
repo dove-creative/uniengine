@@ -1,0 +1,218 @@
+using System.Collections.Generic;
+using System.Linq;
+using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.UniEngine.Sentences;
+
+namespace BlackThunder.GeoSystem.Gdl
+{
+    // Reads a text into sentences. Only their form is checked here. What the names mean turns out when the sentences
+    // are run, because a sentence can change it for the ones behind it.
+    internal class GdlParser<TPosition> : SentenceReader
+    {
+        // Internal
+        private const string Point = "point";
+        private const string Points = "points";
+        private const string Line = "line";
+        private static readonly SentenceLanguage _language = new(
+            new[]
+            {
+                "DEFINE", "MOVE", "SPLIT", "DROP", "SINGLE", "AS", "ON", "AT", "FROM", "WITH", "TO", "BY", "INTO",
+            },
+            new[] { GdlTerm.Selected },
+            (message, line, column) => new GdlException(message, line, column));
+        private readonly GdlSpace<TPosition> _space;
+        private readonly List<GdlSentence<TPosition>> _sentences = new();
+
+
+        // Content --------------------
+        // Text
+        private GdlParser(string text, GdlSpace<TPosition> space) : base(text, _language) => _space = space;
+
+        public static IReadOnlyList<GdlSentence<TPosition>> Read(string text, GdlSpace<TPosition> space)
+        {
+            var parser = new GdlParser<TPosition>(text, space);
+            parser.ReadSentences();
+
+            return parser._sentences;
+        }
+
+        protected override void ReadSentence()
+        {
+            var start = Next;
+            _sentences.Add(TryTake("DEFINE") ? ReadDefine(start)
+                : TryTake("MOVE") ? ReadMove(start)
+                : TryTake("SPLIT") ? ReadSplit(start)
+                : TryTake("DROP") ? new DropSentence<TPosition>(start, ReadTerms(), false)
+                : TryTake("SINGLE") ? ReadSingleDrop(start)
+                : throw start.Fail($"A sentence starts with DEFINE, MOVE, SPLIT or [SINGLE] DROP, not with {start}."));
+        }
+
+        // DEFINE --------------------
+        private GdlSentence<TPosition> ReadDefine(SentenceToken start)
+        {
+            // A kind stands in front of a name. Without one, the same word is the name.
+            var hasKind = AfterNext.Kind == TokenKind.Name;
+            if (!hasKind) return ReadName(start);
+
+            var kind = Next;
+            if (TryTakeName(Point)) return ReadPoint(start);
+            if (TryTakeName(Points)) return ReadPoints(start);
+            if (TryTakeName(Line)) return ReadLine(start);
+
+            throw kind.Fail($"There is no kind {kind}. A new thing is a {Point}, {Points} or a {Line}.");
+        }
+
+        private GdlSentence<TPosition> ReadName(SentenceToken start)
+        {
+            var name = TakeNewName();
+            if (Next.Is("ON") || (Next.Is("AS") && AfterNext.Is("(")))
+                throw name.Fail($"A new point needs its kind in front of the name, as in DEFINE {Point} p AS (0, 0).");
+            if (Next.Is("FROM"))
+                throw name.Fail($"A new line needs its kind in front of the name, as in DEFINE {Line} a FROM p, q.");
+
+            Take("AS");
+            return new NameSentence<TPosition>(start, name.Value, ReadTerms());
+        }
+
+        private GdlSentence<TPosition> ReadPoint(SentenceToken start)
+        {
+            var name = TakeNewName();
+            if (!TryTake("ON"))
+            {
+                Take("AS");
+                return new PointSentence<TPosition>(start, name.Value, new Detection<TPosition>(ReadPosition()));
+            }
+
+            var line = ReadTerm();
+            Take("AT");
+            var place = Next;
+            var distance = TakeNumber();
+            if (distance < 0f) throw place.Fail("The distance from an end of the line cannot be negative.");
+            var isFromLast = TryTake("FROM");
+            if (isFromLast) TakeName("last");
+
+            return new AttachSentence<TPosition>(
+                start, name.Value, line, new Location(distance, isForward: !isFromLast));
+        }
+
+        private GdlSentence<TPosition> ReadPoints(SentenceToken start)
+        {
+            var name = TakeNewName();
+            if (Next.Is("AS")) throw Next.Fail($"A {Point} is made one by one, as in DEFINE {Point} p AS (0, 0).");
+            Take("ON");
+            var line = ReadTerm();
+            Take("INTO");
+            var place = Next;
+            var count = TakeWholeNumber();
+            if (count < 2) throw place.Fail("There are only points between two parts or more.");
+
+            return new DivideSentence<TPosition>(start, name.Value, line, count);
+        }
+
+        private GdlSentence<TPosition> ReadLine(SentenceToken start)
+        {
+            var name = TakeNewName();
+            if (Next.Is("AS")) throw Next.Fail($"A line is made FROM its points, as in DEFINE {Line} a FROM p, q.");
+            Take("FROM");
+            var ends = new List<GdlEnd<TPosition>>();
+            do
+            {
+                var token = Next;
+                ends.Add(token.Is("(") ? new GdlEnd<TPosition>(token, ReadPosition()) : new(ReadTerm()));
+            }
+            while (TryTake(","));
+            if (!TryTake("WITH")) return new LineSentence<TPosition>(start, name.Value, ends);
+
+            var curve = Next;
+            var known = _space.Curves.TryGetValue(curve.Value, out var found) && curve.Kind == TokenKind.Name;
+            if (!known)
+            {
+                throw curve.Fail(_space.Curves.Count == 0 ? "Every line is straight in this space."
+                    : $"There is no curve {curve}, but {string.Join(" and ", _space.Curves.Keys)}.");
+            }
+
+            Take();
+            var handles = new List<TPosition>();
+            Take("(");
+            do handles.Add(ReadPosition());
+            while (TryTake(","));
+            Take(")");
+            if (handles.Count != found.HandleCount)
+                throw curve.Fail($"{curve} needs {found.HandleCount} places, not {handles.Count}.");
+
+            return new LineSentence<TPosition>(start, name.Value, ends, curve.Value, handles);
+        }
+
+        // Editing --------------------
+        private GdlSentence<TPosition> ReadMove(SentenceToken start)
+        {
+            var things = ReadTerms();
+            var isBy = TryTake("BY");
+            if (!isBy && !TryTake("TO")) throw Next.Fail($"Expected TO or BY, not {Next}.");
+
+            return new MoveSentence<TPosition>(start, things, isBy, ReadPosition());
+        }
+
+        private GdlSentence<TPosition> ReadSplit(SentenceToken start)
+        {
+            var line = ReadTerm();
+            Take("AT");
+            var point = ReadTerm();
+            if (!TryTake("INTO")) return new SplitSentence<TPosition>(start, line, point);
+
+            var front = TakeNewName();
+            Take(",");
+            return new SplitSentence<TPosition>(start, line, point, front.Value, TakeNewName().Value);
+        }
+
+        private GdlSentence<TPosition> ReadSingleDrop(SentenceToken start)
+        {
+            Take("DROP");
+            return new DropSentence<TPosition>(start, ReadTerms(), true);
+        }
+
+        // Things --------------------
+        private IReadOnlyList<GdlTerm> ReadTerms()
+        {
+            var terms = new List<GdlTerm>();
+            do terms.Add(ReadTerm());
+            while (TryTake(","));
+
+            return terms;
+        }
+
+        // A name or selected, and a part of the line that it stands for.
+        private GdlTerm ReadTerm()
+        {
+            var name = Next;
+            if (name.Kind != TokenKind.Name) throw name.Fail($"Expected a name, not {name}.");
+            Take();
+            if (!TryTake(".")) return new GdlTerm(name, name.Value);
+
+            var part = Next;
+            if (TryTakeName(GdlTerm.From) || TryTakeName(GdlTerm.To)) return new GdlTerm(name, name.Value, part.Value);
+            if (!TryTakeName(GdlTerm.Handles))
+                throw part.Fail($"A line has {GdlTerm.From}, {GdlTerm.To} and {GdlTerm.Handles}[0], but no {part}.");
+
+            Take("[");
+            var index = TakeWholeNumber();
+            Take("]");
+            return new GdlTerm(name, name.Value, part.Value, index);
+        }
+
+        private TPosition ReadPosition()
+        {
+            Take("(");
+            var numbers = new List<float> { TakeNumber() };
+            while (numbers.Count < _space.Dimension)
+            {
+                if (Next.Is(")")) throw Next.Fail($"A place needs {_space.Dimension} numbers here.");
+                Take(",");
+                numbers.Add(TakeNumber());
+            }
+
+            Take(")");
+            return _space.CreatePosition(numbers);
+        }
+    }
+}

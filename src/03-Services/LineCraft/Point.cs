@@ -41,7 +41,8 @@ namespace BlackThunder.LineCraft
         // Content
         private protected Point(Line line) => Line = line;
 
-        internal abstract float GetDistance(float length);
+        // How far along the path the point wants to be. NaN when it has no place there.
+        internal abstract float GetDistance(LinePath path);
 
         // Returns whether anything is different from before.
         internal bool MoveTo(Place place)

@@ -5,7 +5,7 @@ using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    public class Node<TPosition> : NavNode, INode<TPosition>
+    public class Node<TPosition> : NavNode, INode<TPosition>, IMovable<TPosition>
     {
         // Front
         public TPosition Position

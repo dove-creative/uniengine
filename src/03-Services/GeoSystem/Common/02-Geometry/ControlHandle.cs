@@ -5,7 +5,8 @@ using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.GeoSystem.Geometry
 {
-    public class ControlHandle<TPosition> : IPositioned<TPosition>, IEventSubject<int>, IGeoLockable
+    public class ControlHandle<TPosition>
+        : IPositioned<TPosition>, IMovable<TPosition>, IEventSubject<int>, IGeoLockable
     {
         // Front
         public TPosition Position

@@ -1,6 +1,6 @@
 # LineCraft 사용법
 
-선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, Rule과 선을 글로 쓰는 언어는 [SDL](02.%20SDL.md)에서, 두 글의 문장은 [SDL Line](03.%20SDL%20Line.md)과 [SDL Rule](04.%20SDL%20Rule.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
+선의 노드와 직선은 GeoSystem으로 만들고, 메시는 MEP의 Model에서 꺼낸다. Line·Blueprint·Rule의 역할은 [개요](01.%20Overview.md)에서, 선을 글로 쓰는 방법은 [GDL Lines](03.%20GDL%20Lines.md)에서, Rule을 글로 쓰는 언어는 [SDL](02.%20SDL.md)과 [SDL Rule](04.%20SDL%20Rule.md)에서 설명한다. 선과 점을 직접 끌어 보려면 [LineCraft 예제](../../../../samples/03-Services/LineCraft/README.md)를 실행한다.
 
 아래 코드는 다음 네임스페이스를 사용한다.
 
@@ -9,6 +9,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Gdl;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Solid;
 using BlackThunder.GeoSystem.RouteSystem;
@@ -309,36 +310,50 @@ catch (SdlException exception)
 }
 ```
 
-## 글로 선 만들기
+## 글로 축 쓰고 고치기
 
-SdlLines는 글을 읽어 노드와 직선, 선을 한 번에 만든다. Structure에 그대로 넘기면 글에 적은 선이 모두 이름과 함께 축이 된다.
+축을 GDL의 편집기에서 쓰고, GdlLines로 그 이름을 선으로 만든다. Structure에 그대로 넘기면 모두 이름과 함께 축이 된다.
 
 ```csharp
-var frame = new SdlLines(@"
-    DEFINE corner AS (0, 0, -5)
+var editor = new GdlEditor<Vector3>(new SolidGdlSpace());
+editor.Run(@"
+    DEFINE point corner AS (0, 0, -5)
+    DEFINE line horizontal FROM corner, (7, 0, -5)
+    DEFINE line vertical   FROM corner, (0, 3, -5)
 
-    LINE horizontal AS [corner, (7, 0, -5)]
-    LINE vertical   AS [corner, (0, 3, -5)]
+    DEFINE points posts ON horizontal INTO 7
+    DEFINE point  rail  ON vertical AT 0.5 FROM last");
 
-    SPLIT horizontal INTO 7
-    POINT ON vertical AT 0.5 FROM last");
+var frame = new GdlLines(editor, "horizontal", "vertical");
 var lattice = new Structure(model, new SdlRule(text, panes), frame);    // the same Rule on other lines
 ```
 
-만든 뒤에는 다른 선과 같다. Nodes에는 노드가 LINE에 쓴 순서로 들어 있고, 선은 이름으로 찾는다.
+만든 뒤에는 문장으로 고친다. 글 하나가 끝나면 구조물이 한 번 따라오고, 되돌리면 함께 돌아온다.
 
 ```csharp
-frame.Nodes[1].Position = new Vector3(9f, 0f, -5f);              // the end of horizontal
-frame["vertical"].AddPoint(new Location(1f));
+editor.Run("MOVE corner BY (0, -1, 0) DROP rail");
+editor.Run("SPLIT horizontal AT p5 INTO horizontal, rest DEFINE horizontal AS horizontal, rest MOVE p5 BY (0, 0, 1)");
+editor.Undo();                                                   // straight again
 ```
 
-한 글에 적은 선을 여러 구조물에 나누어 쓰려면 이름으로 찾아 넘긴다.
+글에 잘못이 있으면 GdlException이 줄과 칸, 이유를 알리고 아무것도 바뀌지 않는다. 선은 이름으로 찾으며 다른 선과 같이 쓴다. 축 하나를 여러 구조물에 쓸 수도 있다.
 
 ```csharp
 var sill = new Structure(model, new BeamRule(Section.Rectangle(0.2f, 0.1f)), frame["horizontal"]);
 ```
 
-글에 잘못이 있으면 SdlRule처럼 SdlException이 발생하고, 아무것도 만들어지지 않는다. 폐기하면 노드와 직선, 선이 함께 없어지고 이 선을 축으로 쓰던 구조물도 끝난다.
+끄는 동안에는 문장 하나를 계속 바꾼다. 그러면 기록에는 마지막 자리만 남는다.
+
+```csharp
+void Drag(string node, Vector3 position, bool isFirst)
+{
+    using var edit = lattice.Edit();                             // the way back and the new place are drawn once
+    if (!isFirst) editor.Undo();
+    editor.Run($"MOVE {node} TO {editor.Space.Write(position)}");
+}
+```
+
+마우스로 새 선을 그리는 방법은 GeoSystem의 [사용 예시](../GeoSystem/Usage.md#문장으로-편집하고-되돌리기)에 있다. GdlLines를 폐기하면 이 선을 축으로 쓰던 구조물이 끝나고, 편집기의 점과 선은 남는다.
 
 ```csharp
 frame.Dispose();                                                 // lattice and sill end as well
@@ -416,7 +431,7 @@ model.WriteTo(mesh);
 
 ## 정리
 
-만든 쪽에서 폐기한다. Model을 폐기하면 그 안의 구조물이 먼저 끝나고, 선과 경로는 남는다.
+만든 쪽에서 폐기한다. Model을 폐기하면 그 안의 구조물이 먼저 끝나고, 선과 경로는 남는다. GDL의 문장으로 만든 점과 선도 같으며, 편집기는 지운 것만 폐기한다.
 
 ```csharp
 model.Dispose();
@@ -428,4 +443,9 @@ foreach (var segment in edges.Concat(legs).Append(front).Append(bottomSegment).A
     segment.Dispose();
     foreach (var node in ends.Where(node => !node.Segments.Any())) node.Dispose();
 }
+
+// What the sentences have made. Lines let go of their points first.
+var things = editor.Names.SelectMany(editor.Find).Distinct().OrderBy(thing => thing is INode).ToArray();
+editor.Dispose();
+foreach (IDisposable thing in things) thing.Dispose();
 ```
