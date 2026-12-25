@@ -113,6 +113,25 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(clip.Hinges, Is.Empty);
         }
 
+        // Both lengths are rounded, and the end may not get lost for that.
+        [Test]
+        public void ALongClipReachesTheEndOfItsSource([Values] bool isForward)
+        {
+            var random = new System.Random(0);
+            for (int i = 0; i < 500; i++)
+            {
+                using var from = new Planar.Node(new Vector2(-80f, 0f));
+                using var to = new Planar.Node(new Vector2(78f + random.NextSingle(), 7f * random.NextSingle()));
+                using var segment = new Planar.Segment(from, to);
+                using var start = new SegmentPin(segment, new Location(20f * random.NextSingle()));
+                using var end = new SegmentPin(segment, new Location(0f, isForward: false));
+                using var clip = isForward ? new Clip(start, end) : new Clip(end, start);
+
+                Assert.That(clip.Hinges.Count, Is.EqualTo(2), $"{to.Position} {start.Location}");
+                Assert.That(Vector2.Distance(clip.Hinges[isForward ? 1 : 0].Position, to.Position), Is.LessThan(1e-4f));
+            }
+        }
+
         [Test]
         public void ClipsAndRoutesKeepTheirHingesUntilTheyChange()
         {

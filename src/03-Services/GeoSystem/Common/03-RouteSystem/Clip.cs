@@ -25,7 +25,9 @@ namespace BlackThunder.GeoSystem.RouteSystem
 
         // Internal
         private readonly object _sourceListener = new();
+        // Along the source.
         private float _startDistance;
+        private float _endDistance;
         private IReadOnlyList<Hinge<TPosition, TRotation>> _hinges;
 
 
@@ -113,7 +115,7 @@ namespace BlackThunder.GeoSystem.RouteSystem
             var length = System.Math.Abs(end - start);
             if (length <= Epsilon) return;
 
-            _startDistance = start;
+            (_startDistance, _endDistance) = (start, end);
             IsForward = start < end;
             Length = length;
             IsValid = true;
@@ -146,7 +148,10 @@ namespace BlackThunder.GeoSystem.RouteSystem
             rotation = default;
             if (!IsValid || !location.TryResolve(Length, epsilon, out var distance)) return false;
 
-            var sourceDistance = _startDistance + (IsForward ? distance : -distance);
+            // The length is rounded, so that the end could otherwise lie a little behind the one of the source.
+            var sourceDistance = IsForward
+                ? System.Math.Min(_startDistance + distance, _endDistance)
+                : System.Math.Max(_startDistance - distance, _endDistance);
             var sourceForward = IsForward == location.IsForward;
             var directedDistance = sourceForward ? sourceDistance : SegmentSource.Length - sourceDistance;
             return SegmentSource.TryGetTransform(
