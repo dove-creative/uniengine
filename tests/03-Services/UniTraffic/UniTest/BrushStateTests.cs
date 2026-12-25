@@ -35,8 +35,6 @@ namespace BlackThunder.UniEngine.Tests
             private readonly BrushHand _hand = new(TwoWay);
             private readonly List<Record> _records = new();
             private Spot _anchor;
-            // The road on which the last point was put.
-            private Record _touched;
             private Random _random = new(0);
 
             private class Spot
@@ -139,7 +137,7 @@ namespace BlackThunder.UniEngine.Tests
                 else if (action == "Lift")
                 {
                     _hand.Lift();
-                    (_anchor, _touched) = (null, null);
+                    _anchor = null;
                 }
 
                 return nothing;
@@ -164,54 +162,47 @@ namespace BlackThunder.UniEngine.Tests
             // Beside a road, and mostly near to the last point.
             private Vector2 PickPlace(Record record, bool isNear)
             {
-                var place = isNear && _anchor != null && _touched != record
+                var place = isNear && _anchor != null && !record.Has(_anchor)
                     ? record.GetNearest(_anchor.Position) : record.From.Position + record.Way * Pick(0f, 1f);
                 return place + GetRight(record.Way) * Pick(-3f, 3f);
             }
 
             private Spot[] Click(Spot spot, Record on, Vector2 place)
             {
-                var from = GetTouched();
+                // The end of a road is the point there.
+                var end = on == null ? null : new[] { on.From, on.To }
+                    .FirstOrDefault(each => Vector2.Distance(each.Position, on.GetNearest(place)) <= 0.001f);
+                if (end != null) return Click(end, null, end.Position);
+
                 var target = spot ?? new Spot { Position = on?.GetNearest(place) ?? place };
                 var added = new Record { From = _anchor, To = target, Template = _hand.Brush.Template };
                 var after = _records.ToList();
-                foreach (var (record, point) in new[] { (from, _anchor), (on == from ? null : on, target) })
-                    if (record != null) Divide(after, record, point);
-                after.Add(added);
-                // Not from one place on a road to another one.
-                var canDraw = _anchor == null || target != _anchor && (from == null || from != on)
-                    && Fits(after, _anchor, target)
-                    && new[] { _anchor, target }.All(each => Meet(after, each).LeadsOn);
+                if (on != null) Divide(after, on, target);
+                if (_anchor != null) after.Add(added);
+                // The first point only counts when it splits a road.
+                var canDraw = _anchor == null
+                    ? on == null || Fits(after, target)
+                    : target != _anchor && Fits(after, _anchor, target)
+                        && new[] { _anchor, target }.All(each => Meet(after, each).LeadsOn);
                 var isDone = spot != null ? _hand.Click(spot.Node)
                     : on != null ? _hand.Click(on.Road, place.X, place.Y) : _hand.Click(place.X, place.Y);
 
-                Assert.That((_hand.CanDraw, isDone), Is.EqualTo((canDraw, canDraw || _anchor == null)));
+                Assert.That((_hand.CanDraw, isDone), Is.EqualTo((canDraw, canDraw)));
                 if (!isDone) return Array.Empty<Spot>();
                 target.Node ??= _hand.Points[^1];
                 CheckNear(target.Node.Position, target.Position);
                 target.Position = target.Node.Position;
-                if (_anchor == null)
-                {
-                    (_anchor, _touched) = (target, on);
-                    return Array.Empty<Spot>();
-                }
-
                 var drawn = _hand.Roads.Count;
-                added.Road = _hand.Roads[--drawn];
-                foreach (var (record, point) in new[] { (on, target), (from, _anchor) })
-                    if (record != null) Divide(_records, record, point).Road = _hand.Roads[--drawn];
+                if (_anchor != null) added.Road = _hand.Roads[--drawn];
                 // The list had copies of the divided ones.
-                _records.Add(added);
-                (_anchor, _touched) = (target, null);
-                var ends = _records.Where(record => record.Has(added.From) || record.Has(added.To))
+                if (on != null) Divide(_records, on, target).Road = _hand.Roads[--drawn];
+                if (_anchor != null) _records.Add(added);
+                _anchor = target;
+                var ends = _records.Where(record => record.Has(added.To) || record.Has(added.From))
                     .SelectMany(record => new[] { record.From, record.To }).ToArray();
                 var erased = _records.Count > MaxRoads ? Erase(_records[0]) : Array.Empty<Spot>();
                 return ends.Concat(erased).Distinct().ToArray();
             }
-
-            // A road that has moved away in the meantime does not count any more.
-            private Record GetTouched() => _touched != null && _records.Contains(_touched)
-                && Vector2.Distance(_touched.GetNearest(_anchor.Position), _anchor.Position) < 0.001f ? _touched : null;
 
             // Both halves are of the same kind. The first one stays the same road.
             private Record Divide(List<Record> records, Record record, Spot spot)
@@ -227,7 +218,7 @@ namespace BlackThunder.UniEngine.Tests
             private Spot[] Move(Spot spot)
             {
                 var (before, place) = (spot.Position, spot.Position + new Vector2(Pick(-12f, 12f), Pick(-12f, 12f)));
-                var isDone = _hand.Brush.TryMove(spot.Node, place);
+                var isDone = _hand.Brush.Editor.TryMove(spot.Node, place);
                 Assert.That(spot.Node.Position, Is.EqualTo(isDone ? place : before));
 
                 spot.Position = place;

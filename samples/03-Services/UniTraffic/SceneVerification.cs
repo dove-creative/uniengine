@@ -44,7 +44,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             VerifySketch();
             VerifyKinds();
             VerifyTools();
-            VerifyLog();
+            VerifyTexts();
             VerifyStation();
             VerifyTextures();
             Console.WriteLine($"UniTraffic sample verification passed ({_count} checks).");
@@ -169,7 +169,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static void VerifyDraft(string name, Template template)
         {
             using var scene = new DraftScene();
-            scene.Brush.Template = template;
+            scene.Take(template);
             Require(scene.Mesh.Positions.Count == 0 && scene.Nodes.Count == 0, "a draft starts without a road");
 
             // The last one would lie too near to the road before it, and the point is not put.
@@ -185,14 +185,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // The road follows, and goes right on into the next one when both lie in one line.
             var (first, bend) = (scene.Nodes[0], scene.Nodes[1]);
             scene.Turn(first, new Vector2(-38f, -20f));
+            scene.EndTurn();
             Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
                 $"roads in one line need no Junction ({name})");
             CheckGround(scene, name);
             scene.Turn(first, new Vector2(10f, 30f));
             Require(first.Position == new Vector2(-38f, -20f),
                 $"no point goes where two roads lie too near to each other ({name})");
-            scene.Turn(first, new Vector2(-40f, 0f));
-            Require(scene.Junctions.Count() == 1, $"a road bends again ({name})");
+            scene.EndTurn();
+            Require(scene.Undo() && first.Position == new Vector2(-40f, 0f) && scene.Junctions.Count() == 1,
+                $"a road bends again when its way is undone ({name})");
 
             // From another place to the start of the first road, and then a third road to the bend.
             scene.Stop();
@@ -204,16 +206,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // A point that has no road yet goes together with what is drawn next.
             Require(Click(scene, 40f, -25f) && scene.Nodes.Count == 6, "a new road starts at a place of its own");
-            scene.EraseLast();
-            Require(scene.Avenues.Count == 3 && !scene.IsDrawing && scene.Nodes.Count == 4 && !bend.IsDisposed,
-                $"no point is left without a road ({name})");
+            scene.Stop();
+            Require(scene.Nodes.Count == 5, $"a point is taken back when no road comes from it ({name})");
+            Require(scene.Undo() && scene.Avenues.Count == 3 && scene.Nodes.Count == 5, $"a road is undone ({name})");
+            Require(scene.Undo() && scene.Nodes.Count == 4 && !bend.IsDisposed,
+                $"its first point is undone as well ({name})");
             Require(scene.Junctions.All(junction => junction.Ends.Count == 2),
                 $"the others are joined again without the erased road ({name})");
             CheckGround(scene, name);
 
-            scene.EraseAll();
-            Require(scene.Avenues.Count == 0 && scene.Nodes.Count == 0 && scene.Builders.Builders.Count == 0
-                && !scene.Junctions.Any(), "nothing is left when all is erased");
+            Require(scene.EraseAll() && scene.Avenues.Count == 0 && scene.Nodes.Count == 0
+                && scene.Builders.Builders.Count == 0 && !scene.Junctions.Any(), "nothing is left when all is erased");
             Require(Click(scene, 0f, 0f) && Click(scene, 20f, 0f) && scene.Avenues.Count == 1,
                 "the ground can be used again");
         }
@@ -225,7 +228,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             const float Corner = 5f;
             var isOneWay = template.Lanes.Count == 1;
             using var scene = new DraftScene();
-            scene.Brush.Template = template;
+            scene.Take(template);
             var width = scene.Sides.Right - scene.Sides.Left;
 
             Click(scene, -40f, -20f);
@@ -264,8 +267,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 $"a road goes on across another one ({name})");
             CheckJunctions((width + 2f * Corner) * width + 2f * Corner * width + 2f * corners, "a crossing");
 
-            scene.EraseLast();
-            scene.EraseLast();
+            scene.Tool = DraftTool.Erase;
+            Require(Click(scene, 0f, -25f) && Click(scene, 0f, 25f), $"both roads across are erased ({name})");
             Require(!scene.Junctions.Any() && scene.Avenues.Count == 2, $"both halves go right on again ({name})");
             Require(IsNear(GetArea(scene, RoadMaterial.Pavement), 80f * width, 0.001f),
                 $"nothing of the Junction is left ({name})");
@@ -388,17 +391,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 {
                     var name = $"{TemplateSketch.Describe(first)} and {TemplateSketch.Describe(second)}";
                     using var scene = new DraftScene();
-                    scene.Brush.Template = first;
+                    scene.Take(first);
                     Require(Click(scene, -50f, 0f) && Click(scene, 0f, 0f), $"the first road is drawn ({name})");
-                    scene.Brush.Template = second;
+                    scene.Take(second);
                     Require(Click(scene, 20f, 45f), $"a road bends into one of another kind ({name})");
                     CheckRoads();
                     scene.EraseAll();
 
-                    scene.Brush.Template = first;
+                    scene.Take(first);
                     Require(Click(scene, -50f, 0f) && Click(scene, 50f, 0f), $"the first road is drawn again ({name})");
                     scene.Stop();
-                    scene.Brush.Template = second;
+                    scene.Take(second);
                     Require(Click(scene, 0f, 40f) && Click(scene, 0f, 0f) && scene.Avenues.Count == 3,
                         $"a road comes to the middle of another kind ({name})");
                     CheckRoads();
@@ -444,79 +447,102 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Point(new Vector2(1f, 20f), null);
             Require(scene.Erased == side, "the road under the pointer would be erased");
             scene.Point(new Vector2(-2f, 0.5f), null);
-            Require(scene.Erased == left, "the nearest road would be erased in a Junction");
-            Require(Click(scene, 1f, 20f) && side.IsDisposed && scene.Avenues.Count == 2 && !scene.Junctions.Any()
+            Require(scene.Erased == scene.Junctions.Single(), "a Junction is there apart from its roads");
+
+            // Only the Junction goes, and all roads stay as they are.
+            var lanes = FindLanes();
+            Require(Click(scene, -2f, 0.5f) && !scene.Junctions.Any() && scene.Nodes.Count == 6
+                && FindLanes().SequenceEqual(lanes), "a Junction is erased, and its roads end before it");
+            Require(!Click(scene, 0f, 0f), "nothing is left of an erased Junction");
+            Require(scene.Undo() && scene.Junctions.Single().Ends.Count == 3 && scene.Nodes.Count == 4,
+                "an erased Junction comes back");
+            Require(Click(scene, 1f, 20f) && !scene.Avenues.Contains(side)
+                && scene.Avenues.Count == 2 && !scene.Junctions.Any()
                 && scene.Erased == null, "one road is erased, and the others go right on again");
             Require(!Click(scene, 1f, 20f), "an erased road is not there any more");
-            Require(Click(scene, -20f, 1f) && left.IsDisposed && scene.Avenues.Single() == right
+            Require(Click(scene, -20f, 1f) && !scene.Avenues.Contains(left) && scene.Avenues.Single() == right
                 && scene.Nodes.Count == 2, "any road can be erased, not only the last one");
             CheckGround(scene, "tools");
+            Require(scene.Undo() && scene.Avenues.SequenceEqual(new[] { left, right }) && scene.Undo()
+                && scene.Avenues.Contains(side) && scene.Junctions.Single().Ends.Count == 3 && scene.Erased == null,
+                "the same roads come back");
 
+            (Vector2, Vector2)[] FindLanes() => scene.Avenues.SelectMany(avenue => avenue.Lanes)
+                .Select(lane => (Round(lane.Start.Position), Round(lane.End.Position))).ToArray();
+            static Vector2 Round(Vector2 place) => new(MathF.Round(place.X, 3) + 0f, MathF.Round(place.Y, 3) + 0f);
             static Vector2 GetMiddle(Avenue avenue) => avenue.Spine.GetPosition((avenue.Spine.Length / 2f, 0f));
         }
 
-        // Everything that can be done on the ground is written, and doing it again makes the same roads.
-        private static void VerifyLog()
+        // Everything that is done on the ground is a text, and running all of it again makes the same roads.
+        private static void VerifyTexts()
         {
+            const string First = "DEFINE template now AS (-1.5b, 1.5f) WIDTH 3 SHOULDER 1";
             using var scene = new DraftScene();
-            scene.Brush.Template = DraftScene.Templates[1];
+            Require(scene.Text == First && scene.IsEmpty && !scene.CanUndo, "at first there is only a kind of road");
+            scene.Take(DraftScene.Templates[1]);
             Click(scene, -20.5f, 5f);
             Click(scene, 20f, 5f);
             Click(scene, 20.5f, 5f);
             scene.Stop();
             scene.Stop();
-            scene.Brush.Template = DraftScene.Templates[2];
-            scene.Brush.Template = DraftScene.Templates[0];
-            Click(scene, 0.1f, 6f);
-            Click(scene, 0.1f, -25f);
+            scene.Take(DraftScene.Templates[0]);
+            Click(scene, 0f, 6f);
+            Click(scene, 0f, -25f);
             Click(scene, 25f, -25f);
             var end = scene.Nodes.Single(node => node.Position == new Vector2(25f, -25f));
-            Click(scene, 25f, -25f, end);
-            scene.Stop();
 
-            // The steps of a drag are one line. It stops where the road gets too short, and then goes on.
-            scene.Turn(end, new Vector2(25f, -26f));
-            scene.Turn(end, new Vector2(1f, -25f));
+            // A whole drag is one text, and nothing when the point comes back.
+            scene.Tool = DraftTool.Move;
+            foreach (var place in new[] { new Vector2(25f, -26f), new Vector2(1f, -25f), new Vector2(26f, -30f) })
+                scene.Turn(end, place);
+            scene.EndTurn();
+            scene.Turn(end, new Vector2(30f, -30f));
             scene.Turn(end, new Vector2(26f, -30f));
-            scene.Turn(end, new Vector2(1f, -25f));
-            Click(scene, 26f, -30f, end);
-            Click(scene, 45f, -30f);
-            scene.EraseLast();
-
-            // An edited kind of road, and one road that is erased.
-            var sketch = new TemplateSketch(DraftScene.Templates[0]);
-            sketch.MoveEdge(1, true, 3.5f);
-            sketch.SetShoulder(0.5f);
-            scene.Brush.Template = sketch.Template;
-            Click(scene, -30f, -20f);
-            Click(scene, -10.5f, -28f);
-            Click(scene, 0f, -45f);
+            scene.EndTurn();
             scene.Tool = DraftTool.Erase;
-            Click(scene, -40f, -24f);
-            Click(scene, -20f, -24f);
+            Click(scene, -10f, 5f);
 
-            const string Narrow = "종류 갓길 1, (-1.5, 3) 뒤로, (1.5, 3) 앞으로";
             var expected = string.Join("\n",
-                "종류 갓길 1, (-4.5, 3) 뒤로, (-1.5, 3) 뒤로, (1.5, 3) 앞으로, (4.5, 3) 앞으로",
-                "누름 (-20.5, 5)", "누름 (20, 5)", "누름 (20.5, 5) 안 됨", "끊기",
-                Narrow, "누름 (0.1, 6) 길 위", "누름 (0.1, -25)", "누름 (25, -25)", "누름 (25, -25) 점, 안 됨",
-                "끊기", "끌기 (25, -25) → (26, -30)", "끌기 (26, -30) → (1, -25) 안 됨", "누름 (26, -30) 점",
-                "누름 (45, -30)", "마지막 길 지우기",
-                "종류 갓길 0.5, (-1.5, 3) 뒤로, (1.75, 3.5) 앞으로", "누름 (-30, -20)", "누름 (-10.5, -28)",
-                "누름 (0, -45)", "끊기", "지우기 (-20, -24)");
-            Require(scene.Log.ToString() == expected, $"every action is written in order:\n{scene.Log}\n");
+                First, "DEFINE template now AS (-4.5b, -1.5b, 1.5f, 4.5f) WIDTH 3 SHOULDER 1",
+                "DEFINE point p1 AS (-20.5, 5)", "DEFINE point p2 AS (20, 5)", "DEFINE road r1 FROM p1, p2 WITH now",
+                "-- 안 됨: (20.5, 5)", First, "DEFINE point p3 ON r1 AT 20.5", "SPLIT r1 AT p3 INTO r1, r2",
+                "DEFINE point p4 AS (0, -25)", "DEFINE road r3 FROM p3, p4 WITH now",
+                "DEFINE point p5 AS (25, -25)", "DEFINE road r4 FROM p4, p5 WITH now", "MOVE p5 TO (26, -30)",
+                "DROP r1, p1");
+            Require(scene.Text == expected, $"every action is written in order:\n{scene.Text}\n");
 
+            // Everything at once is one text as well.
             using var again = new DraftScene();
-            DraftLog.Replay(expected.Replace("\n", "\r\n"), again);
-            Require(again.Log.ToString() == expected, $"a written action has the same result again:\n{again.Log}\n");
+            Require(again.Run(expected.Replace("\n", "\r\n")) && again.Error == null,
+                $"it runs again: {again.Error}");
             Require(again.Nodes.Select(node => node.Position).SequenceEqual(scene.Nodes.Select(node => node.Position))
-                && again.Mesh.Positions.SequenceEqual(scene.Mesh.Positions), "the same roads are made again");
+                && FindEnds(again).SequenceEqual(FindEnds(scene))
+                && IsNear(GetArea(again, RoadMaterial.Pavement), GetArea(scene, RoadMaterial.Pavement), 0.00001f),
+                "the same roads are made again");
+            Require(again.Undo() && again.IsEmpty && again.Text == First && !again.CanUndo,
+                "one text is undone at once");
 
-            scene.EraseAll();
-            Require(scene.Log.Count == 0, "nothing is written about roads that are all erased");
-            (scene.Tool, scene.Brush.Template) = (DraftTool.Create, DraftScene.Templates[0]);
-            Click(scene, 0f, 0f);
-            Require(scene.Log.ToString() == $"{Narrow}\n누름 (0, 0)", "the kind of the road is written again");
+            // A wrong text says why and changes nothing.
+            var count = scene.Avenues.Count;
+            Require(!scene.Run("DEFINE road x FROM (-40, -20), (-30, -20) WITH now\nMOVE p5 TO (1, -25)")
+                && scene.Error.Contains("r4 is 1 long") && scene.Text == expected && scene.Avenues.Count == count,
+                $"a text that leaves a road too short is refused: {scene.Error}");
+            Require(scene.EraseAll() && scene.IsEmpty && scene.Undo() && scene.Avenues.Count == count
+                && scene.Text == expected && scene.Error == null, "all that was erased comes back");
+
+            // Back to the beginning, with the kind of the road.
+            Require(scene.Undo() && scene.Avenues.Count == count + 1, "the erased road comes back");
+            while (scene.Undo()) { }
+            Require(scene.IsEmpty && scene.Text == First && scene.Mesh.Positions.Count == 0
+                && TemplateSketch.IsSame(scene.Template, DraftScene.Templates[0]), "everything can be undone");
+
+            // What has no lanes is only shown, and a road can begin there.
+            Require(scene.Run("DEFINE line guide FROM (-40, 0), (0, 0) WITH quadratic((-20, 20))\n"
+                + "DEFINE point m ON guide AT 10 DEFINE road x FROM m, (-30, -25) WITH now")
+                && scene.Guides.Count == 1 && scene.Marks.Count == 1 && scene.Avenues.Count == 1, "lines are shown");
+
+            static IEnumerable<(Vector2, Vector2)> FindEnds(DraftScene scene) => scene.Avenues
+                .SelectMany(avenue => avenue.Lanes).Select(lane => (lane.Start.Position, lane.End.Position));
         }
 
         private static bool Click(DraftScene scene, float x, float y, Node node = null)

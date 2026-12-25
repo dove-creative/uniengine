@@ -1,0 +1,104 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using BlackThunder.GeoSystem.Gdl;
+using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Geometry.Planar;
+
+namespace BlackThunder.UniTraffic
+{
+    /// <summary>
+    /// Edits roads with the sentences of TDL, which are those of GDL with two kinds more: DEFINE template names the
+    /// lanes of a road, and DEFINE road draws one with them from point to point. A road is a line for all other
+    /// sentences. Roads that meet at a point go on into each other, and a text that leaves one too short or too near to
+    /// the next one is refused as a whole.
+    /// </summary>
+    public class TdlEditor : GdlEditor<Vector2>
+    {
+        // Front
+        /// <summary>
+        /// The roads that are there, in the order in which they were drawn. The halves of one that is split are next to
+        /// each other.
+        /// </summary>
+        public IReadOnlyList<Avenue> Roads => Network.Roads.Select(road => road.Avenue).ToArray();
+        public IReadOnlyList<Junction> Junctions => Network.Junctions.ToArray();
+
+        // Events
+        /// <summary>
+        /// Raised for each road that a text or an Undo has put on the ground. The Spine follows a Clip of the line,
+        /// which leaves out what a Junction needs. One that comes back is the same Avenue as before.
+        /// </summary>
+        public event Action<Avenue> Drawn;
+        /// <summary>
+        /// Raised for each road that a text or an Undo has taken away. It is still alive as long as it can come back,
+        /// but has no shape.
+        /// </summary>
+        public event Action<Avenue> Erased;
+        /// <summary>
+        /// Raised for each new Junction, after the roads that meet there. The editor disposes it when other roads meet
+        /// there, or when they do not need one any more.
+        /// </summary>
+        public event Action<Junction> Joined;
+
+        // Internal
+        internal RoadNetwork Network { get; }
+        internal RoadKind Kind { get; }
+
+
+        // Content --------------------
+        // Construction
+        public TdlEditor() : this(new RoadNetwork()) { }
+
+        private TdlEditor(RoadNetwork network) : base(new TdlSpace(network))
+        {
+            (Network, Kind) = (network, ((TdlSpace)Space).Road);
+            Network.GetName = GetName;
+            Network.Joined += junction => Joined?.Invoke(junction);
+        }
+
+        // Query
+        /// <summary>
+        /// Finds the roads that a name means. It is empty when there is no such road.
+        /// </summary>
+        public IReadOnlyList<Avenue> FindRoads(string name) => Find(name).OfType<RoadLine>()
+            .Where(line => line.IsPresent && line.Road != null).Select(line => line.Road.Avenue).ToArray();
+
+        /// <summary>
+        /// Finds the point at which a Junction lies. SINGLE DROP takes both away, and the roads end where the Junction
+        /// has begun. Null for a Junction of someone else.
+        /// </summary>
+        public INode<Vector2> FindPoint(Junction junction) => Network.FindPoint(junction);
+
+        /// <summary>
+        /// Finds what a name means, or null when it is no template.
+        /// </summary>
+        public Template FindTemplate(string name) => Find(name) is { Count: 1 } things ? things[0] as Template : null;
+
+        // Editing
+        /// <summary>
+        /// Moves a point without a sentence, such as while it is dragged. Returns false and moves nothing when a road
+        /// would get too short or come too near to the next one. It is not undone: put the point back at the end and
+        /// run a MOVE, so that all of the way is one text.
+        /// </summary>
+        public bool TryMove(Node point, Vector2 position)
+        {
+            if (point == null) throw new ArgumentNullException(nameof(point));
+            if (!Network.TryMove(point, position, out var joined)) return false;
+            foreach (var junction in joined) Joined?.Invoke(junction);
+
+            return true;
+        }
+
+        // Updates
+        protected override string FindFault(IReadOnlyCollection<object> touched) => Network.FindFault(touched);
+
+        protected override void Follow()
+        {
+            var changes = Network.Update();
+            foreach (var road in changes.Erased) Erased?.Invoke(road);
+            foreach (var road in changes.Drawn) Drawn?.Invoke(road);
+            foreach (var junction in changes.Joined.Where(junction => !junction.IsDisposed)) Joined?.Invoke(junction);
+        }
+    }
+}

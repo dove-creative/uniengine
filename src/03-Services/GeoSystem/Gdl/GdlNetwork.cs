@@ -107,7 +107,7 @@ namespace BlackThunder.GeoSystem.Gdl
 
         public string CreateName(object thing)
         {
-            var kind = thing is INode<TPosition> ? "p" : thing is IReadOnlySegment<TPosition> ? "l" : "h";
+            var kind = Space.GetKindName(thing).Substring(0, 1);
             var number = _numbers.TryGetValue(kind, out var first) ? first : 1;
             while (_names.ContainsKey(kind + number)) number++;
             _numbers[kind] = number;

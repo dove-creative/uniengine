@@ -62,7 +62,8 @@ namespace BlackThunder.GeoSystem.Gdl
             change.SetShape(shaped, frontShape);
             change.Connect((NavSegment)front, ConnectionSide.To, (INavNode)Point);
 
-            var back = change.CreateLine(Point, end);
+            var kind = change.Network.Space.FindLineKind(front);
+            var back = change.CreateLine(Point, end, kind, kind?.GetValue(front));
             change.Network.Space.CopySettings(front, back);
             if (backShape != null)
             {

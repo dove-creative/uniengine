@@ -24,14 +24,14 @@ namespace BlackThunder.GeoSystem.Gdl
             var line = change.FindLine(_line);
             if (line.Length <= 0f) throw change.Fail(_line, $"{_line} has no length.");
             if (!line.TryGetPosition(_location, out _))
-                throw change.Fail($"{_line} is only {GdlText.Write(line.Length)} long.");
+                throw change.Fail($"{_line} is only {SentenceNumber.Write(line.Length)} long.");
 
             Point = change.AttachPoint(line, _location);
             _name = change.SetName(_name, Point);
         }
 
         public override string Write(GdlSpace<TPosition> space) =>
-            $"DEFINE point {_name} ON {_line} AT {GdlText.Write(_location.Value)}"
+            $"DEFINE point {_name} ON {_line} AT {SentenceNumber.Write(_location.Value)}"
             + (_location.IsForward ? "" : " FROM last");
     }
 }

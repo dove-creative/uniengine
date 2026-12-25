@@ -22,7 +22,7 @@ namespace BlackThunder.GeoSystem.Gdl
 
         public override void Run(GdlChange<TPosition> change)
         {
-            var things = change.Find(_things);
+            var things = change.FindParts(_things);
             if (_isBy) MoveBy(change, things);
             else MoveTo(change, things);
         }

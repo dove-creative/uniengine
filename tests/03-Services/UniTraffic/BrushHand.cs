@@ -41,8 +41,9 @@ namespace BlackThunder.UniEngine.Tests
         public BrushHand(Template template)
         {
             Brush = new Brush(template, () => _detection);
-            Brush.Drawn += Roads.Add;
-            Brush.Joined += junction =>
+            Brush.Editor.Drawn += Roads.Add;
+            Brush.Editor.Erased += road => Roads.Remove(road);
+            Brush.Editor.Joined += junction =>
             {
                 Assert.That(junction.Ends.Select(end => end.Avenue), Is.SubsetOf(Roads));
                 _junctions.Add(junction);
@@ -55,7 +56,8 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Drawing --------------------
-        // The answer is known before the click. Only the first point is taken anyway.
+        // The answer is known before the click. Only the first point is taken anyway, unless a road has to be split for
+        // it.
         public bool Click(float x, float y) => Click(new Detection<Vector2>(new Vector2(x, y)));
         public bool Click(Node point) => Click(new Detection<Vector2>(point.Position, point));
         // The place can also lie beside the line of the road.
@@ -69,10 +71,12 @@ namespace BlackThunder.UniEngine.Tests
             CanDraw = Brush.CanDraw;
             var isDone = Brush.Creator.TryConfirm(out var creation);
 
-            Assert.That(isDone, Is.EqualTo(isFirst || CanDraw));
-            Assert.That(Points.Count - points, Is.EqualTo(isDone && detection.Node == null ? 1 : 0));
-            if (creation.Segment == null) Assert.That(Roads.Count, Is.EqualTo(roads));
-            else Assert.That(GetLine(Roads[^1]), Is.SameAs(creation.Segment));
+            var isOnRoad = detection.Segment != null;
+            Assert.That(isDone, Is.EqualTo(isFirst && !isOnRoad || CanDraw));
+            Assert.That(Points.Count - points, Is.EqualTo(isDone && creation.IsNewNode ? 1 : 0));
+            Assert.That(Roads.Count - roads, Is.EqualTo(!isDone ? 0
+                : (creation.Segment != null ? 1 : 0) + (isOnRoad && creation.IsNewNode ? 1 : 0)));
+            if (creation.Segment != null) Assert.That(GetLine(Roads[^1]), Is.SameAs(creation.Segment));
 
             return isDone;
         }

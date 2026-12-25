@@ -19,6 +19,7 @@ namespace BlackThunder.GeoSystem.Gdl
         public IReadOnlyList<string> Log => _log;
         public IEnumerable<object> Added => _created.Except(_dropped);
         public IEnumerable<object> Removed => _dropped.Except(_created);
+        public IReadOnlyCollection<object> Touched => _before.Keys;
         // Where the sentence stands that is run now. Clicks are not from a text and have no place.
         public SentenceToken Token { get; private set; }
         // Called when the change was undone.
@@ -112,12 +113,31 @@ namespace BlackThunder.GeoSystem.Gdl
                 // It was still there when it was clicked.
                 if (Network.IsGone(thing))
                     throw new InvalidOperationException("A factory disposed an endpoint during creation.");
-                if (thing is not (INode<TPosition> or IReadOnlySegment<TPosition> or ControlHandle<TPosition>))
+                if (thing is not (INode<TPosition> or IReadOnlySegment<TPosition> or ControlHandle<TPosition>)
+                    && Network.Space?.FindValueKind(thing) == null)
                     throw Fail(term, $"The selection has a {thing.GetType().Name}, which is no point, line or handle.");
             }
 
             if (Network.Space != null) term.FoundNames = things.Select(GetName).ToArray();
             return things;
+        }
+
+        // What can be edited. A value is only there to be named and used.
+        public IReadOnlyList<object> FindParts(IReadOnlyList<GdlTerm> terms)
+        {
+            var things = Find(terms);
+            return things.Select(Network.Space.FindValueKind).FirstOrDefault(kind => kind != null) is { } found
+                ? throw Fail(
+                    terms[0], $"A {found.Name} is no part of the network, so it can neither move nor be dropped.")
+                : things;
+        }
+
+        public object FindValue(GdlTerm term, GdlValueKind kind)
+        {
+            var things = Find(term);
+            return things.Count == 1 && kind.Includes(things[0])
+                ? things[0]
+                : throw Fail(term, $"{term} is {Describe(things)}, not a {kind.Name}.");
         }
 
         public IReadOnlySegment<TPosition> FindLine(GdlTerm term) => FindOne<IReadOnlySegment<TPosition>>(term, "line");
@@ -142,9 +162,7 @@ namespace BlackThunder.GeoSystem.Gdl
                     : $"{string.Join(", ", names.SkipLast(1))} and {names[^1]}";
             }
 
-            return things[0] is INode<TPosition> ? "a point"
-                : things[0] is IReadOnlySegment<TPosition> ? "a line"
-                : "a handle";
+            return $"a {Network.Space.GetKindName(things[0])}";
         }
 
         // Names --------------------
@@ -182,7 +200,8 @@ namespace BlackThunder.GeoSystem.Gdl
 
             // Whatever loses its only name gets another one. Otherwise the log could not speak of it any more.
             var loser = before[0];
-            if (loser is GdlHandle<TPosition> || Network.IsGone(loser) || Network.GetName(loser) != null) return;
+            if (loser is GdlHandle<TPosition> || Network.Space.FindValueKind(loser) != null || Network.IsGone(loser)
+                || Network.GetName(loser) != null) return;
             _log.Add($"DEFINE {SetName(null, loser)} AS {name}");
         }
 
@@ -192,6 +211,12 @@ namespace BlackThunder.GeoSystem.Gdl
             if (Network.GetName(thing) is { } known) return known;
 
             var name = SetName(null, thing);
+            if (Network.Space.FindValueKind(thing) is { } kind)
+            {
+                _log.Add($"DEFINE {kind.Name} {name} AS {kind.Write(thing)}");
+                return name;
+            }
+
             var place = thing is IReadOnlySegment<TPosition> line
                 ? $"{WritePlace(line.From)} to {WritePlace(line.To)}"
                 : WritePlace(thing);
@@ -221,11 +246,15 @@ namespace BlackThunder.GeoSystem.Gdl
             return point;
         }
 
-        public IReadOnlySegment<TPosition> CreateLine(INode<TPosition> from, INode<TPosition> to)
+        // Without a kind it is an ordinary line.
+        public IReadOnlySegment<TPosition> CreateLine(
+            INode<TPosition> from, INode<TPosition> to, GdlLineKind<TPosition> kind = null, object value = null)
         {
             const string rule = "The factory must return a live segment connecting the requested endpoints.";
             var line = Create(
-                (out IReadOnlySegment<TPosition> made) => Network.SegmentFactory(from, to, out made),
+                (out IReadOnlySegment<TPosition> made) => kind != null
+                    ? kind.TryCreateLine(from, to, value, out made)
+                    : Network.SegmentFactory(from, to, out made),
                 "No line can be made there.",
                 rule);
             if (line.From != from || line.To != to) throw new InvalidOperationException(rule);

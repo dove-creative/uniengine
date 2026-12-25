@@ -23,13 +23,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public virtual bool CanTurn => true;
         // The lanes to show, with a letter for each group of them that has its own color.
         public abstract IReadOnlyList<(char Group, Lane Lane)> Lanes { get; }
+        // Points that are held by a line, and lines without lanes.
+        public virtual IReadOnlyList<Vector2> Marks => Array.Empty<Vector2>();
+        public virtual IReadOnlyList<Segment> Guides => Array.Empty<Segment>();
         // Names of places on the ground.
         public virtual IReadOnlyList<(string Text, Vector2 Place)> Labels => Array.Empty<(string, Vector2)>();
         // The corners of a green area between the roads, if there is one.
         public virtual IReadOnlyList<Vector2> Lawn => Array.Empty<Vector2>();
 
         // Traffic
-        public IReadOnlyList<Avenue> Avenues => _avenues;
+        public virtual IReadOnlyList<Avenue> Avenues => _avenues;
         public DesignManager Designs { get; } = new();
         public BuilderManager Builders { get; }
         // The squares of the ground that were built the last time.
@@ -69,7 +72,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             var line = GetLine(avenue);
             var (nodes, handles) = (
-                new[] { (Node)line.From, (Node)line.To }, line.ShaperEntry?.Handles.ToArray());
+                new[] { line.From, line.To }.OfType<Node>().ToArray(), line.ShaperEntry?.Handles.ToArray());
             _avenues.Remove(avenue);
             avenue.Dispose();
             line.Dispose();
@@ -78,12 +81,22 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 if (!node.IsDisposed && node.IsIsolated) node.Dispose();
         }
 
+        // It is still there, but not on the ground any more.
+        protected void Hide(Avenue avenue)
+        {
+            _avenues.Remove(avenue);
+            Designs.Remove(avenue);
+        }
+
         // Edit
         public void Turn(Node end, Vector2 position)
         {
             Move(end, position);
             Refresh();
         }
+
+        // The end is let go.
+        public virtual void EndTurn() { }
 
         protected abstract void Move(Node end, Vector2 position);
 

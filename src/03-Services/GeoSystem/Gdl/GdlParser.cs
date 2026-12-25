@@ -13,20 +13,23 @@ namespace BlackThunder.GeoSystem.Gdl
         private const string Point = "point";
         private const string Points = "points";
         private const string Line = "line";
-        private static readonly SentenceLanguage _language = new(
-            new[]
-            {
-                "DEFINE", "MOVE", "SPLIT", "DROP", "SINGLE", "AS", "ON", "AT", "FROM", "WITH", "TO", "BY", "INTO",
-            },
-            new[] { GdlTerm.Selected },
-            (message, line, column) => new GdlException(message, line, column));
+        private static readonly string[] _keywords =
+        {
+            "DEFINE", "MOVE", "SPLIT", "DROP", "SINGLE", "AS", "ON", "AT", "FROM", "WITH", "TO", "BY", "INTO",
+        };
         private readonly GdlSpace<TPosition> _space;
         private readonly List<GdlSentence<TPosition>> _sentences = new();
 
 
         // Content --------------------
         // Text
-        private GdlParser(string text, GdlSpace<TPosition> space) : base(text, _language) => _space = space;
+        private GdlParser(string text, GdlSpace<TPosition> space) : base(text, space.Language) => _space = space;
+
+        // Together with the words of the domain.
+        public static SentenceLanguage CreateLanguage(GdlSpace<TPosition> space) => new(
+            _keywords.Concat(space.ValueKinds.SelectMany(kind => kind.Keywords)),
+            new[] { GdlTerm.Selected },
+            (message, line, column) => new GdlException(message, line, column));
 
         public static IReadOnlyList<GdlSentence<TPosition>> Read(string text, GdlSpace<TPosition> space)
         {
@@ -59,7 +62,23 @@ namespace BlackThunder.GeoSystem.Gdl
             if (TryTakeName(Points)) return ReadPoints(start);
             if (TryTakeName(Line)) return ReadLine(start);
 
-            throw kind.Fail($"There is no kind {kind}. A new thing is a {Point}, {Points} or a {Line}.");
+            var valueKind = _space.ValueKinds.FirstOrDefault(each => each.Name == kind.Value);
+            var lineKind = _space.LineKinds.FirstOrDefault(each => each.Name == kind.Value);
+            if (valueKind != null) return ReadValue(start, valueKind);
+            if (lineKind != null) return ReadLine(start, lineKind);
+
+            var kinds = new[] { Points }.Concat(_space.ValueKinds.Select(each => $"a {each.Name}"))
+                .Concat(_space.LineKinds.Select(each => $"a {each.Name}"));
+            throw kind.Fail(
+                $"There is no kind {kind}. A new thing is a {Point}, {string.Join(", ", kinds)} or a {Line}.");
+        }
+
+        private GdlSentence<TPosition> ReadValue(SentenceToken start, GdlValueKind kind)
+        {
+            Take();
+            var name = TakeNewName();
+            Take("AS");
+            return new ValueSentence<TPosition>(start, name.Value, kind, kind.Read(this));
         }
 
         private GdlSentence<TPosition> ReadName(SentenceToken start)
@@ -109,10 +128,21 @@ namespace BlackThunder.GeoSystem.Gdl
             return new DivideSentence<TPosition>(start, name.Value, line, count);
         }
 
-        private GdlSentence<TPosition> ReadLine(SentenceToken start)
+        private GdlSentence<TPosition> ReadLine(SentenceToken start, GdlLineKind<TPosition> kind)
         {
+            Take();
             var name = TakeNewName();
-            if (Next.Is("AS")) throw Next.Fail($"A line is made FROM its points, as in DEFINE {Line} a FROM p, q.");
+            var ends = ReadEnds(kind.Name);
+            if (!TryTake("WITH"))
+                throw Next.Fail($"A {kind.Name} is made WITH a {kind.ValueKind.Name}, "
+                    + $"as in DEFINE {kind.Name} a FROM p, q WITH {kind.ValueKind.Name[0]}.");
+
+            return new LineSentence<TPosition>(start, name.Value, ends, kind, ReadTerm());
+        }
+
+        private IReadOnlyList<GdlEnd<TPosition>> ReadEnds(string kind)
+        {
+            if (Next.Is("AS")) throw Next.Fail($"A {kind} is made FROM its points, as in DEFINE {kind} a FROM p, q.");
             Take("FROM");
             var ends = new List<GdlEnd<TPosition>>();
             do
@@ -121,6 +151,14 @@ namespace BlackThunder.GeoSystem.Gdl
                 ends.Add(token.Is("(") ? new GdlEnd<TPosition>(token, ReadPosition()) : new(ReadTerm()));
             }
             while (TryTake(","));
+
+            return ends;
+        }
+
+        private GdlSentence<TPosition> ReadLine(SentenceToken start)
+        {
+            var name = TakeNewName();
+            var ends = ReadEnds(Line);
             if (!TryTake("WITH")) return new LineSentence<TPosition>(start, name.Value, ends);
 
             var curve = Next;

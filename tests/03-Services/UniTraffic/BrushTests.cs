@@ -254,10 +254,12 @@ namespace BlackThunder.UniEngine.Tests
             var road = hand.Roads[0];
             var (line, lanes) = (GetLine(road), road.Lanes.ToArray());
 
-            // The point is put on the line. The road stays as it is until another one is drawn.
+            // The point is put on the line, and splits the road at once.
             if (isToward) hand.Click(40f, 50f);
             else hand.Click(road, 40f, 2f);
-            Assert.That((hand.CanDraw, hand.Roads.Count, road.Spine.Length), Is.EqualTo((true, 1, 100f)));
+            Assert.That((hand.CanDraw, hand.Roads.Count, hand.Junctions.Length),
+                Is.EqualTo((true, isToward ? 1 : 2, 0)));
+            Assert.That(road.Spine.Length, Is.EqualTo(isToward ? 100f : isReversed ? 60f : 40f).Within(1e-4f));
             Assert.That(isToward ? hand.Click(road, 40f, 2f) : hand.Click(40f, 50f), Is.True);
             var middle = hand.Points[isToward ? 3 : 2];
             CheckNear(middle.Position, new Vector2(40f, 0f));
@@ -406,15 +408,17 @@ namespace BlackThunder.UniEngine.Tests
             hand.Click(100f, 30f);
             Assert.That(hand.Click(road, 40f, 0f), Is.False);
             hand.Lift();
-            hand.Click(road, 40f, 0f);
+            hand.Click(hand.Points[0]);
             Assert.That(hand.Click(road, 70f, 0f), Is.False);
             Assert.That(hand.Click(hand.Points[1]), Is.False);
-            // No line of the Brush.
             hand.Lift();
+            // The first point as well, when nothing would be left on one side of it.
+            Assert.That(hand.Click(road, 0.5f, 0f), Is.False);
             Assert.That((hand.Roads.Count, road.Spine.Length, hand.Junctions.Length), Is.EqualTo((1, 100f, 0)));
 
             // Lanes that were changed by hand do not go through as a whole.
             road.Split(road.Lanes[1], 50f);
+            Assert.That(hand.Click(road, 40f, 0f), Is.False);
             hand.Click(40f, 50f);
             Assert.That(hand.Click(road, 40f, 0f), Is.False);
             Assert.That(hand.Click(40f, 80f), Is.True);
@@ -441,20 +445,23 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(junction.Lanes.Count, Is.EqualTo(2));
         }
 
-        // The road was moved away before the next click.
+        // The new point belongs to both halves before anything is drawn from it, and vehicles do not notice it.
         [Test]
-        public void APointStaysWhereItsRoadWas()
+        public void ASplitRoadGoesRightOn()
         {
-            var hand = new BrushHand(TwoWay);
+            var hand = new BrushHand(Wide);
             hand.Click(0f, 0f);
             hand.Click(100f, 0f);
             hand.Lift();
-            hand.Click(hand.Roads[0], 40f, 0f);
-            Assert.That(hand.Brush.TryMove(hand.Points[1], new Vector2(100f, -40f)), Is.True);
-            Assert.That(hand.Click(40f, 50f), Is.True);
+            Assert.That(hand.Click(hand.Roads[0], 40f, 3f), Is.True);
+            hand.Lift();
 
-            Assert.That((hand.Roads.Count, hand.Junctions.Length), Is.EqualTo((2, 0)));
-            Assert.That(hand.Points[2].Position, Is.EqualTo(new Vector2(40f, 0f)));
+            var (front, back) = (hand.Roads[0], hand.Roads[1]);
+            foreach (var (one, other) in front.Lanes.Zip(back.Lanes))
+                Assert.That(front.GetDirection(one) == F ? one.Next : one.Previous, Is.EqualTo(new[] { other }));
+            Assert.That(hand.Brush.Editor.TryMove(hand.Points[2], new Vector2(40f, 20f)), Is.True);
+            Assert.That(hand.Junctions.Length, Is.EqualTo(1));
+            hand.CheckGround();
         }
 
         // Edit --------------------
@@ -466,31 +473,31 @@ namespace BlackThunder.UniEngine.Tests
             var lanes = hand.Roads.SelectMany(road => road.Lanes).ToArray();
 
             // Both roads at the point turn now, and so do those at the next one.
-            Assert.That(hand.Brush.TryMove(hand.Points[1], new Vector2(42f, 8f)), Is.True);
+            Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], new Vector2(42f, 8f)), Is.True);
             Assert.That(hand.Points[1].Position, Is.EqualTo(new Vector2(42f, 8f)));
             Assert.That(hand.Junctions.Length, Is.EqualTo(2));
             hand.CheckGround();
             var junctions = hand.Junctions;
-            Assert.That(hand.Brush.TryMove(hand.Points[1], new Vector2(42f, 12f)), Is.True);
+            Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], new Vector2(42f, 12f)), Is.True);
             Assert.That(hand.Junctions, Is.EqualTo(junctions));
             Assert.That(GetCuts(hand.Roads[0]).End, Is.GreaterThan(1f));
             hand.CheckGround();
 
             // The roads are too near to each other here, and too short on both sides.
             foreach (var place in new[] { new Vector2(40f, 160f), new Vector2(80f, 0f), new Vector2(0f, 0.5f) })
-                Assert.That(hand.Brush.TryMove(hand.Points[1], place), Is.False, $"{place}");
+                Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], place), Is.False, $"{place}");
             Assert.That(hand.Points[1].Position, Is.EqualTo(new Vector2(42f, 12f)));
 
             // In one line they go right on again. The lanes are the same all the time.
-            Assert.That(hand.Brush.TryMove(hand.Points[1], new Vector2(40f, 0f)), Is.True);
+            Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], new Vector2(40f, 0f)), Is.True);
             Assert.That(hand.Junctions, Is.Empty);
             Assert.That(hand.Roads.Select(road => road.Spine.Length), Is.All.EqualTo(40f));
             Assert.That(hand.Roads.SelectMany(road => road.Lanes), Is.EqualTo(lanes));
             Assert.That(hand.Roads[1].Lanes[1].Previous.Single(), Is.SameAs(hand.Roads[0].Lanes[1]));
             hand.CheckGround();
 
-            Assert.Throws<ArgumentException>(() => hand.Brush.TryMove(new Node(), Vector2.One));
-            Assert.Throws<ArgumentNullException>(() => hand.Brush.TryMove(null, Vector2.One));
+            Assert.Throws<ArgumentException>(() => hand.Brush.Editor.TryMove(new Node(), Vector2.One));
+            Assert.Throws<ArgumentNullException>(() => hand.Brush.Editor.TryMove(null, Vector2.One));
         }
 
         // The rule for the lanes counts the angles, so other lanes are connected afterwards.
@@ -506,7 +513,7 @@ namespace BlackThunder.UniEngine.Tests
             var (west, east, junction) = (hand.Roads[0], hand.Roads[1], hand.Junctions.Single());
             Assert.That(west.Lanes[3].Next.Count, Is.EqualTo(1));
 
-            Assert.That(hand.Brush.TryMove(hand.Points[1], new Vector2(45f, -60f)), Is.True);
+            Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], new Vector2(45f, -60f)), Is.True);
             Assert.That(hand.Junctions, Is.EqualTo(new[] { junction }));
             var fresh = new Junction();
             var ends = new[]

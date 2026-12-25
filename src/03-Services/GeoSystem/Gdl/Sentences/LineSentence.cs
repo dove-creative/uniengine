@@ -23,6 +23,7 @@ namespace BlackThunder.GeoSystem.Gdl
     }
 
     // DEFINE line a FROM p, (1, 2) [WITH quadratic((2, 3))]
+    // DEFINE road a FROM p, (1, 2) WITH two, for a kind of the domain
     // More than two points make a line between each of them and the next one. The name means all of these.
     internal class LineSentence<TPosition> : GdlSentence<TPosition>
     {
@@ -34,6 +35,9 @@ namespace BlackThunder.GeoSystem.Gdl
         // Null for straight lines.
         private readonly string _curve;
         private readonly IReadOnlyList<TPosition> _handles;
+        // Null for an ordinary line.
+        private readonly GdlLineKind<TPosition> _kind;
+        private readonly GdlTerm _value;
         private string _name;
 
 
@@ -46,9 +50,17 @@ namespace BlackThunder.GeoSystem.Gdl
             IReadOnlyList<TPosition> handles = null) : base(token) =>
             (_name, _ends, _curve, _handles) = (name, ends, curve, handles);
 
+        public LineSentence(
+            SentenceToken token,
+            string name,
+            IReadOnlyList<GdlEnd<TPosition>> ends,
+            GdlLineKind<TPosition> kind,
+            GdlTerm value) : this(token, name, ends) => (_kind, _value) = (kind, value);
+
         public override void Run(GdlChange<TPosition> change)
         {
             var (points, made) = (new List<INode<TPosition>>(), new List<INode<TPosition>>());
+            var value = _kind == null ? null : change.FindValue(_value, _kind.ValueKind);
             foreach (var end in _ends)
             {
                 foreach (var point in FindPoints(change, end, made))
@@ -63,7 +75,7 @@ namespace BlackThunder.GeoSystem.Gdl
             if (_curve != null && points.Count > 2)
                 throw change.Fail(_ends[0].Token, "A curve only goes from one point to another one.");
 
-            Lines = points.Skip(1).Select((to, i) => change.CreateLine(points[i], to)).ToArray();
+            Lines = points.Skip(1).Select((to, i) => change.CreateLine(points[i], to, _kind, value)).ToArray();
             if (_curve != null) Bend(change, Lines[0]);
 
             // The new points come after the line, so that they do not take the name that it is given.
@@ -96,7 +108,8 @@ namespace BlackThunder.GeoSystem.Gdl
         }
 
         public override string Write(GdlSpace<TPosition> space) =>
-            $"DEFINE line {_name} FROM {string.Join(", ", _ends.Select(end => end.Write(space)))}"
-            + (_curve == null ? "" : $" WITH {_curve}({string.Join(", ", _handles.Select(space.Write))})");
+            $"DEFINE {_kind?.Name ?? "line"} {_name} FROM {string.Join(", ", _ends.Select(end => end.Write(space)))}"
+            + (_kind != null ? $" WITH {_value}"
+                : _curve == null ? "" : $" WITH {_curve}({string.Join(", ", _handles.Select(space.Write))})");
     }
 }

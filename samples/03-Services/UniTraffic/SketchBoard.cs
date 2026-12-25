@@ -28,8 +28,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             PartKind.Remove => "이 차선을 뺍니다. 다른 차선은 그 자리에 있습니다.",
             _ => null,
         };
-        // Raised after each edit, and when the drawing is put in the middle again.
+        // Raised after each step of an edit, and when the drawing is put in the middle again.
         public event Action Changed;
+        // Raised when an edit is done.
+        public event Action Edited;
         public event Action HintChanged;
 
         // The part of the ground that is shown. It stays while something is dragged, so that the line stays under the
@@ -98,6 +100,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             (Sketch, Width, Height) = (sketch, width, height);
             ClipToBounds = true;
+            (Focusable, IsTabStop) = (true, false);
             Fit();
         }
 
@@ -285,6 +288,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
+            Focus();
             // The ground under it has nothing to do with this.
             e.Handled = true;
             if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -341,6 +345,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // A button only counts when the pointer is still on it.
             if (!wasDragged && Find(point) == part) Press(part);
             Update();
+            Edited?.Invoke();
             Hover(new Rect(Bounds.Size).Contains(point) ? Find(point) : null);
         }
 
@@ -364,6 +369,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (_part == null) return;
             (_part, _isDragging) = (null, false);
             Update();
+            Edited?.Invoke();
         }
 
         private void Hover(Part part)

@@ -6,9 +6,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Platform;
+using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
@@ -58,7 +60,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // Make
         private readonly RoadTools _tools;
-        private readonly Button _eraseLast = new() { Content = "마지막 길 지우기" };
+        private readonly TextPanel _texts;
+        private readonly CheckBox _showsTexts = new() { Content = "TDL 보기", IsChecked = true };
+        private readonly Button _undo = new() { Content = "되돌리기  ·  Ctrl+Z" };
         private readonly Button _eraseAll = new() { Content = "모두 지우기" };
         private readonly Button _copy = new() { Content = "행동 복사" };
 
@@ -75,8 +79,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Icon = new WindowIcon(AssetLoader.Open(new Uri("avares://UniEngine.UniTraffic.Sample/UniTraffic.ico")));
             Width = 1240;
             Height = 860;
-            MinWidth = 820;
-            MinHeight = 600;
+            MinWidth = 920;
+            MinHeight = 680;
             Background = new SolidColorBrush(Color.Parse("#232323"));
             FontFamily = new FontFamily("Segoe UI, Malgun Gothic");
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -89,8 +93,18 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _tools = new RoadTools(_draft) { Margin = new Thickness(14d) };
             _tools.Changed += _viewport.Refresh;
             _tools.HintChanged += Update;
-            _eraseLast.Click += (_, _) => Erase(_draft.EraseLast);
-            _eraseAll.Click += (_, _) => Erase(_draft.EraseAll);
+            _texts = new TextPanel(_draft)
+            {
+                Width = 330d,
+                Margin = new Thickness(14d, 14d, 14d, 114d),
+                HorizontalAlignment = HorizontalAlignment.Right,
+            };
+            _draft.Edited += Follow;
+            _showsTexts.Click += (_, _) => Update();
+            _undo.Click += (_, _) => _draft.Undo();
+            _eraseAll.Click += (_, _) => _draft.EraseAll();
+            // A text box would take these keys for itself.
+            AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
             _copy.Click += (_, _) => Copy();
             _scenes.SelectionChanged += (_, _) => ShowScene();
             _shape.SelectionChanged += (_, _) => ShowScene();
@@ -109,7 +123,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14d };
             tools.Children.AddRange(new Control[]
             {
-                _scenes, _shape, _eraseLast, _eraseAll, _copy, _lanes, _regions, _triangles, reset,
+                _scenes, _shape, _undo, _eraseAll, _copy, _showsTexts, _lanes, _regions, _triangles, reset,
             });
 
             var root = new Grid
@@ -121,8 +135,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             root.Children.AddRange(new Control[] { _menus, tools, _hint, _viewport, _status });
             for (int i = 0; i < root.Children.Count; i++) Grid.SetRow(root.Children[i], i);
             // They lie on the ground.
-            Grid.SetRow(_tools, Grid.GetRow(_viewport));
-            root.Children.Add(_tools);
+            foreach (var panel in new Control[] { _texts, _tools })
+            {
+                Grid.SetRow(panel, Grid.GetRow(_viewport));
+                root.Children.Add(panel);
+            }
 
             Content = root;
             Update();
@@ -140,10 +157,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (before != _draft) before.Dispose();
         }
 
-        private void Erase(Action erase)
+        // After each text, wherever it comes from.
+        private void Follow()
         {
-            erase();
-            _viewport.Refresh();
+            _tools.Follow();
+            _texts.Follow();
+            if (IsMaking) _viewport.Refresh();
         }
 
         // Another program can hold the clipboard, and the roads do not get lost for that.
@@ -151,15 +170,24 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             try
             {
-                await Clipboard.SetTextAsync(_draft.Log.ToString());
+                await Clipboard.SetTextAsync(_draft.Text);
                 // The text stays there when the window is closed.
                 await Clipboard.FlushAsync();
-                _status.Text = $"행동 {_draft.Log.Count}줄을 복사했습니다.";
+                _status.Text = $"TDL {_draft.Text.Split('\n').Length}줄을 복사했습니다.";
             }
             catch (Exception exception)
             {
                 _status.Text = $"복사하지 못했습니다. {exception.Message}";
             }
+        }
+
+        private void OnShortcut(object sender, KeyEventArgs e)
+        {
+            if (!IsMaking || !e.KeyModifiers.HasFlag(KeyModifiers.Control)) return;
+            if (e.Key == Key.Enter && _texts.IsTyping) _texts.Run();
+            else if (e.Key == Key.Z && !_texts.IsTyping) _draft.Undo();
+            else return;
+            e.Handled = true;
         }
 
         protected override void OnKeyDown(KeyEventArgs e)
@@ -173,17 +201,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var scene = _viewport.Scene;
             _scenes.IsVisible = !IsMaking;
             _shape.IsVisible = scene is RoadScene;
-            foreach (var control in new Control[] { _tools, _eraseLast, _eraseAll, _copy })
+            foreach (var control in new Control[] { _tools, _undo, _eraseAll, _copy, _showsTexts })
                 control.IsVisible = IsMaking;
-            _eraseLast.IsEnabled = _eraseAll.IsEnabled = _draft.Avenues.Count > 0;
-            _copy.IsEnabled = _draft.Log.Count > 0;
+            _texts.IsVisible = IsMaking && _showsTexts.IsChecked == true;
+            _undo.IsEnabled = _draft.CanUndo;
+            _eraseAll.IsEnabled = !_draft.IsEmpty;
             _hint.Text = (IsMaking
                 ? _draft.Tool switch
                 {
                     DraftTool.Create => "땅을 차례로 누르면 길이 이어지고, 흰 점이나 길의 중간에도 잇습니다. "
                         + "오른쪽 버튼이나 Esc로 끊습니다. ",
                     DraftTool.Move => "흰 점을 끌면 거기에 닿은 길이 따라옵니다. ",
-                    _ => "길을 누르면 그 길이 없어지고, 남은 길끼리 다시 이어집니다. ",
+                    _ => "길을 누르면 그 길이 없어지고 남은 길끼리 다시 이어집니다. 교차로나 꺾인 곳을 누르면 거기만 "
+                        + "없어지고 길은 그 앞에서 끝납니다. ",
                 }
                 : "빨간 선은 Avenue의 Spine이고, 화살표는 차선입니다. 흰 점은 Spine의 끝이며, 끌면 Spine이 돌고 도로와 "
                     + "교차로가 따라옵니다. ") + "빈 곳을 끌면 시점이 돌고, 오른쪽 버튼으로 끌면 옮겨지며, 휠로 확대합니다.";
@@ -197,7 +227,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private string DescribeDraft() => (_draft.IsDrawing, _draft.CanDraw) switch
         {
             _ when _draft.Tool == DraftTool.Move => "옮길 점을 끄세요.",
-            _ when _draft.Tool == DraftTool.Erase => _draft.Erased == null ? "지울 길을 가리키세요." : "이 길을 지웁니다.",
+            _ when _draft.Tool == DraftTool.Erase => _draft.Erased switch
+            {
+                Avenue => "이 길을 지웁니다.",
+                Junction => "이 교차로만 지웁니다. 길은 여기 앞에서 끝납니다.",
+                _ => "지울 길이나 교차로를 가리키세요.",
+            },
             (false, true) => _draft.IsOnRoad ? "이 길에서 시작합니다." : "첫 점을 놓으세요.",
             (false, false) => "여기서는 시작할 수 없습니다.",
             (true, true) => $"길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"

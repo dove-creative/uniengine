@@ -5,13 +5,15 @@ namespace BlackThunder.UniEngine.Sentences
 {
     /// <summary>
     /// Takes the words of a text one after another and stops at the first mistake. What the sentences mean is up to the
-    /// reader of a language, which derives from it.
+    /// reader of a language, which derives from it. It can hand itself to someone else who reads a part of a sentence.
     /// </summary>
     public abstract class SentenceReader
     {
+        // Front
+        public SentenceToken Next => _tokens[_position];
+        public SentenceToken AfterNext => _tokens[Math.Min(_position + 1, _tokens.Count - 1)];
+
         // Internal
-        protected SentenceToken Next => _tokens[_position];
-        protected SentenceToken AfterNext => _tokens[Math.Min(_position + 1, _tokens.Count - 1)];
         private readonly IReadOnlyList<SentenceToken> _tokens;
         private readonly SentenceLanguage _language;
         private int _position;
@@ -40,7 +42,7 @@ namespace BlackThunder.UniEngine.Sentences
         /// <summary>
         /// Takes any word, but never the end of the text.
         /// </summary>
-        protected SentenceToken Take()
+        public SentenceToken Take()
         {
             var token = Next;
             if (token.Kind != TokenKind.End) _position++;
@@ -48,7 +50,7 @@ namespace BlackThunder.UniEngine.Sentences
             return token;
         }
 
-        protected bool TryTake(string value)
+        public bool TryTake(string value)
         {
             var isNext = Next.Is(value);
             if (isNext) Take();
@@ -56,7 +58,7 @@ namespace BlackThunder.UniEngine.Sentences
             return isNext;
         }
 
-        protected void Take(string value)
+        public void Take(string value)
         {
             if (!TryTake(value)) throw Next.Fail($"Expected '{value}', not {Next}.");
         }
@@ -65,7 +67,7 @@ namespace BlackThunder.UniEngine.Sentences
         /// <summary>
         /// Takes a word that has a meaning of its own at this place, such as last.
         /// </summary>
-        protected bool TryTakeName(string name)
+        public bool TryTakeName(string name)
         {
             var isNext = Next.Kind == TokenKind.Name && Next.Value == name;
             if (isNext) Take();
@@ -73,7 +75,7 @@ namespace BlackThunder.UniEngine.Sentences
             return isNext;
         }
 
-        protected void TakeName(string name)
+        public void TakeName(string name)
         {
             if (!TryTakeName(name)) throw Next.Fail($"Expected '{name}', not {Next}.");
         }
@@ -81,7 +83,7 @@ namespace BlackThunder.UniEngine.Sentences
         /// <summary>
         /// Takes the name that the sentence gives to something.
         /// </summary>
-        protected SentenceToken TakeNewName()
+        public SentenceToken TakeNewName()
         {
             var token = Next;
             if (token.Kind != TokenKind.Name) throw token.Fail($"Expected a new name, not {token}.");
@@ -91,7 +93,7 @@ namespace BlackThunder.UniEngine.Sentences
         }
 
         // Numbers --------------------
-        protected float TakeNumber()
+        public float TakeNumber()
         {
             if (!Next.TryGetNumber(out var number)) throw Next.Fail($"Expected a number, not {Next}.");
             Take();
@@ -99,7 +101,7 @@ namespace BlackThunder.UniEngine.Sentences
             return number;
         }
 
-        protected int TakeWholeNumber()
+        public int TakeWholeNumber()
         {
             if (!Next.TryGetWholeNumber(out var number))
                 throw Next.Fail($"Expected a whole number that is not negative, not {Next}.");

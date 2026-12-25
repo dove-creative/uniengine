@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.UniEngine.Sentences;
 
 namespace BlackThunder.GeoSystem.Gdl
 {
@@ -22,6 +24,16 @@ namespace BlackThunder.GeoSystem.Gdl
         /// </summary>
         public virtual IReadOnlyDictionary<string, (IShaper<TPosition> Shaper, int HandleCount)> Curves { get; } =
             new Dictionary<string, (IShaper<TPosition> Shaper, int HandleCount)>();
+        /// <summary>
+        /// What a domain can name and make besides points and lines. None of these words may be point, points or line.
+        /// </summary>
+        public virtual IReadOnlyList<GdlValueKind> ValueKinds { get; } = Array.Empty<GdlValueKind>();
+        public virtual IReadOnlyList<GdlLineKind<TPosition>> LineKinds { get; } =
+            Array.Empty<GdlLineKind<TPosition>>();
+
+        // Internal
+        internal SentenceLanguage Language => _language ??= GdlParser<TPosition>.CreateLanguage(this);
+        private SentenceLanguage _language;
 
 
         // Content --------------------
@@ -32,10 +44,25 @@ namespace BlackThunder.GeoSystem.Gdl
         /// <summary>
         /// Writes a position as it stands in a sentence, so that reading it gives exactly the same one.
         /// </summary>
-        public string Write(TPosition position) => $"({string.Join(", ", GetNumbers(position).Select(GdlText.Write))})";
+        public string Write(TPosition position) =>
+            $"({string.Join(", ", GetNumbers(position).Select(SentenceNumber.Write))})";
 
         internal TPosition Add(TPosition position, TPosition way) => CreatePosition(
             GetNumbers(position).Zip(GetNumbers(way), (one, other) => one + other).ToArray());
+
+        // Kinds --------------------
+        // Null for what is no value, and for a line without a kind of its own.
+        internal GdlValueKind FindValueKind(object thing) => ValueKinds.FirstOrDefault(kind => kind.Includes(thing));
+        internal GdlLineKind<TPosition> FindLineKind(IReadOnlySegment<TPosition> line) =>
+            LineKinds.FirstOrDefault(kind => kind.Includes(line));
+
+        // The word that a sentence would make such a thing with.
+        internal string GetKindName(object thing) => thing switch
+        {
+            INode<TPosition> => "point",
+            IReadOnlySegment<TPosition> line => FindLineKind(line)?.Name ?? "line",
+            _ => FindValueKind(thing)?.Name ?? "handle",
+        };
 
         // Points and lines --------------------
         public abstract bool TryCreatePoint(TPosition position, out INode<TPosition> point);

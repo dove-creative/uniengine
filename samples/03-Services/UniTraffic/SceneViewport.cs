@@ -88,6 +88,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IPen _spinePen = new Pen(new SolidColorBrush(Color.Parse("#FF4B4B")), 2d);
         private static readonly IPen _regionPen = new Pen(new SolidColorBrush(Color.Parse("#4E6E8E")), 1d);
         private static readonly IPen _changedPen = new Pen(new SolidColorBrush(Color.Parse("#FFC86B")), 1.8d);
+        private static readonly IPen _guidePen = new Pen(new SolidColorBrush(Color.Parse("#8C96A0")), 1.4d);
         private static readonly IPen _groundPen = new Pen(new SolidColorBrush(Color.Parse("#24282C")), 1d);
         private const float GroundStep = 10f;
         private static readonly IBrush _lawnBrush = new SolidColorBrush(Color.Parse("#1F3D28"));
@@ -115,6 +116,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Scene = scene;
             _background = background ?? new SolidColorBrush(Color.Parse("#111315"));
             ClipToBounds = true;
+            // A click takes the keys away from a text box.
+            (Focusable, IsTabStop) = (true, false);
             RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
             ResetView();
         }
@@ -315,6 +318,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             if (ShowsLanes || _hovered != null)
                 foreach (var avenue in Scene.Avenues) DrawLine(context, avenue.Spine.Line.Hinges, _spinePen);
+            foreach (var guide in Scene.Guides) DrawLine(context, guide.Hinges, _guidePen);
+            foreach (var place in Scene.Marks.Where(IsAhead))
+                context.DrawEllipse(null, _guidePen, ToScreen(place), 4d, 4d);
 
             foreach (var node in Scene.Nodes.Where(node => IsAhead(node.Position)))
                 context.DrawEllipse(
@@ -358,7 +364,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private void DrawDraft(DrawingContext context, DraftScene draft)
         {
             if (_isDragging || !IsPointerOver) return;
-            if (draft.Erased is { IsDisposed: false } road) DrawErased(context, road);
+            if (draft.Erased != null) DrawErased(context, draft.ErasedGround);
             if (draft.Tool != DraftTool.Create) return;
             var pen = draft.CanDraw ? _draftPen : _refusedPen;
             context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
@@ -370,15 +376,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 DrawStep(context, pen, draft.Start + right * side, draft.End + right * side);
         }
 
-        // Only as long as all of it lies before the eye.
-        private void DrawErased(DrawingContext context, Avenue road)
+        // Its parts lie on each other and are one ground. Only as long as all of it lies before the eye.
+        private void DrawErased(DrawingContext context, IReadOnlyList<Area> ground)
         {
-            var (left, right) = DraftScene.GetSides(road);
-            var length = road.Spine.Length;
-            var corners = new SpinePoint[] { (0f, left), (length, left), (length, right), (0f, right) }
-                .Select(road.Spine.GetPosition).ToArray();
-            if (corners.All(IsAhead)) context.DrawGeometry(
-                _erasedBrush, _erasedPen, new PolylineGeometry(corners.Select(ToScreen).ToArray(), true));
+            var parts = ground.Select(area => area.Outline.SelectMany(side => side.Hinges.SkipLast(1))
+                .Select(hinge => hinge.Position).ToArray()).ToArray();
+            if (parts.Length == 0 || !parts.All(corners => corners.All(IsAhead))) return;
+
+            context.DrawGeometry(_erasedBrush, _erasedPen, parts
+                .Select(corners => (Geometry)new PolylineGeometry(corners.Select(ToScreen).ToArray(), true))
+                .Aggregate((one, other) => new CombinedGeometry(GeometryCombineMode.Union, one, other)));
         }
 
         private void Aim(DraftScene draft)
@@ -392,6 +399,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
+            Focus();
             (_pointer, _start, _isDragging) = (e.GetPosition(this), e.GetPosition(this), false);
             _pressed = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
             _hovered = _pressed == PointerUpdateKind.LeftButtonPressed ? FindNode() : null;
@@ -438,6 +446,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             base.OnPointerReleased(e);
             var isClick = !_isDragging;
+            if (_isDragging && _hovered != null && Scene.CanTurn) Scene.EndTurn();
             var pressed = _pressed;
             (_pressed, _isDragging) = (PointerUpdateKind.Other, false);
             _hovered = FindNode();

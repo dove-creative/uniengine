@@ -40,6 +40,11 @@ namespace BlackThunder.GeoSystem.Geometry
         /// the creator has factories of its own, the node factory decides what happens on a line, and not this.
         /// </summary>
         public bool IsAttaching { get; set; }
+        /// <summary>
+        /// The kind of the lines that it draws, which is one of the space of its editor, and the value that they are
+        /// made WITH. Without a kind they are ordinary lines.
+        /// </summary>
+        public (GdlLineKind<TPosition> Kind, object Value) LineKind { get; set; }
 
         // Internal
         private readonly GdlEditor<TPosition> _editor;
@@ -159,10 +164,14 @@ namespace BlackThunder.GeoSystem.Geometry
             }
 
             if (anchor != null && anchor == node) return false;
-            var way = anchor == null ? null : new LineSentence<TPosition>(default, null, new[]
+            var ends = new[]
             {
                 new GdlEnd<TPosition>(new GdlTerm(() => anchor)), new GdlEnd<TPosition>(new GdlTerm(getNode)),
-            });
+            };
+            var (kind, value) = LineKind;
+            var way = anchor == null ? null
+                : kind == null ? new LineSentence<TPosition>(default, null, ends)
+                : new LineSentence<TPosition>(default, null, ends, kind, new GdlTerm(() => value));
             if (way != null) sentences.Add(way);
 
             var made = default(NetworkCreation<TPosition>);

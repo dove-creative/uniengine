@@ -36,5 +36,10 @@ namespace BlackThunder.UniTraffic
 
             (Shoulder, Lanes) = (shoulder, Array.AsReadOnly((LaneData[])lanes.Clone()));
         }
+
+        /// <summary>
+        /// Writes it as it stands in TDL, such as (-1.5b, 1.5f) WIDTH 3 SHOULDER 1.
+        /// </summary>
+        public override string ToString() => TemplateKind.Write(this);
     }
 }

@@ -19,7 +19,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Front --------------------
         // What the part under the pointer is for. Null when there is nothing to tell.
         public string Hint => _slotHint ?? _board.Hint;
-        // Raised when another road or another tool comes next.
+        // Raised when another tool comes next.
         public event Action Changed;
         public event Action HintChanged;
 
@@ -49,7 +49,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             (DraftTool.Move, "이동", "흰 점을 끌어 길을 옮깁니다.",
                 "M12,1 L16,6 H13.2 V10.8 H18 V8 L23,12 L18,16 V13.2 H13.2 V18 H16 L12,23 L8,18 H10.8 V13.2 H6 V16 "
                     + "L1,12 L6,8 V10.8 H10.8 V6 H8 Z"),
-            (DraftTool.Erase, "삭제", "누른 길을 지웁니다.", "M5,8 H19 L18,22 H6 Z M3,4 H9 V2 H15 V4 H21 V6.5 H3 Z"),
+            (DraftTool.Erase, "삭제", "누른 길이나 교차로를 지웁니다.", "M5,8 H19 L18,22 H6 Z M3,4 H9 V2 H15 V4 H21 V6.5 H3 Z"),
         };
 
         // Style
@@ -69,8 +69,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             ColumnSpacing = 14d;
             VerticalAlignment = VerticalAlignment.Bottom;
 
-            _board = new SketchBoard(new TemplateSketch(draft.Brush.Template), BoardWidth, BoardHeight);
-            _board.Changed += Use;
+            _board = new SketchBoard(new TemplateSketch(draft.Template), BoardWidth, BoardHeight);
+            _board.Changed += Show;
+            _board.Edited += Use;
             _board.HintChanged += () => HintChanged?.Invoke();
             _preview = CreatePreview(CreateScene(), BoardWidth, BoardHeight);
 
@@ -138,10 +139,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The text appears while the pointer is there.
         private void Tell(Control control, string hint)
         {
-            control.PointerEntered += (_, _) => Show(hint);
-            control.PointerExited += (_, _) => Show(null);
+            control.PointerEntered += (_, _) => Say(hint);
+            control.PointerExited += (_, _) => Say(null);
 
-            void Show(string text)
+            void Say(string text)
             {
                 _slotHint = text;
                 HintChanged?.Invoke();
@@ -152,15 +153,26 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // It looks the same as on the ground, and lies beside its lines in the same scale.
         private TemplateScene CreateScene() => new(_board.Sketch.Template, _board.Middle, _board.Area);
 
-        // After each edit.
-        private void Use()
+        private void Show()
         {
-            _draft.Brush.Template = _board.Sketch.Template;
             var before = _preview.Scene;
             _preview.Show(CreateScene());
             before.Dispose();
             Mark();
-            Changed?.Invoke();
+        }
+
+        // However far something was dragged, it is one text.
+        private void Use()
+        {
+            if (!TemplateSketch.IsSame(_board.Sketch.Template, _draft.Template)) _draft.Take(_board.Sketch.Template);
+        }
+
+        // After each text, which can have changed the current kind as well.
+        public void Follow()
+        {
+            if (TemplateSketch.IsSame(_board.Sketch.Template, _draft.Template)) return;
+            _board.Sketch.Load(_draft.Template);
+            _board.Reset();
         }
 
         // Saved ones --------------------
@@ -206,6 +218,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             {
                 _board.Sketch.Load(template);
                 _board.Reset();
+                Use();
             };
 
             erase.Click += (_, _) =>

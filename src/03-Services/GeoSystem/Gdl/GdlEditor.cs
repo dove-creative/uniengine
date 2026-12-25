@@ -122,6 +122,12 @@ namespace BlackThunder.GeoSystem.Gdl
             .Select(thing => thing is GdlHandle<TPosition> handle ? handle.Find() : thing).ToArray();
 
         /// <summary>
+        /// The name of a single point, line or value, or null when it has none. A bundle does not count.
+        /// </summary>
+        public string GetName(object thing) =>
+            _network.GetName(thing ?? throw new ArgumentNullException(nameof(thing)));
+
+        /// <summary>
         /// Finds the lines that a name means as one way, each in the direction in which it goes on from the one before.
         /// It is empty when the name means anything else, or lines that do not follow each other.
         /// </summary>
@@ -197,6 +203,7 @@ namespace BlackThunder.GeoSystem.Gdl
             try
             {
                 foreach (var sentence in sentences) change.Run(sentence);
+                if (FindFault(change.Touched) is { } fault) throw change.Fail(fault);
                 if (_historyLimit > 0) change.Complete();
                 return change;
             }
@@ -262,6 +269,7 @@ namespace BlackThunder.GeoSystem.Gdl
         {
             try
             {
+                Follow();
                 foreach (var each in removed) Removed?.Invoke(each);
                 foreach (var each in added) Added?.Invoke(each);
                 Changed?.Invoke();
@@ -271,6 +279,19 @@ namespace BlackThunder.GeoSystem.Gdl
                 Guard(end);
             }
         }
+
+        // Domains --------------------
+        /// <summary>
+        /// Says why the domain cannot take what the sentences of a text have done, or null. All of the text is taken
+        /// back then. It gets everything that was made, changed or dropped, and may not change anything itself. An Undo
+        /// does not ask.
+        /// </summary>
+        protected virtual string FindFault(IReadOnlyCollection<object> touched) => null;
+
+        /// <summary>
+        /// Lets the domain follow after each text and each Undo, before anybody else hears of it.
+        /// </summary>
+        protected virtual void Follow() { }
 
         // Lifetime --------------------
         private void Edit(Action action)
