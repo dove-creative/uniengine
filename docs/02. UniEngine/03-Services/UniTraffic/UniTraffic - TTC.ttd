@@ -1,11 +1,11 @@
 {
   "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
-  "version": 7,
+  "version": 9,
   "pages": [
     {
       "id": "2741ed2a54",
-      "name": "페이지 1",
+      "name": "Domain",
       "nodes": [
         {
           "id": "6abce91635",
@@ -474,13 +474,13 @@
     },
     {
       "id": "865d1691dd",
-      "name": "페이지 2",
+      "name": "Brush",
       "nodes": [
         {
           "id": "5b64dd95fd",
           "type": "box",
           "x": 160,
-          "y": 40,
+          "y": 90,
           "width": 160,
           "height": 60,
           "rows": [20, 40],
@@ -506,7 +506,7 @@
               "cell": [1, 0],
               "text": "Template",
               "x": 180,
-              "y": 70,
+              "y": 120,
               "width": 120,
               "height": 20,
               "fontSize": 12
@@ -517,7 +517,7 @@
           "id": "9534eb9418",
           "type": "box",
           "x": 140,
-          "y": 140,
+          "y": 190,
           "width": 200,
           "height": 60,
           "rows": [20, 40],
@@ -543,7 +543,7 @@
               "cell": [1, 0],
               "text": "Lanes",
               "x": 150,
-              "y": 170,
+              "y": 220,
               "width": 80,
               "height": 20,
               "fontSize": 12
@@ -554,7 +554,7 @@
               "cell": [1, 0],
               "text": "Shoulder",
               "x": 250,
-              "y": 170,
+              "y": 220,
               "width": 80,
               "height": 20,
               "fontSize": 12
@@ -565,7 +565,7 @@
           "id": "cf5a3052b6",
           "type": "box",
           "x": 40,
-          "y": 230,
+          "y": 280,
           "width": 300,
           "height": 60,
           "rows": [20, 40],
@@ -591,7 +591,7 @@
               "cell": [1, 0],
               "text": "Direction",
               "x": 160,
-              "y": 260,
+              "y": 310,
               "width": 80,
               "height": 20,
               "fontSize": 12
@@ -602,7 +602,7 @@
               "cell": [1, 0],
               "text": "Delta Position",
               "x": 50,
-              "y": 260,
+              "y": 310,
               "width": 100,
               "height": 20,
               "fontSize": 12
@@ -613,12 +613,203 @@
               "cell": [1, 0],
               "text": "Width",
               "x": 250,
-              "y": 260,
+              "y": 310,
               "width": 80,
               "height": 20,
               "fontSize": 12
             }
           ]
+        },
+        {
+          "id": "477f7c8c7d",
+          "type": "text",
+          "text": "TDL Manipulator",
+          "x": 440,
+          "y": 40,
+          "width": 122,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "28aa5adcc7",
+          "type": "start",
+          "x": 550,
+          "y": 120,
+          "width": 20,
+          "height": 20
+        },
+        {
+          "id": "1e74c9f92a",
+          "type": "box",
+          "x": 510,
+          "y": 180,
+          "width": 100,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Manipulator",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Explicit",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "172e18d8d2",
+          "type": "box",
+          "text": "Idle",
+          "x": 510,
+          "y": 320,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "ab3f8f4c35",
+          "type": "box",
+          "x": 660,
+          "y": 320,
+          "width": 100,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Create",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Explicit",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "f16482fdbb",
+          "type": "box",
+          "text": "Draw Spine",
+          "x": 660,
+          "y": 440,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "3e623b47a0",
+          "type": "box",
+          "x": 780,
+          "y": 520,
+          "width": 120,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Construct",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Selector",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "efaddb4809",
+          "type": "box",
+          "x": 920,
+          "y": 320,
+          "width": 100,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Extend",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Explicit",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "83b3038acb",
+          "type": "box",
+          "text": "Select Lanes",
+          "x": 920,
+          "y": 440,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "2092330cee",
+          "type": "box",
+          "text": "Move",
+          "x": 1200,
+          "y": 320,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "b1fa8fb1a3",
+          "type": "box",
+          "text": "Modify",
+          "x": 1060,
+          "y": 320,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "3a91c408b2",
+          "type": "box",
+          "text": "Normal",
+          "x": 740,
+          "y": 630,
+          "width": 90,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "40f6b22336",
+          "type": "box",
+          "text": "Joint",
+          "x": 850,
+          "y": 630,
+          "width": 90,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
         }
       ],
       "lines": [
@@ -633,8 +824,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [240, 90],
-            [240, 140]
+            [240, 140],
+            [240, 190]
           ]
         },
         {
@@ -648,8 +839,220 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [190, 190],
-            [190, 230]
+            [190, 240],
+            [190, 280]
+          ]
+        },
+        {
+          "id": "24f2ea9735",
+          "from": "28aa5adcc7",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "1e74c9f92a",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [560, 140],
+            [560, 180]
+          ]
+        },
+        {
+          "id": "340b5ea7ac",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "172e18d8d2",
+          "toCell": [0, 0],
+          "endLabel": "Cancel",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [560, 240],
+            [560, 320]
+          ]
+        },
+        {
+          "id": "d9174eb0e2",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "ab3f8f4c35",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [560, 240],
+            [560, 280],
+            [710, 280],
+            [710, 320]
+          ]
+        },
+        {
+          "id": "04bd747a94",
+          "from": "ab3f8f4c35",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "f16482fdbb",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [710, 380],
+            [710, 440]
+          ]
+        },
+        {
+          "id": "a16fb46c73",
+          "from": "ab3f8f4c35",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "3e623b47a0",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 40,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [710, 380],
+            [710, 410],
+            [820, 410],
+            [820, 520]
+          ]
+        },
+        {
+          "id": "be9b594cfb",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "efaddb4809",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [560, 240],
+            [560, 280],
+            [970, 280],
+            [970, 320]
+          ]
+        },
+        {
+          "id": "275dbc4f7b",
+          "from": "efaddb4809",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "83b3038acb",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [970, 380],
+            [970, 440]
+          ]
+        },
+        {
+          "id": "3c0d8a751a",
+          "from": "efaddb4809",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "3e623b47a0",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 80,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [970, 380],
+            [970, 410],
+            [860, 410],
+            [860, 520]
+          ]
+        },
+        {
+          "id": "d5a4fc70cc",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "2092330cee",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [560, 240],
+            [560, 280],
+            [1250, 280],
+            [1250, 320]
+          ]
+        },
+        {
+          "id": "975c8b1603",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "b1fa8fb1a3",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [560, 240],
+            [560, 280],
+            [1110, 280],
+            [1110, 320]
+          ]
+        },
+        {
+          "id": "fd51a3931f",
+          "from": "3e623b47a0",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "3a91c408b2",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [840, 580],
+            [840, 605],
+            [785, 605],
+            [785, 630]
+          ]
+        },
+        {
+          "id": "36420bfcb7",
+          "from": "3e623b47a0",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "40f6b22336",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [840, 580],
+            [840, 605],
+            [895, 605],
+            [895, 630]
           ]
         }
       ]
