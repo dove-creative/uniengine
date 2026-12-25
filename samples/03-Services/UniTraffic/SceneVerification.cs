@@ -377,12 +377,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 var name = TemplateSketch.Describe(kind);
                 var (left, right) = new TemplateSketch(kind).Pavement;
                 using var scene = new TemplateScene(kind, (left + right) / 2f, new Vector2(40f, 20f));
-                Require(IsNear(GetArea(scene, RoadMaterial.Pavement), 40f * (right - left), 0.001f),
+                var length = scene.Avenues.Single().Spine.Length;
+                Require(length >= 20f && IsNear(GetArea(scene, RoadMaterial.Pavement), length * (right - left), 0.001f),
                     $"the preview is as wide as the kind of the road ({name})");
                 Require(IsNear(scene.Mesh.Positions.Average(position => position.X) + 100f, 100f, 0.02f)
                     && IsNear(-scene.Mesh.Positions.Min(position => position.X), (right - left) / 2f, 0.001f),
                     $"the preview lies in the middle ({name})");
-                Require(MathF.Abs(GetArea(scene, RoadMaterial.YellowHatch) - (kind == wide ? 80f : 0f)) < 8f,
+                Require(MathF.Abs(GetArea(scene, RoadMaterial.YellowHatch) - (kind == wide ? 2f * length : 0f)) < 8f,
                     $"a gap between the lanes is hatched ({name}: {GetArea(scene, RoadMaterial.YellowHatch)})");
             }
 

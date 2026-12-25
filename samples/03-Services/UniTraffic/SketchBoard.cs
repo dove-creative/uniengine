@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,8 +10,9 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Draws a TemplateSketch as lines, and edits it when they are dragged or clicked. The road leads from the bottom to
-    // the top, so what lies to the right of the Spine is also on the right here.
+    // Draws a TemplateSketch as boxes beside each other, one for each lane and shoulder, and edits it when their sides
+    // are dragged or they are clicked. The road leads from the bottom to the top, so what lies to the right of the
+    // Spine is also on the right here.
     internal class SketchBoard : Control
     {
         // Front --------------------
@@ -23,7 +23,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             PartKind.Edge => "차선의 경계입니다. 끌면 폭이 바뀌고 바깥 차선이 밀려납니다.",
             PartKind.Lane => "차선입니다. 누르면 방향이 뒤집히고, 끌면 빈자리만큼 옮겨집니다.",
             PartKind.Spine => "Spine입니다. 끌면 차선은 그대로 있고 기준선만 옮겨집니다.",
-            PartKind.Shoulder => "포장의 가장자리입니다. 끌면 갓길의 폭이 양쪽 함께 바뀝니다.",
+            PartKind.Shoulder => "갓길입니다. 끌면 폭이 양쪽 함께 바뀝니다.",
             PartKind.Add => "이쪽에 차선을 하나 더합니다.",
             PartKind.Remove => "이 차선을 뺍니다. 다른 차선은 그 자리에 있습니다.",
             _ => null,
@@ -34,10 +34,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public event Action Edited;
         public event Action HintChanged;
 
-        // The part of the ground that is shown. It stays while something is dragged, so that the line stays under the
-        // pointer.
+        // The part of the ground that is shown, from the left to the right. It stays while something is dragged, so
+        // that the line stays under the pointer.
         public float Middle { get; private set; }
-        public Vector2 Area { get; private set; }
+        public float Range { get; private set; }
 
         // Internal --------------------
         private enum PartKind
@@ -62,33 +62,39 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private float _grip;
         private bool _isDragging;
         private const double ClickDistance = 3d;
-        private const double ReachDistance = 7d;
-        // Lines that are nearer to each other lie on each other.
-        private const double SameDistance = 2d;
+        private const double EdgeReach = 5d;
+        private const double SpineReach = 9d;
 
         // Layout, in pixels
-        private const double SideMargin = 26d;
-        private const double EndMargin = 9d;
-        // The Spine sticks out at both ends, where it can be held when a lane lies on it.
-        private const double SpineEnd = 10d;
-        private const double ButtonSize = 8d;
+        private const double SideMargin = 28d;
         // Not even a narrow road is drawn larger than this, in pixels for a meter.
-        private const double MostScale = 12d;
-        private double Scale => Width / Area.X;
-        private double Top => EndMargin + SpineEnd;
-        private double Bottom => Height - EndMargin - SpineEnd;
+        private const double MostScale = 16d;
+        // The Spine only sticks out of the boxes, where nothing else is.
+        private const double SpineEnd = 22d;
+        private const double SpineRadius = 5d;
+        private const double ButtonSize = 8d;
+        private const double ArrowLength = 22d;
+        // Even without a width it can be pulled out again.
+        private const double LeastShoulder = 7d;
+        private const double HatchGap = 7d;
+        private double Scale => Width / Range;
+        private double Top => SpineEnd;
+        private double Bottom => Height - SpineEnd;
 
         // Style
-        private static readonly Color _laneColor = Color.Parse("#6BEE8A");
-        private static readonly Color _edgeColor = Color.Parse("#2F9E4F");
-        private static readonly Color _sideColor = Color.Parse("#F2774B");
+        private static readonly Color _laneColor = Color.Parse("#2FA047");
+        private static readonly Color _arrowColor = Color.Parse("#6BEE8A");
         private static readonly Color _shoulderColor = Color.Parse("#B03434");
-        private static readonly Color _spineColor = Color.Parse("#FF4B4B");
+        private static readonly Color _spineColor = Color.Parse("#F02C2C");
         private static readonly Color _hoverColor = Color.Parse("#FFC86B");
-        private static readonly IBrush _pavement = new SolidColorBrush(Color.Parse("#333333"));
+        private static readonly Color _yellowColor = Color.Parse("#D09A2A");
+        private static readonly Color _whiteColor = Color.Parse("#B8BEC4");
         private static readonly IBrush _board = new SolidColorBrush(Color.Parse("#4A4A4A"));
+        private static readonly IBrush _boxBrush = new SolidColorBrush(Color.Parse("#3A3A3A"));
+        private static readonly IBrush _hoveredBoxBrush = new SolidColorBrush(Color.Parse("#47503F"));
         private static readonly IBrush _buttonBrush = new SolidColorBrush(Color.Parse("#74797E"));
         private static readonly IBrush _labelBrush = new SolidColorBrush(Color.Parse("#E0101418"));
+        private static readonly IBrush _numberBrush = new SolidColorBrush(Color.Parse("#D5DADF"));
         private static readonly Typeface _labelFont = new("Segoe UI, Malgun Gothic");
         private static readonly Cursor _dragCursor = new(StandardCursorType.SizeWestEast);
         private static readonly Cursor _clickCursor = new(StandardCursorType.Hand);
@@ -115,7 +121,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             var (left, right) = Sketch.Pavement;
             var scale = Math.Min(MostScale, (Width - 2d * SideMargin) / (right - left));
-            (Middle, Area) = ((left + right) / 2f, new Vector2((float)(Width / scale), (float)(Height / scale)));
+            (Middle, Range) = ((left + right) / 2f, (float)(Width / scale));
         }
 
         private void Update()
@@ -129,15 +135,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private double ToScreen(float side) => Width / 2d + (side - Middle) * Scale;
         private float ToSide(Point point) => Middle + (float)((point.X - Width / 2d) / Scale);
 
-        private Point GetAddButton(bool isRight)
+        private Rect GetBox(float left, float right) =>
+            new(new Point(ToScreen(left), Top), new Point(ToScreen(right), Bottom));
+
+        private Rect GetLaneBox(int lane) =>
+            GetBox(TemplateSketch.GetLeft(Sketch.Lanes[lane]), TemplateSketch.GetRight(Sketch.Lanes[lane]));
+
+        // Beside the outermost lane, without its line.
+        private Rect GetShoulderBox(bool isRight)
         {
-            var (left, right) = Sketch.Pavement;
-            return new Point(ToScreen(isRight ? right : left) + (isRight ? 1d : -1d) * SideMargin / 2d, Height / 2d);
+            const double gap = 3d;
+            var width = Math.Max(Sketch.Template.Shoulder * Scale - gap, LeastShoulder);
+            var inner = isRight ? ToScreen(Sketch.Sides.Right) + gap : ToScreen(Sketch.Sides.Left) - gap;
+            return new Rect(isRight ? inner : inner - width, Top, width, Bottom - Top);
         }
 
-        // Not in the middle of the lane, where a click turns it.
-        private Point GetRemoveButton(int lane) =>
-            new(ToScreen(Sketch.Lanes[lane].DeltaPosition), Bottom - 3d * ButtonSize);
+        private Point GetAddButton(bool isRight)
+        {
+            var box = GetShoulderBox(isRight);
+            return new Point(isRight ? box.Right + ButtonSize + 6d : box.Left - ButtonSize - 6d, Height / 2d);
+        }
+
+        // In the corner of the box, because a click in the middle turns the lane.
+        private Point GetRemoveButton(int lane)
+        {
+            var box = GetLaneBox(lane);
+            return new Point(
+                Math.Max(box.Right - ButtonSize - EdgeReach, box.Center.X), box.Top + ButtonSize + 4d);
+        }
 
         private float GetPlace(Part part) => part.Kind switch
         {
@@ -153,48 +178,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             foreach (var isRight in new[] { false, true })
                 if (Sketch.CanAdd && Point.Distance(GetAddButton(isRight), point) <= ButtonSize + 2d)
                     return new Part(PartKind.Add, IsRight: isRight);
-            // The button of the lane that has been pointed at comes before the lines beside it.
-            if (_hovered is { Kind: PartKind.Lane or PartKind.Remove } held && IsOnRemoveButton(held.Lane))
-                return new Part(PartKind.Remove, held.Lane);
 
-            // At its ends the Spine comes before a lane that lies on it, and the lane between them. A shoulder without
-            // a width still has to be found beside the edge there.
-            var isAtEnd = point.Y < Top || point.Y > Bottom;
-            var parts = Sketch.FindEdges().Select(edge => new Part(PartKind.Edge, edge.Lane, edge.IsRight))
-                .Concat(Enumerable.Range(0, Sketch.Lanes.Count).Select(lane => new Part(PartKind.Lane, lane)))
-                .Append(new Part(PartKind.Spine))
-                .Append(new Part(PartKind.Shoulder)).Append(new Part(PartKind.Shoulder, IsRight: true))
+            if (point.Y < Top - 1d || point.Y > Bottom + 1d)
+                return Math.Abs(ToScreen(0f) - point.X) <= SpineReach ? new Part(PartKind.Spine) : null;
+
+            // The button of a lane, its side, and then what is between the sides.
+            var lane = Enumerable.Range(0, Sketch.Lanes.Count).FirstOrDefault(i => IsIn(GetLaneBox(i)), -1);
+            if (lane >= 0 && Sketch.CanRemove && Point.Distance(GetRemoveButton(lane), point) <= ButtonSize + 1d)
+                return new Part(PartKind.Remove, lane);
+            var edge = Sketch.FindEdges().Select(edge => new Part(PartKind.Edge, edge.Lane, edge.IsRight))
                 .Select(part => (Part: part, Distance: Math.Abs(ToScreen(GetPlace(part)) - point.X)))
-                .Where(each => each.Distance <= ReachDistance).ToArray();
-            if (parts.Length == 0) return null;
+                .Where(each => each.Distance <= EdgeReach).OrderBy(each => each.Distance).FirstOrDefault().Part;
+            if (edge != null) return edge;
 
-            var least = parts.Min(each => each.Distance);
-            var found = parts.Where(each => each.Distance <= least + SameDistance)
-                .OrderByDescending(each => isAtEnd && each.Part.Kind is PartKind.Spine or PartKind.Shoulder)
-                .ThenBy(each => each.Part.Kind == PartKind.Lane ? 0 : each.Part.Kind == PartKind.Edge ? 1 : 2)
-                .ThenBy(each => each.Distance).First().Part;
-            return found.Kind == PartKind.Lane && IsOnRemoveButton(found.Lane)
-                ? new Part(PartKind.Remove, found.Lane) : found;
+            foreach (var isRight in new[] { false, true })
+                if (IsIn(GetShoulderBox(isRight).Inflate(new Thickness(EdgeReach, 0d))))
+                    return new Part(PartKind.Shoulder, IsRight: isRight);
+            return lane < 0 ? null : new Part(PartKind.Lane, lane);
 
-            bool IsOnRemoveButton(int lane) => Sketch.CanRemove && lane < Sketch.Lanes.Count
-                && Point.Distance(GetRemoveButton(lane), point) <= ButtonSize + 1d;
+            bool IsIn(Rect box) => box.Left <= point.X && point.X <= box.Right;
         }
 
         // Drawing --------------------
         public override void Render(DrawingContext context)
         {
             context.FillRectangle(_board, new Rect(Bounds.Size));
-            var (left, right) = Sketch.Pavement;
-            context.FillRectangle(
-                _pavement, new Rect(new Point(ToScreen(left), Top), new Point(ToScreen(right), Bottom)));
-
-            DrawBox(context, (left, right), _shoulderColor, PartKind.Shoulder);
-            DrawBox(context, Sketch.Sides, _sideColor, null);
-            foreach (var lane in Sketch.Lanes)
-                foreach (var side in new[] { TemplateSketch.GetLeft(lane), TemplateSketch.GetRight(lane) })
-                    if (side != Sketch.Sides.Left && side != Sketch.Sides.Right)
-                        DrawLine(context, side, Top, Bottom, _edgeColor);
             DrawSpine(context);
+            foreach (var isRight in new[] { false, true }) DrawShoulder(context, isRight);
+            for (int i = 1; i < Sketch.Lanes.Count; i++) DrawGap(context, Sketch.Lanes[i - 1], Sketch.Lanes[i]);
             for (int i = 0; i < Sketch.Lanes.Count; i++) DrawLane(context, i);
 
             DrawHeld(context);
@@ -207,62 +218,86 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 DrawButton(context, GetRemoveButton(held), false, _hovered.Kind == PartKind.Remove);
         }
 
-        private void DrawBox(DrawingContext context, (float Left, float Right) sides, Color color, PartKind? kind)
-        {
-            var isHeld = kind != null && (_part ?? _hovered)?.Kind == kind;
-            context.DrawRectangle(
-                null, CreatePen(isHeld ? _hoverColor : color, isHeld ? 2d : 1.4d),
-                new Rect(new Point(ToScreen(sides.Left), Top), new Point(ToScreen(sides.Right), Bottom)));
-        }
-
+        // Its middle part lies under the boxes.
         private void DrawSpine(DrawingContext context)
         {
             var color = (_part ?? _hovered)?.Kind == PartKind.Spine ? _hoverColor : _spineColor;
-            DrawLine(context, 0f, EndMargin, Height - EndMargin, color, 2d);
-            foreach (var y in new[] { EndMargin, Height - EndMargin })
-                context.DrawEllipse(_board, CreatePen(color, 1.6d), new Point(ToScreen(0f), y), 4d, 4d);
+            var (x, end) = (ToScreen(0f), SpineRadius + 1.5d);
+            context.DrawLine(CreatePen(color, 3d), new Point(x, end), new Point(x, Height - end));
+            foreach (var y in new[] { end, Height - end })
+                context.DrawEllipse(_board, CreatePen(color, 2.4d), new Point(x, y), SpineRadius, SpineRadius);
+        }
+
+        private void DrawShoulder(DrawingContext context, bool isRight)
+        {
+            var isHeld = (_part ?? _hovered)?.Kind == PartKind.Shoulder;
+            var box = GetShoulderBox(isRight);
+            context.DrawRectangle(
+                _boxBrush, CreatePen(isHeld ? _hoverColor : _shoulderColor, 2d), box.Deflate(1d));
+            DrawNumber(context, Sketch.Template.Shoulder, box);
+        }
+
+        // An empty place between two lanes has the colors of the road.
+        private void DrawGap(DrawingContext context, LaneData left, LaneData right)
+        {
+            var box = GetBox(TemplateSketch.GetRight(left), TemplateSketch.GetLeft(right));
+            if (box.Width < 0.5d) return;
+
+            var pen = CreatePen(left.Direction == right.Direction ? _whiteColor : _yellowColor, 1.6d);
+            using (context.PushClip(box))
+            {
+                context.FillRectangle(_boxBrush, box);
+                for (var x = box.Left - box.Height; x < box.Right; x += HatchGap)
+                    context.DrawLine(pen, new Point(x, box.Bottom), new Point(x + box.Height, box.Top));
+            }
+            foreach (var y in new[] { box.Top, box.Bottom })
+                context.DrawLine(pen, new Point(box.Left, y), new Point(box.Right, y));
         }
 
         // With an arrow where the vehicles go to.
         private void DrawLane(DrawingContext context, int index)
         {
-            var lane = Sketch.Lanes[index];
+            var (lane, box) = (Sketch.Lanes[index], GetLaneBox(index));
             var isHeld = (_part ?? _hovered) is { Kind: PartKind.Lane or PartKind.Remove } held && held.Lane == index;
-            var color = isHeld ? _hoverColor : _laneColor;
-            var x = ToScreen(lane.DeltaPosition);
-            var (tip, way) = lane.Direction == LaneDirection.Forward ? (Top + 4d, 1d) : (Bottom - 4d, -1d);
-            DrawLine(context, lane.DeltaPosition, Top, Bottom, color, isHeld ? 2.4d : 1.8d);
+            context.DrawRectangle(isHeld ? _hoveredBoxBrush : _boxBrush, CreatePen(_laneColor, 2.4d), box);
 
-            var head = new StreamGeometry();
-            using (var drawing = head.Open())
+            var middle = new Point(box.Center.X, box.Center.Y - 7d);
+            var way = lane.Direction == LaneDirection.Forward ? -1d : 1d;
+            var tip = middle.Y + way * ArrowLength / 2d;
+            var brush = new SolidColorBrush(isHeld ? _hoverColor : _arrowColor);
+            context.DrawLine(new Pen(brush, 2.6d),
+                new Point(middle.X, tip - way * ArrowLength), new Point(middle.X, tip - way * 5d));
+            var head = new PolylineGeometry(new[]
             {
-                drawing.BeginFigure(new Point(x, tip), true);
-                drawing.LineTo(new Point(x - 4d, tip + way * 9d));
-                drawing.LineTo(new Point(x + 4d, tip + way * 9d));
-                drawing.EndFigure(true);
-            }
-
-            context.DrawGeometry(new SolidColorBrush(color), null, head);
-            foreach (var y in new[] { Top, Bottom })
-                context.DrawEllipse(_board, CreatePen(color, 1.4d), new Point(x, y), 3d, 3d);
+                new Point(middle.X, tip), new Point(middle.X - 5.5d, tip - way * 9d),
+                new Point(middle.X, tip - way * 6d), new Point(middle.X + 5.5d, tip - way * 9d),
+            }, true);
+            context.DrawGeometry(brush, null, head);
+            DrawNumber(context, lane.Width, box);
         }
 
-        // The line under the pointer, with its measure.
+        // At the bottom of a box, as long as it is wide enough.
+        private static void DrawNumber(DrawingContext context, float width, Rect box)
+        {
+            var text = CreateText(FormattableString.Invariant($"{width}"), 11d, _numberBrush);
+            if (text.Width <= box.Width - 5d)
+                context.DrawText(text, new Point(box.Center.X - text.Width / 2d, box.Bottom - text.Height - 2d));
+        }
+
+        // The side under the pointer, with its measure.
         private void DrawHeld(DrawingContext context)
         {
             if ((_part ?? _hovered) is not { Kind: PartKind.Edge or PartKind.Shoulder } held) return;
 
             var (width, name) = held.Kind == PartKind.Edge
                 ? (Sketch.Lanes[held.Lane].Width, "차선") : (Sketch.Template.Shoulder, "갓길");
-            var place = GetPlace(held);
-            if (held.Kind == PartKind.Edge) DrawLine(context, place, Top, Bottom, _hoverColor, 2.4d);
+            var x = ToScreen(GetPlace(held));
+            if (held.Kind == PartKind.Edge)
+                context.DrawLine(CreatePen(_hoverColor, 3d), new Point(x, Top - 1d), new Point(x, Bottom + 1d));
 
-            var label = new FormattedText(
-                FormattableString.Invariant($"{name} {width} m"), CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight, _labelFont, 12d, Brushes.White);
+            var label = CreateText(FormattableString.Invariant($"{name} {width} m"), 12d, Brushes.White);
             var size = new Size(label.Width + 10d, label.Height + 2d);
-            var x = Math.Clamp(ToScreen(place) - size.Width / 2d, 0d, Width - size.Width);
-            var area = new Rect(new Point(x, Height / 2d - size.Height * 1.8d), size);
+            var area = new Rect(new Point(Math.Clamp(x - size.Width / 2d, 0d, Width - size.Width), 1d), size);
             context.DrawRectangle(_labelBrush, null, area, 4d, 4d);
             context.DrawText(label, area.TopLeft + new Point(5d, 1d));
         }
@@ -277,10 +312,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             foreach (var arm in arms) context.DrawLine(pen, middle - arm, middle + arm);
         }
 
-        private void DrawLine(
-            DrawingContext context, float side, double from, double to, Color color, double thickness = 1.4d) =>
-            context.DrawLine(
-                CreatePen(color, thickness), new Point(ToScreen(side), from), new Point(ToScreen(side), to));
+        private static FormattedText CreateText(string text, double size, IBrush brush) => new(
+            text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, _labelFont, size, brush);
 
         private static IPen CreatePen(Color color, double thickness) => new Pen(new SolidColorBrush(color), thickness);
 

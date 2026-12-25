@@ -12,8 +12,8 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // The tools at the bottom of a draft. On the left is the kind of the next road, as it will look and as lines that
-    // can be edited. On the right are the kinds that were saved, and what to do on the ground.
+    // The tools at the bottom of a draft. On the left is the kind of the next road, as it will look and below that as
+    // boxes that can be edited. On the right are the kinds that were saved, and what to do on the ground.
     internal class RoadTools : Grid
     {
         // Front --------------------
@@ -27,8 +27,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private readonly DraftScene _draft;
 
         // The current kind
-        private const double BoardWidth = 200d;
-        private const double BoardHeight = 164d;
+        private const double BoardWidth = 264d;
+        private const double BoardHeight = 108d;
+        private const double PreviewHeight = 76d;
         private readonly SketchBoard _board;
         private readonly SceneViewport _preview;
 
@@ -73,7 +74,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _board.Changed += Show;
             _board.Edited += Use;
             _board.HintChanged += () => HintChanged?.Invoke();
-            _preview = CreatePreview(CreateScene(), BoardWidth, BoardHeight);
+            _preview = CreatePreview(CreateScene(), BoardWidth, PreviewHeight);
 
             foreach (var template in DraftScene.Templates) Keep(template);
             _slots.Children.Add(_save);
@@ -81,7 +82,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Tell(_save, "지금의 도로를 저장합니다. 창을 닫을 때까지 남아 있습니다.");
             foreach (var kind in _toolKinds) AddTool(kind.Tool, kind.Name, kind.Hint, kind.Icon);
 
-            var current = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12d };
+            var current = new StackPanel { Spacing = 8d };
             current.Children.AddRange(new Control[] { _preview, _board });
             Children.Add(CreatePanel(current));
 
@@ -150,8 +151,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // The current kind --------------------
-        // It looks the same as on the ground, and lies beside its lines in the same scale.
-        private TemplateScene CreateScene() => new(_board.Sketch.Template, _board.Middle, _board.Area);
+        // It looks the same as on the ground, and each line lies right above the side of its box.
+        private TemplateScene CreateScene() => new(_board.Sketch.Template, _board.Middle,
+            new Vector2(_board.Range, _board.Range * (float)(PreviewHeight / BoardWidth)));
 
         private void Show()
         {

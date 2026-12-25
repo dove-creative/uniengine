@@ -17,11 +17,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
 
         // Content
-        // The place that is given, to the right of the Spine, lies in the middle. No end of the road can be seen.
+        // The place that is given, to the right of the Spine, lies in the middle. No end of the road can be seen, and
+        // the middle of a dash lies in the middle of the picture, however small it is.
         public TemplateScene(Template template, float middle, Vector2 size)
         {
             Size = size;
-            var line = new Segment(new Node(new Vector2(-middle, -size.Y)), new Node(new Vector2(-middle, size.Y)));
+            const float dash = 3f;
+            var reach = dash / 2f + MathF.Ceiling(size.Y / 2f / dash) * dash * 2f;
+            var line = new Segment(new Node(new Vector2(-middle, -reach)), new Node(new Vector2(-middle, reach)));
             var road = Add(new Avenue(line), template.Shoulder);
             foreach (var lane in template.Lanes) road.AddLane(lane.Direction, lane.DeltaPosition, lane.Width);
             Refresh();
