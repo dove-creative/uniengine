@@ -31,7 +31,8 @@ namespace BlackThunder.GeoSystem.Gdl
         // Content
         public GdlTerm(SentenceToken token, string name, string part = null, int index = 0) =>
             (Token, Name, Part, Index) = (token, name == Selected ? null : name, part, index);
-        public GdlTerm(Func<object> clicked) => Clicked = clicked;
+        public GdlTerm(Func<object> clicked, string part = null, int index = 0) =>
+            (Clicked, Part, Index) = (clicked, part, index);
 
         public override string ToString()
         {

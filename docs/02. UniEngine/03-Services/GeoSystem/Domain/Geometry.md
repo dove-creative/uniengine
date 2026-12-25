@@ -284,4 +284,4 @@ TraversalOptions와 CostPerUnit은 탐색에만 쓰이며 공간 조회와 연�
 
 각 인터페이스는 바로 상위의 읽기 전용 또는 변경 가능한 뷰에 접근자를 전달한다. 위치 타입이 있는 노드·구간을 직접 구현할 때는 해당 위치 타입의 읽기 전용 `Segments` 또는 `From`·`To`·`Nodes`도 같은 연결 정보로 구현한다. 기본 클래스 `Node<TPosition>`과 `Segment<TPosition, TRotation>`은 이 전달을 제공한다. Navigation 인터페이스만 직접 구현하는 경우에도 읽기 전용 뷰를 제공한다. 이렇게 하면 Unity Mono가 같은 getter에 대해 여러 기본 인터페이스 구현을 선택해야 하는 상황을 피할 수 있다.
 
-[Network Creator](NetworkCreators.md)는 이 노드·구간 계약을 사용하여 외부 감지에서 노드와 구간을 차례로 만드는 흐름을 제공하고, [GDL](../GDL.md)은 만들고 고치는 일을 문장으로 제공한다.
+[Network Creator](NetworkCreators.md)는 이 노드·구간 계약을 사용하여 외부 감지에서 노드와 구간을 차례로 만드는 흐름을 제공하고, [Network Manipulator](NetworkManipulators.md)는 있는 것을 고르고 옮기는 흐름을, [GDL](../GDL.md)은 만들고 고치는 일을 문장으로 제공한다.

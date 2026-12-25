@@ -124,11 +124,30 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             Require(scene.Run("MOVE p3 TO (5, 6) DEFINE line c FROM p1, p2 WITH quadratic((5, -5))")
                 && scene.Lines[^1].Hinges.Count > 2, "a text can move and curve");
             scene.SetDrawing(false);
-            scene.Select(scene.Detect(new Vector2(5f, 6f), 0.2f).Node, false);
-            scene.MoveSelected(new Vector2(1f, 0f));
-            Require(editor.Sentences.Last() == "MOVE p3 BY (1, 0)", "what is selected is written by its name");
+            Drag(new Vector2(5f, 6f), new Vector2(6.1f, 6f));
+            Require(editor.Sentences.Last() == "MOVE p3 TO (6, 6)" && scene.Hand.Selected.Single() == scene.Points[2],
+                "a drag is one sentence, on the grid, and selects");
+            Drag(new Vector2(5f, -5f), new Vector2(5f, -7f));
+            Require(editor.Sentences.Last() == "MOVE c.handles[0] TO (5, -7)" && scene.Hand.Selected.Count == 1,
+                "a handle moves without being selected");
+            Drag(new Vector2(0f, 0f), new Vector2(0f, 1f), true);
+            Require(editor.Sentences.Last() == "MOVE p3, p1 BY (0, 1)",
+                "several things keep their places to each other");
+            count = editor.Sentences.Count;
+            Drag(((INode<Vector2>)scene.Points[^1]).Position, new Vector2(8f, 3f));
+            Require(editor.Sentences.Count == count && scene.Error.StartsWith("An attached point"),
+                "what cannot be moved stays, with a reason");
+            scene.Press(new Vector2(6f, 7f), 0.2f, false);
+            scene.Drag(new Vector2(9f, 9f));
+            scene.CancelDrag();
+            scene.Release();
+            Require(editor.Sentences.Count == count && scene.Error == null, "a drag can be canceled");
+            scene.Press(new Vector2(6f, 7f), 0.2f, false);
+            scene.Release();
+            Require(editor.Sentences.Count == count && scene.Hand.Selected.Single() == scene.Points[2],
+                "a click selects");
             scene.DropSelected(false);
-            Require(scene.Points.Count == 4 && scene.Selected.Count == 0, "a point goes together with its lines");
+            Require(scene.Points.Count == 4 && scene.Hand.Selected.Count == 0, "a point goes together with its lines");
 
             var other = new GdlEditor<Vector2>(new PlanarGdlSpace());
             foreach (var sentence in editor.Sentences) other.Run(sentence);
@@ -137,9 +156,15 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             while (editor.CanUndo) scene.Undo();
             Require(scene.Points.Count == 0 && scene.Lines.Count == 0 && editor.Sentences.Count == 0,
                 "everything can be undone");
-            Console.WriteLine("GDL editor verification passed (10 checks).");
+            Console.WriteLine("GDL editor verification passed (15 checks).");
 
             void Draw(float x, float y, bool isAttaching = false) => scene.Click(new Vector2(x, y), 0.2f, isAttaching);
+            void Drag(Vector2 from, Vector2 to, bool isAdding = false)
+            {
+                scene.Press(from, 0.2f, isAdding);
+                scene.Drag(to);
+                scene.Release();
+            }
             static bool IsSame(object one, object two) => one is INode<Vector2> point
                 ? point.Position == ((INode<Vector2>)two).Position
                 : ((Segment)one).Hinges.SequenceEqual(((Segment)two).Hinges);

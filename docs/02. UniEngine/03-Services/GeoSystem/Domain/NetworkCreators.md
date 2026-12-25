@@ -14,7 +14,7 @@ Network Creator는 외부에서 감지한 위치·노드·구간을 받아 노�
 
 공통 `INetworkCreator<P>`는 감지 공급자, Node·Segment Factory, 생성 시작·확정·취소·종료와 생성을 알리는 이벤트를 제공한다. Geometry의 `IGeometricNetworkCreator<P>` 아래에 Linear와 Bezier 계약을 두고, RouteSystem의 `IRouteNetworkCreator<P>`는 공통 계약을 직접 확장한다. 위치 타입만 필요하며 회전 타입과 특정 입력 장치에 의존하지 않는다.
 
-현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 노드를 하나씩 차례로 이어 간다는 뜻이며, Segment Factory가 만드는 구간의 모양은 제한하지 않는다. Bezier와 Route는 분류 인터페이스만 제공한다. 제어점 편집과 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다.
+현재 구체 구현은 `LinearGeometricNetworkCreator<P>`이다. Linear는 노드를 하나씩 차례로 이어 간다는 뜻이며, Segment Factory가 만드는 구간의 모양은 제한하지 않는다. Bezier와 Route는 분류 인터페이스만 제공한다. 원본 그래프에서의 Route 생성 흐름은 이번 구현에 포함하지 않는다. 이미 있는 노드와 제어점을 옮기는 일은 [Network Manipulator](NetworkManipulators.md)가 맡는다.
 
 입력 장치·히트 테스트·스냅·화면 표시와 그룹 등록은 호출자가 담당한다. Creator는 Update에서 그래프를 변경하지 않으며, TryConfirm으로 명시적으로 확정할 때만 변경한다. 확정한 내용은 [GDL](../GDL.md)의 문장이 되어 글 하나로 실행된다. 그래서 확정 하나는 전부 되거나 전혀 되지 않는다.
 
@@ -35,7 +35,7 @@ Linear Creator는 만들 때 무엇을 넘기는지에 따라 두 가지로 쓴�
 
 ## 감지와 Factory
 
-`Detection<P>`는 Position·Node·Segment를 가진 불변 값이다. GetCurrentDetections 공급자는 한 시점의 감지 결과 하나를 반환한다. 여러 후보의 우선순위와 스냅은 공급자가 결정하며 Position에는 최종 배치 위치를 넣는다. Node와 Segment가 함께 있으면 Node 선택을 우선한다. Node가 없으면 감지 결과 전체를 Node Factory에 전달한다.
+`Detection<P>`는 Position·Node·Segment·Handle을 가진 불변 값이다. Handle은 Segment의 손잡이를 옮기는 도구가 쓰며, Creator는 보지 않는다. GetCurrentDetections 공급자는 한 시점의 감지 결과 하나를 반환한다. 여러 후보의 우선순위와 스냅은 공급자가 결정하며 Position에는 최종 배치 위치를 넣는다. Node와 Segment가 함께 있으면 Node 선택을 우선한다. Node가 없으면 감지 결과 전체를 Node Factory에 전달한다.
 
 아래의 Factory 규칙은 Factory를 넘겼을 때의 것이다. Detection은 Location을 저장하지 않는다. 구간 위의 앵커가 필요한 Factory는 Segment.TryGetLocation(Position, ...)으로 구간 내 위치를 얻는다. 구간 선택만으로 원본 구간을 분할하거나 원본 그래프에 새 연결을 추가하지 않는다. 이런 편집은 Factory와 호출자의 도메인 정책이다.
 

@@ -8,12 +8,13 @@ namespace BlackThunder.UniEngine.Sentences
     public class SentenceException : Exception
     {
         /// <summary>
-        /// Counts from 1, like the Column.
+        /// Counts from 1, like the Column. Both are 0 when a tool has made the sentence, and not a text.
         /// </summary>
         public int Line { get; }
         public int Column { get; }
 
         public SentenceException(string message, int line, int column, Exception innerException = null)
-            : base($"Line {line}, column {column}: {message}", innerException) => (Line, Column) = (line, column);
+            : base(line > 0 ? $"Line {line}, column {column}: {message}" : message, innerException) =>
+            (Line, Column) = (line, column);
     }
 }

@@ -26,7 +26,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | `help` 또는 `--help` | 실행 방법을 출력한다. |
 | `tracer` | Tracer와 Wheel 비교 창을 바로 연다. 기본 창의 'Tracer와 Wheel 열기' 버튼으로도 열 수 있다. |
 | `editor` | GDL 편집기를 바로 연다. 기본 창의 'GDL 편집기 열기' 버튼으로도 열 수 있다. |
-| `verify` | 기본 장면 17개 조건과 Tracer 장면 9개 조건, 편집기 장면 10개 조건을 창 없이 검사한다. |
+| `verify` | 기본 장면 17개 조건과 Tracer 장면 9개 조건, 편집기 장면 15개 조건을 창 없이 검사한다. |
 
 검증에 실패하거나 알 수 없는 명령을 지정하면 종료 코드 1을 반환한다. `samples/UniEngine.Samples.csproj`의 콘솔 명령과 `all` 실행에는 이 독립 프로젝트가 포함되지 않는다.
 
@@ -86,7 +86,9 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | 조작 | 결과 |
 | --- | --- |
 | 점이나 선 누르기 | 고른다. `Shift`를 누르면 더 고르거나 뺀다. |
-| 점, 선, 곡선의 보라색 손잡이 끌기 | 옮긴다. 놓을 때 문장 하나가 된다. |
+| 빈 곳 누르기 | 고른 것을 모두 놓는다. |
+| 점, 선, 곡선의 보라색 손잡이 끌기 | 옮긴다. 놓을 때 문장 하나가 된다. 선에 붙은 점처럼 옮길 수 없는 것은 이유가 표시된다. |
+| 끄는 중에 `Esc` | 끌기를 취소한다. |
 | `Delete` | 고른 것을 이어진 것까지 지운다. |
 | `Shift`+`Delete` | 고른 것만 지운다. |
 
@@ -103,7 +105,7 @@ dotnet run --project samples/03-Services/GeoSystem/UniEngine.GeoSystem.Sample.cs
 | [DemoWindow.cs](DemoWindow.cs) | 버튼·슬라이더를 시나리오에 연결하고 타이머와 표시 상태를 관리한다. |
 | [SceneVerification.cs](SceneVerification.cs) | 창 없이 실제 시나리오의 결과를 검사한다. |
 | [TracerDemoScene.cs](TracerDemoScene.cs) · [TracerWindow.cs](TracerWindow.cs) | 두 Tracer의 배치·이동, 곡선 분기, Wheel 정책과 예약을 비교하는 장면과 창이다. |
-| [EditorScene.cs](EditorScene.cs) · [EditorViewport.cs](EditorViewport.cs) · [EditorWindow.cs](EditorWindow.cs) | GDL로 고치는 망과, 마우스를 문장으로 바꾸는 화면, 문장 목록과 글 상자가 있는 창이다. |
+| [EditorScene.cs](EditorScene.cs) · [EditorViewport.cs](EditorViewport.cs) · [EditorWindow.cs](EditorWindow.cs) | GDL로 고치는 망과, 마우스를 [Network Creator](../../../docs/02.%20UniEngine/03-Services/GeoSystem/Domain/NetworkCreators.md)와 [Network Manipulator](../../../docs/02.%20UniEngine/03-Services/GeoSystem/Domain/NetworkManipulators.md)에 전하는 화면, 문장 목록과 글 상자가 있는 창이다. |
 
 UniEngine 본체는 기존 POCO 라이브러리이며 예제가 `ProjectReference`로 참조한다. Avalonia 의존성은 이 실행 프로젝트에만 있다. UI는 입력에 따라 시나리오 메서드를 호출하고, 동기 변경 전파가 끝난 뒤 `Changed`를 받아 결과를 다시 그린다. 창을 닫거나 초기화할 때 시나리오가 자신이 만든 객체와 구독을 정리한다.
 

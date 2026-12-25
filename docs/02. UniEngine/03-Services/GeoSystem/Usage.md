@@ -408,7 +408,69 @@ void OnPointerPressed(bool isSpecialKeyDown)
 }
 ```
 
-이름으로 객체를 찾는 Find는 묶음도 찾으므로 목록을 돌려준다. 직접 그리고 고쳐 보려면 [GeoSystem 시각화 예제](../../../../samples/03-Services/GeoSystem/README.md)의 편집기를 연다.
+이름으로 객체를 찾는 Find는 묶음도 찾으므로 목록을 돌려준다.
+
+## 마우스로 고르고 옮기기
+
+같은 편집기에 GdlManipulator를 연결하고 포인터의 움직임을 그대로 전한다. 놓을 때 문장 하나가 실행되므로 되돌리기도 한 번이다.
+
+```csharp
+using var hand = new GdlManipulator<Vector2>(editor) { Snap = SnapToGrid };
+editor.Selection = () => hand.Selected;         // the word selected in a text
+
+void OnPointerPressed(Vector2 position, bool isShiftDown)
+{
+    hand.IsAdding = isShiftDown;
+    hand.DragDistance = 4f / pixelsPerUnit;     // a click may tremble by 4 pixels
+    hand.Press(position, Detect(position));     // the place itself, and what is there
+}
+
+void OnPointerMoved(Vector2 position)
+{
+    hand.Move(position);
+    if (hand.Dragged.Count > 0) ShowPreview(hand.Origin, hand.Target);
+}
+
+void OnPointerReleased()
+{
+    // Nothing has changed when it is canceled. The reason is there if GDL has refused the drag.
+    if (hand.Release() == ManipulatorResult.Canceled && hand.Refusal != null) ShowMistake(hand.Refusal);
+}
+
+void OnPointerLost() => hand.Cancel();
+void OnDeletePressed() => hand.DropSelected();
+```
+
+다른 규칙이 필요하면 NetworkManipulator를 상속한다. 다음은 점을 x축으로만 밀고, 끄는 동안 바로 옮기는 예시이다. 상태와 클릭의 구분은 추상 클래스가 맡으므로 할 일만 적는다.
+
+```csharp
+class Slider : NetworkManipulator<Vector2>
+{
+    private Vector2 _origin;
+    private Node Point => (Node)Held;
+
+    protected override bool TryHold(Detection<Vector2> detection, out object held)
+    {
+        held = detection.Node as Node;
+        return held != null;
+    }
+
+    protected override float Measure(Vector2 from, Vector2 to) => Vector2.Distance(from, to);
+    protected override void Click() { }
+    protected override void BeginDrag() => _origin = Point.Position;
+    protected override void Drag() => Point.Position = _origin + new Vector2(Position.X - Start.X, 0f);
+    protected override bool EndDrag() => true;
+
+    protected override void TakeBack()
+    {
+        if (!Point.IsDisposed) Point.Position = _origin;
+    }
+}
+```
+
+전환과 규칙의 전체 목록은 [Network Manipulator](Domain/NetworkManipulators.md)에 있다.
+
+직접 그리고 고쳐 보려면 [GeoSystem 시각화 예제](../../../../samples/03-Services/GeoSystem/README.md)의 편집기를 연다.
 
 ## World에서 편집하고 저장
 

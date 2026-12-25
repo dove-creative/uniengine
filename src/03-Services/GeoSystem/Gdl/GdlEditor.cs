@@ -170,7 +170,8 @@ namespace BlackThunder.GeoSystem.Gdl
             return refusal == null;
         }
 
-        private void Run(
+        // Runs what a tool says. Nothing has changed when it throws before the call of completed.
+        internal void Run(
             IReadOnlyList<GdlSentence<TPosition>> sentences,
             Action completed,
             Action takenBack,

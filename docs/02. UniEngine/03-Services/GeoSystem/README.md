@@ -26,7 +26,7 @@ GeoSystem은 노드와 구간의 연결을 모델링하고, 그 위에서 위치
 | 계층 | 책임 | 문서 |
 | --- | --- | --- |
 | Navigation | 노드·구간 연결, 통행 옵션, BFS·DFS·DijkstraPathfinder 탐색 | [Navigation](Domain/Navigation.md) · [경로 탐색](Domain/Pathfinding.md) |
-| Geometry | 제네릭 노드·구간 계약, 구간 내 Location, AStarPathfinder&lt;TPosition&gt; 탐색 | [Geometry](Domain/Geometry.md) |
+| Geometry | 제네릭 노드·구간 계약, 구간 내 Location, AStarPathfinder&lt;TPosition&gt; 탐색, 노드와 구간을 그리는 도구와 고르고 옮기는 도구 | [Geometry](Domain/Geometry.md) · [Network Creator](Domain/NetworkCreators.md) · [Network Manipulator](Domain/NetworkManipulators.md) |
 | Geometry.Planar | Vector2 위치와 도 단위 Transform2D, 구간과 Shaper 계산, 구간이 두른 영역과 그 합집합 | [Geometry](Domain/Geometry.md) |
 | Geometry.Solid | Vector3 위치와 Quaternion 회전, 구간 계산 | [Geometry](Domain/Geometry.md#3차원-구간) |
 | RouteSystem·RouteSystem.Planar | 앵커 위치, 부분 구간, Route와 말단 조회, Tracer의 경로 추적과 Wheel 분기 선택 | [RouteSystem](Domain/RouteSystem.md) |
@@ -58,7 +58,7 @@ NavGroup, `GeoGroup<P, R>`, `RouteGroup<P, R>`는 원소와 하위 그룹을 관
 
 ## 문장으로 편집하기
 
-GDL은 노드와 구간을 짧은 문장으로 만들고, 옮기고, 나누고, 지우는 언어이다. GdlEditor가 글을 실행하며, 글 하나는 전부 되거나 전혀 되지 않고 하나씩 되돌릴 수 있다. 마우스로 그리는 Network Creator도 같은 문장을 만들어 실행하므로, 사람과 AI와 마우스가 한 가지 방법으로 편집한다. 문장의 표기와 규칙은 [GDL](GDL.md)을 따른다.
+GDL은 노드와 구간을 짧은 문장으로 만들고, 옮기고, 나누고, 지우는 언어이다. GdlEditor가 글을 실행하며, 글 하나는 전부 되거나 전혀 되지 않고 하나씩 되돌릴 수 있다. 마우스로 그리는 Network Creator와 고르고 옮기는 Network Manipulator도 같은 문장을 만들어 실행하므로, 사람과 AI와 마우스가 한 가지 방법으로 편집한다. 문장의 표기와 규칙은 [GDL](GDL.md)을 따른다.
 
 ```text
 DEFINE point p0 AS (0, 0)
@@ -88,6 +88,8 @@ GeoSystem의 표준 저장 스키마는 ECS World가 담는 엔티티와 컴포�
 ## 협력 흐름
 
 Geometry의 Network Creator는 외부 감지 결과를 받아 노드·구간 생성을 진행한다. Linear 구현은 새 노드 배치와 기존 노드 선택을 이어서 직선 구간을 만들며, 만드는 일은 GDL의 편집기나 넘겨받은 Factory가 한다. Bezier·Route는 공통 계약을 확장하는 인터페이스를 제공한다. 입력 감지와 그룹 등록은 외부에서 담당한다. 상세 규칙은 [Network Creator](Domain/NetworkCreators.md)를 따른다.
+
+이미 있는 노드와 구간은 Network Manipulator로 고르고 옮긴다. 누르고 끌고 놓는 상태와 전환은 추상 클래스가 정하고, 무엇을 잡고 놓을 때 무엇을 할지는 상속한 클래스가 정한다. GDL 편집기를 쓰는 기본 구현이 있으며, 도메인은 자기 규칙으로 따로 만들 수 있다. 상세 규칙은 [Network Manipulator](Domain/NetworkManipulators.md)를 따른다.
 
 객체는 자신이 의존하는 원본을 참조하고 원본의 EventHub를 구독한다. Node의 위치가 바뀌면 Segment가 형상을 갱신하고, SegmentPin·Clip·Route가 그 변화를 전달받는다. Shaper 항목의 교체와 Values·Handles 편집, Shaper 스스로의 변경도 같은 Shape 갱신 흐름을 따른다. 연결 요청은 직접 메서드로 수행하고, 알림은 변경된 상태를 관찰하는 용도로 사용한다.
 

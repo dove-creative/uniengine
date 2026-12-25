@@ -17,9 +17,10 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         // Front --------------------
         public GdlEditor<Vector2> Editor { get; } = new(new PlanarGdlSpace());
         public LinearGeometricNetworkCreator<Vector2> Creator { get; }
+        // It selects and moves while nothing is drawn.
+        public GdlManipulator<Vector2> Hand { get; }
         public IReadOnlyList<INode<Vector2>> Points => _points;
         public IReadOnlyList<Segment> Lines => _lines;
-        public IReadOnlyCollection<object> Selected => _selected;
         public bool IsDrawing => Creator.IsCreating;
         // Why the last sentence was not run, or null.
         public string Error { get; private set; }
@@ -32,7 +33,6 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         private const float GridSize = 0.5f;
         private readonly List<INode<Vector2>> _points = new();
         private readonly List<Segment> _lines = new();
-        private readonly HashSet<object> _selected = new();
         private Detection<Vector2> _detection;
 
 
@@ -41,10 +41,12 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public EditorScene()
         {
             Creator = new LinearGeometricNetworkCreator<Vector2>(() => _detection, Editor);
-            Editor.Selection = () => _selected;
+            Hand = new GdlManipulator<Vector2>(Editor) { Snap = Snap };
+            Editor.Selection = () => Hand.Selected;
             Editor.Added += Add;
             Editor.Removed += Remove;
             Editor.Changed += () => Changed?.Invoke();
+            Hand.SelectionChanged += () => Changed?.Invoke();
             Creator.Begin();
         }
 
@@ -56,7 +58,6 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
 
         private void Remove(object thing)
         {
-            _selected.Remove(thing);
             if (thing is INode<Vector2> point) _points.Remove(point);
             else if (thing is Segment line) _lines.Remove(line);
         }
@@ -84,6 +85,19 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public Vector2 Snap(Vector2 position) => !SnapsToGrid ? position : new Vector2(
             MathF.Round(position.X / GridSize) * GridSize, MathF.Round(position.Y / GridSize) * GridSize);
 
+        // The handles of the curves are only there for the hand, because nothing can be drawn to them.
+        private Detection<Vector2> DetectHandle(Vector2 position, float radius)
+        {
+            foreach (var line in _lines.Where(line => line.ShaperEntry != null))
+            {
+                var handle = line.ShaperEntry.Handles
+                    .FirstOrDefault(each => Vector2.Distance(each.Position, position) <= radius);
+                if (handle != null) return new Detection<Vector2>(handle.Position, segment: line, handle: handle);
+            }
+
+            return Detect(position, radius);
+        }
+
         // The name that a point or line is called by in the sentences.
         public string GetName(object thing) =>
             Editor.Names.FirstOrDefault(name => Editor.Find(name) is { Count: 1 } things && things[0] == thing);
@@ -93,7 +107,8 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         {
             if (isDrawing) Creator.Begin();
             else Creator.Finish();
-            _selected.Clear();
+            Hand.Cancel();
+            Hand.Select();
             Changed?.Invoke();
         }
 
@@ -125,18 +140,42 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             Changed?.Invoke();
         }
 
-        // Editing --------------------
-        public void Select(object thing, bool adds)
+        // Selecting and moving --------------------
+        // The radius is how far beside something it can still be taken, and a click may move the pointer a part of it.
+        public void Press(Vector2 position, float radius, bool isAdding)
         {
-            if (!adds) _selected.Clear();
-            if (thing != null && !_selected.Add(thing)) _selected.Remove(thing);
+            Error = null;
+            (Hand.IsAdding, Hand.DragDistance) = (isAdding, radius * 0.4f);
+            Hand.Press(position, DetectHandle(position, radius));
             Changed?.Invoke();
         }
 
-        public void Move(string thing, Vector2 position) => Run($"MOVE {thing} TO {Editor.Space.Write(position)}");
-        public void MoveSelected(Vector2 way) => Run($"MOVE selected BY {Editor.Space.Write(way)}");
-        public void DropSelected(bool isSingle) => Run(isSingle ? "SINGLE DROP selected" : "DROP selected");
+        public void Drag(Vector2 position)
+        {
+            Hand.Move(position);
+            Changed?.Invoke();
+        }
 
+        public void Release()
+        {
+            Hand.Release();
+            Error = Hand.Refusal;
+            Changed?.Invoke();
+        }
+
+        public void CancelDrag()
+        {
+            if (Hand.Cancel()) Changed?.Invoke();
+        }
+
+        public void DropSelected(bool isSingle)
+        {
+            Hand.DropSelected(isSingle);
+            Error = Hand.Refusal;
+            Changed?.Invoke();
+        }
+
+        // Editing --------------------
         public bool Run(string text) => Try(() => Editor.Run(text));
 
         public void Undo() => Try(() =>
@@ -164,6 +203,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         public void Dispose()
         {
             Creator.Dispose();
+            Hand.Dispose();
             Editor.Dispose();
             foreach (ILifecycleSubject line in _lines.ToArray()) line.Dispose();
             foreach (ILifecycleSubject point in _points.ToArray()) point.Dispose();

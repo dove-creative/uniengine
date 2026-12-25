@@ -39,11 +39,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         private double _scale = 45d;
         private bool _isReady;
         private Point _pointer;
-        private Point _pressed;
         private bool _isPanning;
-        // What is dragged, as it is called in a sentence. Null for everything that is selected.
-        private string _draggedName;
-        private Vector2? _dragStart;
 
 
         // Content --------------------
@@ -71,7 +67,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             foreach (var line in _scene.Lines) DrawLine(context, line);
             foreach (var point in _scene.Points) DrawPoint(context, point);
             if (_scene.IsDrawing) DrawNext(context);
-            if (IsDragging) DrawDrag(context);
+            if (_scene.Hand.Dragged.Count > 0) DrawDrag(context);
         }
 
         private void DrawGrid(DrawingContext context)
@@ -88,7 +84,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         {
             // A line with an open end has no shape.
             if (line.Hinges.Count < 2) return;
-            var brush = _scene.Selected.Contains(line) ? _chosen : _lineBrush;
+            var brush = IsChosen(line) ? _chosen : _lineBrush;
             var pen = new Pen(brush, 3d, lineCap: PenLineCap.Round);
             for (int i = 1; i < line.Hinges.Count; i++)
                 context.DrawLine(pen, ToScreen(line.Hinges[i - 1].Position), ToScreen(line.Hinges[i].Position));
@@ -109,11 +105,15 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         private void DrawPoint(DrawingContext context, INode<Vector2> point)
         {
             var place = ToScreen(point.Position);
-            var brush = _scene.Selected.Contains(point) ? _chosen : point is ISegmentPin ? _attached : _text;
+            var brush = IsChosen(point) ? _chosen : point is ISegmentPin ? _attached : _text;
             if (point == _scene.Creator.AnchorNode) context.DrawEllipse(null, new Pen(_chosen, 2d), place, 13d, 13d);
             context.DrawEllipse(_background, new Pen(brush, 2.5d), place, 7d, 7d);
             Write(context, _scene.GetName(point), place + new Vector(9d, -24d), brush, 13d);
         }
+
+        // What is dragged shows it already, although it is selected only at the end.
+        private bool IsChosen(object thing) =>
+            _scene.Hand.Held == thing || _scene.Hand.Selected.Contains(thing) || _scene.Hand.Dragged.Contains(thing);
 
         // What the next click makes.
         private void DrawNext(DrawingContext context)
@@ -129,7 +129,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
 
         private void DrawDrag(DrawingContext context)
         {
-            var (start, end) = (ToScreen(_dragStart.Value), ToScreen(GetDragEnd()));
+            var (start, end) = (ToScreen(_scene.Hand.Origin), ToScreen(_scene.Hand.Target));
             context.DrawLine(new Pen(_chosen, 2d, DashStyle.Dash), start, end);
             context.DrawEllipse(null, new Pen(_chosen, 2d), end, 9d, 9d);
         }
@@ -147,21 +147,12 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             new((float)((screen.X - _origin.X) / _scale), (float)((_origin.Y - screen.Y) / _scale));
         private float GetRadius() => (float)(PointerRadius / _scale);
 
-        // A click moves the hand a little, too.
-        private bool IsDragging => _dragStart != null && Point.Distance(_pressed, _pointer) > 4d;
-        // One thing goes to the place itself. Several ones keep their places to each other.
-        private Vector2 GetDragEnd()
-        {
-            var place = _scene.Snap(ToWorld(_pointer));
-            return _draggedName != null ? place : _dragStart.Value + place - _scene.Snap(_dragStart.Value);
-        }
-
         // Input --------------------
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             base.OnPointerPressed(e);
             Focus();
-            _pointer = _pressed = e.GetPosition(this);
+            _pointer = e.GetPosition(this);
             var button = e.GetCurrentPoint(this).Properties;
             e.Pointer.Capture(this);
             e.Handled = true;
@@ -170,29 +161,7 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             else if (button.IsRightButtonPressed) _scene.EndWay();
             else if (!button.IsLeftButtonPressed) return;
             else if (_scene.IsDrawing) _scene.Click(ToWorld(_pointer), GetRadius(), IsAttaching(e.KeyModifiers));
-            else StartDrag(e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-        }
-
-        private void StartDrag(bool adds)
-        {
-            var place = ToWorld(_pointer);
-            foreach (var line in _scene.Lines.Where(line => line.ShaperEntry != null))
-            {
-                var handles = line.ShaperEntry.Handles;
-                var index = handles.ToList().FindIndex(each => Vector2.Distance(each.Position, place) <= GetRadius());
-                if (index < 0) continue;
-                (_draggedName, _dragStart) = ($"{_scene.GetName(line)}.handles[{index}]", handles[index].Position);
-                return;
-            }
-
-            var detection = _scene.Detect(place, GetRadius());
-            var thing = detection.Node ?? (object)detection.Segment;
-            if (adds || thing == null || !_scene.Selected.Contains(thing)) _scene.Select(thing, adds);
-            if (!_scene.Selected.Contains(thing)) return;
-
-            // A single point goes to the place, and everything else goes the same way.
-            var isPoint = _scene.Selected.Count == 1 && thing == detection.Node;
-            (_draggedName, _dragStart) = (isPoint ? _scene.GetName(thing) : null, detection.Position);
+            else _scene.Press(ToWorld(_pointer), GetRadius(), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         }
 
         protected override void OnPointerMoved(PointerEventArgs e)
@@ -202,25 +171,23 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
             _pointer = e.GetPosition(this);
             if (_isPanning) _origin += _pointer - before;
             else if (_scene.IsDrawing) _scene.Point(ToWorld(_pointer), GetRadius(), IsAttaching(e.KeyModifiers));
+            else _scene.Drag(ToWorld(_pointer));
             InvalidateVisual();
         }
 
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            var (isDragging, start) = (IsDragging, _dragStart);
-            var end = isDragging ? GetDragEnd() : default;
-            // This ends the drag, as if the pointer had been taken away.
+            if (!_isPanning && !_scene.IsDrawing) _scene.Release();
+            // This cancels what still goes on, as if the pointer had been taken away.
             e.Pointer.Capture(null);
-            if (!isDragging || end == start) InvalidateVisual();
-            else if (_draggedName != null) _scene.Move(_draggedName, end);
-            else _scene.MoveSelected(end - start.Value);
         }
 
         protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
         {
             base.OnPointerCaptureLost(e);
-            (_isPanning, _dragStart) = (false, null);
+            _isPanning = false;
+            _scene.CancelDrag();
         }
 
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
@@ -237,8 +204,9 @@ namespace BlackThunder.UniEngine.Samples.GeoSystem
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.Key == Key.Escape) _scene.EndWay();
-            else if (e.Key == Key.Delete && _scene.Selected.Count > 0)
+            if (e.Key == Key.Escape && !_scene.IsDrawing) _scene.CancelDrag();
+            else if (e.Key == Key.Escape) _scene.EndWay();
+            else if (e.Key == Key.Delete && _scene.Hand.Selected.Count > 0)
                 _scene.DropSelected(e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             else if (_scene.IsDrawing) UpdateKey(e);
         }
