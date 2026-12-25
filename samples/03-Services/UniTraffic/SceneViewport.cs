@@ -74,6 +74,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private Point _pointer;
         private Point _start;
         private Node _hovered;
+        // The one that follows the pointer until it is let go.
+        private Node _held;
         // A click lets the pointer move a little.
         private const double ClickDistance = 4d;
         // How far from a point the pointer still means it.
@@ -130,6 +132,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The scene before it does not end. The view stays between scenes of about the same size.
         public void Show(DemoScene scene)
         {
+            EndGesture();
             var distance = StartDistance;
             Scene = scene;
             if (StartDistance != distance) ResetView();
@@ -435,6 +438,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             (_pointer, _start, _isDragging) = (e.GetPosition(this), e.GetPosition(this), false);
             _pressed = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
             _hovered = _pressed == PointerUpdateKind.LeftButtonPressed ? FindNode() : null;
+            _held = Scene.CanTurn ? _hovered : null;
+            if (_held != null && ToGround(_pointer) is { } place) Scene.Press(_held, place);
             e.Pointer.Capture(this);
             InvalidateVisual();
         }
@@ -452,7 +457,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 if (Scene is DraftScene draft) Aim(draft);
             }
             else if (!_isDragging) return;
-            else if (_hovered != null && Scene.CanTurn) Turn(_hovered);
+            else if (_held != null) Turn(_held);
             else if (_pressed == PointerUpdateKind.LeftButtonPressed)
             {
                 _yaw += (float)(to.X - from.X) * 0.006f;
@@ -478,9 +483,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             base.OnPointerReleased(e);
             var isClick = !_isDragging;
-            if (_isDragging && _hovered != null && Scene.CanTurn) Scene.EndTurn();
+            if (_held != null) Scene.EndTurn();
             var pressed = _pressed;
-            (_pressed, _isDragging) = (PointerUpdateKind.Other, false);
+            (_pressed, _held, _isDragging) = (PointerUpdateKind.Other, null, false);
             _hovered = FindNode();
             e.Pointer.Capture(null);
 
@@ -501,11 +506,28 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Aim(draft);
         }
 
-        // The next road starts somewhere else.
+        // The next road starts somewhere else, and a point that is dragged goes back.
         public void Stop()
         {
-            if (Scene is not DraftScene draft) return;
-            draft.Stop();
+            EndGesture();
+            if (Scene is not BrushScene scene) return;
+            scene.Stop();
+            Refresh();
+        }
+
+        // Whatever the pointer does until its button is let go, it has no meaning any more.
+        private void EndGesture()
+        {
+            if (_held != null) Scene.CancelTurn();
+            (_pressed, _held, _isDragging) = (PointerUpdateKind.Other, null, false);
+        }
+
+        // Another window has come before this one. After a release there is nothing left to end.
+        protected override void OnPointerCaptureLost(PointerCaptureLostEventArgs e)
+        {
+            base.OnPointerCaptureLost(e);
+            if (_pressed == PointerUpdateKind.Other) return;
+            EndGesture();
             Refresh();
         }
 

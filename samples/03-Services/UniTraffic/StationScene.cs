@@ -104,6 +104,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             plaza.RemoveLane(outer.Next.Single(lane => lane.End == palace.Start));
             foreach (var place in new[] { "Plaza", "Station", "Corner", "Mugyo", "Hotel" }) Find(place).HasBox = true;
             Refresh();
+            Editor.Changed += Refresh;
         }
 
         // The numbers of lanes along the way and back. The Spine is the center line, or the middle of a one-way road.

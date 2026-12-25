@@ -184,6 +184,9 @@ namespace BlackThunder.GeoSystem.Gdl
             Action takenBack,
             Action<GdlException> refused = null)
         {
+            ThrowIfNotReady();
+            Prepare();
+
             GdlChange<TPosition> change = null;
             try
             {
@@ -242,6 +245,9 @@ namespace BlackThunder.GeoSystem.Gdl
         /// </summary>
         public bool Undo()
         {
+            ThrowIfNotReady();
+            if (CanUndo) Prepare();
+
             GdlChange<TPosition> change = null;
             try
             {
@@ -289,6 +295,12 @@ namespace BlackThunder.GeoSystem.Gdl
         }
 
         // Domains --------------------
+        /// <summary>
+        /// Comes before each text and each Undo, while the editor can still be used. A domain that shows something that
+        /// no sentence has done, such as a point on its way, puts it back here.
+        /// </summary>
+        protected virtual void Prepare() { }
+
         /// <summary>
         /// Says why the domain cannot take what the sentences of a text have done, or null. All of the text is taken
         /// back then. It gets everything that was made, changed or dropped, and may not change anything itself. An Undo

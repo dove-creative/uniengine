@@ -99,6 +99,7 @@ namespace BlackThunder.UniTraffic
         // Questions --------------------
         public BrushRoad Find(IReadOnlySegment<Vector2> line) => _roads.Find(road => road.LiesOn(line));
         public bool Has(Avenue avenue) => _roads.Exists(road => road.Avenue == avenue);
+        public bool HasRoadAt(INode<Vector2> point) => new BrushPlan(_roads).FindEnds(point).Length > 0;
 
         // Whether a road can start at a place. One that goes on there is divided for it.
         public bool CanStart(Place place)
@@ -400,21 +401,34 @@ namespace BlackThunder.UniTraffic
         public bool TryMove(Node point, Vector2 position, out Junction[] joined)
         {
             joined = Array.Empty<Junction>();
+            if (!HasRoadAt(point)) throw new ArgumentException("No road ends there.", nameof(point));
             var plan = new BrushPlan(_roads, point, position);
-            var ends = plan.FindEnds(point);
-            if (ends.Length == 0) throw new ArgumentException("No road ends there.", nameof(point));
-            // Roads that branch off move along, and their other ends see them from another side.
-            var points = ends.SelectMany(end => new[] { end.Stroke.From.Point, end.Stroke.To.Point })
-                .Concat(plan.FindMoved()).Distinct().ToArray();
+            var points = FindPoints(plan, point);
             if (!plan.Fits(points)) return false;
 
+            joined = Move(plan, points, point, position);
+            return true;
+        }
+
+        // To where a point was before. The roads lay there already, so that nobody asks whether they fit.
+        public Junction[] PutBack(Node point, Vector2 position)
+        {
+            var plan = new BrushPlan(_roads, point, position);
+            return Move(plan, FindPoints(plan, point), point, position);
+        }
+
+        // Roads that branch off move along, and their other ends see them from another side.
+        private static INode<Vector2>[] FindPoints(BrushPlan plan, INode<Vector2> moved) => plan.FindEnds(moved)
+            .SelectMany(end => new[] { end.Stroke.From.Point, end.Stroke.To.Point })
+            .Concat(plan.FindMoved()).Distinct().ToArray();
+
+        private Junction[] Move(BrushPlan plan, INode<Vector2>[] points, Node point, Vector2 position)
+        {
             // All roads are long enough on the way there, too.
             Shorten(plan, points);
             point.Position = position;
             foreach (var road in _roads.Where(road => road.HasChanged)) road.Follow();
-            joined = Settle(points);
-
-            return true;
+            return Settle(points);
         }
 
         // Points --------------------

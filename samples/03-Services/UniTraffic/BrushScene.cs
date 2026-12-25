@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -15,6 +16,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Front --------------------
         public Brush Brush { get; }
         public TdlEditor Editor => Brush.Editor;
+        // It moves the points. All of a way is one text in the end.
+        public TdlManipulator Hand { get; }
         // One that comes back stands where it was before, and keeps its color.
         public override IReadOnlyList<Avenue> Avenues => Editor.Roads;
         public override IReadOnlyList<Node> Nodes => _things.OfType<Node>().Where(node => !node.IsDisposed).ToArray();
@@ -51,6 +54,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected BrushScene(Template template)
         {
             Brush = new Brush(template, () => Pointed);
+            Hand = new TdlManipulator(Editor) { Snap = Round };
             Editor.Added += _things.Add;
             Editor.Removed += thing => _things.Remove(thing);
             Editor.Drawn += avenue => Add(avenue, avenue.Shoulder);
@@ -64,17 +68,31 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Brush.Creator.Begin();
         }
 
-        // Edit
-        // Where a road would not fit any more, the point stays. A point without a road can go everywhere.
-        protected override void Move(Node end, Vector2 position)
+        // Nobody points more exactly than this, and the texts stay easy to read.
+        protected static Vector2 Round(Vector2 place) => new(MathF.Round(place.X, 1), MathF.Round(place.Y, 1));
+
+        // Edit --------------------
+        public override void Press(Node end, Vector2 place) =>
+            Hand.Press(place, new Detection<Vector2>(end.Position, end));
+
+        // The hand knows by itself what it holds, and nothing moves when it holds nothing any more.
+        protected override void Move(Node end, Vector2 position) => Hand.Move(position);
+
+        // The scene follows a text by itself.
+        public override void EndTurn()
         {
-            if (Avenues.Select(GetLine).Any(line => line.From == end || line.To == end)) Editor.TryMove(end, position);
-            else end.Position = position;
+            if (Hand.Release() == ManipulatorResult.Canceled) Refresh();
         }
 
-        // The next point starts somewhere else.
+        public override void CancelTurn()
+        {
+            if (Hand.Cancel()) Refresh();
+        }
+
+        // Ends what the pointer is doing. The next point starts somewhere else.
         public virtual void Stop()
         {
+            CancelTurn();
             if (Brush.Creator.AnchorNode != null || Brush.Lanes != null) Brush.Creator.Cancel();
         }
 
@@ -82,6 +100,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public override void Dispose()
         {
             Stop();
+            Hand.Dispose();
             // The editor still joins those that are left.
             while (Avenues.Count > 0) Remove(Avenues[^1]);
             Brush.Dispose();

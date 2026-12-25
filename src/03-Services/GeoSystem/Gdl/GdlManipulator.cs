@@ -26,9 +26,10 @@ namespace BlackThunder.GeoSystem.Gdl
         /// </summary>
         public TPosition Origin { get; private set; }
         /// <summary>
-        /// Where the Origin would be if the drag ended now.
+        /// Where the Origin would be if the drag ended now. A derived class can hold back a single point or handle that
+        /// cannot go there.
         /// </summary>
-        public TPosition Target { get; private set; }
+        public TPosition Target { get; protected set; }
         /// <summary>
         /// Why the last drag, or the last DropSelected, could not be done. Null when nothing was wrong.
         /// </summary>

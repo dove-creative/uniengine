@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.UniTraffic;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
@@ -46,6 +47,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             VerifyTools();
             VerifyLanes();
             VerifyTexts();
+            VerifyDrag();
             VerifyStation();
             VerifyTextures();
             Console.WriteLine($"UniTraffic sample verification passed ({_count} checks).");
@@ -185,12 +187,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // The road follows, and goes right on into the next one when both lie in one line.
             var (first, bend) = (scene.Nodes[0], scene.Nodes[1]);
-            scene.Turn(first, new Vector2(-38f, -20f));
+            Drag(scene, first, new Vector2(-38f, -20f));
             scene.EndTurn();
             Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
                 $"roads in one line need no Junction ({name})");
             CheckGround(scene, name);
-            scene.Turn(first, new Vector2(10f, 30f));
+            Drag(scene, first, new Vector2(10f, 30f));
             Require(first.Position == new Vector2(-38f, -20f),
                 $"no point goes where two roads lie too near to each other ({name})");
             scene.EndTurn();
@@ -535,7 +537,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // Moving
             scene.Tool = DraftTool.Move;
-            scene.Turn(scene.Nodes.Single(node => node.Position == new Vector2(-50f, 0f)), new Vector2(-50f, 12f));
+            Drag(scene, scene.Nodes.Single(node => node.Position == new Vector2(-50f, 0f)), new Vector2(-50f, 12f));
             scene.EndTurn();
             Require(scene.Marks.Single() != new Vector2(-20f, -4.5f) && scene.Junctions.Count() == 2
                 && scene.Undo() && scene.Marks.Single() == new Vector2(-20f, -4.5f), "the branch moves with its road");
@@ -589,11 +591,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // A whole drag is one text, and nothing when the point comes back.
             scene.Tool = DraftTool.Move;
-            foreach (var place in new[] { new Vector2(25f, -26f), new Vector2(1f, -25f), new Vector2(26f, -30f) })
-                scene.Turn(end, place);
+            Drag(scene, end, new Vector2(25f, -26f), new Vector2(1f, -25f), new Vector2(26f, -30f));
             scene.EndTurn();
-            scene.Turn(end, new Vector2(30f, -30f));
-            scene.Turn(end, new Vector2(26f, -30f));
+            Drag(scene, end, new Vector2(30f, -30f), new Vector2(26f, -30f));
             scene.EndTurn();
             scene.Tool = DraftTool.Erase;
             Click(scene, -10f, 5f);
@@ -639,6 +639,57 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             static IEnumerable<(Vector2, Vector2)> FindEnds(DraftScene scene) => scene.Avenues
                 .SelectMany(avenue => avenue.Lanes).Select(lane => (lane.Start.Position, lane.End.Position));
+        }
+
+        // Whatever comes during a drag, the texts always tell where the points are.
+        private static void VerifyDrag()
+        {
+            using var scene = new DraftScene();
+            Click(scene, -40f, 0f);
+            Click(scene, 0f, 0f);
+            Click(scene, 40f, 0f);
+            scene.Tool = DraftTool.Move;
+            var (middle, text) = (scene.Nodes[1], scene.Text);
+            var ground = GetArea(scene, RoadMaterial.Pavement);
+
+            // Beside its middle, so that it does not jump to the pointer.
+            scene.Press(middle, new Vector2(0.52f, 0.31f));
+            scene.Turn(middle, new Vector2(0.52f, 15.33f));
+            Require(middle.Position == new Vector2(0f, 15f) && scene.Junctions.Count() == 1 && scene.Text == text,
+                "the roads follow before there is a text");
+
+            // Back to the beginning in every way in which a drag can end early.
+            foreach (var stop in new Action[] { scene.CancelTurn, scene.Stop, () => scene.Tool = DraftTool.Create })
+            {
+                scene.Tool = DraftTool.Move;
+                if (scene.Hand.State == ManipulatorState.Idle) Drag(scene, middle, new Vector2(5f, 12f));
+                stop();
+                Require(IsAsBefore() && !scene.Junctions.Any()
+                    && IsNear(GetArea(scene, RoadMaterial.Pavement), ground, 0.00001f),
+                    "a canceled drag leaves nothing");
+                scene.Turn(middle, new Vector2(5f, 12f));
+                Require(IsAsBefore(), "a canceled drag does not go on");
+            }
+
+            // An Undo in the middle of a drag takes back the text before it, and not the way of the point.
+            scene.Tool = DraftTool.Move;
+            Drag(scene, middle, new Vector2(0f, 10f));
+            scene.EndTurn();
+            Drag(scene, middle, new Vector2(0f, 20f));
+            Require(scene.Undo() && IsAsBefore(), "an Undo comes before a drag");
+            scene.Turn(middle, new Vector2(0f, 20f));
+            scene.EndTurn();
+            Require(middle.Position == new Vector2(0f, 20f) && scene.Text == text + "\nMOVE p2 TO (0, 20)"
+                && scene.Undo() && IsAsBefore(), "the drag goes on after an Undo");
+
+            bool IsAsBefore() => middle.Position == Vector2.Zero && scene.Text == text;
+        }
+
+        // The pointer takes hold of the middle of a point and does not let it go yet.
+        private static void Drag(BrushScene scene, Node node, params Vector2[] places)
+        {
+            scene.Press(node, node.Position);
+            foreach (var place in places) scene.Turn(node, place);
         }
 
         private static bool Click(DraftScene scene, float x, float y, Node node = null)
@@ -692,10 +743,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // One point moves, and most of the city is not built again.
             var node = scene.Nodes.OrderBy(node => node.Position.Length()).First();
             var (count, place) = (scene.Builders.Builders.Count, node.Position + new Vector2(3f, -2f));
-            scene.Turn(node, place);
+            Drag(scene, node, place);
             Require(node.Position == place && scene.Avenues.SelectMany(avenue => avenue.Lanes).SequenceEqual(lanes),
                 "the roads follow a point of the city");
             Require(scene.Changed.Count > 0 && scene.Changed.Count < count / 2, "the rest of the city stays as it is");
+            scene.EndTurn();
+            Require(node.Position == place && scene.Avenues.SelectMany(avenue => avenue.Lanes).SequenceEqual(lanes)
+                && scene.Editor.Undo() && node.Position == place - new Vector2(3f, -2f),
+                "the way of the point is a text");
         }
 
         private static void VerifyTextures()

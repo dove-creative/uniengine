@@ -44,6 +44,8 @@ namespace BlackThunder.UniTraffic
         // Internal
         internal RoadNetwork Network { get; }
         internal RoadKind Kind { get; }
+        // Raised before each text and each Undo.
+        internal event Action Preparing;
 
 
         // Content --------------------
@@ -80,7 +82,7 @@ namespace BlackThunder.UniTraffic
         /// <summary>
         /// Moves a point without a sentence, such as while it is dragged. Returns false and moves nothing when a road
         /// would get too short or come too near to the next one. It is not undone: put the point back at the end and
-        /// run a MOVE, so that all of the way is one text.
+        /// run a MOVE, so that all of the way is one text. A TdlManipulator does this for a pointer.
         /// </summary>
         public bool TryMove(Node point, Vector2 position)
         {
@@ -91,7 +93,15 @@ namespace BlackThunder.UniTraffic
             return true;
         }
 
+        // To where the last text has left it, whether the roads fit there or not.
+        internal void PutBack(Node point, Vector2 position)
+        {
+            foreach (var junction in Network.PutBack(point, position)) Joined?.Invoke(junction);
+        }
+
         // Updates
+        protected override void Prepare() => Preparing?.Invoke();
+
         protected override string FindFault(IReadOnlyCollection<object> touched) => Network.FindFault(touched);
 
         protected override void Follow()

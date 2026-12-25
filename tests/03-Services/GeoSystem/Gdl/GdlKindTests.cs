@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -88,12 +89,15 @@ namespace BlackThunder.UniEngine.Tests
             public int Most { get; set; } = 3;
             public List<string> Heard { get; } = new();
             public object[] Touched { get; private set; }
+            public Action Preparing { get; set; }
 
             public PipeEditor() : base(new PipeSpace())
             {
                 Added += thing => Heard.Add(GetName(thing));
                 Changed += () => Heard.Add("changed");
             }
+
+            protected override void Prepare() => Preparing?.Invoke();
 
             protected override string FindFault(IReadOnlyCollection<object> touched)
             {
@@ -190,6 +194,38 @@ namespace BlackThunder.UniEngine.Tests
             editor.Most = -1;
             Assert.That(editor.Undo(), Is.True);
             Assert.That(editor.Heard, Is.EqualTo(new[] { "followed", "changed" }));
+        }
+
+        // What no sentence has done is put back before anything else is changed.
+        [Test]
+        public void TheDomainPreparesForATextAndAnUndo()
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE point p AS (1, 0)");
+            var (point, count) = ((Node)editor.Find("p")[0], 0);
+            editor.Preparing = () => (point.Position, count) = (Vector2.UnitX, count + 1);
+
+            point.Position = new Vector2(7f, 7f);
+            editor.Run("MOVE p BY (1, 0) MOVE p BY (0, 1)");
+            Assert.That((point.Position, count), Is.EqualTo((new Vector2(2f, 1f), 1)));
+            point.Position = new Vector2(7f, 7f);
+            Assert.That(editor.Undo(), Is.True);
+            Assert.That((point.Position, count), Is.EqualTo((Vector2.UnitX, 2)));
+
+            // Nothing is about to change here.
+            Assert.Throws<GdlException>(() => editor.Run("MOVE p BY"));
+            editor.Run("");
+            Assert.That(count, Is.EqualTo(2));
+
+            editor.Preparing = () => throw new ArithmeticException();
+            Assert.Throws<ArithmeticException>(() => editor.Run("MOVE p BY (1, 0)"));
+            Assert.Throws<ArithmeticException>(() => editor.Undo());
+            Assert.That((point.Position, editor.Sentences.Count), Is.EqualTo((Vector2.UnitX, 1)));
+
+            editor.Preparing = null;
+            Assert.That(editor.Undo(), Is.True);
+            editor.Preparing = () => count++;
+            Assert.That((editor.Undo(), count), Is.EqualTo((false, 2)));
         }
 
         // What a click is made with gets a name and a sentence of its own, but only once.

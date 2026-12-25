@@ -89,6 +89,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // Edit
+        // The pointer takes hold of an end somewhere near its middle.
+        public virtual void Press(Node end, Vector2 place) { }
+
         public void Turn(Node end, Vector2 position)
         {
             Move(end, position);
@@ -97,6 +100,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // The end is let go.
         public virtual void EndTurn() { }
+        public virtual void CancelTurn() { }
 
         protected abstract void Move(Node end, Vector2 position);
 

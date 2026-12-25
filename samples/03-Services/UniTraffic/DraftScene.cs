@@ -109,8 +109,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private readonly List<(int Count, string Text)> _refusals = new();
         // The number of sentences after a click that has only put a first point.
         private int _startCount = -1;
-        // The point that is dragged, and where it comes from.
-        private (Node Node, Vector2 Place)? _dragged;
 
 
         // Content --------------------
@@ -186,9 +184,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             bool LiesOn(Design design) => design != null && design.Pavement.Any(area => area.Contains(place));
         }
-
-        // Nobody points more exactly than this, and the texts stay easy to read.
-        private static Vector2 Round(Vector2 place) => new(MathF.Round(place.X, 1), MathF.Round(place.Y, 1));
 
         // Null when the place does not lie on the road.
         private Detection<Vector2>? FindOn(Avenue avenue, Vector2 place)
@@ -347,23 +342,5 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private bool Drop(IEnumerable<object> things, bool isSingle = false) =>
             Run($"{(isSingle ? "SINGLE " : "")}DROP {string.Join(", ", things.Select(Editor.GetName))}");
-
-        // The roads follow at once. The way of the point is only one text in the end.
-        protected override void Move(Node end, Vector2 position)
-        {
-            if (_dragged?.Node != end) _dragged = (end, end.Position);
-            base.Move(end, Round(position));
-        }
-
-        public override void EndTurn()
-        {
-            if (_dragged is not { } dragged) return;
-            _dragged = null;
-            var (node, place) = (dragged.Node, dragged.Node.Position);
-            if (place == dragged.Place) return;
-
-            base.Move(node, dragged.Place);
-            Run(FormattableString.Invariant($"MOVE {Editor.GetName(node)} TO ({place.X}, {place.Y})"));
-        }
     }
 }
