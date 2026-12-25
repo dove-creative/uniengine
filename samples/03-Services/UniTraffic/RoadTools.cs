@@ -47,6 +47,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly (DraftTool Tool, string Name, string Hint, string Icon)[] _toolKinds =
         {
             (DraftTool.Create, "생성", "땅에 점을 찍어 길을 긋습니다.", "M4,20 L5.5,14 L15.5,4 L20,8.5 L10,18.5 Z"),
+            (DraftTool.Extend, "확장", "있는 길의 차선을 골라 거기서 길을 갈라지게 합니다.",
+                "M5,2 H9 V11 L15.5,7 V3.5 L22,8.5 L15.5,13.5 V10.5 L9,15 V22 H5 Z"),
             (DraftTool.Move, "이동", "흰 점을 끌어 길을 옮깁니다.",
                 "M12,1 L16,6 H13.2 V10.8 H18 V8 L23,12 L18,16 V13.2 H13.2 V18 H16 L12,23 L8,18 H10.8 V13.2 H6 V16 "
                     + "L1,12 L6,8 V10.8 H10.8 V6 H8 Z"),
@@ -108,6 +110,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var panel = CreatePanel(bar);
             SetColumn(panel, 1);
             Children.Add(panel);
+            // The keys can put a tool away as well.
+            draft.ToolChanged += () =>
+            {
+                Mark();
+                Changed?.Invoke();
+            };
             Mark();
         }
 
@@ -246,16 +254,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             content.Children.Add(new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center });
             var button = CreateButton(content, 12d);
             button.Width = SlotSize - 8d;
-            button.Click += (_, _) => Take(tool);
+            button.Click += (_, _) => _draft.Tool = tool;
             Tell(button, hint);
             _tools.Add(tool, button);
-        }
-
-        public void Take(DraftTool tool)
-        {
-            _draft.Tool = tool;
-            Mark();
-            Changed?.Invoke();
         }
 
         // Shows which kind and which tool are used now.

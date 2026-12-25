@@ -99,6 +99,8 @@ namespace BlackThunder.UniTraffic
         // Questions --------------------
         public BrushRoad Find(IReadOnlySegment<Vector2> line) => _roads.Find(road => road.LiesOn(line));
         public bool Has(Avenue avenue) => _roads.Exists(road => road.Avenue == avenue);
+        public bool Has(LanePick lanes) => lanes is { Avenue: { IsDisposed: false } avenue } && Has(avenue)
+            && lanes.Lanes.All(avenue.Lanes.Contains) && lanes.Along <= avenue.Spine.Length;
         public bool HasRoadAt(INode<Vector2> point) => new BrushPlan(_roads).FindEnds(point).Length > 0;
 
         // Whether a road can start at a place. One that goes on there is divided for it.

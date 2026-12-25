@@ -70,12 +70,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly Vector2[] _lawn = Enumerable.Range(0, 48).Select(i => MathF.SinCos(i * MathF.Tau / 48f))
             .Select(turn => new Vector2(48f + 48f * turn.Cos, -8f + 36f * turn.Sin) - _middle).ToArray();
         private readonly Dictionary<string, Node> _nodes = new();
+        private Detection<Vector2> _pointed;
 
 
         // Content --------------------
         // Construction
         public StationScene() : base(Create(4, 4))
         {
+            using var brush = new Brush(Create(4, 4), () => _pointed, Editor);
+            brush.Creator.Begin();
+
             // The large roads first, because two roads alone do not turn farther than a right angle.
             Draw(Create(4, 4), "Gwanghwamun", "Press", "Cathedral", "Plaza", "Side", "Station");
             Draw(Create(4, 3), "Station", "Sungnyemun");
@@ -105,6 +109,22 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             foreach (var place in new[] { "Plaza", "Station", "Corner", "Mugyo", "Hotel" }) Find(place).HasBox = true;
             Refresh();
             Editor.Changed += Refresh;
+            Manipulator.Take(TdlTool.Move);
+
+            void Draw(Template template, params string[] places)
+            {
+                brush.Template = template;
+                foreach (var name in places)
+                {
+                    var place = _places[name] - _middle;
+                    _pointed = new Detection<Vector2>(place, _nodes.GetValueOrDefault(name));
+                    brush.Creator.Update();
+                    if (!brush.Creator.TryConfirm(out var creation))
+                        throw new InvalidOperationException($"No road can be drawn to {name}.");
+                    _nodes[name] = (Node)creation.Node;
+                }
+                brush.Creator.Cancel();
+            }
         }
 
         // The numbers of lanes along the way and back. The Spine is the center line, or the middle of a one-way road.
@@ -113,22 +133,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var middle = back == 0 ? along / 2f : 0f;
             return new Template(Shoulder, Enumerable.Range(-back, along + back).Select(i => new LaneData(
                 (i + 0.5f - middle) * LaneWidth, i < 0 ? Backward : Forward, LaneWidth)).ToArray());
-        }
-
-        // Drawing --------------------
-        private void Draw(Template template, params string[] places)
-        {
-            Brush.Template = template;
-            foreach (var name in places)
-            {
-                var place = _places[name] - _middle;
-                Pointed = new Detection<Vector2>(place, _nodes.GetValueOrDefault(name));
-                Brush.Creator.Update();
-                if (!Brush.Creator.TryConfirm(out var creation))
-                    throw new InvalidOperationException($"No road can be drawn to {name}.");
-                _nodes[name] = (Node)creation.Node;
-            }
-            Stop();
         }
 
         // Junctions --------------------

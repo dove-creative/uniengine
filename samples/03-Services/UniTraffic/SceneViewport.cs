@@ -371,10 +371,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // road that would be erased.
         private void DrawDraft(DrawingContext context, DraftScene draft)
         {
-            if (draft.Tool == DraftTool.Create && !draft.IsDrawing) DrawLanes(context, draft);
+            if (draft.IsPicking) DrawLanes(context, draft);
             if (_isDragging || !IsPointerOver) return;
             if (draft.Erased != null) DrawErased(context, draft.ErasedGround);
-            if (draft.Tool != DraftTool.Create || draft.PointedLane != null) return;
+            if (draft.Tool is not (DraftTool.Create or DraftTool.Extend) || draft.PointedLane != null) return;
+            if (draft.IsPicking && draft.Picked == null) return;
             var pen = draft.CanDraw ? _draftPen : _refusedPen;
             context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
 
@@ -395,8 +396,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 foreach (var lane in picked.Lanes) DrawLane(picked.Avenue, lane, picked.Along, _pickedBrush);
                 if (IsAhead(picked.Position)) context.DrawEllipse(null, _draftPen, ToScreen(picked.Position), 9d, 9d);
             }
-            if (draft.PointedLane is var (avenue, pointed, along) && IsPointerOver && !_isDragging)
-                DrawLane(avenue, pointed, draft.Picked?.Avenue == avenue ? draft.Picked.Along : along, _pointedBrush);
+            if (draft.PointedLane is { Avenue: var avenue } pointed && IsPointerOver && !_isDragging)
+                DrawLane(avenue, pointed.Lanes[0],
+                    draft.Picked?.Avenue == avenue ? draft.Picked.Along : pointed.Along, _pointedBrush);
 
             void DrawLane(Avenue avenue, Lane lane, float along, IBrush brush)
             {
@@ -506,13 +508,20 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Aim(draft);
         }
 
-        // The next road starts somewhere else, and a point that is dragged goes back.
+        // The next road starts somewhere else, and a point that is dragged goes back. The tool stays.
         public void Stop()
         {
             EndGesture();
             if (Scene is not BrushScene scene) return;
             scene.Stop();
             Refresh();
+        }
+
+        // Puts the tool of a draft away as well.
+        public void Cancel()
+        {
+            Stop();
+            if (Scene is DraftScene draft) draft.Tool = DraftTool.None;
         }
 
         // Whatever the pointer does until its button is let go, it has no meaning any more.
@@ -545,17 +554,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             InvalidateVisual();
         }
 
-        // No point stands out while a road is looked for. As long as lanes can be picked, those beside a point come
-        // before it.
+        // No point stands out while a road or a first lane is looked for.
         private Node FindNode()
         {
-            if (Scene is DraftScene { Tool: DraftTool.Erase }) return null;
-            var reach = Scene is DraftScene { Tool: DraftTool.Create, IsDrawing: false, Picked: null }
-                ? Math.Clamp(DraftScene.SpineReach * FocalLength / _distance, 6d, NodeReach) : NodeReach;
+            if (Scene is DraftScene { Tool: DraftTool.None or DraftTool.Erase }
+                or DraftScene { IsPicking: true, Picked: null }) return null;
 
             return Scene.Nodes.Where(node => IsAhead(node.Position))
                 .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
-                .Where(each => each.Distance < reach)
+                .Where(each => each.Distance < NodeReach)
                 .OrderBy(each => each.Distance)
                 .Select(each => each.Node).FirstOrDefault();
         }

@@ -193,7 +193,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.Key == Key.Escape) _viewport.Stop();
+            if (e.Key == Key.Escape) _viewport.Cancel();
         }
 
         private void Update()
@@ -209,9 +209,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _hint.Text = (IsMaking
                 ? _draft.Tool switch
                 {
-                    DraftTool.Create => "땅을 차례로 누르면 길이 이어지고, 흰 점이나 빨간 선에도 잇습니다. 차선을 먼저 누르면 "
-                        + "그 차선에서 길이 갈라집니다. 오른쪽 버튼이나 Esc로 끊습니다. ",
-                    DraftTool.Move => "흰 점을 끌면 거기에 닿은 길이 따라옵니다. 끄는 동안 Esc를 누르면 처음 자리로 돌아갑니다. ",
+                    DraftTool.None => "아래쪽에서 도구를 고르세요. ",
+                    DraftTool.Create => "땅을 차례로 누르면 길이 이어지고, 있는 길을 누르면 거기에 잇습니다. "
+                        + "오른쪽 버튼으로 끊고, Esc로 도구를 내려놓습니다. ",
+                    DraftTool.Extend => "길의 차선을 누른 뒤 땅을 누르면 그 차선에서 길이 갈라집니다. "
+                        + "오른쪽 버튼으로 끊고, Esc로 도구를 내려놓습니다. ",
+                    DraftTool.Move => "흰 점을 끌면 거기에 닿은 길이 따라옵니다. 끄는 동안 Esc를 누르면 처음 자리로 돌아가고 "
+                        + "도구를 내려놓습니다. ",
                     _ => "길을 누르면 그 길이 없어지고 남은 길끼리 다시 이어집니다. 교차로나 꺾인 곳을 누르면 거기만 "
                         + "없어지고 길은 그 앞에서 끝납니다. ",
                 }
@@ -227,13 +231,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Of the road that branches off, for its vehicles.
         private string DescribeWay()
         {
-            var ways = _draft.Brush.Next?.Template.Lanes.Select(lane => lane.Direction).Distinct().ToArray();
+            var ways = _draft.Manipulator.Next?.Template.Lanes.Select(lane => lane.Direction).Distinct().ToArray();
             return ways?.Length != 1 ? "오가는 길"
                 : ways[0] == LaneDirection.Forward ? "빠져나가는 길" : "들어오는 길";
         }
 
         private string DescribeDraft() => (_draft.IsDrawing, _draft.CanDraw) switch
         {
+            _ when _draft.Tool == DraftTool.None => "고른 도구가 없습니다.",
             _ when _draft.Tool == DraftTool.Move => "옮길 점을 끄세요.",
             _ when _draft.Tool == DraftTool.Erase => _draft.Erased switch
             {
@@ -242,10 +247,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 _ => "지울 길이나 교차로를 가리키세요.",
             },
             _ when _draft.PointedLane is { } pointed => _draft.Picked == null ? "이 차선을 고릅니다."
-                : _draft.Picked.Lanes.Contains(pointed.Lane) ? "바깥쪽 차선을 누르면 빠집니다." : "이 차선도 함께 고릅니다.",
+                : _draft.Picked.Lanes.Contains(pointed.Lanes[0]) ? "바깥쪽 차선을 누르면 빠집니다." : "이 차선도 함께 고릅니다.",
             _ when _draft.Picked is { } picked => _draft.CanDraw
                 ? $"차선 {picked.Lanes.Count}개로 {DescribeWay()}, 길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"
                 : "여기로는 갈라질 수 없습니다. 너무 짧거나, 본선과 15° 안쪽이거나, 다른 차선을 가로지릅니다.",
+            _ when _draft.IsPicking => "길이 갈라질 차선을 고르세요.",
             (false, true) => _draft.IsOnRoad ? "이 길에서 시작합니다." : "첫 점을 놓으세요.",
             (false, false) => "여기서는 시작할 수 없습니다.",
             (true, true) => $"길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"

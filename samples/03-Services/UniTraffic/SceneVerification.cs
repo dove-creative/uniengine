@@ -188,6 +188,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // The road follows, and goes right on into the next one when both lie in one line.
             var (first, bend) = (scene.Nodes[0], scene.Nodes[1]);
             Drag(scene, first, new Vector2(-38f, -20f));
+            Require(first.Position == new Vector2(-40f, 0f), $"no point is moved while roads are drawn ({name})");
+            scene.Tool = DraftTool.Move;
+            Drag(scene, first, new Vector2(-38f, -20f));
             scene.EndTurn();
             Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
                 $"roads in one line need no Junction ({name})");
@@ -200,7 +203,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 $"a road bends again when its way is undone ({name})");
 
             // From another place to the start of the first road, and then a third road to the bend.
-            scene.Stop();
+            scene.Tool = DraftTool.Create;
             Require(Click(scene, -60f, 5f) && Click(scene, -40f, 0f, first), $"a road comes to another one ({name})");
             Require(!scene.IsDrawing && scene.Avenues.Count == 3, "a road that has come to another one ends there");
             Require(Click(scene, 5f, -30f) && Click(scene, -10f, 0f, bend)
@@ -439,6 +442,20 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(!Click(scene, 0f, 20f) && !Click(scene, 0f, 0f) && scene.Avenues.Count == 1 && scene.Erased == null,
                 "a click does nothing while points are moved");
 
+            var text = scene.Text;
+            scene.Tool = DraftTool.Extend;
+            Require(scene.IsPicking && !Click(scene, 0f, 20f) && !Click(scene, 60f, 0f) && scene.Text == text,
+                "no road branches off before a lane is picked");
+            scene.Tool = DraftTool.None;
+            Require(!scene.CanTurn && !scene.CanDraw && !Click(scene, 0f, 20f) && !Click(scene, 0f, 0f)
+                && scene.Text == text, "nothing happens without a tool");
+
+            // A point that has no road yet goes with its tool.
+            scene.Tool = DraftTool.Create;
+            Require(Click(scene, 0f, 20f) && scene.Nodes.Count == 3, "the first point is put");
+            scene.Tool = DraftTool.None;
+            Require(scene.Nodes.Count == 2 && scene.Text == text && !scene.IsDrawing, "it is taken back with the tool");
+
             scene.Tool = DraftTool.Create;
             Require(Click(scene, 0f, 30f) && Click(scene, 0f, 0f) && scene.Avenues.Count == 3
                 && scene.Junctions.Single().Ends.Count == 3 && scene.Erased == null, "a road comes to the first one");
@@ -484,24 +501,23 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Take(DraftScene.Templates[1]);
             Click(scene, -50f, 0f);
             Click(scene, 50f, 0f);
-            Require(scene.PointedLane == null, "no lane is picked while a road is drawn");
             scene.Stop();
+            scene.Point(new Vector2(0f, -4.5f), null);
+            Require(scene.PointedLane == null && scene.End == Vector2.Zero, "a new road starts on the Spine");
             var road = scene.Avenues.Single();
             var text = scene.Text;
+            scene.Tool = DraftTool.Extend;
             Require(scene.FreeLanes.Count == 8, "every lane ends or starts at an end of the road");
 
             // What a place on the road means
-            foreach (var (y, lane) in new[] { (-4.5f, 3), (-6.8f, 3), (-0.9f, 2), (0.9f, 1), (3.1f, 0) })
+            foreach (var (y, lane) in new[] { (-4.5f, 3), (-6.8f, 3), (-0.1f, 2), (0.1f, 1), (3.1f, 0) })
             {
                 scene.Point(new Vector2(0f, y), null);
-                Require(scene.PointedLane is var (avenue, pointed, along) && avenue == road && along == 50f
-                    && pointed == road.Lanes[lane], $"a lane is pointed at {y} m beside the Spine");
+                Require(scene.PointedLane is { Avenue: var avenue, Along: 50f } pointed && avenue == road
+                    && pointed.Lanes.Single() == road.Lanes[lane], $"a lane is pointed at {y} m beside the Spine");
             }
-            foreach (var y in new[] { 0f, 0.7f, -0.7f, 7.2f })
-            {
-                scene.Point(new Vector2(0f, y), null);
-                Require(scene.PointedLane == null, $"no lane is meant {y} m beside the Spine");
-            }
+            scene.Point(new Vector2(0f, 7.2f), null);
+            Require(scene.PointedLane == null, "no lane is meant beside the road");
 
             // Picking
             Require(Click(scene, 0f, -4.5f) && Is(3), "a lane is picked");
@@ -554,7 +570,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "a branch is undone at once");
 
             // A road parts at its end. The second branch begins where the first one has left some lanes free.
-            scene.Tool = DraftTool.Create;
+            scene.Tool = DraftTool.Extend;
             Require(Click(scene, 50.4f, -4.5f) && Click(scene, 50f, -1.5f) && Is(2, 3) && scene.Picked.Along == 100f
                 && Click(scene, 100f, -20f), "two lanes branch off at the end");
             scene.Stop();
@@ -659,10 +675,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "the roads follow before there is a text");
 
             // Back to the beginning in every way in which a drag can end early.
-            foreach (var stop in new Action[] { scene.CancelTurn, scene.Stop, () => scene.Tool = DraftTool.Create })
+            foreach (var stop in new Action[]
+                {
+                    scene.CancelTurn, scene.Stop, () => scene.Tool = DraftTool.Create,
+                    () => scene.Tool = DraftTool.None,
+                })
             {
                 scene.Tool = DraftTool.Move;
-                if (scene.Hand.State == ManipulatorState.Idle) Drag(scene, middle, new Vector2(5f, 12f));
+                if (scene.Manipulator.Mover.State == ManipulatorState.Idle) Drag(scene, middle, new Vector2(5f, 12f));
                 stop();
                 Require(IsAsBefore() && !scene.Junctions.Any()
                     && IsNear(GetArea(scene, RoadMaterial.Pavement), ground, 0.00001f),

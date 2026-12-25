@@ -10,14 +10,13 @@ using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Roads that a Brush draws and joins. The points between them can be moved.
+    // Roads that are drawn from point to point and joined. The points between them can be moved.
     internal abstract class BrushScene : DemoScene
     {
         // Front --------------------
-        public Brush Brush { get; }
-        public TdlEditor Editor => Brush.Editor;
-        // It moves the points. All of a way is one text in the end.
-        public TdlManipulator Hand { get; }
+        public TdlEditor Editor { get; } = new();
+        // The tools that draw roads and move points. Everything that they do is a text in the end.
+        public TdlManipulator Manipulator { get; }
         // One that comes back stands where it was before, and keeps its color.
         public override IReadOnlyList<Avenue> Avenues => Editor.Roads;
         public override IReadOnlyList<Node> Nodes => _things.OfType<Node>().Where(node => !node.IsDisposed).ToArray();
@@ -40,8 +39,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
         }
 
-        // What the Brush is told to be pointed at.
-        protected Detection<Vector2> Pointed { get; set; }
         // The points and lines that are there.
         protected IReadOnlyList<object> Things => _things;
 
@@ -53,8 +50,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Content --------------------
         protected BrushScene(Template template)
         {
-            Brush = new Brush(template, () => Pointed);
-            Hand = new TdlManipulator(Editor) { Snap = Round };
+            Manipulator = new TdlManipulator(Editor, template);
+            Manipulator.Mover.Snap = Round;
             Editor.Added += _things.Add;
             Editor.Removed += thing => _things.Remove(thing);
             Editor.Drawn += avenue => Add(avenue, avenue.Shoulder);
@@ -65,7 +62,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 _junctions.Add(junction);
                 Designs.Add(junction);
             };
-            Brush.Creator.Begin();
         }
 
         // Nobody points more exactly than this, and the texts stay easy to read.
@@ -73,37 +69,37 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // Edit --------------------
         public override void Press(Node end, Vector2 place) =>
-            Hand.Press(place, new Detection<Vector2>(end.Position, end));
+            Manipulator.Press(place, new Detection<Vector2>(end.Position, end));
 
-        // The hand knows by itself what it holds, and nothing moves when it holds nothing any more.
-        protected override void Move(Node end, Vector2 position) => Hand.Move(position);
+        // The tool knows by itself what it holds, and nothing moves when it holds nothing any more.
+        protected override void Move(Node end, Vector2 position) => Manipulator.Drag(position);
 
         // The scene follows a text by itself.
         public override void EndTurn()
         {
-            if (Hand.Release() == ManipulatorResult.Canceled) Refresh();
+            if (Manipulator.Release() == ManipulatorResult.Canceled) Refresh();
         }
 
         public override void CancelTurn()
         {
-            if (Hand.Cancel()) Refresh();
+            if (Manipulator.Mover.Cancel()) Refresh();
         }
 
-        // Ends what the pointer is doing. The next point starts somewhere else.
-        public virtual void Stop()
+        // Ends what the pointer is doing. The tool stays and begins again.
+        public void Stop()
         {
-            CancelTurn();
-            if (Brush.Creator.AnchorNode != null || Brush.Lanes != null) Brush.Creator.Cancel();
+            var isMoving = Manipulator.Mover.State == ManipulatorState.Dragging;
+            Manipulator.Take(Manipulator.Tool);
+            if (isMoving) Refresh();
         }
 
         // Lifetime
         public override void Dispose()
         {
-            Stop();
-            Hand.Dispose();
+            Manipulator.Dispose();
             // The editor still joins those that are left.
             while (Avenues.Count > 0) Remove(Avenues[^1]);
-            Brush.Dispose();
+            Editor.Dispose();
             foreach (var line in _things.OfType<Segment>().Where(line => !line.IsDisposed)) line.Dispose();
             foreach (var node in Nodes) node.Dispose();
             base.Dispose();

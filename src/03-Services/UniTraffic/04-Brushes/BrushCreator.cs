@@ -16,8 +16,7 @@ namespace BlackThunder.UniTraffic
         // The lanes from which the next road branches off. They only count as long as they are there.
         public LanePick Lanes
         {
-            get => _lanes is { Avenue: { IsDisposed: false } avenue } && _editor.Network.Has(avenue)
-                && _lanes.Lanes.All(avenue.Lanes.Contains) && _lanes.Along <= avenue.Spine.Length ? _lanes : null;
+            get => _editor.Network.Has(_lanes) ? _lanes : null;
             set
             {
                 if (value != null && AnchorNode != null) Cancel();

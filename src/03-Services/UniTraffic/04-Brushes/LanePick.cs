@@ -41,17 +41,21 @@ namespace BlackThunder.UniTraffic
             if (avenue.IsDisposed) throw new ArgumentException("The Avenue is disposed.", nameof(avenue));
             Along = avenue.Spine.Tidy((along, 0f)).Along;
 
-            var ways = avenue.Lanes.Select(lane => (Lane: lane, Way: avenue.GetWay(lane)))
-                .Where(each => each.Way.From.Along <= Along && Along <= each.Way.To.Along)
-                .OrderBy(each => each.Way.GetSide(Along)).ToList();
-            var first = ways.FindIndex(each => lanes.Contains(each.Lane));
-            var picked = first < 0 ? ways.Take(0).ToArray() : ways.Skip(first).Take(lanes.Length).ToArray();
-            if (picked.Length == 0 || !lanes.All(lane => picked.Any(each => each.Lane == lane)))
+            var there = FindLanes(avenue, Along);
+            var first = there.FindIndex(lanes.Contains);
+            var picked = first < 0 ? Array.Empty<Lane>() : there.Skip(first).Take(lanes.Length).ToArray();
+            if (picked.Length == 0 || !lanes.All(picked.Contains))
                 throw new ArgumentException("The lanes lie beside each other at the place.", nameof(lanes));
 
-            Lanes = picked.Select(each => each.Lane).ToArray();
-            var (left, right) = (picked[0].Way, picked[picked.Length - 1].Way);
+            Lanes = picked;
+            var (left, right) = (avenue.GetWay(picked[0]), avenue.GetWay(picked[^1]));
             _middle = (left.GetSide(Along) - left.Width / 2f + right.GetSide(Along) + right.Width / 2f) / 2f;
         }
+
+        // All that reach a place of the road, from the left to the right.
+        internal static List<Lane> FindLanes(Avenue avenue, float along) => avenue.Lanes
+            .Select(lane => (Lane: lane, Way: avenue.GetWay(lane)))
+            .Where(each => each.Way.From.Along <= along && along <= each.Way.To.Along)
+            .OrderBy(each => each.Way.GetSide(along)).Select(each => each.Lane).ToList();
     }
 }

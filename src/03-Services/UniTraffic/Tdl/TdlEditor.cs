@@ -82,7 +82,7 @@ namespace BlackThunder.UniTraffic
         /// <summary>
         /// Moves a point without a sentence, such as while it is dragged. Returns false and moves nothing when a road
         /// would get too short or come too near to the next one. It is not undone: put the point back at the end and
-        /// run a MOVE, so that all of the way is one text. A TdlManipulator does this for a pointer.
+        /// run a MOVE, so that all of the way is one text. A TdlMover does this for a pointer.
         /// </summary>
         public bool TryMove(Node point, Vector2 position)
         {

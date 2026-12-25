@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using System.Threading.Tasks;
@@ -12,40 +13,78 @@ using static BlackThunder.UniEngine.Tests.TdlFixture;
 
 namespace BlackThunder.UniEngine.Tests
 {
-    [TestFixture, Category("UniTraffic"), Category("NetworkManipulators")]
+    [TestFixture, Category("UniTraffic"), Category("TdlManipulator")]
     public class TdlManipulatorStateTests
     {
         private static readonly string[] _actions =
         {
-            "Press point", "Press point", "Press road", "Move", "Move", "Move", "Return", "Release", "Release",
-            "Cancel", "Adding", "Road", "Road on", "Branch", "Split", "Shift", "Drop", "Part", "Undo",
+            "Take Create", "Take Extend", "Take Move", "Cancel", "Click ground", "Click ground", "Click ground",
+            "Click point", "Click road", "Click lane", "Click lane", "Press", "Press", "Drag", "Drag", "Release",
+            "Undo", "Road", "Drop", "Drop",
         };
 
 
         [TestCase(0), TestCase(1), TestCase(2), Category("RandomContinuous")]
-        public Task RandomDrags(int seed) => RandomContinuousTest.RunAsync(
+        public Task RandomTools(int seed) => RandomContinuousTest.RunAsync(
             new InfrastructureContinuousProject(
                 _ => _actions.Distinct().ToArray(), history => new Run(seed).Verify(history)), seed);
 
-        // Long enough that every action comes at every state, and that a drag ends in every way.
+        // Long enough that every action comes at every state, and that a click ends in every way.
         [TestCase(0), TestCase(1), TestCase(2)]
-        public void ManyDrags(int seed)
+        public void ManyTools(int seed)
         {
             var random = new Random(seed);
             var run = new Run(seed);
-            for (int step = 0; step < 1000; step++) run.Do(_actions[random.Next(_actions.Length)], step);
-            Assert.That(run.Seen, Has.Count.EqualTo(3 * _actions.Distinct().Count()));
-            Assert.That(run.Results, Is.EquivalentTo(Enum.GetValues(typeof(ManipulatorResult))));
+            for (int step = 0; step < 3000; step++) run.Do(Pick(), step);
+            var states = new[]
+            {
+                (TdlTool.Idle, TdlStep.None), (TdlTool.Move, TdlStep.None), (TdlTool.Create, TdlStep.DrawSpine),
+                (TdlTool.Extend, TdlStep.SelectLanes), (TdlTool.Extend, TdlStep.DrawSpine),
+            };
+            Assert.That(run.Seen, Is.EquivalentTo(states.SelectMany(state =>
+                _actions.Distinct().Select(action => (state.Item1, state.Item2, action)))));
+            Assert.That(run.Ways, Is.EquivalentTo(ReadWays()));
+
+            // Often one that has not come at this state yet. Extend needs several clicks to get far, so it is mostly
+            // not put away and what it goes on from stays.
+            string Pick()
+            {
+                // Nothing more is drawn on full ground.
+                if (run.IsFull && random.Next(2) == 0) return "Drop";
+                var action = _actions[random.Next(_actions.Length)];
+                if (random.Next(4) == 0 && _actions.FirstOrDefault(run.IsNew) is { } other) return other;
+                var isEnd = action is "Cancel" or "Undo" or "Drop" || action.StartsWith("Take");
+                return isEnd && run.IsExtending && random.Next(5) > 0 ? "Click lane"
+                    : action == "Click ground" && random.Next(2) == 0 ? "Click road" : action;
+            }
+        }
+
+        // The table in the document of TDL. A row has several results that lead to the same step.
+        private static IEnumerable<(TdlTool, TdlStep, TdlClick, TdlStep)> ReadWays()
+        {
+            const string path = "docs/02. UniEngine/03-Services/UniTraffic/02. TDL.md";
+            var folder = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
+            while (!File.Exists(Path.Combine(folder.FullName, path))) folder = folder.Parent;
+
+            return File.ReadAllLines(Path.Combine(folder.FullName, path))
+                .SkipWhile(line => line != "| 도구 | 지금 | 누른 결과 | 다음 |").Skip(2).TakeWhile(line => line != "")
+                .Select(line => line.Trim('|').Split('|').Select(cell => cell.Replace(" ", "")).ToArray())
+                .SelectMany(cells => cells[2].Split(',').Select(click => (Enum.Parse<TdlTool>(cells[0]),
+                    Enum.Parse<TdlStep>(cells[1]), Enum.Parse<TdlClick>(click), Enum.Parse<TdlStep>(cells[3]))));
         }
 
 
-        // Another editor only gets the sentences and never sees a drag. Whenever nothing is dragged, the roads of both
-        // are the same.
+        // Another editor only gets the sentences. Whenever nothing is dragged, the roads of both are the same.
         private class Run
         {
             // Front
-            public HashSet<(ManipulatorState, string)> Seen { get; } = new();
-            public HashSet<ManipulatorResult> Results { get; } = new();
+            public HashSet<(TdlTool, TdlStep, string)> Seen { get; } = new();
+            // What a click at a step has led to.
+            public HashSet<(TdlTool, TdlStep, TdlClick, TdlStep)> Ways { get; } = new();
+
+            public bool IsExtending => _hand.Tool == TdlTool.Extend;
+            public bool IsFull => _editor.Roads.Count >= MaxRoads;
+            public bool IsNew(string action) => !Seen.Contains((_hand.Tool, _hand.Step, action));
 
             // Internal --------------------
             private const int MaxRoads = 8;
@@ -54,6 +93,7 @@ namespace BlackThunder.UniEngine.Tests
             private readonly TdlEditor _editor = CreateEditor(Roads);
             private readonly TdlEditor _other = CreateEditor(Roads);
             private readonly TdlManipulator _hand;
+            private readonly int _count;
             private readonly int _seed;
             private Random _random;
             // Off for the steps that a shorter history has checked already.
@@ -61,7 +101,12 @@ namespace BlackThunder.UniEngine.Tests
 
 
             // Content --------------------
-            public Run(int seed) => (_seed, _hand) = (seed, new TdlManipulator(_editor) { DragDistance = 0.5f });
+            public Run(int seed)
+            {
+                (_seed, _count) = (seed, _editor.Sentences.Count);
+                _hand = new TdlManipulator(_editor, BrushHand.TwoWay);
+                _hand.Mover.DragDistance = 0.5f;
+            }
 
             public void Verify(string[] history)
             {
@@ -75,51 +120,92 @@ namespace BlackThunder.UniEngine.Tests
             public void Do(string action, int step)
             {
                 _random = new Random(_seed * 104729 + step * 7919 + action.Sum(letter => letter));
-                Seen.Add((_hand.State, action));
-                Apply(action);
+                Seen.Add((_hand.Tool, _hand.Step, action));
+                var tool = Apply(action);
 
+                Assert.That(_hand.Tool, Is.EqualTo(tool), action);
+                CheckState(action);
+                Follow();
                 Assert.That(_editor.Sentences, Is.EqualTo(_other.Sentences), action);
-                if (_hand.State != ManipulatorState.Dragging) CheckRoads(action);
+                if (_isChecking && _hand.Mover.State != ManipulatorState.Dragging)
+                    Assert.That(Describe(_editor), Is.EqualTo(Describe(_other)), action);
             }
 
-            private void CheckRoads(string action)
+            // Every action is one text at most, and one that is taken back is undone.
+            private void Follow()
             {
-                if (_isChecking) Assert.That(Describe(_editor), Is.EqualTo(Describe(_other)), action);
+                var count = _other.Sentences.Count;
+                if (_editor.Sentences.Count < count) _other.Undo();
+                else if (_editor.Sentences.Count > count)
+                    _other.Run(string.Join("\n", _editor.Sentences.Skip(count)));
+            }
+
+            // What a tool waits for depends on whether there is something to go on from.
+            private void CheckState(string action)
+            {
+                var (step, hasStart) = (_hand.Step, _hand.Next.HasValue);
+                if (_hand.Tool == TdlTool.Create)
+                    Assert.That((step, _hand.Lanes), Is.EqualTo((TdlStep.DrawSpine, (LanePick)null)), action);
+                else if (_hand.Tool == TdlTool.Extend && step == TdlStep.DrawSpine)
+                    Assert.That((hasStart, _hand.Lanes), Is.EqualTo((true, (LanePick)null)), action);
+                else if (_hand.Tool == TdlTool.Extend)
+                {
+                    Assert.That(step, Is.EqualTo(TdlStep.SelectLanes), action);
+                    // Nothing can branch off where a road has just branched off itself.
+                    if (_hand.Lanes == null) Assert.That(hasStart, Is.False, action);
+                }
+                else Assert.That((step, hasStart, _hand.CanClick), Is.EqualTo((TdlStep.None, false, false)), action);
+
+                if (_hand.Tool != TdlTool.Move)
+                    Assert.That(_hand.Mover.State, Is.EqualTo(ManipulatorState.Idle), action);
             }
 
             // Actions --------------------
-            private void Apply(string action)
+            // Returns the tool that there has to be then.
+            private TdlTool Apply(string action)
             {
+                var tool = _hand.Tool;
                 var points = _editor.Names.Where(name => _editor.Find(name) is { Count: 1 } things && things[0] is Node)
-                    .OrderBy(name => name).ToArray();
-                var roads = _editor.Roads.Select(road => _editor.GetName(BrushHand.GetLine(road))).ToArray();
-                var (point, road) = (Pick(points), Pick(roads));
+                    .OrderBy(name => name).Select(name => (Node)_editor.Find(name)[0]).ToArray();
+                var (point, road) = (Pick(points), Pick(_editor.Roads.ToArray()));
 
-                if (action == "Press point") Press(point);
-                else if (action == "Press road") Press(road);
-                else if (action == "Move") Move(_hand.Start + PickWay(_random.Next(2) == 0 ? 6 : 40));
-                else if (action == "Return") Move(_hand.Start);
-                else if (action == "Release") Release();
-                else if (action == "Cancel") _hand.Cancel();
-                else if (action == "Adding") _hand.IsAdding = !_hand.IsAdding;
-                else if (action == "Undo") Undo();
-                else if (action.StartsWith("Road") && roads.Length < MaxRoads)
+                if (action.StartsWith("Take"))
                 {
-                    var start = action == "Road on" ? point : null;
-                    Try($"DEFINE road {Pick(new[] { "a", "b", "c" })} FROM {start ?? Write(PickWay(80))}, "
-                        + $"{Write(PickWay(80))} WITH {Pick(new[] { "two", "four", "one" })}");
+                    tool = (TdlTool)Enum.Parse(typeof(TdlTool), action[5..]);
+                    _hand.Take(tool);
                 }
-                else if (action == "Branch" && road != null && roads.Length < MaxRoads)
-                    Try($"DEFINE point q ON {road} AT 0 FROM last SIDE 4.5 "
-                        + $"DEFINE road d FROM q, {Write(PickWay(80))} WITH one");
-                else if (action == "Split" && road != null)
-                    Try($"DEFINE point s ON {road} AT {_random.Next(10, 50)} SPLIT {road} AT s");
-                else if (action == "Shift" && point != null) Try($"MOVE {point} BY {Write(PickWay(8))}");
+                else if (action == "Cancel")
+                {
+                    tool = TdlTool.Idle;
+                    _hand.Cancel();
+                }
+                else if (action == "Click ground") Click(new Detection<Vector2>(PickWay(80)));
+                else if (action == "Click point") Click(point == null
+                    ? default : new Detection<Vector2>(point.Position, point));
+                else if (action == "Click road") Click(road == null ? default : new Detection<Vector2>(
+                    road.Spine.GetPosition((road.Spine.Length * (float)_random.NextDouble(), 1f)),
+                    segment: BrushHand.GetLine(road)));
+                else if (action == "Click lane") ClickLane(road);
+                else if (action == "Press" && point != null)
+                {
+                    var isFree = tool == TdlTool.Move && _hand.Mover.State == ManipulatorState.Idle;
+                    Assert.That(_hand.Press(point.Position, new Detection<Vector2>(point.Position, point)),
+                        Is.EqualTo(isFree));
+                }
+                else if (action == "Drag") _hand.Drag(_hand.Mover.Start + PickWay(12));
+                else if (action == "Release")
+                {
+                    var isHeld = _hand.Mover.State != ManipulatorState.Idle;
+                    Assert.That(_hand.Release() != ManipulatorResult.None, Is.EqualTo(isHeld));
+                }
+                else if (action == "Undo" && _editor.Sentences.Count > _count) _editor.Undo();
+                else if (action == "Road" && _editor.Roads.Count < MaxRoads)
+                    Try($"DEFINE road {Pick(new[] { "a", "b", "c" })} FROM {Write(PickWay(80))}, "
+                        + $"{Write(PickWay(80))} WITH {Pick(new[] { "two", "four", "one" })}");
                 else if (action == "Drop" && road != null)
-                    Try($"{Pick(new[] { "DROP", "SINGLE DROP" })} {Pick(new[] { point, road })}");
-                else if (action == "Part" && _editor.Junctions.Count > 0)
-                    Try("SINGLE DROP " + string.Join(", ", _editor
-                        .FindPoints(_editor.Junctions[_random.Next(_editor.Junctions.Count)]).Select(_editor.GetName)));
+                    Try($"DROP {_editor.GetName(BrushHand.GetLine(road))}");
+
+                return tool;
             }
 
             private T Pick<T>(T[] things) => things.Length == 0 ? default : things[_random.Next(things.Length)];
@@ -127,65 +213,47 @@ namespace BlackThunder.UniEngine.Tests
                 new(_random.Next(-reach, reach + 1), _random.Next(-reach, reach + 1));
             private static string Write(Vector2 place) => FormattableString.Invariant($"({place.X}, {place.Y})");
 
-            // Both do the same with it, whether something is on its way or not.
             private void Try(string text)
             {
-                var error = Run(_editor);
-                Assert.That(Run(_other), Is.EqualTo(error), text);
-                CheckRoads(text);
-
-                string Run(TdlEditor editor)
-                {
-                    try { editor.Run(text); }
-                    catch (GdlException exception) { return exception.Message; }
-                    return null;
-                }
+                try { _editor.Run(text); }
+                catch (GdlException) { }
             }
 
-            private void Undo()
+            // Clicks --------------------
+            // Often the same road again, so that several of its lanes are selected.
+            private void ClickLane(Avenue road)
             {
-                // The first text is the network itself.
-                if (_editor.Sentences.Count <= 5) return;
-                Assert.That(_editor.Undo(), Is.True);
-                Assert.That(_other.Undo(), Is.True);
-                CheckRoads("Undo");
+                if (_hand.Lanes != null && _random.Next(3) > 0) road = _hand.Lanes.Avenue;
+                if (road == null) return;
+
+                var along = _hand.Lanes?.Avenue == road ? _hand.Lanes.Along
+                    : road.Spine.Length * _random.Next(5) / 4f;
+                var lane = new LanePick(road, along, Pick(road.Lanes.ToArray()));
+                Click(new Detection<Vector2>(lane.Position), lane);
             }
 
-            // Gestures --------------------
-            private void Press(string name)
+            private void Click(Detection<Vector2> detection, LanePick lane = null)
             {
-                if (name == null) return;
-                var thing = _editor.Find(name).Single();
-                var detection = thing is Node node ? new Detection<Vector2>(node.Position, node)
-                    : new Detection<Vector2>(((Segment)thing).From.Position, segment: (Segment)thing);
-                var wasIdle = _hand.State == ManipulatorState.Idle;
-                Assert.That(_hand.Press(detection.Position, detection), Is.EqualTo(wasIdle));
-            }
+                _hand.Point(detection, lane);
+                if (IsFull && _hand.PointedLane == null) return;
 
-            private void Move(Vector2 place)
-            {
-                _hand.Move(place);
-                if (_hand.State != ManipulatorState.Dragging) return;
+                var (step, canClick, hadStart) = (_hand.Step, _hand.CanClick, _hand.Next.HasValue);
+                var (isSelecting, hadLanes) = (_hand.PointedLane != null, _hand.Lanes != null);
+                var isOnRoad = detection.Segment != null
+                    || detection.Node != null && _editor.Roads.Select(BrushHand.GetLine)
+                        .Any(line => line.From == detection.Node || line.To == detection.Node);
+                var click = _hand.Click();
+                if (step != TdlStep.None) Ways.Add((_hand.Tool, step, click, _hand.Step));
 
-                // Only a single point goes there at once, or stays where its roads still fit.
-                if (_hand.Dragged.Count == 1 && _hand.Dragged.First() is Node point)
-                    Assert.That(point.Position, Is.EqualTo(_hand.Target));
-                else CheckRoads("Move");
-            }
-
-            private void Release()
-            {
-                var (count, before) = (_editor.Sentences.Count, _isChecking ? Describe(_editor) : null);
-                // A text that has come since the last Move has put it back.
-                var isThere = _hand.Dragged.Count == 1 && _hand.Dragged.First() is Node point
-                    && point.Position == _hand.Target;
-                var result = _hand.Release();
-                Results.Add(result);
-                if (result != ManipulatorResult.Dragged) return;
-
-                // The roads do not jump when a point is let go.
-                if (isThere && _isChecking) Assert.That(Describe(_editor), Is.EqualTo(before));
-                _other.Run(string.Join("\n", _editor.Sentences.Skip(count)));
+                var expected = !canClick ? step == TdlStep.None || !hadLanes && step == TdlStep.SelectLanes
+                        ? TdlClick.None : TdlClick.Refused
+                    : isSelecting ? TdlClick.Selected
+                    : !hadStart ? TdlClick.Started
+                    : isOnRoad ? TdlClick.Joined : TdlClick.Drawn;
+                Assert.That(click, Is.EqualTo(expected));
+                if (click == TdlClick.Joined) Assert.That(_hand.Next, Is.Null);
+                else if (click is TdlClick.Started or TdlClick.Drawn && !isOnRoad)
+                    Assert.That(_hand.Next?.Start, Is.EqualTo(detection.Position));
             }
         }
     }

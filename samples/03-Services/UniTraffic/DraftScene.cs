@@ -11,62 +11,81 @@ using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // What a click or a drag on a draft does.
+    // What a click or a drag on a draft does. All but Erase are tools of the TdlManipulator, which is idle meanwhile.
     internal enum DraftTool
     {
+        None,
         Create,
+        Extend,
         Move,
         Erase,
     }
 
     // Empty ground, on which straight roads are drawn from point to point, and also from and to the middle of one that
-    // is there already. They can also branch off some lanes of that one, which are picked first. Everything that is
-    // done here is a text of TDL, whether it comes from the mouse or was typed. So all of it can be read, copied and
-    // undone in the same way.
+    // is there already. Another tool lets them branch off some lanes of that one, which are selected first. Everything
+    // that is done here is a text of TDL, whether it comes from the mouse or was typed. So all of it can be read,
+    // copied and undone in the same way.
     internal class DraftScene : BrushScene
     {
         // Front --------------------
         public override Vector2 Size => new(110f, 64f);
         public override bool CanTurn => Tool == DraftTool.Move;
 
-        // The next road starts somewhere else after another tool was used.
+        // Each one begins from its start.
         public DraftTool Tool
         {
-            get => _tool;
+            get => _isErasing ? DraftTool.Erase : Manipulator.Tool switch
+            {
+                TdlTool.Create => DraftTool.Create,
+                TdlTool.Extend => DraftTool.Extend,
+                TdlTool.Move => DraftTool.Move,
+                _ => DraftTool.None,
+            };
             set
             {
-                if (_tool == value) return;
-                Stop();
-                (_tool, Erased) = (value, null);
+                if (Tool == value) return;
+                CancelTurn();
+                (_isErasing, Erased) = (value == DraftTool.Erase, null);
+                Manipulator.Take(value switch
+                {
+                    DraftTool.Create => TdlTool.Create,
+                    DraftTool.Extend => TdlTool.Extend,
+                    DraftTool.Move => TdlTool.Move,
+                    _ => TdlTool.Idle,
+                });
+                ToolChanged?.Invoke();
             }
         }
+        public event Action ToolChanged;
 
         // The next road
-        public Template Template => Brush.Template;
-        public bool IsDrawing => Brush.Creator.AnchorNode != null;
+        public Template Template => Manipulator.Template;
+        public bool IsDrawing => Picked == null && Manipulator.Next != null;
         // Whether a click where the pointer is now does something.
-        public bool CanDraw => PointedLane != null || Brush.CanDraw;
-        public Vector2 Start => Brush.Next?.Start ?? Picked?.Position ?? End;
-        public Vector2 End => Pointed.Position;
+        public bool CanDraw => Manipulator.CanClick;
+        public Vector2 Start => Manipulator.Next?.Start ?? Picked?.Position ?? End;
+        public Vector2 End => _pointed.Position;
         // Whether the pointer is on a road, or at a point of one.
-        public bool IsOnRoad => Pointed.Node is { IsIsolated: false } || Pointed.Segment != null;
+        public bool IsOnRoad => _pointed.Node is { IsIsolated: false } || _pointed.Segment != null;
         // The Avenue or the Junction that a click would erase, and the ground that it has.
         public object Erased { get; private set; }
         public IReadOnlyList<Area> ErasedGround =>
             (Erased is Junction junction ? Designs.GetDesign(junction) : Designs.GetDesign((Avenue)Erased))?.Pavement
             ?? Array.Empty<Area>();
         // From the Spine of the next road to the left and the right edge of its pavement.
-        public (float Left, float Right) Sides => new TemplateSketch(Brush.Next?.Template ?? Template).Pavement;
+        public (float Left, float Right) Sides =>
+            new TemplateSketch(Manipulator.Next?.Template ?? Template).Pavement;
 
         // Lanes
         // Those from which the next road branches off, or null.
-        public LanePick Picked => Brush.Lanes;
+        public LanePick Picked => Manipulator.Lanes;
         // The one that a click would pick or let go of, and where on its road.
-        public (Avenue Avenue, Lane Lane, float Along)? PointedLane { get; private set; }
-        // The ends of lanes that have nothing to go on into. One on the Spine has the point of its road there.
+        public LanePick PointedLane => Manipulator.PointedLane;
+        // Whether a click at a lane picks it.
+        public bool IsPicking => Manipulator.Step == TdlStep.SelectLanes;
+        // The ends of lanes that have nothing to go on into.
         public IReadOnlyList<(Avenue Avenue, Lane Lane, float Along, Vector2 Place)> FreeLanes => Avenues
             .SelectMany(avenue => avenue.Lanes
-                .Where(lane => MathF.Abs(avenue.Spine.GetPlace(lane.Start).Side) >= SpineReach)
                 .SelectMany(lane => new[] { (Node: lane.End, lane.Next), (Node: lane.Start, Next: lane.Previous) }
                     .Where(end => end.Next.Count == 0)
                     .Select(end => (avenue, lane, avenue.Spine.GetPlace(end.Node).Along, end.Node.Position))))
@@ -94,21 +113,16 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The name of the template that the next road gets. A text can give it to another one as well.
         private const string Now = "now";
         private const int UndoLimit = 100;
-        // So near to the Spine, all of the road is meant and not one of its lanes.
-        public const float SpineReach = 0.75f;
         // So near to an end of a road, its lanes are picked there.
         private const float EndReach = 4f;
         // So near to the free end of a lane, it is meant even where a Junction lies.
         private const float FreeReach = 1f;
-        // So far along the road from the picked lanes, another one is picked together with them.
-        private const float PickReach = 10f;
-        private DraftTool _tool;
-        // Before it goes to the line of a road.
+        private bool _isErasing;
+        // What the pointer is at, and where it is before it goes to the line of a road.
+        private Detection<Vector2> _pointed;
         private Vector2 _pointer;
         // With the number of sentences that were there before.
         private readonly List<(int Count, string Text)> _refusals = new();
-        // The number of sentences after a click that has only put a first point.
-        private int _startCount = -1;
 
 
         // Content --------------------
@@ -120,6 +134,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // Without this one there would be no next road.
             Editor.HistoryLimit = 0;
             Editor.HistoryLimit = UndoLimit;
+            Tool = DraftTool.Create;
         }
 
         // The lanes on the left of the Spine come toward its start.
@@ -129,7 +144,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // After each text, wherever it comes from.
         private void Follow()
         {
-            if (Editor.FindTemplate(Now) is { } template && template != Brush.Template) Brush.Template = template;
+            if (Editor.FindTemplate(Now) is { } template && template != Template) Manipulator.Template = template;
             _refusals.RemoveAll(each => each.Count > Editor.Sentences.Count);
             Erased = null;
             Refresh();
@@ -174,13 +189,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var crossing = Junctions.FirstOrDefault(junction => LiesOn(Designs.GetDesign(junction)));
             Erased = Tool != DraftTool.Erase ? null
                 : crossing ?? (object)Avenues.FirstOrDefault(avenue => LiesOn(Designs.GetDesign(avenue)));
-            PointedLane = node == null ? FindLane(place, crossing != null) : null;
-            Pointed = node != null ? new Detection<Vector2>(node.Position, node)
-                : PointedLane != null ? new Detection<Vector2>(place)
+            var lane = node == null ? FindLane(place, crossing != null) : null;
+            _pointed = node != null ? new Detection<Vector2>(node.Position, node)
+                : lane != null ? new Detection<Vector2>(place)
                 : Avenues.Select(avenue => FindOn(avenue, place)).Where(each => each.HasValue)
                     .OrderBy(each => Vector2.Distance(each.Value.Position, place)).FirstOrDefault()
                 ?? new Detection<Vector2>(place);
-            Brush.Creator.Update();
+            Manipulator.Point(_pointed, lane);
 
             bool LiesOn(Design design) => design != null && design.Pavement.Any(area => area.Contains(place));
         }
@@ -222,12 +237,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         // Lanes --------------------
         // Null when no lane is meant at the place. As soon as some are picked, only those of the same road are.
-        private (Avenue, Lane, float)? FindLane(Vector2 place, bool isCovered)
+        private LanePick FindLane(Vector2 place, bool isCovered)
         {
-            if (Tool != DraftTool.Create || IsDrawing) return null;
+            if (!IsPicking) return null;
             foreach (var free in FreeLanes.OrderBy(each => Vector2.Distance(each.Place, place)).Take(1))
                 if (Vector2.Distance(free.Place, place) <= FreeReach
-                    && (Picked == null || Picked.Avenue == free.Avenue)) return (free.Avenue, free.Lane, free.Along);
+                    && (Picked == null || Picked.Avenue == free.Avenue))
+                    return new LanePick(free.Avenue, free.Along, free.Lane);
             if (isCovered) return null;
 
             foreach (var avenue in Picked != null ? new[] { Picked.Avenue } : Avenues)
@@ -238,13 +254,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 var side = Vector2.Dot(offset, new Vector2(way.Y, -way.X));
                 var (left, right) = GetSides(avenue);
                 if (along < 0f || along > length || side < left || side > right) continue;
-                if (Picked == null && MathF.Abs(side) < SpineReach) continue;
 
                 // The shoulder belongs to the lane beside it, and a gap between two lanes to none.
                 var reach = MathF.Min(side - left, right - side) <= avenue.Shoulder ? avenue.Shoulder + 0.01f : 0.01f;
                 var found = avenue.Lanes.FirstOrDefault(lane => GetGap(lane) <= reach);
                 if (found == null) continue;
-                return (avenue, found, along < EndReach ? 0f : along > length - EndReach ? length : along);
+                return new LanePick(
+                    avenue, along < EndReach ? 0f : along > length - EndReach ? length : along, found);
 
                 float GetGap(Lane lane) => MathF.Abs(side - spine.GetPlace(lane.Start).Side) - lane.Width / 2f;
             }
@@ -252,68 +268,24 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             return null;
         }
 
-        // The first one, or one more together with all that lie between. Outer ones can be taken out again.
-        private bool Pick()
-        {
-            var (avenue, lane, along) = PointedLane.Value;
-            if (Picked is not { } pick || pick.Avenue != avenue || MathF.Abs(pick.Along - along) > PickReach)
-            {
-                Brush.Lanes = new LanePick(avenue, along, lane);
-                return true;
-            }
-
-            var order = avenue.Lanes.OrderBy(each => avenue.Spine.GetPlace(each.Start).Side).ToList();
-            var index = order.IndexOf(lane);
-            var (first, last) = (order.IndexOf(pick.Lanes[0]), order.IndexOf(pick.Lanes[^1]));
-            if (index == first && index == last) Brush.Lanes = null;
-            else
-            {
-                (first, last) = index == first ? (first + 1, last) : index == last ? (first, last - 1)
-                    : (Math.Min(first, index), Math.Max(last, index));
-                Brush.Lanes = new LanePick(
-                    avenue, pick.Along, order.Skip(first).Take(last - first + 1).ToArray());
-            }
-
-            return true;
-        }
-
         // Tools --------------------
         // Does what the tool is for, where the pointer is.
-        public bool Click() => Tool switch
+        public bool Click()
         {
-            DraftTool.Create => PointedLane != null ? Pick() : Put(),
-            DraftTool.Erase => Erased != null && Erase(),
-            _ => false,
-        };
+            if (Tool == DraftTool.Erase) return Erased != null && Erase();
 
-        // A road that has come to another one ends there.
-        private bool Put()
-        {
-            var isOnRoad = IsOnRoad;
-            NetworkCreation<Vector2> creation = default;
-            if (!CanDraw || !Brush.Creator.TryConfirm(out creation))
+            var click = Manipulator.Click();
+            if (click == TdlClick.Refused)
             {
                 var start = Picked == null ? "" : FormattableString.Invariant(
                     $"{Editor.GetName(GetLine(Picked.Avenue))}의 {Picked.Along} m에서 차선 {Picked.Lanes.Count}개로 ");
                 _refusals.Add((Editor.Sentences.Count,
                     FormattableString.Invariant($"-- 안 됨: {start}({_pointer.X}, {_pointer.Y})")));
                 Edited?.Invoke();
-                return false;
             }
+            else if (click != TdlClick.None) Error = null;
 
-            Error = null;
-            _startCount = creation.Segment == null && creation.IsNewNode ? Editor.Sentences.Count : -1;
-            if (creation.Segment != null && isOnRoad) Stop();
-            return true;
-        }
-
-        // A first point that nothing came of is taken back, as if nobody had clicked.
-        public override void Stop()
-        {
-            var isAlone = IsDrawing && _startCount == Editor.Sentences.Count;
-            base.Stop();
-            _startCount = -1;
-            if (isAlone) Undo();
+            return click is not (TdlClick.None or TdlClick.Refused);
         }
 
         // Edit --------------------
