@@ -114,7 +114,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | property-bag | [PropertyBag](02-Core/02-O.1-PropertyBag/README.md) | 도메인 객체의 외부 페이로드 저장 |
 | lifecycle-hub | [LifecycleHub](02-Core/03-E.1-LifecycleHub/README.md) | 폐기 완료 알림과 연결 해제 |
 | event-hub | [EventHub](02-Core/03-E.2-EventHub/README.md) | 갱신·조건 갱신·수면·폐기 알림 |
-| usm | [StateMachines.Usm](03-Services/StateMachines/Usm/README.md) | FSM·BT·Direct 전이, 자식 우선 종료, LoopType·Reframe·Parallel |
+| usm | [StateMachines.Usm](03-Services/StateMachines/Usm/README.md) | FSM·BT·Direct 전이, 자식 우선 종료, 여러 부모가 함께 쓰는 노드, LoopType·Reframe·Parallel |
 | all | - | 모든 콘솔 실행 예시를 순서대로 실행한다. |
 | help | - | 명령 목록을 출력한다. |
 | exit | - | 대화형 프롬프트를 종료한다. |

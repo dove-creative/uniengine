@@ -16,6 +16,7 @@ namespace BlackThunder.UniEngine.Samples
             RunMatrixAndSequence();
             RunSelector();
             RunDirect();
+            RunSharedNode();
             RunLoopAndReframe();
             RunParallel();
         }
@@ -107,6 +108,38 @@ namespace BlackThunder.UniEngine.Samples
             root.Update();
             root.Stop();
             root.Stop(); // Repeated Stop does not invoke callbacks again.
+        }
+
+        private static void RunSharedNode()
+        {
+            Console.WriteLine("[Shared node]");
+            var placing = new CountingWork("place", updatesToComplete: 2);
+            placing.OnStopped(reason => Console.WriteLine($"place stopped: {reason}"));
+
+            // Both ways lead to this node. It runs for one of them at a time.
+            var place = new Node("place", placing);
+            var ways = new DirectTransitioner();
+            var root = new Node(
+                "root",
+                transitioner: ways,
+                children: new[] { CreateWay("create", "-drawn"), CreateWay("extend", "-selected") });
+
+            root.Initialize();
+            foreach (var way in new[] { "create", "extend", "extend" })
+            {
+                ways.SetNext(way);
+                var frame = new FrameContext("input");
+                var result = root.Update(frame);
+                var steps = frame.Nexts.Last().Nexts.Select(step => step.Id);
+                Console.WriteLine(
+                    $"{way}: {result.DetailedOperationStatus}, steps: {string.Join(" -> ", steps)}, "
+                    + $"payload: {result.Result}, place starts: {placing.Starts}");
+            }
+
+            Node CreateWay(string id, string suffix) => new Node(
+                id,
+                transitioner: new Sequence(),
+                children: new[] { new Node("prepare", new AppendWork(suffix)), place });
         }
 
         private static void RunLoopAndReframe()

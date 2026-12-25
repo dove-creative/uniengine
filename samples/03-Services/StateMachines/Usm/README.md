@@ -30,10 +30,11 @@ all 명령에도 포함된다. 별도 인자는 받지 않는다.
 | Matrix + Sequence | Sequence의 ChildCompleted 결과와 Payload로 다음 자식을 결정하고 같은 갱신에서 완료한다. |
 | Selector + StopOnFailure | 정책이 없으면 다음 평가에서 첫 후보를 다시 선택하고, 있으면 실패 직후 다음 후보를 실행한다. |
 | Direct + child-first Stop | SetNext로 실행 중인 자식을 전환하고 자식부터 부모 순서로 정지한다. |
+| Shared node | 준비가 다른 두 흐름이 place 노드 하나로 합쳐진다. 실행 중에 흐름을 바꾸면 place가 멈추고 새 흐름에서 다시 시작한다. |
 | LoopType + Reframe | Conditional은 다음 전이기 갱신에서 반복하고, Reframe 요청은 같은 프레임에서 소비·재등록한다. 반복할 때는 FrameContext 하나를 비워서 다시 쓴다. |
 | Parallel | AllSuccess·AnySuccess의 완료 기준과 자식별 상태·결과 스냅샷을 비교한다. |
 
-각 트리는 자기 Work·Transitioner·자식 인스턴스를 소유한다. 예시마다 루트를 한 번 초기화한다. 결과만 쓰는 갱신에는 입력만 넘기고, 방문한 자식이나 갱신 횟수를 읽는 갱신에는 FrameContext를 만들어 넘긴다. 실행 후에도 Running인 Selector·반복 트리는 명시적으로 정지한다.
+Work와 Transitioner 인스턴스는 노드마다 따로 만든다. 노드는 Shared node처럼 한 트리 안에서만 함께 쓴다. 예시마다 루트를 한 번 초기화한다. 결과만 쓰는 갱신에는 입력만 넘기고, 방문한 자식이나 갱신 횟수를 읽는 갱신에는 FrameContext를 만들어 넘긴다. 실행 후에도 Running인 Selector·반복 트리는 명시적으로 정지한다.
 
 CountingWork는 시작 횟수와 누적 갱신 횟수를 보여 주는 작업이다. 지정한 횟수에 도달하면 성공 또는 실패한다. 작업을 확장하면서 기본 Work의 콜백도 사용하려고 Start·Update에서 base 메서드를 호출한다.
 
@@ -53,6 +54,12 @@ idle stopped: Preempted
 move started
 move stopped: HaltedByParent
 root stopped: HaltedByExternal
+[Shared node]
+create: Running, steps: prepare -> place, payload: input-drawn:place, place starts: 1
+place stopped: HaltedByParent
+extend: Running, steps: prepare -> place, payload: input-selected:place, place starts: 2
+place stopped: Success
+extend: ChildCompleted, steps: place, payload: input:place, place starts: 2
 [LoopType + Reframe]
 Conditional tick 1: Running, step updates: 1, frame updates: 2
 Conditional tick 2: Running, step updates: 2, frame updates: 2
@@ -64,6 +71,8 @@ Saved tick 1 snapshot: Running [Running(input:slow), Success(input:fast)]
 Work updates: slow=2, fast=1
 AnySuccess: ChildCompleted [HaltedByParent(input:slow), Success(input:fast), NeverRun(null)]
 ```
+
+Shared node의 두 번째 extend 갱신은 실행 중이던 place부터 이어 가므로 준비 단계를 다시 거치지 않는다. 이때 place는 준비 단계의 출력이 아니라 이번 갱신의 input을 받는다.
 
 Parallel의 두 자식은 같은 input을 받는다. 완료된 fast는 두 번째 갱신에서 실행하지 않는다. 보관한 첫 번째 결과 목록은 두 번째 갱신 후에도 바뀌지 않는다. AnySuccess에서는 느린 자식이 정지하고 뒤의 자식은 시작하지 않는다.
 

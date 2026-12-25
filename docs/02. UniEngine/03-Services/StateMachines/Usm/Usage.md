@@ -9,6 +9,7 @@
 - 결정표로 상태 전환하기
 - 실패한 후보에서 대체 행동으로 넘어가기
 - 외부 전환과 같은 프레임의 재실행
+- 두 흐름을 한 노드로 합치기
 - 병렬 결과 읽기
 
 ## 작업 정의
@@ -162,6 +163,45 @@ var done = root.Update();
 idle과 move는 기본 Work를 사용하므로 선택되면 Running을 유지한다. 두 번째 외부 Update에서는 idle을 Preempted로 정지하고 move를 시작한다. Reframe이 루트와 move를 한 번 더 갱신하므로 moving은 Running이고 frame.UpdateCount는 4이다. 마지막 SetNext(null)은 다음 갱신에서 부모를 ChildCompleted로 끝낸다.
 
 호스트가 활성 트리를 외부 사유로 중단할 때는 `root.Stop()`을 호출한다. 활성 자손은 HaltedByParent, 루트는 기본값 HaltedByExternal로 정지한다. 같은 프레임에서 조건을 다시 검사하는 방법과 재실행 예산은 [USM 실행](Execution.md)에 있다.
+
+## 두 흐름을 한 노드로 합치기
+
+새로 만들 때는 그리기부터, 이어 만들 때는 선택부터 시작하지만 마지막 배치는 같다. 배치 노드 하나를 두 흐름의 자식으로 넣는다.
+
+```csharp
+var place = new Node("place", new AppendWork("-placed"));
+var ways = new DirectTransitioner();
+var root = new Node(
+    "root",
+    transitioner: ways,
+    children: new[]
+    {
+        new Node(
+            "create",
+            transitioner: new Sequence(),
+            children: new[] { new Node("draw", new AppendWork("-drawn")), place }),
+        new Node(
+            "extend",
+            transitioner: new Sequence(),
+            children: new[] { new Node("select", new AppendWork("-selected")), place }),
+    });
+
+root.Initialize();
+ways.SetNext("create");
+var created = root.Update("road");
+
+ways.SetNext("extend");
+var frame = new FrameContext("road");
+var extended = root.Update(frame);
+```
+
+| 조회 | 위 갱신에서 확인할 값 |
+| --- | --- |
+| created.Result | 'road-drawn-placed'. place의 결과가 create의 Sequence로 돌아갔다. |
+| extended.Result | 'road-selected-placed'. 같은 place가 이번에는 select의 출력을 입력으로 받았다. |
+| frame.Nexts[0] | extend의 컨텍스트. 그 Nexts에 select와 place가 순서대로 남아 어느 흐름에서 실행했는지 알 수 있다. |
+
+place는 한 번에 한 흐름에서만 실행한다. 여러 갱신에 걸쳐 진행하는 배치라면, 배치 중에 흐름을 바꿀 때 place가 HaltedByParent로 멈추고 새 흐름이 place에 이르렀을 때 처음부터 다시 시작한다.
 
 ## 병렬 결과 읽기
 

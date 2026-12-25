@@ -9,6 +9,10 @@ using BlackThunder.UniEngine.StateMachines.Usm.Core;
 
 namespace BlackThunder.UniEngine.StateMachines.Usm
 {
+    /// <summary>
+    /// A step of a state machine. Several parents in a tree can have the same node as their child, but only one of
+    /// them runs it at a time and gets its result.
+    /// </summary>
     public class Node : INode
     {
         // Front
@@ -41,7 +45,10 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         [ThreadStatic] private static ObjectPool<FrameContext> _frames;
         private static readonly ConditionalWeakTable<object, Node> _owners = new();
         private readonly Node[] _children;
+        private readonly List<Node> _parents = new();
+        // The parent that runs the node, or has run it last.
         private Node _parent;
+        private Node _root;
         private int _initialization;
         private int _updating;
         private bool _stopping;
@@ -50,7 +57,6 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         private bool _transitionerActive;
         private ReframeOption _reframe;
         private long _reframeVersion;
-        private Node Root => _parent?.Root ?? this;
         private static ObjectPool<FrameContext> Frames =>
             _frames ??= new ObjectPool<FrameContext>(() => new FrameContext(), MaxKeptFrames);
 
@@ -84,9 +90,10 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 
         public void Initialize(object owner = null, object blackboard = null)
         {
-            if (_parent != null || Interlocked.CompareExchange(ref _initialization, 1, 0) != 0)
+            if (_root != null || Interlocked.CompareExchange(ref _initialization, 1, 0) != 0)
                 throw new InvalidOperationException("Initialize the root exactly once.");
 
+            // Every node is here once, after its children.
             var nodes = new List<Node>();
             var visited = new HashSet<object>(new IdentityComparer());
             var resources = new HashSet<object>(new IdentityComparer());
@@ -98,10 +105,16 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                 {
                     _owners.Add(node.Work, node);
                     if (node.Transitioner != null) _owners.Add(node.Transitioner, node);
-                    foreach (var child in node._children) child._parent = node;
+                    node._root = this;
+                    foreach (var child in node._children) child._parents.Add(node);
                 }
 
-                InitializeTree(this);
+                foreach (var node in nodes)
+                {
+                    node.Work.Initialize(owner, blackboard);
+                    node.Transitioner?.Initialize(owner, blackboard, node.Children);
+                }
+
                 _initialization = 2;
             }
             catch
@@ -112,15 +125,15 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 
             void Validate(Node node)
             {
-                if (!visited.Add(node)) throw new InvalidOperationException("Cycles and shared children are not allowed.");
-                if (node._parent != null || (!ReferenceEquals(node, this) && node._initialization != 0))
+                // Another parent has led here before. A node never leads back to itself, as children are made first.
+                if (!visited.Add(node)) return;
+                if (node._root != null || (!ReferenceEquals(node, this) && node._initialization != 0))
                     throw new InvalidOperationException("A node already belongs to an initialized or failed tree.");
                 if (node._children.Length > 0 && node.Transitioner == null)
                     throw new InvalidOperationException("A node with children requires a transitioner.");
 
                 Claim(node.Work);
                 if (node.Transitioner != null) Claim(node.Transitioner);
-                nodes.Add(node);
                 var ids = new HashSet<string>(StringComparer.Ordinal);
 
                 foreach (var child in node._children)
@@ -128,6 +141,9 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                     if (!ids.Add(child.Id)) throw new InvalidOperationException("Sibling IDs must be unique.");
                     Validate(child);
                 }
+
+                if (node.Transitioner is Parallel) ValidateBranches(node);
+                nodes.Add(node);
             }
 
             void Claim(object resource)
@@ -136,11 +152,23 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                     throw new InvalidOperationException("Work and transitioner instances cannot be shared.");
             }
 
-            void InitializeTree(Node node)
+            // The branches run at the same time, and a node can only run for one parent.
+            void ValidateBranches(Node parallel)
             {
-                foreach (var child in node._children) InitializeTree(child);
-                node.Work.Initialize(owner, blackboard);
-                node.Transitioner?.Initialize(owner, blackboard, node.Children);
+                var branches = new Dictionary<object, Node>(new IdentityComparer());
+                foreach (var branch in parallel._children) Assign(branch, branch);
+
+                void Assign(Node node, Node branch)
+                {
+                    if (branches.TryGetValue(node, out var other))
+                    {
+                        if (other == branch) return;
+                        throw new InvalidOperationException("The branches of a Parallel cannot share a node.");
+                    }
+
+                    branches.Add(node, branch);
+                    foreach (var child in node._children) Assign(child, branch);
+                }
             }
         }
 
@@ -174,15 +202,17 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         {
             RequireInitialized();
             var frame = FrameContext.Require(context);
-            for (var ancestor = _parent; ancestor != null; ancestor = ancestor._parent)
+            var parent = RequireParent(frame);
+            for (var ancestor = parent; ancestor != null; ancestor = ancestor._parent)
             {
                 if (!ancestor.IsActive)
                     throw new InvalidOperationException("A child cannot run while an ancestor is inactive.");
             }
 
-            if (_stopping || Root._stopping || Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
+            if (_stopping || _root._stopping || Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
                 throw new InvalidOperationException("Node updates cannot overlap or run during stopping.");
 
+            _parent = parent;
             _cancelled = false;
             frame.Enter();
             try
@@ -231,7 +261,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 
         private void RunOnce(FrameContext frame)
         {
-            frame.Id = Id;
+            frame.SetNode(this);
             frame.ConsumeUpdate();
             frame.Report(ElementType.Node, FrameType.Update, ExecutionPhase.Entered);
             IsActive = true;
@@ -285,7 +315,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 
         internal OperationInfo RejectCondition(FrameContext frame)
         {
-            frame.Id = Id;
+            RequireParent(frame);
+            frame.SetNode(this);
             frame.ConsumeUpdate();
             LastResult = new OperationInfo(DetailedOperationStatus.HaltedBySelf, frame.Payload);
             _reframe = ReframeOption.None;
@@ -318,6 +349,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                 throw new ArgumentException("A stop reason must be terminal.", nameof(reason));
 
             if (!IsActive && _updating == 0) return;
+            // The run belongs to another parent when this one has already left the node.
+            if (FindCaller(frame) is { } caller && caller != _parent) return;
             _cancelled = true;
             _reframe = ReframeOption.None;
             frame.Enter();
@@ -336,7 +369,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             IsActive = false;
             LastResult = new OperationInfo(reason, LastResult.Result);
             _stopping = true;
-            frame.Id = Id;
+            frame.SetNode(this);
             frame.Report(ElementType.Node, FrameType.Stop, ExecutionPhase.Entered);
             List<Exception> errors = null;
 
@@ -344,7 +377,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             {
                 foreach (var child in _children)
                 {
-                    if (!child.IsActive) continue;
+                    if (!child.IsActive || child._parent != this) continue;
                     try
                     {
                         child.Stop(
@@ -382,10 +415,41 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             if (errors != null) throw new AggregateException(errors);
         }
 
+        // Requirements
         private void RequireInitialized()
         {
-            if (Root._initialization != 2)
+            if (_root?._initialization != 2)
                 throw new InvalidOperationException("The tree has not been initialized successfully.");
+        }
+
+        // Finds the parent that a run with this context belongs to. Null for the root.
+        private Node RequireParent(FrameContext frame)
+        {
+            if (_parents.Count == 0) return null;
+            if (_parents.Count == 1) return _parents[0];
+
+            var caller = FindCaller(frame);
+            if (!IsActive && _updating == 0)
+            {
+                return caller ?? throw new InvalidOperationException(
+                    "A node with several parents is started by one of them, with a context from its GetOrAddNext.");
+            }
+
+            if (caller != null && caller != _parent)
+                throw new InvalidOperationException("Another parent runs this node.");
+
+            return _parent;
+        }
+
+        // The host calls with a context of its own, which comes from no parent.
+        private Node FindCaller(FrameContext frame)
+        {
+            foreach (var parent in _parents)
+            {
+                if (parent == frame.Caller) return parent;
+            }
+
+            return null;
         }
     }
 }

@@ -50,7 +50,7 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
-        public void ValidationRejectsMissingTransitionerDuplicateIdsAndSharedChildrenBeforeCallbacks()
+        public void ValidationRejectsMissingTransitionersAndDuplicateIdsBeforeCallbacks()
         {
             var initializations = 0;
             var work = new UsmTestWork { Initializing = () => initializations++ };
@@ -59,13 +59,6 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<InvalidOperationException>(() => missing.Initialize());
             var duplicate = new Node("root", work, new Sequence(), new[] { new Node("a"), new Node("a") });
             Assert.Throws<InvalidOperationException>(() => duplicate.Initialize());
-            var shared = new Node("shared");
-            var tree = new Node("root", work, new Sequence(), new[]
-            {
-                new Node("a", transitioner: new Sequence(), children: new[] { shared }),
-                new Node("b", transitioner: new Sequence(), children: new[] { shared })
-            });
-            Assert.Throws<InvalidOperationException>(() => tree.Initialize());
             Assert.That(initializations, Is.Zero);
         }
 

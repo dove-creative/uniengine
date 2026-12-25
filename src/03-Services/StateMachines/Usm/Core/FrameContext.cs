@@ -7,7 +7,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm.Core
     public class FrameContext : IFrameContext, IReusable
     {
         // Front
-        public string Id { get; internal set; }
+        public string Id { get; private set; }
         public object Payload { get; set; }
         public IReadOnlyList<ExecutionReport> Reports { get; }
         public IReadOnlyList<FrameContext> Nexts { get; }
@@ -16,6 +16,10 @@ namespace BlackThunder.UniEngine.StateMachines.Usm.Core
         IReadOnlyList<IFrameContext> IFrameContext.Nexts => Nexts;
 
         // Internal
+        // The node that runs with this context.
+        internal Node Node { get; private set; }
+        // The parent that has given this context to one of its children. Null when the host has made it.
+        internal Node Caller { get; private set; }
         private readonly List<ExecutionReport> _reports = new();
         private readonly List<FrameContext> _nexts = new();
         private readonly CallState _call;
@@ -49,21 +53,25 @@ namespace BlackThunder.UniEngine.StateMachines.Usm.Core
             Nexts = _nexts.AsReadOnly();
         }
 
+        /// <summary>
+        /// Gets the context to update or stop a child with. It tells the child which of its parents calls, and a child
+        /// that is visited again right away goes on with the same one.
+        /// </summary>
         public FrameContext GetOrAddNext(string id, object payload)
         {
             id = StateMachineNames.GetName(id);
 
-            if (_nexts.Count > 0 && _nexts[_nexts.Count - 1].Id == id)
+            var next = _nexts.Count > 0 ? _nexts[_nexts.Count - 1] : null;
+            if (next?.Id != id)
             {
-                var last = _nexts[_nexts.Count - 1];
-                last.Payload = payload;
-                return last;
+                next = _call.Spares?.Count > 0 ? _call.Spares.Pop() : new FrameContext(_call);
+                next.Id = id;
+                _nexts.Add(next);
             }
 
-            var next = _call.Spares?.Count > 0 ? _call.Spares.Pop() : new FrameContext(_call);
-            next.Id = id;
+            // Another node with a child of the same name may have used this context before.
+            next.Caller = Node;
             next.Payload = payload;
-            _nexts.Add(next);
             return next;
         }
 
@@ -72,6 +80,12 @@ namespace BlackThunder.UniEngine.StateMachines.Usm.Core
             FrameType frame,
             ExecutionPhase phase,
             OperationInfo result = default) => _reports.Add(new ExecutionReport(element, frame, phase, result));
+
+        internal void SetNode(Node node)
+        {
+            Node = node;
+            Id = node.Id;
+        }
 
         // A node holds its context from Enter to Exit, and the context cannot be reset in between.
         internal void Enter() => _call.RunningNodes++;
@@ -111,6 +125,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm.Core
                 }
 
                 context.Id = null;
+                context.Node = null;
+                context.Caller = null;
                 context.Payload = null;
                 context._reports.Clear();
                 context._nexts.Clear();
