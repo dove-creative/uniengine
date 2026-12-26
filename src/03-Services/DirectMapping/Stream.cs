@@ -11,7 +11,7 @@ namespace BlackThunder.UniEngine.DirectMapping
     public abstract class Stream<T>
     {
         // Front
-        public object Provider { get; }
+        public IProvider Provider { get; }
         public bool IsDisposed => Node.IsDisposed;
 
         // Internal
@@ -20,7 +20,7 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        private protected Stream(object provider, Func<int, T> get) =>
+        private protected Stream(IProvider provider, Func<int, T> get) =>
             (Provider, Node, _get) = (provider, new StreamNode(provider), get);
 
         /// <summary>

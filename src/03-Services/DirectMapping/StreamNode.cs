@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Runtime.ExceptionServices;
 using BlackThunder.UniEngine.Core;
 
 namespace BlackThunder.UniEngine.DirectMapping
@@ -17,7 +16,7 @@ namespace BlackThunder.UniEngine.DirectMapping
         public bool IsDisposed { get; private set; }
 
         // Internal
-        private readonly object _provider;
+        private readonly IProvider _provider;
         private readonly List<(StreamNode Node, Action OnEnded)> _receivers = new();
         // Created on first use, because most Streams are only used inside this module.
         private EventHub<StreamEvents> _eventHub;
@@ -27,7 +26,7 @@ namespace BlackThunder.UniEngine.DirectMapping
 
         // Content --------------------
         // Construction
-        public StreamNode(object provider) => _provider = provider;
+        public StreamNode(IProvider provider) => _provider = provider;
 
         // Receivers
         /// <summary>
@@ -38,6 +37,8 @@ namespace BlackThunder.UniEngine.DirectMapping
         {
             ThrowIfDisposed();
             receiver.ThrowIfDisposed();
+            if (receiver._provider.Space != _provider.Space)
+                throw new ArgumentException("Only objects in the same space can be connected.");
             if (receiver.GetAffected().Contains(this))
                 throw new InvalidOperationException("The connection would come back to where it starts.");
 
@@ -71,10 +72,10 @@ namespace BlackThunder.UniEngine.DirectMapping
         public void Unsubscribe(object subscriber) => _eventHub?.Disconnect(subscriber);
 
         // Changes
-        public void Notify() => RunAll(GetAffected().Select(node => (Action)node.Publish));
+        public void Notify() => _provider.Space.Changes.Tell(GetAffected());
 
         // The hub skips an update that a subscriber causes while it is being told, so that one is made up for here.
-        private void Publish()
+        public void Publish()
         {
             if (_eventHub == null) return;
             _hasNews = true;
@@ -95,25 +96,6 @@ namespace BlackThunder.UniEngine.DirectMapping
             }
         }
 
-        // The first failure is thrown after everyone had a turn.
-        private static void RunAll(IEnumerable<Action> actions)
-        {
-            ExceptionDispatchInfo failure = null;
-            foreach (var action in actions.ToArray())
-            {
-                try
-                {
-                    action();
-                }
-                catch (Exception exception)
-                {
-                    failure ??= ExceptionDispatchInfo.Capture(exception);
-                }
-            }
-
-            failure?.Throw();
-        }
-
         // Disposal
         public void ThrowIfDisposed()
         {
@@ -131,7 +113,11 @@ namespace BlackThunder.UniEngine.DirectMapping
             _receivers.Clear();
             foreach (var (_, onEnded) in receivers) onEnded();
 
-            RunAll(affected.Select(node => (Action)node.Publish).Prepend(() => _eventHub?.Dispose()));
+            StreamChanges.RunAll(new Action[]
+            {
+                () => _eventHub?.Dispose(),
+                () => _provider.Space.Changes.Tell(affected),
+            });
         }
     }
 }

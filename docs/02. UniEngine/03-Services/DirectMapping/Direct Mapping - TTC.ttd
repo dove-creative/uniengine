@@ -9,11 +9,248 @@
       "name": "Direct Mapping",
       "nodes": [
         {
+          "id": "084acf20e1",
+          "type": "text",
+          "text": "Space",
+          "x": 40,
+          "y": 40,
+          "width": 52,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "5d545a2969",
+          "type": "box",
+          "x": 40,
+          "y": 80,
+          "width": 410,
+          "height": 90,
+          "columns": [120, 290],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Direct Mapping Space",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "함께 쓰는 텍스처와 모델, 묶음을 Id로 가진 공간",
+          "detail": "- 폐기하면 안에 있는 것이 모두 함께 끝남\n- 다른 space와는 연결하지 않으므로 Id가 같아도 부딪히지 않음",
+          "children": [
+            {
+              "id": "ce68e4e362",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Providers",
+              "x": 50,
+              "y": 110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "space 안의 모든 객체"
+            },
+            {
+              "id": "dc32e39e38",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Find(id)",
+              "x": 170,
+              "y": 110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Id로 객체를 찾음",
+              "detail": "- 없거나 종류가 다르면 없음을 반환"
+            },
+            {
+              "id": "9f1fdb94e3",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Save(providers, shared)",
+              "x": 280,
+              "y": 110,
+              "width": 160,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "넘긴 객체와 그 아래에 연결된 것을 JSON으로 저장",
+              "detail": "- shared에 있는 것은 Id와 이름만 저장\n- shared 없이 저장하면 파일 하나로 완결"
+            },
+            {
+              "id": "a7a4785c36",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Load(json)",
+              "x": 170,
+              "y": 140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "묻지 않고 파일의 객체를 넣음",
+              "detail": "- 겹친 Id의 내용이 다르면 둘 다 둠"
+            },
+            {
+              "id": "a3ada6881c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Read(json)",
+              "x": 280,
+              "y": 140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "space를 바꾸지 않고 파일을 읽음",
+              "detail": "- 깨진 파일과 빠진 재료를 이때 거부"
+            }
+          ]
+        },
+        {
+          "id": "694f4b77b8",
+          "type": "box",
+          "x": 40,
+          "y": 210,
+          "width": 160,
+          "height": 120,
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Mapping Conflict",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Id는 같고 내용이 다른 객체 한 쌍",
+          "detail": "- 내용이 같으면 묻지 않고 함께 사용\n- 묻는 화면은 앱의 책임",
+          "children": [
+            {
+              "id": "f98c007977",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Present",
+              "x": 50,
+              "y": 240,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "space에 있는 객체"
+            },
+            {
+              "id": "59320f486f",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Loaded",
+              "x": 50,
+              "y": 270,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "파일에 있는 객체",
+              "detail": "- 비교하기 위해 따로 만든 것, 번호를 넘겨 미리 볼 수 있음"
+            },
+            {
+              "id": "7f9ebc8017",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Choice",
+              "x": 50,
+              "y": 300,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "사용자가 고른 처리 방법",
+              "detail": "- 둘 다 두기: 불러온 것에 새 Id, 기본값\n- 있는 것으로 합치기: 불러온 쪽의 모습이 바뀔 수 있음\n- 받은 것으로 합치기: 있는 것을 쓰던 모든 곳이 바뀜"
+            }
+          ]
+        },
+        {
+          "id": "4bb788b572",
+          "type": "box",
+          "x": 270,
+          "y": 210,
+          "width": 220,
+          "height": 60,
+          "columns": [120, 100],
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Mapping Loading",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "읽었지만 아직 넣지 않은 파일",
+          "detail": "- 넣지 않고 버리면 아무것도 바뀌지 않음",
+          "children": [
+            {
+              "id": "8b0ff22527",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Conflicts",
+              "x": 280,
+              "y": 240,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "겹친 Id의 목록"
+            },
+            {
+              "id": "2d6755e65e",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Apply",
+              "x": 400,
+              "y": 240,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "고른 대로 한 번에 넣음",
+              "detail": "- 고르기에 쓰는 Key는 유지\n- 도는 연결이 생기는 선택은 거부\n- 구독한 쪽은 모두 끝난 뒤 한 번 들음"
+            }
+          ]
+        },
+        {
           "id": "8c089715c8",
           "type": "text",
           "text": "Composite Objects",
           "x": 40,
-          "y": 40,
+          "y": 360,
           "width": 137,
           "height": 28,
           "bold": true
@@ -22,7 +259,7 @@
           "id": "1a53843d87",
           "type": "box",
           "x": 40,
-          "y": 80,
+          "y": 400,
           "width": 140,
           "height": 80,
           "rows": [20, 20, 40],
@@ -38,7 +275,7 @@
             {
               "row": 1,
               "column": 0,
-              "text": "Texture",
+              "text": "Single Texture",
               "bold": true,
               "fontSize": 12
             },
@@ -58,7 +295,7 @@
               "cell": [2, 0],
               "text": "Source Texture",
               "x": 50,
-              "y": 130,
+              "y": 450,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -71,7 +308,7 @@
           "id": "451aa19122",
           "type": "box",
           "x": 200,
-          "y": 80,
+          "y": 400,
           "width": 140,
           "height": 110,
           "rows": [20, 20, 70],
@@ -87,7 +324,7 @@
             {
               "row": 1,
               "column": 0,
-              "text": "Model",
+              "text": "Single Model",
               "bold": true,
               "fontSize": 12
             },
@@ -99,7 +336,7 @@
             }
           ],
           "summary": "Source Model 하나를 내보내는 객체",
-          "detail": "- 텍스처는 하나만 받음\n- 창틀과 유리처럼 텍스처가 다른 부분은 Model을 따로 두고 Subject Model로 묶음",
+          "detail": "- 텍스처는 하나만 받음\n- 창틀과 유리처럼 텍스처가 다른 부분은 Single Model을 따로 두고 Subject Model로 묶음",
           "children": [
             {
               "id": "b8599e4918",
@@ -107,7 +344,7 @@
               "cell": [2, 0],
               "text": "Source Model",
               "x": 210,
-              "y": 130,
+              "y": 450,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -119,7 +356,7 @@
               "cell": [2, 0],
               "text": "Texture Stream",
               "x": 210,
-              "y": 160,
+              "y": 480,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -132,7 +369,7 @@
           "id": "cc5c4b3f29",
           "type": "box",
           "x": 360,
-          "y": 80,
+          "y": 400,
           "width": 260,
           "height": 140,
           "columns": [140, 120],
@@ -168,8 +405,8 @@
               "fill": "none"
             }
           ],
-          "summary": "텍스처 여럿 중 하나를 뽑아 내보내는 객체",
-          "detail": "- 언제나 하나를 뽑음\n- 후보로 다른 Subject Texture도 가능",
+          "summary": "텍스처 여럿 중 하나를 골라 내보내는 객체",
+          "detail": "- 언제나 하나를 고름\n- 후보로 다른 Subject Texture도 가능",
           "children": [
             {
               "id": "929322f51e",
@@ -177,12 +414,12 @@
               "cell": [2, 0],
               "text": "Texture Streams",
               "x": 370,
-              "y": 130,
+              "y": 450,
               "width": 120,
               "height": 20,
               "fontSize": 12,
-              "summary": "뽑을 후보의 연결",
-              "detail": "- 내보내는 객체가 폐기되면 후보에서 제외"
+              "summary": "고를 후보의 연결",
+              "detail": "- 내보내는 객체가 폐기되면 후보에서 제외\n- 넣을 때의 Id를 Key로 기억하고 Key로 고르므로, 나중에 Id를 바꿔도 결과 유지"
             },
             {
               "id": "4463ef4fd6",
@@ -190,12 +427,12 @@
               "cell": [2, 0],
               "text": "Weights",
               "x": 370,
-              "y": 160,
+              "y": 480,
               "width": 120,
               "height": 20,
               "fontSize": 12,
               "summary": "후보마다의 비율",
-              "detail": "- 모든 후보에 적거나 하나도 적지 않음\n- 0 이상의 수, 0이면 뽑히지 않음\n- 없으면 모두 같은 비율"
+              "detail": "- 모든 후보에 적거나 하나도 적지 않음\n- 0 이상의 수, 0이면 고르지 않음\n- 없으면 모두 같은 비율"
             },
             {
               "id": "fc991c28c6",
@@ -203,12 +440,12 @@
               "cell": [2, 0],
               "text": "Seed",
               "x": 370,
-              "y": 190,
+              "y": 510,
               "width": 120,
               "height": 20,
               "fontSize": 12,
-              "summary": "뽑기의 기준이 되는 수",
-              "detail": "- Seed와 후보를 넣은 순서가 같으면 다시 실행해도 같은 결과\n- 정하지 않으면 Subject마다 다른 값"
+              "summary": "고르기의 기준이 되는 수",
+              "detail": "- 번호, Seed, 후보의 Key와 Weight가 같으면 어느 컴퓨터에서나 같은 결과\n- 정하지 않으면 Subject마다 다른 값"
             },
             {
               "id": "5a1cf7dcac",
@@ -216,7 +453,7 @@
               "cell": [2, 1],
               "text": "Pick(number)",
               "x": 510,
-              "y": 130,
+              "y": 450,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -229,7 +466,7 @@
           "id": "039f1ffa0e",
           "type": "box",
           "x": 640,
-          "y": 80,
+          "y": 400,
           "width": 310,
           "height": 170,
           "columns": [190, 120],
@@ -265,7 +502,7 @@
               "fill": "none"
             }
           ],
-          "summary": "모델 여럿을 묶거나 그중 하나를 뽑아 내보내는 객체",
+          "summary": "모델 여럿을 묶거나 그중 하나를 골라 내보내는 객체",
           "detail": "- Weight가 없으면 전부: 창 = 창틀 + 유리\n- Weight가 있으면 하나: 창 종류 = 창 A 7 : 창 B 3\n- 안에 다른 Subject Model도 가능",
           "children": [
             {
@@ -274,11 +511,11 @@
               "cell": [2, 0],
               "text": "Model Streams",
               "x": 650,
-              "y": 130,
+              "y": 450,
               "width": 170,
               "height": 20,
               "fontSize": 12,
-              "summary": "묶거나 뽑을 모델의 연결",
+              "summary": "묶거나 고를 모델의 연결",
               "detail": "- 내보내는 객체가 폐기되면 제외"
             },
             {
@@ -287,12 +524,12 @@
               "cell": [2, 0],
               "text": "Texture Stream (Override)",
               "x": 650,
-              "y": 160,
+              "y": 480,
               "width": 170,
               "height": 20,
               "fontSize": 12,
               "summary": "안의 모든 모델에 입힐 텍스처의 연결",
-              "detail": "- Model에 연결한 Texture Stream보다 우선\n- 여러 겹이면 바깥쪽이 우선\n- 비워 둘 수 있음"
+              "detail": "- Single Model에 연결한 Texture Stream보다 우선\n- 여러 겹이면 바깥쪽이 우선\n- 비워 둘 수 있음"
             },
             {
               "id": "7e0b1d23b2",
@@ -300,12 +537,12 @@
               "cell": [2, 0],
               "text": "Weights",
               "x": 650,
-              "y": 190,
+              "y": 510,
               "width": 170,
               "height": 20,
               "fontSize": 12,
               "summary": "모델마다의 비율",
-              "detail": "- 모든 모델에 적거나 하나도 적지 않음\n- 없으면 뽑지 않고 전부 내보냄"
+              "detail": "- 모든 모델에 적거나 하나도 적지 않음\n- 없으면 고르지 않고 전부 내보냄"
             },
             {
               "id": "354861f5d4",
@@ -313,11 +550,11 @@
               "cell": [2, 0],
               "text": "Seed",
               "x": 650,
-              "y": 220,
+              "y": 540,
               "width": 170,
               "height": 20,
               "fontSize": 12,
-              "summary": "뽑기의 기준이 되는 수",
+              "summary": "고르기의 기준이 되는 수",
               "detail": "- Weight가 있을 때만 사용"
             },
             {
@@ -326,7 +563,7 @@
               "cell": [2, 1],
               "text": "Pick(number)",
               "x": 840,
-              "y": 130,
+              "y": 450,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -340,17 +577,104 @@
           "type": "text",
           "text": "Composite Components",
           "x": 40,
-          "y": 290,
+          "y": 610,
           "width": 210,
           "height": 28,
           "fixedSize": true,
           "bold": true
         },
         {
+          "id": "968d7e986a",
+          "type": "box",
+          "x": 40,
+          "y": 670,
+          "width": 260,
+          "height": 120,
+          "columns": [120, 140],
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "IProvider",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "내보내는 객체를 가리키는 데 쓰는 계약",
+          "children": [
+            {
+              "id": "c8babf15f5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Id",
+              "x": 50,
+              "y": 700,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "space 안에 하나뿐이고 파일과 다른 컴퓨터에서도 같은 고유 번호",
+              "detail": "- 만들 때 space가 발급\n- 불러온 객체는 파일의 Id를 사용"
+            },
+            {
+              "id": "d1474ce739",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Name",
+              "x": 50,
+              "y": 730,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "사람이 알아보는 데 쓰는 이름",
+              "detail": "- 비워 두거나 겹쳐도 됨\n- 연결과 고르기에는 쓰지 않음"
+            },
+            {
+              "id": "372c854ded",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Renew Id",
+              "x": 170,
+              "y": 700,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Id를 새것으로 교체",
+              "detail": "- 받아 온 것을 고쳐 다른 객체로 구분할 때 사용\n- 연결과 고르기의 결과는 유지\n- 이전 Id만 적은 파일은 다시 저장"
+            },
+            {
+              "id": "af7dd8e3ea",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Space",
+              "x": 50,
+              "y": 760,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "객체가 만들어져 끝까지 속하는 공간",
+              "detail": "- 같은 space에 있는 것끼리만 연결"
+            }
+          ]
+        },
+        {
           "id": "2ca4cdba6f",
           "type": "box",
           "x": 360,
-          "y": 330,
+          "y": 670,
           "width": 260,
           "height": 60,
           "columns": [140, 120],
@@ -386,7 +710,7 @@
               "cell": [1, 0],
               "text": "Texture Stream",
               "x": 370,
-              "y": 360,
+              "y": 700,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -399,7 +723,7 @@
               "cell": [1, 1],
               "text": "Get(number)",
               "x": 510,
-              "y": 360,
+              "y": 700,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -412,7 +736,7 @@
           "id": "3abde02e1e",
           "type": "box",
           "x": 640,
-          "y": 330,
+          "y": 670,
           "width": 310,
           "height": 60,
           "columns": [190, 120],
@@ -448,7 +772,7 @@
               "cell": [1, 0],
               "text": "Model Stream",
               "x": 650,
-              "y": 360,
+              "y": 700,
               "width": 170,
               "height": 20,
               "fontSize": 12,
@@ -461,7 +785,7 @@
               "cell": [1, 1],
               "text": "Get(number)",
               "x": 840,
-              "y": 360,
+              "y": 700,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -474,7 +798,7 @@
           "id": "57d8758a82",
           "type": "box",
           "x": 40,
-          "y": 430,
+          "y": 800,
           "width": 260,
           "height": 150,
           "columns": [120, 140],
@@ -510,7 +834,7 @@
               "cell": [1, 0],
               "text": "Provider",
               "x": 50,
-              "y": 460,
+              "y": 830,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -523,7 +847,7 @@
               "cell": [1, 0],
               "text": "Subscribers",
               "x": 50,
-              "y": 490,
+              "y": 860,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -536,7 +860,7 @@
               "cell": [1, 1],
               "text": "Subscribe",
               "x": 170,
-              "y": 460,
+              "y": 830,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -548,7 +872,7 @@
               "cell": [1, 1],
               "text": "Unsubscribe",
               "x": 170,
-              "y": 490,
+              "y": 860,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -561,7 +885,7 @@
               "cell": [1, 1],
               "text": "Get(number)",
               "x": 170,
-              "y": 520,
+              "y": 890,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -573,7 +897,7 @@
               "cell": [1, 1],
               "text": "Notify",
               "x": 170,
-              "y": 550,
+              "y": 920,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -587,7 +911,7 @@
           "type": "box",
           "text": "Texture Stream",
           "x": 370,
-          "y": 430,
+          "y": 800,
           "width": 120,
           "height": 20,
           "bold": true,
@@ -599,7 +923,7 @@
           "type": "box",
           "text": "Model Stream",
           "x": 650,
-          "y": 470,
+          "y": 840,
           "width": 170,
           "height": 20,
           "bold": true,
@@ -612,7 +936,7 @@
           "type": "text",
           "text": "Basic Components",
           "x": 40,
-          "y": 620,
+          "y": 990,
           "width": 131,
           "height": 28,
           "bold": true
@@ -621,7 +945,7 @@
           "id": "21f4c46030",
           "type": "box",
           "x": 40,
-          "y": 660,
+          "y": 1030,
           "width": 140,
           "height": 90,
           "rows": [20, 70],
@@ -649,7 +973,7 @@
               "cell": [1, 0],
               "text": "Type Textures",
               "x": 50,
-              "y": 690,
+              "y": 1060,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -661,7 +985,7 @@
               "cell": [1, 0],
               "text": "Size",
               "x": 50,
-              "y": 720,
+              "y": 1090,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -674,7 +998,7 @@
           "id": "299ca2cd33",
           "type": "box",
           "x": 230,
-          "y": 660,
+          "y": 1030,
           "width": 150,
           "height": 90,
           "rows": [20, 70],
@@ -701,7 +1025,7 @@
               "cell": [1, 0],
               "text": "Model Path",
               "x": 250,
-              "y": 690,
+              "y": 1060,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -714,7 +1038,7 @@
               "cell": [1, 0],
               "text": "Source Texture",
               "x": 250,
-              "y": 720,
+              "y": 1090,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -725,13 +1049,23 @@
       ],
       "lines": [
         {
+          "id": "bd5fd57a08",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 360],
+            [950, 360]
+          ]
+        },
+        {
           "id": "d7c5234eb1",
           "startMarker": "none",
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [40, 290],
-            [950, 290]
+            [40, 610],
+            [950, 610]
           ]
         },
         {
@@ -747,8 +1081,8 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [430, 380],
-            [430, 430]
+            [430, 720],
+            [430, 800]
           ]
         },
         {
@@ -764,8 +1098,8 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [735, 380],
-            [735, 470]
+            [735, 720],
+            [735, 840]
           ]
         },
         {
@@ -780,8 +1114,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [300, 440],
-            [370, 440]
+            [300, 810],
+            [370, 810]
           ]
         },
         {
@@ -797,10 +1131,10 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [300, 440],
-            [330, 440],
-            [330, 480],
-            [650, 480]
+            [300, 810],
+            [330, 810],
+            [330, 850],
+            [650, 850]
           ]
         },
         {
@@ -809,8 +1143,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [40, 620],
-            [950, 620]
+            [40, 990],
+            [950, 990]
           ]
         },
         {
@@ -827,8 +1161,81 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [180, 730],
-            [250, 730]
+            [180, 1100],
+            [250, 1100]
+          ]
+        },
+        {
+          "id": "71a10f5eff",
+          "from": "968d7e986a",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "2ca4cdba6f",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [300, 680],
+            [360, 680]
+          ]
+        },
+        {
+          "id": "de2130053f",
+          "from": "968d7e986a",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "3abde02e1e",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [300, 680],
+            [330, 680],
+            [330, 650],
+            [630, 650],
+            [630, 680],
+            [640, 680]
+          ]
+        },
+        {
+          "id": "a13110fe02",
+          "from": "a3ada6881c",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "4bb788b572",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [330, 160],
+            [330, 185],
+            [380, 185],
+            [380, 210]
+          ]
+        },
+        {
+          "id": "7e28e7602f",
+          "from": "694f4b77b8",
+          "fromCell": [1, 0],
+          "fromSide": "right",
+          "fromPosition": 20,
+          "to": "8b0ff22527",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "dashed": true,
+          "points": [
+            [200, 250],
+            [280, 250]
           ]
         }
       ]

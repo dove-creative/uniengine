@@ -14,31 +14,31 @@ namespace BlackThunder.UniEngine.Tests
     {
         private static readonly int[] Places = Enumerable.Range(0, 2000).ToArray();
 
-        private readonly List<IDisposable> _created = new();
+        private DirectMappingSpace _space;
+        private int _lastId;
 
+
+        [SetUp]
+        public void SetUp() => (_space, _lastId) = (new DirectMappingSpace(), 0);
 
         [TearDown]
         public void TearDown()
         {
-            foreach (var each in _created) each.Dispose();
-            _created.Clear();
+            _space.Dispose();
             ExceptionHandler.SetHandler(null);
         }
 
-        private T Keep<T>(T created) where T : IDisposable
-        {
-            _created.Add(created);
-            return created;
-        }
+        // The picks depend on the ids, so every run has the same ones.
+        private Guid NextId() => new(++_lastId, 0, 0, new byte[8]);
 
         private static SourceTexture Source(string name) => new(new Dictionary<string, string> { ["color"] = name });
-        private Texture NewTexture(string name) => Keep(new Texture(Source(name)));
-        private Model NewModel(string path, TextureStream texture = null) =>
-            Keep(new Model(new SourceModel(path), texture));
+        private SingleTexture NewTexture(string name) => new SingleTexture(_space, Source(name), NextId());
+        private SingleModel NewModel(string path, TextureStream texture = null) =>
+            new SingleModel(_space, new SourceModel(path), texture, NextId());
 
-        private SubjectTexture NewSubject(int seed, params (Texture Texture, float Weight)[] streams)
+        private SubjectTexture NewSubject(int seed, params (SingleTexture Texture, float Weight)[] streams)
         {
-            var subject = Keep(new SubjectTexture(seed));
+            var subject = new SubjectTexture(_space, seed);
             foreach (var (texture, weight) in streams) subject.Add(texture.TextureStream, weight);
             return subject;
         }
@@ -77,8 +77,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(() => new SourceTexture(new Dictionary<string, string>()), Throws.ArgumentException);
             Assert.That(() => Source(" "), Throws.ArgumentException);
             Assert.That(() => new SourceModel(""), Throws.ArgumentException);
-            Assert.That(() => new Texture(null), Throws.ArgumentNullException);
-            Assert.That(() => new Model(null), Throws.ArgumentNullException);
+            Assert.That(() => new SingleTexture(_space, null), Throws.ArgumentNullException);
+            Assert.That(() => new SingleModel(_space, null), Throws.ArgumentNullException);
         }
 
         [Test]
@@ -99,7 +99,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AConnectedTextureGoesBeforeTheOneOfTheSource()
         {
             var brick = NewTexture("brick");
-            var model = Keep(new Model(new SourceModel("wall", Source("own"))));
+            var model = new SingleModel(_space, new SourceModel("wall", Source("own")));
             Assert.That(Show(model), Is.EqualTo("wall:own"));
 
             model.TextureStream = brick.TextureStream;
@@ -114,7 +114,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AModelKeepsItsOwnTextureWhereNothingIsPicked()
         {
             var empty = NewSubject(1);
-            var model = Keep(new Model(new SourceModel("wall", Source("own")), empty.TextureStream));
+            var model = new SingleModel(_space, new SourceModel("wall", Source("own")), empty.TextureStream);
 
             Assert.That(empty.Get(3), Is.Null);
             Assert.That(Show(model), Is.EqualTo("wall:own"));
@@ -125,10 +125,10 @@ namespace BlackThunder.UniEngine.Tests
         public void AnOverrideCoversTheWholeGroupAndTheOuterOneGoesFirst()
         {
             var (steel, gold, red) = (NewTexture("steel"), NewTexture("gold"), NewTexture("red"));
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(NewModel("frame", steel.TextureStream).ModelStream);
             window.Add(NewModel("glass").ModelStream);
-            var house = Keep(new SubjectModel());
+            var house = new SubjectModel(_space);
             house.Add(window.ModelStream);
             house.Add(NewModel("door").ModelStream);
             Assert.That(Show(house), Is.EqualTo("frame:steel glass:none door:none"));
@@ -158,14 +158,28 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Pick(NewSubject(7, (a, 14f), (b, 4f), (c, 2f))), Is.EqualTo(picks));
         }
 
-        // Written down once, so that a change of the picking does not go unnoticed: saved numbers would show others.
+        // Written down once, so that a change of the picking does not go unnoticed: saved files would show others.
         [Test]
         public void ThePicksStayTheSameInLaterVersions()
         {
             var subject = NewSubject(7, (NewTexture("a"), 7f), (NewTexture("b"), 2f), (NewTexture("c"), 1f));
             var picks = string.Concat(new[] { -2, -1 }.Concat(Enumerable.Range(0, 30))
                 .Select(place => Name(subject.Get(place))));
-            Assert.That(picks, Is.EqualTo("abaaababaaaaaaccaaaaabcaaabaaaba"));
+            Assert.That(picks, Is.EqualTo("caaaaaacaacaaaabbaaabaaaabaaaaaa"));
+        }
+
+        [Test]
+        public void TheOrderOfAddingDoesNotMatter()
+        {
+            var (a, b, c) = (NewTexture("a"), NewTexture("b"), NewTexture("c"));
+            var picks = Pick(NewSubject(7, (a, 7f), (b, 2f), (c, 1f)));
+
+            Assert.That(Pick(NewSubject(7, (c, 1f), (a, 7f), (b, 2f))), Is.EqualTo(picks));
+            var subject = NewSubject(7, (b, 5f), (a, 7f));
+            subject.Remove(b.TextureStream);
+            subject.Add(c.TextureStream, 1f);
+            subject.Add(b.TextureStream, 2f);
+            Assert.That(Pick(subject), Is.EqualTo(picks));
         }
 
         [TestCase(0), TestCase(1), TestCase(2), TestCase(-5), TestCase(int.MaxValue)]
@@ -185,7 +199,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void WithoutWeightsAllTexturesAreEquallyLikely()
         {
-            var subject = Keep(new SubjectTexture(3));
+            var subject = new SubjectTexture(_space, 3);
             foreach (var name in new[] { "a", "b", "c", "d" }) subject.Add(NewTexture(name).TextureStream);
 
             Assert.That(subject.HasWeights, Is.False);
@@ -205,7 +219,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(alike / 2000.0, Is.EqualTo(0.5).Within(0.045), $"seed {seed}");
             }
 
-            Assert.That(new SubjectTexture().Seed, Is.Not.EqualTo(new SubjectTexture().Seed));
+            Assert.That(new SubjectTexture(_space).Seed, Is.Not.EqualTo(new SubjectTexture(_space).Seed));
         }
 
         [Test]
@@ -250,10 +264,89 @@ namespace BlackThunder.UniEngine.Tests
             var a = NewTexture("a");
             Assert.That(NewSubject(1, (a, 0f)).Get(0), Is.Null);
 
-            var kinds = Keep(new SubjectModel(1));
+            var kinds = new SubjectModel(_space, 1);
             Assert.That(kinds.Get(0), Is.Empty);
             kinds.Add(NewModel("window").ModelStream, 0f);
             Assert.That(kinds.Get(0), Is.Empty);
+        }
+
+        // Ids and names --------------------
+        [Test]
+        public void EachObjectHasAnIdOfItsOwnAndAName()
+        {
+            var texture = new SingleTexture(_space, Source("a"));
+            var others = new IProvider[]
+            {
+                new SingleTexture(_space, Source("a")), new SingleModel(_space, new SourceModel("a")),
+                new SubjectTexture(_space), new SubjectModel(_space),
+            };
+            var ids = others.Append(texture).Select(each => each.Id).ToArray();
+            Assert.That(ids, Is.Unique);
+            Assert.That(ids, Has.No.Member(Guid.Empty));
+
+            Assert.That(texture.Name, Is.Empty);
+            texture.Name = "강철";
+            Assert.That(texture.Name, Is.EqualTo("강철"));
+            texture.Name = null;
+            Assert.That(texture.Name, Is.Empty);
+
+            var known = NextId();
+            Assert.That(new SingleTexture(_space, Source("a"), known, "steel").Id, Is.EqualTo(known));
+            Assert.That(() => new SingleTexture(_space, Source("a"), Guid.Empty), Throws.ArgumentException);
+            Assert.That(_space.Find<ITexture>(known).Name, Is.EqualTo("steel"));
+            Assert.That(_space.Find<IModel>(known), Is.Null);
+            Assert.That(_space.Find<ITexture>(Guid.NewGuid()), Is.Null);
+        }
+
+        [Test]
+        public void ASpaceHasEachIdOnce()
+        {
+            var (known, fresh) = (Guid.NewGuid(), Guid.NewGuid());
+            new SingleTexture(_space, Source("a"), known);
+            Assert.That(() => new SubjectModel(_space, id: known),
+                Throws.ArgumentException.With.Message.Contains("has the id"));
+
+            var draws = new Queue<Guid>(new[] { known, Guid.Empty, fresh });
+            Assert.That(_space.Accept(null, draws.Dequeue), Is.EqualTo(fresh));
+            Assert.That(draws, Is.Empty);
+
+            using var other = new DirectMappingSpace();
+            Assert.That(new SubjectModel(other, id: known).Id, Is.EqualTo(known));
+        }
+
+        [Test]
+        public void ARenewedIdChangesNothingElse()
+        {
+            var (a, b) = (NewTexture("a"), NewTexture("b"));
+            var subject = NewSubject(5, (a, 7f), (b, 3f));
+            var (picks, old, count) = (Pick(subject), a.Id, 0);
+            subject.TextureStream.Subscribe(this).OnUpdated(() => count++);
+            a.RenewId();
+            a.Name = "other";
+
+            Assert.That(a.Id, Is.Not.EqualTo(old));
+            Assert.That(_space.Find<ITexture>(a.Id), Is.SameAs(a));
+            Assert.That(_space.Find<ITexture>(old), Is.Null);
+            Assert.That(Pick(subject), Is.EqualTo(picks));
+            Assert.That(count, Is.Zero);
+        }
+
+        // A changed copy and the one that it was made from
+        [Test]
+        public void AnObjectWithTheOldIdPicksForItself()
+        {
+            var copy = NewTexture("copy");
+            var old = copy.Id;
+            var subject = NewSubject(5, (copy, 1f), (NewTexture("b"), 1f));
+            var before = Pick(subject);
+            Assert.That(() => new SingleTexture(_space, Source("original"), old), Throws.ArgumentException);
+            copy.RenewId();
+            var original = new SingleTexture(_space, Source("original"), old);
+            subject.Add(original.TextureStream, 1f);
+            var after = Pick(subject);
+            foreach (var name in new[] { "copy", "original", "b" })
+                Assert.That(after.Count(pick => pick == name) / 2000.0, Is.EqualTo(1 / 3.0).Within(0.043), name);
+            Assert.That(Places.Where(place => before[place] != after[place]).All(place => after[place] == "original"));
         }
 
         // Groups of models --------------------
@@ -261,7 +354,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AWindowHasItsFrameAndAGlassOfItsOwn()
         {
             var glass = NewSubject(11, (NewTexture("clear"), 7f), (NewTexture("dark"), 3f));
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(NewModel("frame", NewTexture("steel").TextureStream).ModelStream);
             window.Add(NewModel("glass", glass.TextureStream).ModelStream);
 
@@ -273,10 +366,10 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void KindsOfWindowsGiveOneWholeWindow()
         {
-            var kinds = Keep(new SubjectModel(4));
+            var kinds = new SubjectModel(_space, 4);
             foreach (var (name, weight) in new[] { ("a", 7f), ("b", 3f) })
             {
-                var window = Keep(new SubjectModel());
+                var window = new SubjectModel(_space, id: NextId());
                 window.Add(NewModel(name + "Frame").ModelStream);
                 window.Add(NewModel(name + "Glass").ModelStream);
                 kinds.Add(window.ModelStream, weight);
@@ -293,7 +386,7 @@ namespace BlackThunder.UniEngine.Tests
         public void PartsThatShareASubjectGetTheSameTexture()
         {
             var glass = NewSubject(11, (NewTexture("clear"), 1f), (NewTexture("dark"), 1f));
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(NewModel("left", glass.TextureStream).ModelStream);
             window.Add(NewModel("right", glass.TextureStream).ModelStream);
 
@@ -306,7 +399,7 @@ namespace BlackThunder.UniEngine.Tests
         public void EitherAllStreamsHaveAWeightOrNone()
         {
             var (a, b) = (NewTexture("a").TextureStream, NewTexture("b").TextureStream);
-            var subject = Keep(new SubjectTexture());
+            var subject = new SubjectTexture(_space);
             subject.Add(a);
             Assert.That(() => subject.Add(b, 1f), Throws.InvalidOperationException);
             Assert.That(() => subject.SetWeight(a, 1f), Throws.InvalidOperationException);
@@ -322,7 +415,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AWeightIsAFiniteNumberFromZero(float weight)
         {
             var a = NewTexture("a").TextureStream;
-            var subject = Keep(new SubjectTexture());
+            var subject = new SubjectTexture(_space);
             Assert.That(() => subject.Add(a, weight), Throws.TypeOf<ArgumentOutOfRangeException>());
             Assert.That(subject.Streams, Is.Empty);
 
@@ -335,7 +428,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AGroupHasEachStreamOnce()
         {
             var (a, b) = (NewTexture("a").TextureStream, NewTexture("b").TextureStream);
-            var subject = Keep(new SubjectTexture());
+            var subject = new SubjectTexture(_space);
             subject.Add(a, 1f);
 
             Assert.That(() => subject.Add(a, 1f), Throws.ArgumentException);
@@ -349,7 +442,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AConnectionCannotComeBackToItself()
         {
             var (inner, middle, outer) =
-                (Keep(new SubjectModel()), Keep(new SubjectModel()), Keep(new SubjectModel()));
+                (new SubjectModel(_space), new SubjectModel(_space), new SubjectModel(_space));
             middle.Add(inner.ModelStream);
             outer.Add(middle.ModelStream);
 
@@ -362,12 +455,30 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Show(outer), Is.EqualTo("a:none"));
         }
 
+        [Test]
+        public void SpacesAreNotConnected()
+        {
+            using var other = new DirectMappingSpace();
+            var (steel, stranger) = (NewTexture("steel"), new SingleTexture(other, Source("other")));
+            var subject = NewSubject(1);
+            var model = NewModel("wall", steel.TextureStream);
+
+            Assert.That(() => subject.Add(stranger.TextureStream), Throws.ArgumentException);
+            Assert.That(() => model.TextureStream = stranger.TextureStream, Throws.ArgumentException);
+            Assert.That(model.TextureStream, Is.SameAs(steel.TextureStream));
+            var count = _space.Providers.Count;
+            Assert.That(() => NewModel("door", stranger.TextureStream), Throws.ArgumentException);
+            Assert.That(() => new SingleTexture(_space, null), Throws.ArgumentNullException);
+            Assert.That(() => new SubjectModel(null), Throws.ArgumentNullException);
+            Assert.That(_space.Providers, Has.Count.EqualTo(count));
+        }
+
         // Changes --------------------
         [Test]
         public void EachChangeIsHeardOnceEvenWhenItComesOnTwoWays()
         {
             var steel = NewTexture("steel");
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(NewModel("frame", steel.TextureStream).ModelStream);
             window.Add(NewModel("handle", steel.TextureStream).ModelStream);
             var heard = new List<string>();
@@ -388,9 +499,9 @@ namespace BlackThunder.UniEngine.Tests
         public void EveryKindOfChangeIsHeard()
         {
             var (a, b) = (NewTexture("a"), NewTexture("b"));
-            var subject = Keep(new SubjectTexture(1));
+            var subject = new SubjectTexture(_space, 1);
             var model = NewModel("wall", subject.TextureStream);
-            var group = Keep(new SubjectModel());
+            var group = new SubjectModel(_space);
             group.Add(model.ModelStream);
             var count = 0;
             group.ModelStream.Subscribe(this).OnUpdated(() => count++);
@@ -446,7 +557,7 @@ namespace BlackThunder.UniEngine.Tests
             var reported = new List<Exception>();
             if (hasHandler) ExceptionHandler.SetHandler(reported.Add);
             var steel = NewTexture("steel");
-            var (frame, window) = (NewModel("frame", steel.TextureStream), Keep(new SubjectModel()));
+            var (frame, window) = (NewModel("frame", steel.TextureStream), new SubjectModel(_space));
             window.Add(frame.ModelStream);
             var count = 0;
             frame.ModelStream.Subscribe(this).OnUpdated(() => throw new InvalidOperationException("subscriber"));
@@ -471,10 +582,10 @@ namespace BlackThunder.UniEngine.Tests
         public void ReceiversOutliveTheirProviders()
         {
             var (steel, a, b) = (NewTexture("steel"), NewTexture("a"), NewTexture("b"));
-            var frame = Keep(new Model(new SourceModel("frame", Source("own")), steel.TextureStream));
+            var frame = new SingleModel(_space, new SourceModel("frame", Source("own")), steel.TextureStream);
             var kinds = NewSubject(2, (a, 1f), (b, 1f));
             var glass = NewModel("glass", kinds.TextureStream);
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(frame.ModelStream);
             window.Add(glass.ModelStream);
             var heard = new List<string>();
@@ -497,7 +608,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AnOverrideThatEndsUncoversTheGroup()
         {
             var gold = NewTexture("gold");
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(NewModel("frame", NewTexture("steel").TextureStream).ModelStream);
             window.TextureOverride = gold.TextureStream;
             gold.Dispose();
@@ -511,7 +622,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var steel = NewTexture("steel");
             var frame = NewModel("frame", steel.TextureStream);
-            var window = Keep(new SubjectModel());
+            var window = new SubjectModel(_space);
             window.Add(frame.ModelStream);
             window.TextureOverride = steel.TextureStream;
             window.Dispose();
@@ -538,8 +649,9 @@ namespace BlackThunder.UniEngine.Tests
             [MethodImpl(MethodImplOptions.NoInlining)]
             WeakReference[] Connect()
             {
-                var model = new Model(new SourceModel("frame"), steel.TextureStream);
-                var (texture, group, cover) = (new SubjectTexture(), new SubjectModel(), new SubjectModel());
+                var model = new SingleModel(_space, new SourceModel("frame"), steel.TextureStream);
+                var texture = new SubjectTexture(_space);
+                var (group, cover) = (new SubjectModel(_space), new SubjectModel(_space));
                 texture.Add(steel.TextureStream);
                 group.Add(wall.ModelStream);
                 cover.TextureOverride = steel.TextureStream;
@@ -565,17 +677,40 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [Test]
+        public void ASpaceEndsWithAllThatIsInIt()
+        {
+            var texture = NewTexture("a");
+            var model = NewModel("wall", texture.TextureStream);
+            var heard = new List<string>();
+            model.ModelStream.Subscribe(this)
+                .OnUpdated(() => heard.Add("changed")).OnDisposed(() => heard.Add("ended"));
+            NewTexture("other").Dispose();
+            Assert.That(_space.Providers, Is.EqualTo(new IProvider[] { texture, model }));
+
+            // Nobody hears of the steps between, such as the texture that ends before the model.
+            _space.Dispose();
+            _space.Dispose();
+            Assert.That(heard, Is.EqualTo(new[] { "ended" }));
+            Assert.That(texture.IsDisposed && model.IsDisposed && _space.IsDisposed);
+            Assert.That(_space.Providers, Is.Empty);
+            Assert.That(() => NewTexture("b"), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Save(), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Read("{}"), Throws.TypeOf<ObjectDisposedException>());
+        }
+
+        [Test]
         public void NothingCanBeDoneWithWhatHasEnded()
         {
             var (texture, model, subject, group) =
-                (NewTexture("a"), NewModel("wall"), NewSubject(1), Keep(new SubjectModel()));
-            foreach (var each in _created) each.Dispose();
+                (NewTexture("a"), NewModel("wall"), NewSubject(1), new SubjectModel(_space));
+            foreach (var each in _space.Providers) each.Dispose();
             var alive = NewTexture("b");
             var receiver = NewModel("door", alive.TextureStream);
 
             Refuses(() => texture.Get(0));
             Refuses(() => texture.Source = Source("b"));
             Refuses(() => texture.TextureStream.Subscribe(this));
+            Refuses(() => texture.RenewId());
             Refuses(() => model.Get(0));
             Refuses(() => model.Source = new SourceModel("door"));
             Refuses(() => model.TextureStream = alive.TextureStream);

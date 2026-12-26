@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -15,25 +16,27 @@ namespace BlackThunder.UniEngine.Tests
 
         [TestCase(0), TestCase(1), TestCase(2), Category("RandomContinuous")]
         public Task RandomConnections(int seed) => RandomContinuousTest.RunAsync(
-            new InfrastructureContinuousProject(_ =>
+            new InfrastructureContinuousProject(_ => new[] { "Reload -1", "Renew -1" }.Concat(
                 from action in new[]
                 {
                     "Add", "Add", "Remove", "Heavier", "Lighter", "Zero", "Replace", "End", "Frame", "Override",
                 }
                 from slot in Enumerable.Range(0, SlotCount)
-                select $"{action} {slot}", Verify), seed);
+                select $"{action} {slot}"), Verify), seed);
 
         // A window with a frame, whose texture is connected directly, and a glass, whose texture is picked. The model
         // keeps the weights and connections by the numbers of the textures. Only the last step is looked at for each
         // place, because every shorter history has been verified on its own.
         private static void Verify(string[] history)
         {
+            var space = new DirectMappingSpace();
+            var lastId = 0;
             var names = Enumerable.Range(0, SlotCount).Select(slot => $"{slot}").ToArray();
-            var textures = names.Select(name => new DirectMapping.Texture(Source(name))).ToArray();
-            var subject = new SubjectTexture(9);
-            var frame = new DirectMapping.Model(new SourceModel("frame", Source("own")));
-            var glass = new DirectMapping.Model(new SourceModel("glass"), subject.TextureStream);
-            var window = new SubjectModel();
+            var textures = names.Select(NewTexture).ToArray();
+            var subject = new SubjectTexture(space, 9);
+            var frame = new SingleModel(space, new SourceModel("frame", Source("own")));
+            var glass = new SingleModel(space, new SourceModel("glass"), subject.TextureStream);
+            var window = new SubjectModel(space);
             window.Add(frame.ModelStream);
             window.Add(glass.ModelStream);
 
@@ -50,7 +53,7 @@ namespace BlackThunder.UniEngine.Tests
                 var isLast = i == history.Length - 1;
                 if (isLast) picks = GetPicks();
 
-                var stream = textures[slot].TextureStream;
+                var stream = slot < 0 ? null : textures[slot].TextureStream;
                 var isCandidate = weights.ContainsKey(slot);
                 var isUsed = isCandidate || frameSlot == slot || overrideSlot == slot;
                 var expected = 0;
@@ -82,7 +85,7 @@ namespace BlackThunder.UniEngine.Tests
                         break;
                     case "End":
                         textures[slot].Dispose();
-                        textures[slot] = new DirectMapping.Texture(Source(names[slot]));
+                        textures[slot] = NewTexture(names[slot]);
                         weights.Remove(slot);
                         if (frameSlot == slot) frameSlot = null;
                         if (overrideSlot == slot) overrideSlot = null;
@@ -98,6 +101,12 @@ namespace BlackThunder.UniEngine.Tests
                         window.TextureOverride = overrideSlot.HasValue ? stream : null;
                         expected = 1;
                         break;
+                    case "Renew":
+                        foreach (var each in GetAll()) each.RenewId();
+                        break;
+                    case "Reload":
+                        Reload();
+                        break;
                 }
 
                 Assert.That(heard, Is.EqualTo(expected), step);
@@ -110,11 +119,30 @@ namespace BlackThunder.UniEngine.Tests
                 }
             }
 
-            window.Dispose();
-            glass.Dispose();
-            frame.Dispose();
-            subject.Dispose();
-            foreach (var texture in textures) texture.Dispose();
+            space.Dispose();
+
+            // The ids decide about the picks, so every run has the same ones until they are renewed.
+            SingleTexture NewTexture(string name) =>
+                new(space, Source(name), new Guid(++lastId, 0, 0, new byte[8]));
+
+            IProvider[] GetAll() => new IProvider[] { window, glass, frame, subject }.Concat(textures).ToArray();
+
+            void Reload()
+            {
+                var old = GetAll();
+                var file = space.Save();
+                space = new DirectMappingSpace();
+                var loaded = space.Load(file);
+                Assert.That(loaded.Keys, Is.EquivalentTo(old.Select(each => each.Id)));
+                window = (SubjectModel)loaded[window.Id];
+                glass = (SingleModel)loaded[glass.Id];
+                frame = (SingleModel)loaded[frame.Id];
+                subject = (SubjectTexture)loaded[subject.Id];
+                textures = textures.Select(each => (SingleTexture)loaded[each.Id]).ToArray();
+                old[0].Space.Dispose();
+                window.ModelStream.Subscribe(weights).OnUpdated(() => heard++);
+                heard = 0;
+            }
 
             int?[] GetPicks() => Enumerable.Range(0, PlaceCount)
                 .Select(place => Name(subject.Get(place)))

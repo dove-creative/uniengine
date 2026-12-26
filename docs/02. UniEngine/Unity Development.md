@@ -21,7 +21,7 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 
 | 어셈블리 | 폴더 | 내용 |
 | --- | --- | --- |
-| BlackThunder.UniEngine.Unity | Runtime | Spatial System·Selection System의 Unity 구현. UniEngine.dll만 참조한다. |
+| BlackThunder.UniEngine.Unity | Runtime | Spatial System·Selection System의 Unity 구현과 Direct Mapping을 씬에 보여 주는 컴포넌트. UniEngine.dll만 참조한다. |
 | BlackThunder.UniEngine.Unity.Editor | Editor | Agency 인스펙터와 EventStream.Editor의 발행. Editor에서만 컴파일한다. |
 | BlackThunder.UniEngine.Unity.Entities | Entities | GeoSystem의 Unity ECS 구현과 Burst 시스템. com.unity.entities 1.3 이상이 있는 프로젝트에서만 컴파일한다. |
 

@@ -6,7 +6,7 @@ namespace BlackThunder.UniEngine.DirectMapping
     /// Provides the models for each place. Whoever receives them cannot tell whether they come from one object or a
     /// group.
     /// </summary>
-    public interface IModel
+    public interface IModel : IProvider
     {
         ModelStream ModelStream { get; }
 

@@ -1,9 +1,11 @@
+using System;
+
 namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
     /// Picks one of several textures for each place. Without weights, all of them are picked equally often.
     /// </summary>
-    public class SubjectTexture : Subject<SourceTexture>, ITexture
+    public class SubjectTexture : SubjectProvider<SourceTexture>, ITexture
     {
         // Front
         public TextureStream TextureStream { get; }
@@ -13,8 +15,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public SubjectTexture(int? seed = null) : base(seed) =>
+        public SubjectTexture(DirectMappingSpace space, int? seed = null, Guid? id = null, string name = null)
+            : base(space, seed, id, name)
+        {
             TextureStream = new TextureStream(this, number => Pick(number)?.Get(number));
+            Join();
+        }
 
         public SourceTexture Get(int number) => TextureStream.Get(number);
     }

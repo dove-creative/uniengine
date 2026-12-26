@@ -5,15 +5,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
     /// Provides one model with one texture. Parts with textures of their own, such as the frame and the glass of a
-    /// window, are Models of their own in a SubjectModel.
+    /// window, are SingleModels of their own in a SubjectModel.
     /// </summary>
-    public class Model : IModel, IDisposable
+    public class SingleModel : Provider, IModel
     {
         // Front
         public ModelStream ModelStream { get; }
-
-        // Property
-        public bool IsDisposed => ModelStream.IsDisposed;
 
         // Control
         public SourceModel Source
@@ -21,12 +18,12 @@ namespace BlackThunder.UniEngine.DirectMapping
             get => _source;
             set
             {
-                ModelStream.Node.ThrowIfDisposed();
+                Node.ThrowIfDisposed();
                 if (value == null) throw new ArgumentNullException(nameof(value));
                 if (value == _source) return;
 
                 _source = value;
-                ModelStream.Node.Notify();
+                Node.Notify();
             }
         }
 
@@ -40,25 +37,32 @@ namespace BlackThunder.UniEngine.DirectMapping
         }
 
         // Internal
+        private protected override StreamNode Node => ModelStream.Node;
         private readonly StreamInput<TextureStream, SourceTexture> _texture;
         private SourceModel _source;
 
 
         // Content
-        public Model(SourceModel source, TextureStream textureStream = null)
+        public SingleModel(
+            DirectMappingSpace space,
+            SourceModel source,
+            TextureStream textureStream = null,
+            Guid? id = null,
+            string name = null) : base(space, id, name)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             ModelStream = new ModelStream(this, number => new[] { _source.Cover(TextureStream?.Get(number)) });
-            _texture = new StreamInput<TextureStream, SourceTexture>(ModelStream.Node);
+            _texture = new StreamInput<TextureStream, SourceTexture>(Node);
             TextureStream = textureStream;
+            Join();
         }
 
         public IReadOnlyList<SourceModel> Get(int number) => ModelStream.Get(number);
 
-        public void Dispose()
+        public override void Dispose()
         {
             _texture.Disconnect();
-            ModelStream.Node.Dispose();
+            base.Dispose();
         }
     }
 }

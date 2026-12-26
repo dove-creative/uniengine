@@ -8,7 +8,7 @@ namespace BlackThunder.UniEngine.DirectMapping
     /// Several models as one. Without weights they all stand together at each place, such as the frame and the glass of
     /// a window. With weights one of them is picked for each place, such as one of several windows.
     /// </summary>
-    public class SubjectModel : Subject<IReadOnlyList<SourceModel>>, IModel
+    public class SubjectModel : SubjectProvider<IReadOnlyList<SourceModel>>, IModel
     {
         // Front
         public ModelStream ModelStream { get; }
@@ -30,10 +30,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public SubjectModel(int? seed = null) : base(seed)
+        public SubjectModel(DirectMappingSpace space, int? seed = null, Guid? id = null, string name = null)
+            : base(space, seed, id, name)
         {
             ModelStream = new ModelStream(this, Collect);
             _override = new StreamInput<TextureStream, SourceTexture>(ModelStream.Node);
+            Join();
         }
 
         public IReadOnlyList<SourceModel> Get(int number) => ModelStream.Get(number);
