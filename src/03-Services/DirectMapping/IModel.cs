@@ -1,0 +1,19 @@
+using System.Collections.Generic;
+
+namespace BlackThunder.UniEngine.DirectMapping
+{
+    /// <summary>
+    /// Provides the models for each place. Whoever receives them cannot tell whether they come from one object or a
+    /// group.
+    /// </summary>
+    public interface IModel
+    {
+        ModelStream ModelStream { get; }
+
+        /// <summary>
+        /// All models that stand together at the place with this number, each with its texture. Empty when there are
+        /// none.
+        /// </summary>
+        IReadOnlyList<SourceModel> Get(int number);
+    }
+}
