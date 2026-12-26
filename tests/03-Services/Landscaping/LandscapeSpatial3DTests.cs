@@ -35,11 +35,11 @@ namespace BlackThunder.UniEngine.Tests
 
         private class Placer : IPropPlacer<Vector3>
         {
-            public void Move(IProp value, Vector3 point)
+            public void Move(IProp value, PropPlacement<Vector3> placement)
             {
                 var prop = (Prop)value;
-                prop.Position = point;
-                ((SphereCollider3D)prop.Collider).Pose = new Transform3D(point, Quaternion.Identity);
+                prop.Position = placement.Point;
+                ((SphereCollider3D)prop.Collider).Pose = new Transform3D(placement.Point, Quaternion.Identity);
             }
 
             public void Place(IReadOnlyList<IProp> props) { }

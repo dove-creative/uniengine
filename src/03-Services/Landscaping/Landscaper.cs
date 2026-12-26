@@ -36,11 +36,15 @@ namespace BlackThunder.UniEngine.Landscaping
             _random = seed.HasValue ? new Random(seed.Value) : new Random();
         }
 
-        public PointPlaceMachine<P> Point() => new(this, _random.Next());
-        public LinearPlaceMachine<P> Linear(double gap, double randomize = 0) =>
-            new(this, _random.Next(), gap, randomize);
-        public PolyPlaceMachine<P> Poly(double density, IEnumerable<string> densityTags = null) =>
-            new(this, _random.Next(), density, densityTags);
+        // A random flip turns over about half of the props.
+        public PointPlaceMachine<P> Point(bool randomFlip = false) =>
+            new(this, _random.Next(), randomFlip);
+        public LinearPlaceMachine<P> Linear(
+            double gap, double randomize = 0, float minAngle = 0, float maxAngle = 0, bool randomFlip = false) =>
+            new(this, _random.Next(), gap, randomize, minAngle, maxAngle, randomFlip);
+        public PolyPlaceMachine<P> Poly(
+            double density, IEnumerable<string> densityTags = null, bool randomFlip = false) =>
+            new(this, _random.Next(), density, densityTags, randomFlip);
 
         private ILandscapeGeometry<P> DefaultGeometry()
         {

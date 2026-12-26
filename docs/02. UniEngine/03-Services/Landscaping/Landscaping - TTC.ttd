@@ -1,0 +1,518 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 10,
+  "pages": [
+    {
+      "id": "ba21bc3672",
+      "name": "페이지-1",
+      "paper": {
+        "width": 1000,
+        "height": 600,
+        "scale": 1,
+        "visible": true
+      },
+      "nodes": [
+        {
+          "id": "7f11t9TU6d0vskrc993a-23",
+          "type": "box",
+          "x": 80,
+          "y": 40,
+          "width": 800,
+          "height": 140,
+          "columns": [280, 520],
+          "rows": [20, 120],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Landscaper<P>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "bold": true,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "7f11t9TU6d0vskrc993a-24",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Land Space : Collision Space",
+              "x": 100,
+              "y": 80,
+              "width": 200,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "vsNCAGuGlI3ekYBWH8EK-1",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Prop Factories",
+              "x": 100,
+              "y": 110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-7",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Prop Placer",
+              "x": 220,
+              "y": 110,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "7f11t9TU6d0vskrc993a-32",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Point()",
+              "x": 470,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "ko_b9Z5ob_iAQluEC4fK-1",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Linear(gap, randomize=0)",
+              "x": 570,
+              "y": 80,
+              "width": 160,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "ko_b9Z5ob_iAQluEC4fK-2",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Poly(density)",
+              "x": 750,
+              "y": 80,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-1",
+          "type": "box",
+          "x": 100,
+          "y": 220,
+          "width": 100,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Prop Factory",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-3",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Sprites",
+              "x": 110,
+              "y": 250,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-4",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Size Range",
+              "x": 110,
+              "y": 280,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-11",
+          "type": "box",
+          "x": 210,
+          "y": 220,
+          "width": 200,
+          "height": 130,
+          "columns": [100, 100],
+          "rows": [30, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Place Machine\n: IDisposable",
+              "runs": [
+                {
+                  "text": "Place Machine\n",
+                  "bold": true
+                },
+                {
+                  "text": ": IDisposable"
+                }
+              ],
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Random Flip",
+              "x": 220,
+              "y": 260,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-12",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Start",
+              "x": 320,
+              "y": 260,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-13",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Place",
+              "x": 320,
+              "y": 290,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-15",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Cancel",
+              "x": 320,
+              "y": 320,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-16",
+          "type": "box",
+          "x": 440,
+          "y": 225,
+          "width": 140,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Point Place Machine",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-39",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Set Point",
+              "x": 460,
+              "y": 255,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-17",
+          "type": "box",
+          "x": 540,
+          "y": 310,
+          "width": 220,
+          "height": 60,
+          "columns": [100, 120],
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Linear Place Machine",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "linear-angle-range",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Angle Range",
+              "x": 550,
+              "y": 340,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-29",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Set Endpoint",
+              "x": 650,
+              "y": 340,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-18",
+          "type": "box",
+          "x": 720,
+          "y": 390,
+          "width": 160,
+          "height": 120,
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Poly Place Machine",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-33",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Add Preview(point)",
+              "x": 730,
+              "y": 420,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "4I07lHg5h6M6sl_Lw8Xb-40",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Remove Last Point",
+              "x": 730,
+              "y": 480,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12
+            },
+            {
+              "id": "ofoJiasUHHpPRWH_f0T9-1",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Decide",
+              "x": 730,
+              "y": 450,
+              "width": 140,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-25",
+          "from": "7f11t9TU6d0vskrc993a-32",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-16",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [510, 100],
+            [510, 225]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-26",
+          "from": "ko_b9Z5ob_iAQluEC4fK-1",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-17",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [650, 100],
+            [650, 310]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-36",
+          "from": "ko_b9Z5ob_iAQluEC4fK-2",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-18",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [800, 100],
+            [800, 390]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-2",
+          "from": "vsNCAGuGlI3ekYBWH8EK-1",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-1",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [150, 130],
+            [150, 220]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-21",
+          "from": "4I07lHg5h6M6sl_Lw8Xb-11",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-16",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [410, 235],
+            [440, 235]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-22",
+          "from": "4I07lHg5h6M6sl_Lw8Xb-11",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-17",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [410, 235],
+            [420, 235],
+            [420, 320],
+            [540, 320]
+          ]
+        },
+        {
+          "id": "4I07lHg5h6M6sl_Lw8Xb-37",
+          "from": "4I07lHg5h6M6sl_Lw8Xb-11",
+          "fromCell": [0, 0],
+          "to": "4I07lHg5h6M6sl_Lw8Xb-18",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "manualRoute": true,
+          "points": [
+            [410, 235],
+            [420, 235],
+            [420, 400],
+            [720, 400]
+          ]
+        }
+      ]
+    }
+  ]
+}

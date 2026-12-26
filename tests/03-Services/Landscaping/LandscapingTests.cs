@@ -46,11 +46,11 @@ namespace BlackThunder.UniEngine.Tests
             public readonly List<IProp> Committed = new();
             public bool FailMove;
             public bool FailPlace;
-            public void Move(IProp prop, P point)
+            public void Move(IProp prop, PropPlacement<P> placement)
             {
                 if (FailMove) throw new InvalidOperationException("move");
-                ((Prop)prop).Position = point;
-                if (((Prop)prop).Collider is ColliderHandle2D collider && point is Vector2 position)
+                ((Prop)prop).Position = placement.Point;
+                if (((Prop)prop).Collider is ColliderHandle2D collider && placement.Point is Vector2 position)
                     collider.Pose = new Transform2D(position, 0);
             }
             public void Place(IReadOnlyList<IProp> props)
@@ -347,6 +347,12 @@ namespace BlackThunder.UniEngine.Tests
             public void Validate(double point) { }
             public double Distance(double first, double second) => Math.Abs(second - first);
             public double Lerp(double first, double second, double amount) => first + (second - first) * amount;
+            public bool TryGetDirection(double first, double second, out double direction)
+            {
+                direction = Math.Sign(second - first);
+                return direction != 0;
+            }
+
             public bool TryCreatePolygon(IReadOnlyList<double> points, out LandscapePolygon<double> polygon)
             {
                 polygon = null;

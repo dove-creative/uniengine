@@ -58,6 +58,33 @@ namespace BlackThunder.UniEngine.Tests
             }
         }
 
+        [TestCase(1e-30f)]
+        [TestCase(1f)]
+        [TestCase(1e37f)]
+        public void DirectionHasUnitLengthAtDifferentScales(float scale)
+        {
+            Assert.That(
+                new LandscapeGeometry2D().TryGetDirection(Vector2.Zero, new Vector2(3, -4) * scale, out var flat),
+                Is.True);
+            Assert.That(flat.X, Is.EqualTo(0.6).Within(1e-6));
+            Assert.That(flat.Y, Is.EqualTo(-0.8).Within(1e-6));
+
+            Assert.That(
+                new LandscapeGeometry3D().TryGetDirection(
+                    new Vector3(1, 1, 1) * scale, new Vector3(3, -2, 7) * scale, out var spatial),
+                Is.True);
+            Assert.That(spatial.X, Is.EqualTo(2 / 7d).Within(1e-6));
+            Assert.That(spatial.Y, Is.EqualTo(-3 / 7d).Within(1e-6));
+            Assert.That(spatial.Z, Is.EqualTo(6 / 7d).Within(1e-6));
+        }
+
+        [Test]
+        public void SamePointsHaveNoDirection()
+        {
+            Assert.That(new LandscapeGeometry2D().TryGetDirection(Vector2.One, Vector2.One, out _), Is.False);
+            Assert.That(new LandscapeGeometry3D().TryGetDirection(Vector3.One, Vector3.One, out _), Is.False);
+        }
+
         [Test]
         public void NonPlanarOutlineIsRejected()
         {

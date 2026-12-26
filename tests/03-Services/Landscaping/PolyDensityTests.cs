@@ -16,6 +16,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             public ColliderHandle<Vector2> Collider { get; set; }
             public Vector2 Position;
+            public bool IsFlipped;
             public int Appearance, Disposals;
             public void Dispose() { Disposals++; Collider.Dispose(); }
         }
@@ -38,11 +39,12 @@ namespace BlackThunder.UniEngine.Tests
         private class Placer : IPropPlacer<Vector2>
         {
             public readonly List<Prop> Placed = new();
-            public void Move(IProp value, Vector2 point)
+            public void Move(IProp value, PropPlacement<Vector2> placement)
             {
                 var prop = (Prop)value;
-                prop.Position = point;
-                ((ColliderHandle2D)prop.Collider).Pose = new Transform2D(point, 0);
+                prop.Position = placement.Point;
+                prop.IsFlipped = placement.IsFlipped;
+                ((ColliderHandle2D)prop.Collider).Pose = new Transform2D(placement.Point, 0);
             }
             public void Place(IReadOnlyList<IProp> props) => Placed.AddRange(props.Cast<Prop>());
         }
@@ -265,7 +267,7 @@ namespace BlackThunder.UniEngine.Tests
             var outline = new List<Vector2> { Vector2.Zero };
             var landscaper = new Landscaper<Vector2>(
                 new[] { _factory }, _placer, seed: seed, spatial: _world.Query);
-            using var machine = landscaper.Poly(1);
+            using var machine = landscaper.Poly(1, randomFlip: true);
             machine.Start(Vector2.Zero);
             for (var step = 0; step < 100; step++)
             {
@@ -288,13 +290,14 @@ namespace BlackThunder.UniEngine.Tests
                     using var world = new LandscapeTestSpace();
                     var other = new Landscaper<Vector2>(
                         new[] { new Factory(world) }, new Placer(), seed: seed, spatial: world.Query);
-                    using var fresh = other.Poly(1);
+                    using var fresh = other.Poly(1, randomFlip: true);
                     fresh.Start(Vector2.Zero);
                     foreach (var point in outline.Skip(1).Append(preview)) { fresh.AddPreview(point); fresh.Decide(); }
                     var props = machine.PreviewProps.Cast<Prop>().ToArray();
                     Assert.That(
-                        props.Select(p => (p.Appearance, p.Position)),
-                        Is.EqualTo(fresh.PreviewProps.Cast<Prop>().Select(p => (p.Appearance, p.Position))));
+                        props.Select(p => (p.Appearance, p.Position, p.IsFlipped)),
+                        Is.EqualTo(fresh.PreviewProps.Cast<Prop>()
+                            .Select(p => (p.Appearance, p.Position, p.IsFlipped))));
                     Assert.That(machine.RejectedCount, Is.EqualTo(machine.CandidateCount - props.Length));
                     for (var first = 0; first < props.Length; first++)
                     for (var second = first + 1; second < props.Length; second++)
@@ -320,22 +323,22 @@ namespace BlackThunder.UniEngine.Tests
 
             using var existing = _world.Bind(new object(), new Vector2(4, 4), new[] { "decor", "grass" }, radius: 1);
             using var whole = new Landscaper<Vector2>(
-                new[] { _factory }, _placer, seed: seed, spatial: _world.Query).Poly(1, tags);
+                new[] { _factory }, _placer, seed: seed, spatial: _world.Query).Poly(1, tags, true);
             Assert.That(whole.Place(Meadow), Is.True);
 
             using var world = new LandscapeTestSpace();
             using var same = world.Bind(new object(), new Vector2(4, 4), new[] { "decor", "grass" }, radius: 1);
             var placer = new Placer();
             using var stepped = new Landscaper<Vector2>(
-                new[] { new Factory(world) }, placer, seed: seed, spatial: world.Query).Poly(1, tags);
+                new[] { new Factory(world) }, placer, seed: seed, spatial: world.Query).Poly(1, tags, true);
             stepped.Start(Meadow[0]);
             foreach (var corner in Meadow.Skip(1)) { stepped.AddPreview(corner); stepped.Decide(); }
             Assert.That(stepped.Place(), Is.True);
 
             Assert.That(_placer.Placed, Is.Not.Empty);
             Assert.That(
-                _placer.Placed.Select(p => (p.Appearance, p.Position)),
-                Is.EqualTo(placer.Placed.Select(p => (p.Appearance, p.Position))));
+                _placer.Placed.Select(p => (p.Appearance, p.Position, p.IsFlipped)),
+                Is.EqualTo(placer.Placed.Select(p => (p.Appearance, p.Position, p.IsFlipped))));
             Assert.That(whole.Points, Is.EqualTo(stepped.Points));
             Assert.That(
                 (whole.State, whole.CandidateCount, whole.RejectedCount),
@@ -433,6 +436,8 @@ namespace BlackThunder.UniEngine.Tests
             public double Distance(Vector2 first, Vector2 second) => Vector2.Distance(first, second);
             public Vector2 Lerp(Vector2 first, Vector2 second, double amount) =>
                 Vector2.Lerp(first, second, (float)amount);
+            public bool TryGetDirection(Vector2 first, Vector2 second, out Vector2 direction) =>
+                new LandscapeGeometry2D().TryGetDirection(first, second, out direction);
 
             public bool TryCreatePolygon(IReadOnlyList<Vector2> points, out LandscapePolygon<Vector2> polygon)
             {

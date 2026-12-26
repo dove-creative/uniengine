@@ -30,7 +30,8 @@ namespace BlackThunder.UniEngine.Landscaping
             Landscaper<P> landscaper,
             int seed,
             double density,
-            IEnumerable<string> densityTags) : base(landscaper, seed)
+            IEnumerable<string> densityTags,
+            bool randomFlip) : base(landscaper, seed, randomFlip)
         {
             if (double.IsNaN(density) || double.IsInfinity(density) || density < 0)
                 throw new ArgumentOutOfRangeException(nameof(density));

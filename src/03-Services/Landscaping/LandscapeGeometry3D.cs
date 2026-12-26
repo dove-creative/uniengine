@@ -15,6 +15,20 @@ namespace BlackThunder.UniEngine.Landscaping
         public double Distance(Vector3 first, Vector3 second) => UniMath.Distance(first, second);
         public Vector3 Lerp(Vector3 first, Vector3 second, double amount) => UniMath.Lerp(first, second, amount);
 
+        public bool TryGetDirection(Vector3 first, Vector3 second, out Vector3 direction)
+        {
+            direction = default;
+            var length = Distance(first, second);
+            if (length == 0) return false;
+
+            direction = new Vector3(
+                (float)(((double)second.X - first.X) / length),
+                (float)(((double)second.Y - first.Y) / length),
+                (float)(((double)second.Z - first.Z) / length));
+
+            return true;
+        }
+
         public bool TryCreatePolygon(IReadOnlyList<Vector3> points, out LandscapePolygon<Vector3> polygon)
         {
             if (points == null) throw new ArgumentNullException(nameof(points));

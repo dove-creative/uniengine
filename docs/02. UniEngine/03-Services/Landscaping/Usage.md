@@ -15,6 +15,7 @@ Landscaping은 소품을 만들고 옮기는 코드를 연결한 뒤, 범위마�
     - 2-1. 점
     - 2-2. 선
     - 2-3. 다각형
+    - 2-4. 반전
 
 3. 밀도 검사의 대상 정하기
 
@@ -39,10 +40,13 @@ public class Pebble : ISpatialProp<Vector3>
     public ColliderHandle<Vector3> Collider => Body;
     public SphereCollider3D Body { get; }
     public float Size { get; }
+    public float Turn { get; } // degrees
+    public bool IsFlipped { get; set; }
 
-    public Pebble(CollisionSpace3D space, float size)
+    public Pebble(CollisionSpace3D space, float size, float turn)
     {
         Size = size;
+        Turn = turn;
         Body = space.CreateSphereCollider(this, 0.1f * size);
         Body.SetTags(new[] { "decor", "pebble" });
     }
@@ -55,7 +59,12 @@ public class PebbleFactory : IPropFactory
     private readonly CollisionSpace3D _space;
     public PebbleFactory(CollisionSpace3D space) => _space = space;
 
-    public IProp Create(Random random) => new Pebble(_space, 0.9f + 0.2f * (float)random.NextDouble());
+    public IProp Create(Random random)
+    {
+        var size = 0.9f + 0.2f * (float)random.NextDouble();
+        var turn = 360 * (float)random.NextDouble();
+        return new Pebble(_space, size, turn);
+    }
 }
 ```
 
@@ -63,19 +72,29 @@ Factory는 전달받은 random으로만 외형과 태그를 정한다. 편집 �
 
 ### 1-2. Placer
 
-Placer는 미리보기 소품을 옮기고, 확정한 소품을 넘겨받는다.
+Placer는 미리보기 소품을 옮기고, 확정한 소품을 넘겨받는다. 옮길 때는 위치와 함께 선의 방향, 각도, 반전을 받는다.
 
 ```csharp
 public class PebblePlacer : IPropPlacer<Vector3>
 {
     public List<IProp> Placed { get; } = new();
 
-    public void Move(IProp prop, Vector3 point) =>
-        ((Pebble)prop).Body.Pose = new Transform3D(point, Quaternion.Identity);
+    public void Move(IProp prop, PropPlacement<Vector3> placement)
+    {
+        var pebble = (Pebble)prop;
+        var line = placement.Direction;
+        var turn = placement.HasDirection ? MathF.Atan2(-line.Z, line.X) * 180 / MathF.PI : pebble.Turn;
+        var radians = (turn + placement.Angle) * MathF.PI / 180;
+
+        pebble.Body.Pose = new Transform3D(placement.Point, Quaternion.CreateFromAxisAngle(Vector3.UnitY, radians));
+        pebble.IsFlipped = placement.IsFlipped;
+    }
 
     public void Place(IReadOnlyList<IProp> props) => Placed.AddRange(props);
 }
 ```
+
+선에 놓을 때는 소품의 X축을 선의 방향에 맞추고 각도만큼 Y축으로 돌린다. 점과 다각형에는 방향이 없으므로 Factory에서 무작위로 정한 Turn을 사용한다.
 
 Place가 예외 없이 끝나면 소품의 소유권이 앱으로 넘어간다. 이후의 이동과 폐기는 앱이 맡는다.
 
@@ -120,6 +139,17 @@ using (var line = landscaper.Linear(0.5, 0.4))
 }
 ```
 
+소품은 선과 나란히 놓인다. 선에서 틀어질 수 있는 각도는 최소와 최대로 정하며 단위는 도이다. 아무 방향으로나 놓으려면 -180과 180을 지정한다.
+
+```csharp
+using (var line = landscaper.Linear(0.5, minAngle: -15, maxAngle: 15))
+{
+    line.Start(new Vector3(0, 0, -8));
+    line.SetEndpoint(new Vector3(4, 0, -8));
+    line.Place();
+}
+```
+
 ### 2-3. 다각형
 
 포인터를 움직이는 동안 AddPreview로 임시 꼭짓점을 옮기고, 클릭하면 Decide로 확정한다. 마지막 꼭짓점을 되돌리려면 RemoveLastPoint를 사용한다.
@@ -149,6 +179,17 @@ using (var area = landscaper.Poly(1.5))
 
 임시 꼭짓점은 배치에 포함되지 않으므로, 마지막 꼭짓점도 Decide로 확정한 뒤에 Place를 호출한다. Place가 false를 반환하면 작업은 편집 상태로 남아 꼭짓점을 고칠 수 있다.
 
+### 2-4. 반전
+
+작업을 만들 때 randomFlip을 켜면 소품의 절반 정도가 뒤집힌다. 점·선·다각형에서 모두 사용할 수 있다.
+
+```csharp
+using (var area = landscaper.Poly(1.5, randomFlip: true))
+{
+    area.Place(new[] { new Vector3(20, 0, 10), new Vector3(26, 0, 10), new Vector3(26, 0, 16) });
+}
+```
+
 ## 3. 밀도 검사의 대상 정하기
 
 다각형 배치는 주변에 같은 종류의 소품이 이미 있으면 그 자리를 비운다. 기본으로는 소품의 태그를 모두 가진 객체만 센다. 위의 자갈은 decor와 pebble을 모두 가진 객체만 피한다.
@@ -168,4 +209,4 @@ var spatial = new LandscapeSpatial3D(space, new SpatialQueryFilter(Props));
 
 ## 4. 2D에서 사용하기
 
-위치 타입을 Vector2로 바꾸고 CollisionSpace2D와 LandscapeSpatial2D를 사용한다. 소품의 Collider는 CircleCollider2D 같은 2D 핸들로, 자세는 Transform2D로 바꾼다. 작업을 만들고 편집하는 방법은 같다.
+위치 타입을 Vector2로 바꾸고 CollisionSpace2D와 LandscapeSpatial2D를 사용한다. 소품의 Collider는 CircleCollider2D 같은 2D 핸들로, 자세는 Transform2D로 바꾼다. Transform2D의 회전은 도 단위이므로 선 방향의 각도에 받은 각도를 더하면 된다. 작업을 만들고 편집하는 방법은 같다.

@@ -12,6 +12,7 @@ namespace BlackThunder.UniEngine.Landscaping
         public bool CanPlace => State == PlaceState.Editing && !_disposed && CanCommit;
         public IReadOnlyList<IProp> PreviewProps { get; }
         public int Seed { get; }
+        public bool RandomFlip { get; }
 
         // Internal
         protected ILandscapeGeometry<P> Geometry => _landscaper.Geometry;
@@ -25,10 +26,11 @@ namespace BlackThunder.UniEngine.Landscaping
 
         // Content --------------------
         // Lifecycle
-        protected PlaceMachine(Landscaper<P> landscaper, int seed)
+        protected PlaceMachine(Landscaper<P> landscaper, int seed, bool randomFlip)
         {
             _landscaper = landscaper;
             Seed = seed;
+            RandomFlip = randomFlip;
             PreviewProps = _props.AsReadOnly();
         }
 
@@ -144,7 +146,13 @@ namespace BlackThunder.UniEngine.Landscaping
                 ?? throw new InvalidOperationException("The factory returned no prop.");
         }
 
-        protected void MoveProp(int index, P point) => _landscaper.PropPlacer.Move(_slots[index], point);
+        protected void MoveProp(int index, P point) =>
+            _landscaper.PropPlacer.Move(_slots[index], GetPlacement(index, point));
+
+        protected virtual PropPlacement<P> GetPlacement(int index, P point) =>
+            new(point, false, default, 0, IsFlipped(index));
+
+        protected bool IsFlipped(int index) => RandomFlip && SlotRandom(index, 6).NextDouble() < 0.5;
 
         protected void ReleaseProp(int index)
         {
@@ -153,6 +161,7 @@ namespace BlackThunder.UniEngine.Landscaping
             prop?.Dispose();
         }
 
+        // Each use has its own stream, so adding one does not change the results of the others.
         protected Random SlotRandom(int index, int stream)
         {
             unchecked

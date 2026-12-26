@@ -8,7 +8,8 @@ namespace BlackThunder.UniEngine.Landscaping
         protected override bool CanCommit => true;
 
 
-        internal PointPlaceMachine(Landscaper<P> landscaper, int seed) : base(landscaper, seed) { }
+        internal PointPlaceMachine(Landscaper<P> landscaper, int seed, bool randomFlip)
+            : base(landscaper, seed, randomFlip) { }
 
         public void SetPoint(P point)
         {
