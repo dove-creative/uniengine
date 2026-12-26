@@ -24,13 +24,7 @@ namespace BlackThunder.UniTraffic
 
         public override OperationInfo Update(object input)
         {
-            if (_hadStart && !HasStart)
-            {
-                // Create comes back here, and would only do so with the next signal otherwise.
-                Manipulator.Root.ReframeOption = ReframeOption.Update;
-                return Failure(input);
-            }
-
+            if (_hadStart && !HasStart) return Failure(input);
             if (!(input is TdlSignal.Click)) return Running(input);
             if (!Brush.CanDraw) return Running(TdlClick.Refused);
             if (HasStart) return Success(input);

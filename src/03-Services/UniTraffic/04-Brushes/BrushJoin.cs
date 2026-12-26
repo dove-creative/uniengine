@@ -87,6 +87,9 @@ namespace BlackThunder.UniTraffic
             return branches.Length > 0 && HasCrossing(arms, sources) ? BrushFault.Crossing : BrushFault.None;
         }
 
+        // Whether two roads that lead in these directions, both of length 1, are too near to each other.
+        public static bool IsNarrow(Vector2 one, Vector2 other) => Vector2.Dot(one, other) > NarrowCosine;
+
         // Counterclockwise. Between each road and the next one lies a corner.
         private static int[] Sort(IReadOnlyList<BrushArm> arms) => Enumerable.Range(0, arms.Count)
             .OrderBy(i => MathF.Atan2(arms[i].Way.Y, arms[i].Way.X)).ToArray();

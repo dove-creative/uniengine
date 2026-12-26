@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             PartKind.Edge => "차선의 경계입니다. 끌면 폭이 바뀌고 바깥 차선이 밀려납니다.",
             PartKind.Lane => "차선입니다. 누르면 방향이 뒤집히고, 끌면 빈자리만큼 옮겨집니다.",
-            PartKind.Spine => "Spine입니다. 끌면 차선은 그대로 있고 기준선만 옮겨집니다.",
+            PartKind.Spine => "Spine입니다. 끌면 차선의 중앙과 경계에 붙습니다. Alt를 누르면 조금씩 옮겨집니다.",
             PartKind.Shoulder => "갓길입니다. 끌면 폭이 양쪽 함께 바뀝니다.",
             PartKind.Add => "이쪽에 차선을 하나 더합니다.",
             PartKind.Remove => "이 차선을 뺍니다. 다른 차선은 그 자리에 있습니다.",
@@ -346,10 +346,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
 
             _isDragging |= Point.Distance(_start, point) > ClickDistance;
-            if (_isDragging && Drag(_part, ToSide(point) + _grip)) Update();
+            if (_isDragging && Drag(_part, ToSide(point) + _grip, e.KeyModifiers.HasFlag(KeyModifiers.Alt))) Update();
         }
 
-        private bool Drag(Part part, float place)
+        private bool Drag(Part part, float place, bool isFree)
         {
             switch (part.Kind)
             {
@@ -359,7 +359,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                     return Sketch.SetShoulder(part.IsRight ? place - Sketch.Sides.Right : Sketch.Sides.Left - place);
                 case PartKind.Spine:
                     // The lanes stay on the screen, although they are measured from another place now.
-                    var shift = Sketch.MoveSpine(place);
+                    var shift = Sketch.MoveSpine(place, isFree);
                     Middle -= shift;
                     return shift != 0f;
                 default: return false;

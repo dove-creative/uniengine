@@ -72,6 +72,10 @@ namespace BlackThunder.UniTraffic
                     new Stroke(Road, Line, _template, middle, (To, ToPlace, _toOffset)));
             }
 
+            // As if it had been drawn like that.
+            public Stroke Apply(Template template) =>
+                new(null, Line, template, (From, FromPlace, _fromOffset), (To, ToPlace, _toOffset));
+
             public BrushEnd GetEnd(SpineSide side) => side == SpineSide.Start ? From : To;
 
             public BrushArm GetArm(SpineSide side)
@@ -130,6 +134,12 @@ namespace BlackThunder.UniTraffic
             var (front, back) = _strokes[index].Divide(point, position);
             _strokes[index] = front;
             _strokes.Insert(index + 1, back);
+        }
+
+        public void Apply(BrushRoad road, Template template)
+        {
+            var index = _strokes.FindIndex(stroke => stroke.Road == road);
+            _strokes[index] = _strokes[index].Apply(template);
         }
 
         // Points --------------------

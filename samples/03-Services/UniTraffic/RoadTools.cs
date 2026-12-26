@@ -12,15 +12,13 @@ using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // The tools at the bottom of a draft. On the left is the kind of the next road, as it will look and below that as
-    // boxes that can be edited. On the right are the kinds that were saved, and what to do on the ground.
+    // The kinds of roads at the bottom of a draft. On the left is that of the next road, as it will look and below that
+    // as boxes that can be edited. On the right are those that were saved.
     internal class RoadTools : Grid
     {
         // Front --------------------
         // What the part under the pointer is for. Null when there is nothing to tell.
         public string Hint => _slotHint ?? _board.Hint;
-        // Raised when another tool comes next.
-        public event Action Changed;
         public event Action HintChanged;
 
         // Internal --------------------
@@ -42,24 +40,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private readonly Button _save = CreateButton("＋", 26d);
         private string _slotHint;
 
-        // Tools
-        private readonly Dictionary<DraftTool, Button> _tools = new();
-        private static readonly (DraftTool Tool, string Name, string Hint, string Icon)[] _toolKinds =
-        {
-            (DraftTool.Create, "생성", "땅에 점을 찍어 길을 긋습니다.", "M4,20 L5.5,14 L15.5,4 L20,8.5 L10,18.5 Z"),
-            (DraftTool.Extend, "확장", "있는 길의 차선을 골라 거기서 길을 갈라지게 합니다.",
-                "M5,2 H9 V11 L15.5,7 V3.5 L22,8.5 L15.5,13.5 V10.5 L9,15 V22 H5 Z"),
-            (DraftTool.Move, "이동", "흰 점을 끌어 길을 옮깁니다.",
-                "M12,1 L16,6 H13.2 V10.8 H18 V8 L23,12 L18,16 V13.2 H13.2 V18 H16 L12,23 L8,18 H10.8 V13.2 H6 V16 "
-                    + "L1,12 L6,8 V10.8 H10.8 V6 H8 Z"),
-            (DraftTool.Erase, "삭제", "누른 길이나 교차로를 지웁니다.", "M5,8 H19 L18,22 H6 Z M3,4 H9 V2 H15 V4 H21 V6.5 H3 Z"),
-        };
-
         // Style
         private static readonly IBrush _panelBrush = new SolidColorBrush(Color.Parse("#4A4A4A"));
         private static readonly IBrush _groundBrush = new SolidColorBrush(Color.Parse("#5A5E62"));
         private static readonly IBrush _buttonBrush = new SolidColorBrush(Color.Parse("#63686D"));
-        private static readonly IBrush _usedBrush = new SolidColorBrush(Color.Parse("#0A74D1"));
         private static readonly IBrush _markBrush = new SolidColorBrush(Color.Parse("#6BEE8A"));
 
 
@@ -82,7 +66,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _slots.Children.Add(_save);
             _save.Click += (_, _) => Save();
             Tell(_save, "지금의 도로를 저장합니다. 창을 닫을 때까지 남아 있습니다.");
-            foreach (var kind in _toolKinds) AddTool(kind.Tool, kind.Name, kind.Hint, kind.Icon);
 
             var current = new StackPanel { Spacing = 8d };
             current.Children.AddRange(new Control[] { _preview, _board });
@@ -102,20 +85,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 e.Handled = true;
             };
 
-            var tools = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6d };
-            tools.Children.AddRange(_tools.Values);
-            var bar = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 14d };
-            bar.Children.AddRange(new Control[] { shelf, tools });
-            SetColumn(tools, 1);
-            var panel = CreatePanel(bar);
+            var panel = CreatePanel(shelf);
             SetColumn(panel, 1);
             Children.Add(panel);
-            // The keys can put a tool away as well.
-            draft.ToolChanged += () =>
-            {
-                Mark();
-                Changed?.Invoke();
-            };
             Mark();
         }
 
@@ -246,23 +218,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _slots.Children.Insert(_saved.Count - 1, slot);
         }
 
-        // Tools --------------------
-        private void AddTool(DraftTool tool, string name, string hint, string icon)
-        {
-            var content = new StackPanel { Spacing = 5d };
-            content.Children.Add(new PathIcon { Data = StreamGeometry.Parse(icon), Width = 20d, Height = 20d });
-            content.Children.Add(new TextBlock { Text = name, HorizontalAlignment = HorizontalAlignment.Center });
-            var button = CreateButton(content, 12d);
-            button.Width = SlotSize - 8d;
-            button.Click += (_, _) => _draft.Tool = tool;
-            Tell(button, hint);
-            _tools.Add(tool, button);
-        }
-
-        // Shows which kind and which tool are used now.
+        // Shows which kind is used now.
         private void Mark()
         {
-            foreach (var (tool, button) in _tools) button.Background = tool == _draft.Tool ? _usedBrush : _buttonBrush;
             foreach (var (template, button) in _saved)
                 button.BorderBrush = TemplateSketch.IsSame(template, _board.Sketch.Template)
                     ? _markBrush : Brushes.Transparent;

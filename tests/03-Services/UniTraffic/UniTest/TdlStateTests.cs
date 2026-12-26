@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.Tests
                 _ => new[]
                 {
                     "Road", "Road on", "Branch", "Branch off", "Split", "Click", "Move", "Drop", "Part", "Template",
-                    "Drag", "Undo",
+                    "Apply", "Drag", "Undo",
                 },
                 history => new Run(seed).Verify(history)), seed);
 
@@ -63,7 +63,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
 
                 Assert.That(_editor.Junctions, Is.All.Matches<Junction>(junction => !junction.IsDisposed));
-                CheckSentences(_editor);
+                CheckManySentences(_editor);
             }
 
             // Changes --------------------
@@ -80,6 +80,7 @@ namespace BlackThunder.UniEngine.Tests
                 else if (action == "Drag" && point != null) Drag((Node)_editor.Find(point)[0]);
                 else if (action == "Template")
                     Try($"DEFINE template {Pick(new[] { "two", "four", "one" })} AS {Pick(_templates)}");
+                else if (action == "Apply" && road != null) Apply(road, Pick(roads));
                 else if (action.StartsWith("Road") && roads.Length < MaxRoads)
                 {
                     var start = action == "Road on" ? point : null;
@@ -126,6 +127,23 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(Describe(_editor), Is.EqualTo(before), text);
                     Assert.That(_editor.Names, Is.EquivalentTo(names), text);
                 }
+            }
+
+            // Whether it can be done is known before, as a tool asks for it. For two roads at once nobody does.
+            private void Apply(string road, string other)
+            {
+                var name = Pick(new[] { "two", "four", "one" });
+                if (_random.Next(3) == 0)
+                {
+                    Try($"APPLY {name} TO {road}, {other}");
+                    return;
+                }
+
+                var (count, network) = (_editor.Sentences.Count, _editor.Network);
+                var canApply = network.CanApply(
+                    network.FindRoad(_editor.FindRoads(road).Single()), _editor.FindTemplate(name));
+                Try($"APPLY {name} TO {road}");
+                Assert.That(_editor.Sentences.Count > count, Is.EqualTo(canApply), $"APPLY {name} TO {road}");
             }
 
             // What the Brush says before is what the text can do.

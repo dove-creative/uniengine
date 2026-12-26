@@ -342,6 +342,24 @@ namespace BlackThunder.GeoSystem.Gdl
             return point;
         }
 
+        // Puts a line with another value in the place of one of a kind, between the same points. It takes over the
+        // names and the points that are attached.
+        public void Replace(
+            GdlTerm term, IReadOnlySegment<TPosition> line, GdlLineKind<TPosition> kind, object value)
+        {
+            if (line.From is not INode<TPosition> from || line.To is not INode<TPosition> to)
+                throw Fail(term, $"{Network.GetName(line) ?? term.ToString()} has no point at one of its ends.");
+
+            var made = CreateLine(from, to, kind, value);
+            Network.Space.CopySettings(line, made);
+            kind.Replace(line, made);
+            foreach (var pin in Network.FindAttached(line).Select(GdlNetwork<TPosition>.GetPin))
+                Attach(pin, made, pin.Location);
+            Drop(line);
+            foreach (var name in Network.FindNames(line).ToArray())
+                SetName(name, Network.GetMeaning(name).Select(each => each == line ? made : each).ToArray());
+        }
+
         // Dropping --------------------
         // Only the thing itself. The lines of a point stay and lose this end.
         public void Drop(object thing)

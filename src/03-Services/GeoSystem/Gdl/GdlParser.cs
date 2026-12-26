@@ -28,7 +28,8 @@ namespace BlackThunder.GeoSystem.Gdl
         // Together with the words of the domain.
         public static SentenceLanguage CreateLanguage(GdlSpace<TPosition> space) => new(
             _keywords.Concat(space.ValueKinds.SelectMany(kind => kind.Keywords))
-                .Concat(space.HasSides ? new[] { GdlTerm.Side } : Enumerable.Empty<string>()),
+                .Concat(space.HasSides ? new[] { GdlTerm.Side } : Enumerable.Empty<string>())
+                .Concat(space.LineKinds.Take(1).Select(_ => ApplySentence<TPosition>.Word)),
             new[] { GdlTerm.Selected },
             (message, line, column) => new GdlException(message, line, column));
 
@@ -43,12 +44,15 @@ namespace BlackThunder.GeoSystem.Gdl
         protected override void ReadSentence()
         {
             var start = Next;
+            var hasKinds = _space.LineKinds.Count > 0;
             _sentences.Add(TryTake("DEFINE") ? ReadDefine(start)
                 : TryTake("MOVE") ? ReadMove(start)
                 : TryTake("SPLIT") ? ReadSplit(start)
                 : TryTake("DROP") ? new DropSentence<TPosition>(start, ReadTerms(), false)
                 : TryTake("SINGLE") ? ReadSingleDrop(start)
-                : throw start.Fail($"A sentence starts with DEFINE, MOVE, SPLIT or [SINGLE] DROP, not with {start}."));
+                : hasKinds && TryTake(ApplySentence<TPosition>.Word) ? ReadApply(start)
+                : throw start.Fail($"A sentence starts with DEFINE, MOVE, SPLIT"
+                    + $"{(hasKinds ? $", {ApplySentence<TPosition>.Word}" : "")} or [SINGLE] DROP, not with {start}."));
         }
 
         // DEFINE --------------------
@@ -209,6 +213,13 @@ namespace BlackThunder.GeoSystem.Gdl
         {
             Take("DROP");
             return new DropSentence<TPosition>(start, ReadTerms(), true);
+        }
+
+        private GdlSentence<TPosition> ReadApply(SentenceToken start)
+        {
+            var value = ReadTerm();
+            Take("TO");
+            return new ApplySentence<TPosition>(start, value, ReadTerms());
         }
 
         // Things --------------------

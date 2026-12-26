@@ -6,7 +6,7 @@ using BlackThunder.UniTraffic;
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
     // The kind of road that is edited now. A Template does not change, so each edit makes a new one. All places are
-    // measured from the Spine to the right, and all edges of the lanes stay on a grid. The lanes keep their order.
+    // measured from the Spine to the right, and lanes get wider and move in steps. The lanes keep their order.
     internal class TemplateSketch
     {
         // Front --------------------
@@ -120,12 +120,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             return true;
         }
 
-        // The lanes stay where they are, so they are measured from another place afterwards. The Spine stays between
-        // the outermost edges. Returns how far it went to the right.
-        public float MoveSpine(float place)
+        // The lanes stay where they are, so they are measured from another place afterwards. The Spine goes to the
+        // nearest edge or middle of a lane, or in steps when it is free, and stays between the outermost edges. Returns
+        // how far it went to the right.
+        public float MoveSpine(float place, bool isFree = false)
         {
             var (left, right) = Sides;
-            var shift = Math.Clamp(Snap(place), Math.Min(left, 0f), Math.Max(right, 0f));
+            var shift = isFree ? Math.Clamp(Snap(place), Math.Min(left, 0f), Math.Max(right, 0f))
+                : Lanes.SelectMany(lane => new[] { GetLeft(lane), lane.DeltaPosition, GetRight(lane) })
+                    .OrderBy(each => MathF.Abs(each - place)).First();
             if (shift != 0f) Set(Template.Shoulder, Lanes.Select(lane => Shift(lane, -shift)));
 
             return shift;

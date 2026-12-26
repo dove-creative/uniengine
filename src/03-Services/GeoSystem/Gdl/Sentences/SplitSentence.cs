@@ -65,6 +65,7 @@ namespace BlackThunder.GeoSystem.Gdl
             var kind = change.Network.Space.FindLineKind(front);
             var back = change.CreateLine(Point, end, kind, kind?.GetValue(front));
             change.Network.Space.CopySettings(front, back);
+            kind?.Split(front, back);
             if (backShape != null)
             {
                 var bent = back as IShapedSegment<TPosition> ?? throw change.Fail("The new line cannot be curved.");

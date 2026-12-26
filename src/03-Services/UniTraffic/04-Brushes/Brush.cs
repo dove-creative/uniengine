@@ -32,6 +32,16 @@ namespace BlackThunder.UniTraffic
             set => _creator.Lanes = value;
         }
         /// <summary>
+        /// Whether a road that goes on from another one is like that one, instead of having the Template. Where several
+        /// roads meet, it is the one that the new road goes on from most nearly straight. It counts with each click,
+        /// and not for roads that have branched off some lanes.
+        /// </summary>
+        public bool KeepsTemplate
+        {
+            get => _creator.KeepsTemplate;
+            set => _creator.KeepsTemplate = value;
+        }
+        /// <summary>
         /// Tells of the roads, and knows what they are called.
         /// </summary>
         public TdlEditor Editor { get; }

@@ -36,9 +36,20 @@ namespace BlackThunder.GeoSystem.Gdl
 
         /// <summary>
         /// What another line has to be made with to be like this one, which is of the kind. The second part of a line
-        /// that is split is made with it.
+        /// that is split is made with it. APPLY gives a line another one.
         /// </summary>
         public abstract object GetValue(IReadOnlySegment<TPosition> line);
+
+        /// <summary>
+        /// Comes when a line of the kind has got a second part, which was made with the same value.
+        /// </summary>
+        public virtual void Split(IReadOnlySegment<TPosition> front, IReadOnlySegment<TPosition> back) { }
+
+        /// <summary>
+        /// Comes when APPLY has made a line with another value, before the first one goes. The new one lies between the
+        /// same points and takes its place in everything that the domain remembers of it.
+        /// </summary>
+        public virtual void Replace(IReadOnlySegment<TPosition> line, IReadOnlySegment<TPosition> made) { }
 
         /// <summary>
         /// Finds where a line gets a new point when the one at an end of it is dropped alone. Returns false when it

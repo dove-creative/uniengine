@@ -109,7 +109,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             foreach (var place in new[] { "Plaza", "Station", "Corner", "Mugyo", "Hotel" }) Find(place).HasBox = true;
             Refresh();
             Editor.Changed += Refresh;
-            Manipulator.Take(TdlTool.Move);
+            Manipulator.Jobs = TdlJobs.Move;
 
             void Draw(Template template, params string[] places)
             {

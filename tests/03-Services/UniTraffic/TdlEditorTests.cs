@@ -229,6 +229,103 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(editor.Roads.Single().Spine.Length, Is.EqualTo(40f));
         }
 
+        // Another Template --------------------
+        // The road stands in the same place among the others, with the same name, and is joined with its neighbors as
+        // if it had been drawn like that.
+        [Test]
+        public void ARoadGetsAnotherTemplate()
+        {
+            const string text = "DEFINE road a FROM (0, 0), (60, 0) WITH two\n"
+                + "DEFINE road b FROM p2, (120, 0) WITH {0}\nDEFINE road c FROM p3, (120, 60) WITH two\n"
+                + "DEFINE road d FROM p3, (180, -20) WITH four";
+            using var editor = CreateEditor(string.Format(text, "two"));
+            using var other = CreateEditor(string.Format(text, "four"));
+            var (before, roads) = (Describe(editor), editor.Roads);
+            var events = new List<string>();
+            editor.Erased += road => events.Add($"-{(road == roads[1] ? "old" : "?")}");
+            editor.Drawn += road => events.Add($"+{editor.Roads.ToList().IndexOf(road)}");
+            editor.Run("APPLY four TO b");
+
+            Assert.That(Describe(editor), Is.EqualTo(Describe(other)));
+            Assert.That(editor.Roads.Select((road, i) => road == roads[i]),
+                Is.EqualTo(new[] { true, false, true, true }));
+            Assert.That(events, Is.EqualTo(new[] { "-old", "+1" }));
+            BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
+            CheckSentences(editor);
+
+            // The next one is split like any other.
+            editor.Run("DEFINE point s ON b AT 25 SPLIT b AT s");
+            Assert.That(editor.Roads.Select(road => road.Lanes.Count), Is.EqualTo(new[] { 2, 4, 4, 2, 4 }));
+            Assert.That(editor.Undo() && editor.Undo(), Is.True);
+            Assert.That(editor.Roads, Is.EqualTo(roads));
+            Assert.That(Describe(editor), Is.EqualTo(before));
+        }
+
+        // Roads that branch off go on from the new lanes, as long as they still fit.
+        [Test]
+        public void ABranchStaysAtARoadWithAnotherTemplate()
+        {
+            using var editor = CreateEditor("DEFINE template ramp AS (0f) WIDTH 3 SHOULDER 1\n"
+                + "DEFINE road a FROM (0, 0), (60, 0), (160, 0) WITH four\n"
+                + "DEFINE point q ON r1 AT 0 FROM last SIDE 4.5\nDEFINE road d FROM q, (140, -40) WITH ramp");
+            var before = Describe(editor);
+            var ramp = editor.FindRoads("d").Single();
+            Assert.That(ramp.Lanes[0].Previous.Count, Is.EqualTo(1));
+
+            editor.Run("DEFINE template soft AS (-4.5b, -1.5b, 1.5f, 4.5f) WIDTH 3 SHOULDER 2 APPLY soft TO r1");
+            Assert.That(editor.FindRoads("r1").Single().Shoulder, Is.EqualTo(2f));
+            Assert.That(editor.FindRoads("d").Single(), Is.SameAs(ramp));
+            Assert.That(ramp.Lanes[0].Previous.Single().Previous.Single().Avenue,
+                Is.SameAs(editor.FindRoads("r1").Single()));
+            BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
+            CheckSentences(editor);
+            editor.Undo();
+            Assert.That(Describe(editor), Is.EqualTo(before));
+
+            var error = Assert.Throws<GdlException>(() => editor.Run("APPLY two TO r1"));
+            Assert.That(error.Message, Does.Contain("has other lanes than"));
+            error = Assert.Throws<GdlException>(() => editor.Run(
+                "DEFINE template six AS (-4.5b, -1.5b, 1.5f, 4.5f, 7.5f) WIDTH 3 SHOULDER 1 APPLY six TO r1"));
+            Assert.That(error.Message, Does.Contain("branches off across other lanes"));
+            Assert.That(Describe(editor), Is.EqualTo(before));
+        }
+
+        [TestCase("APPLY wide TO a", "r2 is 14 long, but needs 16")]
+        [TestCase("APPLY back TO o", "No vehicle can go on between o", "at p6")]
+        [TestCase("APPLY two TO g", "only a road is made WITH")]
+        public void ATemplateThatDoesNotFitIsRefused(string text, params string[] reasons)
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (28, 0), (28, 14) WITH two\n"
+                + "DEFINE road b FROM p1, (0, 40) WITH two\nDEFINE a AS r1\n"
+                + "DEFINE road o FROM (0, 80), (40, 80), (80, 80) WITH one DEFINE o AS r3\n"
+                + "DEFINE line g FROM (0, 200), (9, 200)\n"
+                + "DEFINE template wide AS (-7.5b, -4.5b, -1.5b, 1.5f, 4.5f, 7.5f) WIDTH 3 SHOULDER 1\n"
+                + "DEFINE template back AS (0b) WIDTH 3 SHOULDER 0.5");
+            var (before, count) = (Describe(editor), editor.Sentences.Count);
+            // A tool knows it before.
+            if (!text.EndsWith("g")) Assert.That(CanApply(editor, text.Split(' ')[1], text[^1..]), Is.False);
+            var error = Assert.Throws<GdlException>(() => editor.Run(text));
+
+            foreach (var reason in reasons) Assert.That(error.Message, Does.Contain(reason));
+            Assert.That((Describe(editor), editor.Sentences.Count), Is.EqualTo((before, count)));
+        }
+
+        // Where no vehicle could go on before, another Template does not have to change that.
+        [Test]
+        public void ARoadWithoutAWayOnGetsATemplate()
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (40, 0) WITH one\n"
+                + "DEFINE road c FROM p2, (40, 60) WITH two\nDEFINE road b FROM (90, -20), p2 WITH one");
+            editor.Run("DROP c");
+            editor.Run("DEFINE template soft AS (0f) WIDTH 3 SHOULDER 2");
+            Assert.That(CanApply(editor, "soft", "a"), Is.True);
+            editor.Run("APPLY soft TO a");
+            Assert.That(editor.Roads.Select(road => road.Shoulder), Is.EqualTo(new[] { 2f, 0.5f }));
+        }
+
+        private static bool CanApply(TdlEditor editor, string template, string road) => editor.Network.CanApply(
+            editor.Network.FindRoad(editor.FindRoads(road).Single()), editor.FindTemplate(template));
+
         // Undo --------------------
         // The same Avenue comes back with the lanes that it had, and is joined with the others again.
         [Test]
@@ -358,6 +455,10 @@ namespace BlackThunder.UniEngine.Tests
             road.Split(road.Lanes[1], 10f);
             var error = Assert.Throws<GdlException>(() => editor.Run("DEFINE point d ON a AT 5 SPLIT a AT d"));
             Assert.That(error.Message, Does.Contain("The lanes of a do not all go through"));
+            error = Assert.Throws<GdlException>(() => editor.Run("APPLY two TO b APPLY two TO a"));
+            Assert.That(error.Message, Does.Contain("The lanes of a do not all go through, so it cannot get others"));
+            editor.Run("APPLY two TO b");
+            Assert.That(editor.FindRoads("b").Single().Lanes.Count, Is.EqualTo(2));
         }
     }
 }

@@ -15,7 +15,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
     {
         // Front --------------------
         public TdlEditor Editor { get; } = new();
-        // The tools that draw roads and move points. Everything that they do is a text in the end.
+        // The hand that draws and changes roads. Everything that it does is a text in the end.
         public TdlManipulator Manipulator { get; }
         // One that comes back stands where it was before, and keeps its color.
         public override IReadOnlyList<Avenue> Avenues => Editor.Roads;
@@ -68,10 +68,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected static Vector2 Round(Vector2 place) => new(MathF.Round(place.X, 1), MathF.Round(place.Y, 1));
 
         // Edit --------------------
-        public override void Press(Node end, Vector2 place) =>
-            Manipulator.Press(place, new Detection<Vector2>(end.Position, end));
+        public override void Press(Node end, Vector2 place)
+        {
+            Manipulator.Point(new Detection<Vector2>(end.Position, end));
+            Manipulator.Press(place);
+        }
 
-        // The tool knows by itself what it holds, and nothing moves when it holds nothing any more.
+        // The hand knows by itself what it holds, and nothing moves when it holds nothing any more.
         protected override void Move(Node end, Vector2 position) => Manipulator.Drag(position);
 
         // The scene follows a text by itself.
@@ -80,16 +83,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             if (Manipulator.Release() == ManipulatorResult.Canceled) Refresh();
         }
 
-        public override void CancelTurn()
-        {
-            if (Manipulator.Mover.Cancel()) Refresh();
-        }
+        public override void CancelTurn() => Stop();
 
-        // Ends what the pointer is doing. The tool stays and begins again.
+        // Ends what the pointer has begun.
         public void Stop()
         {
             var isMoving = Manipulator.Mover.State == ManipulatorState.Dragging;
-            Manipulator.Take(Manipulator.Tool);
+            Manipulator.Cancel();
             if (isMoving) Refresh();
         }
 

@@ -78,6 +78,21 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public Template FindTemplate(string name) => Find(name) is { Count: 1 } things ? things[0] as Template : null;
 
+        // One that has a name already and is just like it, or the same one.
+        internal Template FindLike(Template template) =>
+            Names.Select(FindTemplate).FirstOrDefault(known => known?.IsLike(template) == true) ?? template;
+
+        // For a text that a tool writes. One without a name gets it there.
+        internal string NameTemplate(Template template, ICollection<string> sentences)
+        {
+            var name = Names.FirstOrDefault(each => FindTemplate(each)?.IsLike(template) == true);
+            if (name != null) return name;
+
+            name = FindFreeNames(Kind.ValueKind.Name[..1], 1)[0];
+            sentences.Add($"DEFINE {Kind.ValueKind.Name} {name} AS {template}");
+            return name;
+        }
+
         // Editing
         /// <summary>
         /// Moves a point without a sentence, such as while it is dragged. Returns false and moves nothing when a road

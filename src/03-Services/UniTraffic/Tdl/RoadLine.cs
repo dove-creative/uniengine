@@ -13,6 +13,8 @@ namespace BlackThunder.UniTraffic
         public BrushRoad Road { get; set; }
         // The one that it was split from.
         public RoadLine Source { get; set; }
+        // The one with another Template that lay here before, until there is a road on this one.
+        public RoadLine Former { get; set; }
         // Its place among all roads, which it has from the beginning.
         public double Order { get; set; }
         // Neither dropped nor left without its Avenue.

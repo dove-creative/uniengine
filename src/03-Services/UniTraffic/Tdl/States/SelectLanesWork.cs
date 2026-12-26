@@ -5,20 +5,19 @@ using BlackThunder.UniEngine.StateMachines.Usm;
 namespace BlackThunder.UniTraffic
 {
     // Selects lanes with one click after another. The first click beside them that a road can be drawn to is the end of
-    // that road.
+    // that road. It fails when no lane is left, whether a click has let go of the last one or a text has taken it.
     internal class SelectLanesWork : TdlWork
     {
         public override OperationInfo Update(object input)
         {
-            if (!(input is TdlSignal.Click)) return Running(input);
-
-            if (Manipulator.PointedLane is { } pointed)
+            if (input is TdlSignal.Click && Manipulator.PointedLane is { } pointed)
             {
                 Brush.Lanes = Select(Brush.Lanes, pointed);
-                return Running(TdlClick.Selected);
+                return Brush.Lanes != null ? Running(TdlClick.Selected) : Failure(TdlClick.Selected);
             }
 
-            return Brush.Lanes == null ? Running(TdlClick.None)
+            if (Brush.Lanes == null) return Failure(input);
+            return !(input is TdlSignal.Click) ? Running(input)
                 : Brush.CanDraw ? Success(input) : Running(TdlClick.Refused);
         }
 

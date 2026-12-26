@@ -51,6 +51,18 @@ namespace BlackThunder.UniEngine.Tests
             }
             public override bool Includes(IReadOnlySegment<Vector2> line) => line is Pipe;
             public override object GetValue(IReadOnlySegment<Vector2> line) => ((Pipe)line).Size;
+
+            // Which line has come from which one, with their widths.
+            public List<(string Way, float From, float To)> Heard { get; } = new();
+            public override void Split(IReadOnlySegment<Vector2> front, IReadOnlySegment<Vector2> back) =>
+                Hear("split", front, back);
+            public override void Replace(IReadOnlySegment<Vector2> line, IReadOnlySegment<Vector2> made)
+            {
+                Assert.That((made.From, made.To), Is.EqualTo((line.From, line.To)));
+                Hear("replaced", line, made);
+            }
+            private void Hear(string way, IReadOnlySegment<Vector2> from, IReadOnlySegment<Vector2> to) =>
+                Heard.Add((way, ((Pipe)from).Size.Width, ((Pipe)to).Size.Width));
         }
 
         // A valve above or below a pipe.
@@ -129,6 +141,7 @@ namespace BlackThunder.UniEngine.Tests
             }));
             Assert.That(editor.GetName(editor.Find("big")[0]), Is.EqualTo("big"));
             Assert.That(editor.GetName(new object()), Is.Null);
+            Assert.That(((PipeSpace)editor.Space).Pipe.Heard, Is.EqualTo(new[] { ("split", 2.5f, 2.5f) }));
         }
 
         // What lies beside a line is up to the domain, and follows the line like any attached point.
@@ -226,6 +239,100 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(editor.Undo(), Is.True);
             editor.Preparing = () => count++;
             Assert.That((editor.Undo(), count), Is.EqualTo((false, 2)));
+        }
+
+        // A line gets another value, and nobody who only knows its names, its points or what is attached to it sees
+        // that it is another one.
+        [Test]
+        public void ALineGetsAnotherValue()
+        {
+            using var editor = new PipeEditor { Most = 9 };
+            editor.Run("DEFINE size s AS 1 WIDE DEFINE size big AS 4 WIDE\n"
+                + "DEFINE tube a FROM (0, 0), (10, 0), (10, 10), (0, 10) WITH s\n"
+                + "DEFINE point v ON t2 AT 2 FROM last SIDE 1.5 DEFINE point w ON t2 AT 3\n"
+                + "DEFINE tube b FROM v, (30, 30) WITH s");
+            var (before, points) = (editor.Find("a").ToArray(), new[] { "v", "w" }.Select(Find<INode>).ToArray());
+            var places = points.Select(point => point.Position).ToArray();
+            var names = editor.Names.ToArray();
+            var settings = Find<Pipe>("t2").TraversalOptions;
+            var (removed, added) = (new List<object>(), new List<object>());
+            editor.Removed += removed.Add;
+            editor.Added += added.Add;
+            editor.Run("APPLY big TO t2");
+
+            var pipe = Find<Pipe>("t2");
+            Assert.That(editor.Find("a"), Is.EqualTo(new[] { before[0], pipe, before[2] }));
+            Assert.That((pipe.Size.Width, pipe.TraversalOptions), Is.EqualTo((4f, settings)));
+            Assert.That((removed.Single(), added.Single()), Is.EqualTo((before[1], (object)pipe)));
+            Assert.That(editor.FindWay("a").Select(view => view.IsForward), Is.EqualTo(new[] { true, true, true }));
+            Assert.That(editor.FindAttached(pipe), Is.EquivalentTo(points));
+            Assert.That(points.Select(point => point.Position), Is.EqualTo(places));
+            Assert.That(((Pipe)before[1]).From, Is.Null);
+            Assert.That(editor.Names, Is.EquivalentTo(names));
+            Assert.That(editor.Sentences[^1], Is.EqualTo("APPLY big TO t2"));
+            Assert.That(((PipeSpace)editor.Space).Pipe.Heard, Is.EqualTo(new[] { ("replaced", 1f, 4f) }));
+
+            // The same line comes back.
+            Assert.That(editor.Undo(), Is.True);
+            Assert.That(editor.Find("a"), Is.EqualTo(before));
+            Assert.That(editor.FindAttached((Pipe)before[1]), Is.EquivalentTo(points));
+            Assert.That(points.Select(point => point.Position), Is.EqualTo(places));
+            Assert.That(pipe.IsDisposed, Is.True);
+
+            T Find<T>(string name) => (T)editor.Find(name).Single();
+        }
+
+        // Several lines at once, one of them twice, and one that was only just made or split.
+        [Test]
+        public void ManyLinesGetAValue()
+        {
+            using var editor = new PipeEditor { Most = 9 };
+            editor.Run("DEFINE size s AS 1 WIDE DEFINE size big AS 4 WIDE\n"
+                + "DEFINE tube a FROM (0, 0), (10, 0), (20, 0) WITH s DEFINE tube b FROM (0, 9), (9, 9) WITH s");
+            editor.Selection = () => editor.Find("b");
+            editor.Run("APPLY big TO t1, a, selected");
+            Assert.That(FindWidths("a", "b"), Is.EqualTo(new[] { 4f, 4f, 4f }));
+            Assert.That(editor.Sentences[^1], Is.EqualTo("APPLY big TO t1, a, b"));
+
+            editor.Run("DEFINE point p ON b AT 5 SPLIT b AT p INTO b, c APPLY s TO c APPLY s TO t2 APPLY big TO t2");
+            Assert.That(FindWidths("b", "c", "a"), Is.EqualTo(new[] { 4f, 1f, 4f, 4f }));
+            var count = editor.Sentences.Count;
+            Assert.That(editor.Undo() && editor.Undo(), Is.True);
+            Assert.That(FindWidths("a", "b"), Is.EqualTo(new[] { 1f, 1f, 1f }));
+            Assert.That(count - editor.Sentences.Count, Is.EqualTo(6));
+
+            float[] FindWidths(params string[] names) =>
+                names.SelectMany(editor.Find).Cast<Pipe>().Select(pipe => pipe.Size.Width).ToArray();
+        }
+
+        [TestCase("APPLY s TO l", 12, "l has a line, and only a tube is made WITH something")]
+        [TestCase("APPLY s TO a, p", 15, "p has a point")]
+        [TestCase("APPLY a TO a", 7, "a is a tube, not a size")]
+        [TestCase("APPLY s TO b", 12, "Nothing has the name 'b'")]
+        [TestCase("APPLY s a", 9, "TO")]
+        [TestCase("SINGLE DROP p2 APPLY s TO a", 27, "a has no point at one of its ends")]
+        [TestCase("s TO a", 1, "MOVE, SPLIT, APPLY or [SINGLE] DROP")]
+        public void AValueCannotBeApplied(string text, int column, string reason)
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE size s AS 1 WIDE DEFINE tube a FROM (0, 0), (10, 0) WITH s\n"
+                + "DEFINE line l FROM (0, 5), (5, 5) DEFINE point p AS (0, 9)");
+            var (line, names) = (editor.Find("a").Single(), editor.Names.ToArray());
+            var error = Assert.Throws<GdlException>(() => editor.Run(text));
+
+            Assert.That(error.Message, Does.Contain(reason));
+            Assert.That(error.Column, Is.EqualTo(column));
+            Assert.That(editor.Find("a").Single(), Is.SameAs(line));
+            Assert.That(editor.Names, Is.EquivalentTo(names));
+        }
+
+        // Without a kind of line there is nothing to apply, and the word is free.
+        [Test]
+        public void APlainSpaceHasNoValues()
+        {
+            using var plain = new GdlEditor<Vector2>(new PlanarGdlSpace());
+            var error = Assert.Throws<GdlException>(() => plain.Run("APPLY s TO a"));
+            Assert.That(error.Message, Does.Contain("no word 'APPLY'"));
         }
 
         // What a click is made with gets a name and a sentence of its own, but only once.

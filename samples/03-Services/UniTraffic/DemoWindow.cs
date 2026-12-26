@@ -91,7 +91,6 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 ShowScene();
             };
             _tools = new RoadTools(_draft) { Margin = new Thickness(14d) };
-            _tools.Changed += _viewport.Refresh;
             _tools.HintChanged += Update;
             _texts = new TextPanel(_draft)
             {
@@ -105,6 +104,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _eraseAll.Click += (_, _) => _draft.EraseAll();
             // A text box would take these keys for itself.
             AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel);
+            AddHandler(KeyDownEvent, OnViewKey, RoutingStrategies.Tunnel);
+            AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
+            // Another window hears it when they are let go.
+            Deactivated += (_, _) =>
+            {
+                _viewport.ReleaseKeys();
+                _viewport.Keep(KeyModifiers.None);
+            };
             _copy.Click += (_, _) => Copy();
             _scenes.SelectionChanged += (_, _) => ShowScene();
             _shape.SelectionChanged += (_, _) => ShowScene();
@@ -190,10 +197,36 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             e.Handled = true;
         }
 
+        // Wherever the last click went, unless the key writes something or chooses from a list.
+        private void OnViewKey(object sender, KeyEventArgs e)
+        {
+            _viewport.Keep(e.KeyModifiers | GetModifier(e.Key));
+            var isArrow = e.Key is Key.Left or Key.Right or Key.Up or Key.Down;
+            if (e.KeyModifiers != KeyModifiers.None || e.Source is TextBox
+                || (isArrow && e.Source is ComboBox or ComboBoxItem or TabStripItem))
+                return;
+
+            e.Handled = _viewport.Press(e.Key);
+        }
+
+        private void OnKeyUp(object sender, KeyEventArgs e)
+        {
+            _viewport.Release(e.Key);
+            _viewport.Keep(e.KeyModifiers & ~GetModifier(e.Key));
+        }
+
+        private static KeyModifiers GetModifier(Key key) => key switch
+        {
+            Key.LeftAlt or Key.RightAlt => KeyModifiers.Alt,
+            Key.LeftCtrl or Key.RightCtrl => KeyModifiers.Control,
+            Key.LeftShift or Key.RightShift => KeyModifiers.Shift,
+            _ => KeyModifiers.None,
+        };
+
         protected override void OnKeyDown(KeyEventArgs e)
         {
             base.OnKeyDown(e);
-            if (e.Key == Key.Escape) _viewport.Cancel();
+            if (e.Key == Key.Escape) _viewport.Stop();
         }
 
         private void Update()
@@ -206,21 +239,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _texts.IsVisible = IsMaking && _showsTexts.IsChecked == true;
             _undo.IsEnabled = _draft.CanUndo;
             _eraseAll.IsEnabled = !_draft.IsEmpty;
-            _hint.Text = (IsMaking
-                ? _draft.Tool switch
-                {
-                    DraftTool.None => "아래쪽에서 도구를 고르세요. ",
-                    DraftTool.Create => "땅을 차례로 누르면 길이 이어지고, 있는 길을 누르면 거기에 잇습니다. "
-                        + "오른쪽 버튼으로 끊고, Esc로 도구를 내려놓습니다. ",
-                    DraftTool.Extend => "길의 차선을 누른 뒤 땅을 누르면 그 차선에서 길이 갈라집니다. "
-                        + "오른쪽 버튼으로 끊고, Esc로 도구를 내려놓습니다. ",
-                    DraftTool.Move => "흰 점을 끌면 거기에 닿은 길이 따라옵니다. 끄는 동안 Esc를 누르면 처음 자리로 돌아가고 "
-                        + "도구를 내려놓습니다. ",
-                    _ => "길을 누르면 그 길이 없어지고 남은 길끼리 다시 이어집니다. 교차로나 꺾인 곳을 누르면 거기만 "
-                        + "없어지고 길은 그 앞에서 끝납니다. ",
-                }
+            _hint.Text = IsMaking
+                ? "땅, 빨간 선, 흰 점을 누르면 긋고 차선을 누르면 갈라집니다. 흰 점과 빨간 선은 끌어 옮기고, 가장자리는 끌어 갓길을 "
+                    + "바꾸고, ＋는 차선을 더합니다. Ctrl+클릭은 지우고, Alt+클릭은 차선을 당겨 지웁니다. 긋거나 끌 때 Shift는 "
+                    + "기울기를 지키고, 그을 때 Alt는 앞의 길과 같은 종류로 긋습니다. 오른쪽 버튼과 Esc는 끊습니다."
                 : "빨간 선은 Avenue의 Spine이고, 화살표는 차선입니다. 흰 점은 Spine의 끝이며, 끌면 Spine이 돌고 도로와 "
-                    + "교차로가 따라옵니다. ") + "빈 곳을 끌면 시점이 돌고, 오른쪽 버튼으로 끌면 옮겨지며, 휠로 확대합니다.";
+                    + "교차로가 따라옵니다. 시점은 WASD로 옮기고, 오른쪽 버튼으로 끌어 돌리고, 휠로 확대합니다.";
             var built = scene.Changed.Count(region => region.Element != null);
             _status.Text = (IsMaking ? (_tools.Hint ?? DescribeDraft()) + "   " : "")
                 + $"Avenue {scene.Avenues.Count}개   차선 {scene.Lanes.Count}개   "
@@ -238,23 +262,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private string DescribeDraft() => (_draft.IsDrawing, _draft.CanDraw) switch
         {
-            _ when _draft.Tool == DraftTool.None => "고른 도구가 없습니다.",
-            _ when _draft.Tool == DraftTool.Move => "옮길 점을 끄세요.",
-            _ when _draft.Tool == DraftTool.Erase => _draft.Erased switch
-            {
-                Avenue => "이 길을 지웁니다.",
-                Junction => "이 교차로만 지웁니다. 길은 여기 앞에서 끝납니다.",
-                _ => "지울 길이나 교차로를 가리키세요.",
-            },
+            _ when _draft.Handle != TdlHandle.None && (_draft.IsDeleting || _draft.Marked != null) =>
+                (_draft.Marked, _draft.CanDraw) switch
+                {
+                    (Lane, true) => _draft.IsClosing ? "이 차선을 없애고 바깥 차선을 당깁니다."
+                        : "이 차선을 지우고 자리는 빗금으로 남깁니다.",
+                    (Lane, false) => "이 차선은 지울 수 없습니다. 갈라진 길이 여기서 이어지거나, 갈 수 있는 차가 없어집니다.",
+                    (Avenue, _) => "이 길을 지웁니다.",
+                    (Junction, _) => "이 교차로만 지웁니다. 길은 여기 앞에서 끝납니다.",
+                    _ => "지울 차선이나 길, 교차로를 가리키세요.",
+                },
+            _ when _draft.IsPulling => _draft.CanChange ? "놓으면 양쪽 갓길이 이 폭이 됩니다."
+                : "이 폭으로는 바꿀 수 없습니다. 이웃한 길이 모퉁이보다 짧아집니다.",
+            _ when _draft.Dragged != null => "놓으면 길이 여기로 옮겨집니다.",
+            _ when _draft.IsHolding => "점과 거기에 닿은 길을 옮깁니다.",
+            _ when _draft.Handle == TdlHandle.Shoulder => "끌면 양쪽 갓길의 폭이 바뀝니다.",
+            _ when _draft.Handle == TdlHandle.NewLane => _draft.CanChange ? "이쪽에 차선을 하나 더합니다."
+                : _draft.Change == null ? $"차선은 {_draft.Manipulator.MostLanes}개까지입니다."
+                : "차선을 더할 수 없습니다. 이웃한 길이 모퉁이보다 짧아지거나, 갈라진 길을 가로막습니다.",
             _ when _draft.PointedLane is { } pointed => _draft.Picked == null ? "이 차선을 고릅니다."
                 : _draft.Picked.Lanes.Contains(pointed.Lanes[0]) ? "바깥쪽 차선을 누르면 빠집니다." : "이 차선도 함께 고릅니다.",
             _ when _draft.Picked is { } picked => _draft.CanDraw
                 ? $"차선 {picked.Lanes.Count}개로 {DescribeWay()}, 길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"
                 : "여기로는 갈라질 수 없습니다. 너무 짧거나, 본선과 15° 안쪽이거나, 다른 차선을 가로지릅니다.",
-            _ when _draft.IsPicking => "길이 갈라질 차선을 고르세요.",
-            (false, true) => _draft.IsOnRoad ? "이 길에서 시작합니다." : "첫 점을 놓으세요.",
+            (false, true) => _draft.IsOnRoad ? "누르면 여기서 이어 긋고, 끌면 옮깁니다." : "첫 점을 놓으세요.",
             (false, false) => "여기서는 시작할 수 없습니다.",
             (true, true) => $"길이 {Vector2.Distance(_draft.Start, _draft.End):0.0} m"
+                + (_draft.KeepsTemplate ? ", 앞의 길과 같은 종류" : "")
+                + (_draft.KeepsSlope ? ", 같은 기울기" : "")
                 + (_draft.IsOnRoad ? ", 이 길에 잇습니다." : ""),
             _ => "길을 낼 수 없습니다. 너무 짧거나, 다른 길과 30° 안쪽이거나, 이어질 차선이 없습니다.",
         };

@@ -28,9 +28,13 @@ namespace BlackThunder.UniTraffic
             get => _template;
             set => (_template, _branch) = (value, null);
         }
+        // Whether the next road is like the one that it goes on from.
+        public bool KeepsTemplate { get; set; }
         // The kind of the next road, which is that of the picked lanes as long as it goes on from there.
         public Template Next => Lanes != null ? FindFork()?.Template
-            : AnchorNode != null && _branch != null ? _branch : Template;
+            : AnchorNode == null ? Template
+            : _branch ?? (KeepsTemplate ? _editor.Network.FindTemplate(AnchorNode, CurrentDetection.Position) : null)
+                ?? Template;
         // Where the next road starts, or would do so.
         public Vector2? Start => Lanes != null ? FindFork()?.Start : AnchorNode?.Position;
         public bool CanDraw
@@ -95,7 +99,7 @@ namespace BlackThunder.UniTraffic
             {
                 Update();
                 if (AnchorNode == null) _branch = null;
-                _creator.LineKind = (_editor.Kind, Next);
+                _creator.LineKind = (_editor.Kind, KeepsTemplate ? _editor.FindLike(Next) : Next);
                 if (!_creator.TryConfirm(out creation)) return false;
             }
             else if (!TryBranch(out creation)) return false;
@@ -153,13 +157,7 @@ namespace BlackThunder.UniTraffic
             var end = place.Point != null ? _editor.GetName(place.Point)
                 : place.Road != null ? Split(place).Point : _editor.Space.Write(place.Position);
 
-            var kind = _editor.Names.FirstOrDefault(each => IsLike(_editor.FindTemplate(each)));
-            if (kind == null)
-            {
-                kind = _editor.FindFreeNames("t", 1)[0];
-                sentences.Add($"DEFINE template {kind} AS {fork.Template}");
-            }
-
+            var kind = _editor.NameTemplate(fork.Template, sentences);
             name = roads.Dequeue();
             sentences.Add($"DEFINE road {name} FROM {start}, {end} WITH {kind}");
             return string.Join("\n", sentences);
@@ -172,9 +170,6 @@ namespace BlackThunder.UniTraffic
                 sentences.Add($"SPLIT {road} AT {point} INTO {road}, {back}");
                 return (point, back);
             }
-
-            bool IsLike(Template template) => template != null && template.Shoulder == fork.Template.Shoulder
-                && template.Lanes.SequenceEqual(fork.Template.Lanes);
         }
 
         // State --------------------

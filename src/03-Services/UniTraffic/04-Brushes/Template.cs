@@ -18,7 +18,8 @@ namespace BlackThunder.UniTraffic
         public float Shoulder { get; }
 
 
-        // Content
+        // Content --------------------
+        // Construction
         public Template(float shoulder, params LaneData[] lanes)
         {
             if (!(shoulder >= 0f) || float.IsInfinity(shoulder))
@@ -35,6 +36,35 @@ namespace BlackThunder.UniTraffic
                 throw new ArgumentException("Two lanes would overlap.", nameof(lanes));
 
             (Shoulder, Lanes) = (shoulder, Array.AsReadOnly((LaneData[])lanes.Clone()));
+        }
+
+        // Others --------------------
+        internal bool IsLike(Template other) => Shoulder == other.Shoulder && Lanes.SequenceEqual(other.Lanes);
+
+        internal Template WithShoulder(float shoulder) => new(shoulder, Lanes.ToArray());
+
+        // With another one like the outermost lane, right beside it.
+        internal Template WithLane(bool isRight)
+        {
+            var order = Lanes.OrderBy(lane => lane.DeltaPosition).ToArray();
+            var next = isRight ? order[^1] : order[0];
+            var lane = new LaneData(
+                next.DeltaPosition + (isRight ? next.Width : -next.Width), next.Direction, next.Width);
+            return new Template(Shoulder, (isRight ? Lanes.Append(lane) : Lanes.Prepend(lane)).ToArray());
+        }
+
+        // Either the others stay where they are, or those outside of it close up to the Spine. A lane that lies on the
+        // Spine makes room on both sides of it.
+        internal Template WithoutLane(int index, bool isClosed = false)
+        {
+            var gone = Lanes[index];
+            var (left, right) = (gone.DeltaPosition - gone.Width / 2f, gone.DeltaPosition + gone.Width / 2f);
+            var (toRight, toLeft) = isClosed
+                ? (MathF.Min(right, 0f) - MathF.Min(left, 0f), MathF.Max(right, 0f) - MathF.Max(left, 0f)) : (0f, 0f);
+
+            return new Template(Shoulder, Lanes.Where((_, i) => i != index).Select(lane => new LaneData(
+                lane.DeltaPosition + (lane.DeltaPosition < gone.DeltaPosition ? toRight : -toLeft),
+                lane.Direction, lane.Width)).ToArray());
         }
 
         /// <summary>

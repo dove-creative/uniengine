@@ -10,6 +10,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.UniEngine.CameraSystem;
 using BlackThunder.UniTraffic;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
@@ -56,18 +57,35 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private bool _showsLanes = true;
         private bool _showsRegions;
 
-        // View, from straight above when the pitch is a right angle
-        private const float LeastStartDistance = 90f;
-        private const float LeastDistance = 12f;
-        // In front of the eye.
+        // View. Lengths are heights of the ground in the middle of the picture, in meters, and angles are in degrees.
+        private readonly FlyCameraSystem _camera;
+        private const float FieldOfView = 35f;
+        // The height that is seen at a distance of 1.
+        private static readonly float _spread = 2f * MathF.Tan(FieldOfView * MathF.PI / 360f);
+        private const float LeastHeight = 5f;
+        // As a part of the whole scene.
+        private const float MostShare = 2.5f;
+        private const float LeastPitch = 11.5f;
+        // In front of the eye. Nothing is cut off far away from it.
         private const float NearDepth = 0.1f;
-        // A large scene is seen from farther away, so that it does not reach behind the eye.
-        private float StartDistance => Math.Max(LeastStartDistance, Scene.Size.X);
-        private Vector3 _target;
-        private float _distance;
-        private float _yaw;
-        private float _pitch;
-        private Matrix4x4 _rotation;
+        private const float FarDepth = 100000f;
+        // Before there is a window.
+        private static readonly Vector2 _firstScreen = new(900f, 600f);
+
+        // Controls of the view, the same as in the sample of the Camera System
+        // Heights of the picture in a second.
+        private const float MoveSpeed = 0.8f;
+        // Degrees in a second.
+        private const float TurnSpeed = 90f;
+        private const float DegreesPerPixel = 0.3f;
+        // For one notch of the wheel.
+        private const float ZoomStep = 1.2f;
+        // A picture that took longer to draw does not make the view jump, in seconds.
+        private const float LongestFrame = 0.1f;
+        private readonly HashSet<Key> _keys = new();
+        // Of the last frame, while keys are held.
+        private TimeSpan? _time;
+        private bool _isMoving;
 
         // Input
         private PointerUpdateKind _pressed = PointerUpdateKind.Other;
@@ -81,6 +99,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // How far from a point the pointer still means it.
         private const double NodeReach = 12d;
         private bool _isDragging;
+        // While the pointer has hold of something in a draft.
+        private bool _isPulling;
 
         // Style
         private const int Sharpness = 2;
@@ -126,25 +146,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // A click takes the keys away from a text box.
             (Focusable, IsTabStop) = (true, false);
             RenderOptions.SetBitmapInterpolationMode(this, BitmapInterpolationMode.HighQuality);
+
+            _camera = new FlyCameraSystem(CreateView(Vector3.Zero, 0f, 90f, Scene.Size.Y, _firstScreen));
+            _camera.SetPitchLimits(LeastPitch, 90f);
             ResetView();
+            SizeChanged += (_, _) =>
+            {
+                // A minimized window has no size to show a view in.
+                if (Bounds.Width >= 1d && Bounds.Height >= 1d)
+                    KeepView(Share, new Vector2((float)Bounds.Width, (float)Bounds.Height));
+            };
         }
 
         // The scene before it does not end. The view stays between scenes of about the same size.
         public void Show(DemoScene scene)
         {
             EndGesture();
-            var distance = StartDistance;
+            var (length, share) = (GetLength(Scene), Share);
             Scene = scene;
-            if (StartDistance != distance) ResetView();
+            if (GetLength(scene) == length) KeepView(share, Screen);
+            else ResetView();
             Refresh();
+
+            // All small scenes are about the same size.
+            static float GetLength(DemoScene scene) => MathF.Max(90f, scene.Size.X);
         }
 
-        public void ResetView()
-        {
-            (_target, _distance, _yaw, _pitch) = (Vector3.Zero, StartDistance, 0f, MathF.PI / 2f);
-            UpdateRotation();
-            InvalidateVisual();
-        }
+        // All of the scene, from straight above.
+        public void ResetView() => SetView(Vector3.Zero, 0f, 90f, 1f, Screen);
 
         // The next pointer event finds what is under it again.
         public void Refresh()
@@ -155,19 +184,49 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // View --------------------
-        private float FocalLength =>
-            (float)Math.Min(Bounds.Width / Scene.Size.X, Bounds.Height / Scene.Size.Y) * StartDistance;
+        private Vector2 Screen => _camera.View.Viewport.Size;
+        // How much is seen compared to the whole scene.
+        private float Share => _camera.VisibleSize.Y / GetWholeHeight(Screen);
 
-        private void UpdateRotation() =>
-            _rotation = Matrix4x4.CreateRotationY(_yaw) * Matrix4x4.CreateRotationX(-_pitch);
+        private float GetWholeHeight(Vector2 screen) => MathF.Max(Scene.Size.Y, Scene.Size.X * screen.Y / screen.X);
 
-        private Vector3 ToView(Vector3 world) =>
-            Vector3.Transform(world - _target, _rotation) + Vector3.UnitZ * _distance;
+        // Another size of the picture or of the scene does not change how much of the scene is seen.
+        private void KeepView(float share, Vector2 screen)
+        {
+            var view = _camera.View;
+            SetView(view.Center, view.Yaw, view.Pitch, share, screen);
+        }
+
+        private void SetView(Vector3 center, float yaw, float pitch, float share, Vector2 screen)
+        {
+            var whole = GetWholeHeight(screen);
+            _camera.SetVisibleHeightLimits(MathF.Min(LeastHeight, whole), whole * MostShare);
+            _camera.SetView(CreateView(center, yaw, pitch, whole * share, screen));
+            InvalidateVisual();
+        }
+
+        private static CameraView3D CreateView(
+            Vector3 center, float yaw, float pitch, float height, Vector2 screen) => new(
+                center, yaw, pitch, height / _spread, CameraProjection.Perspective(FieldOfView),
+                new Viewport(Vector2.Zero, screen), NearDepth, FarDepth);
+
+        // Places --------------------
+        // How many pixels 1 m takes up at a distance of 1 m.
+        private float FocalLength => Screen.Y / _spread;
+
+        // To the right, up and ahead of the eye.
+        private Vector3 ToView(Vector3 world)
+        {
+            var view = _camera.View;
+            var way = world - view.Position;
+            return new Vector3(
+                Vector3.Dot(way, view.Right), Vector3.Dot(way, view.Up), Vector3.Dot(way, view.Direction));
+        }
 
         // The inverse of the distance changes evenly along a line on the screen.
         private Vector3 ToImage(Vector3 view) => new(
-            (float)Bounds.Width / 2f + view.X / view.Z * FocalLength,
-            (float)Bounds.Height / 2f - view.Y / view.Z * FocalLength,
+            Screen.X / 2f + view.X / view.Z * FocalLength,
+            Screen.Y / 2f - view.Y / view.Z * FocalLength,
             1f / view.Z);
 
         // A place of a planar line lies on the ground.
@@ -182,20 +241,23 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private bool IsAhead(Vector2 place) => ToView(place).Z > NearDepth;
 
-        // The place on the ground under the pointer. Null when the ground is seen from its side there.
+        // The place on the ground under the pointer, also outside the picture, where a point can still be dragged to.
+        // Null when the ground is seen from its side there.
         private Vector2? ToGround(Point point)
         {
-            Matrix4x4.Invert(_rotation, out var back);
-            var eye = _target + Vector3.Transform(-Vector3.UnitZ * _distance, back);
-            var ray = Vector3.Normalize(Vector3.Transform(new Vector3(
-                (float)(point.X - Bounds.Width / 2d) / FocalLength,
-                (float)(Bounds.Height / 2d - point.Y) / FocalLength,
-                1f), back));
+            var (view, middle) = (_camera.View, Screen / 2f);
+            var ray = Vector3.Normalize(view.Direction
+                + view.Right * (((float)point.X - middle.X) / FocalLength)
+                + view.Up * ((middle.Y - (float)point.Y) / FocalLength));
             if (ray.Y > -0.05f) return null;
 
-            var place = eye - ray * (eye.Y / ray.Y);
+            var place = view.Position - ray * (view.Position.Y / ray.Y);
             return new Vector2(place.X, place.Z);
         }
+
+        // Where the camera holds the ground, measured from the lower left corner. Null where there is none to hold.
+        private Vector2? ToHold(Point point) =>
+            ToGround(point) == null ? null : new Vector2((float)point.X, Screen.Y - (float)point.Y);
 
         // Drawing --------------------
         public override void Render(DrawingContext context)
@@ -371,11 +433,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // road that would be erased.
         private void DrawDraft(DrawingContext context, DraftScene draft)
         {
-            if (draft.IsPicking) DrawLanes(context, draft);
+            var isDeleting = draft.Handle != TdlHandle.None && (draft.IsDeleting || draft.Marked != null);
+            if (draft.IsPicking && !isDeleting) DrawLanes(context, draft);
+            if (draft.IsPulling) DrawChange(context, draft);
+            if (draft.Dragged is { } dragged) DrawDragged(context, dragged.Road, dragged.Way);
             if (_isDragging || !IsPointerOver) return;
-            if (draft.Erased != null) DrawErased(context, draft.ErasedGround);
-            if (draft.Tool is not (DraftTool.Create or DraftTool.Extend) || draft.PointedLane != null) return;
-            if (draft.IsPicking && draft.Picked == null) return;
+            if (isDeleting) DrawMarked(context, draft);
+            else if (draft.Edge != null) DrawChange(context, draft);
+            if (isDeleting || draft.PointedLane != null || draft.Edge != null) return;
             var pen = draft.CanDraw ? _draftPen : _refusedPen;
             context.DrawEllipse(null, pen, ToScreen(draft.End), 9d, 9d);
 
@@ -402,23 +467,105 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             void DrawLane(Avenue avenue, Lane lane, float along, IBrush brush)
             {
-                var (spine, side) = (avenue.Spine, avenue.Spine.GetPlace(lane.Start).Side);
-                var (left, right) = (side - lane.Width / 2f, side + lane.Width / 2f);
-                var corners = new[] { (0f, left), (spine.Length, left), (spine.Length, right), (0f, right) }
-                    .Select(place => spine.GetPosition(place)).ToArray();
-                if (!corners.All(IsAhead)) return;
+                if (CreateGround(avenue, lane) is not { } ground) return;
+                var place = avenue.Spine.GetPosition((along, avenue.Spine.GetPlace(lane.Start).Side));
+                context.DrawGeometry(brush, null, ground);
+                context.DrawEllipse(_draftPen.Brush, null, ToScreen(place), 4.5d, 4.5d);
+            }
+        }
 
-                context.DrawGeometry(brush, null, new PolylineGeometry(corners.Select(ToScreen).ToArray(), true));
-                context.DrawEllipse(_draftPen.Brush, null, ToScreen(spine.GetPosition((along, side))), 4.5d, 4.5d);
+        // Of a lane, all along its road. Null when a part of it does not lie before the eye.
+        private PolylineGeometry CreateGround(Avenue avenue, Lane lane)
+        {
+            var (spine, side) = (avenue.Spine, avenue.Spine.GetPlace(lane.Start).Side);
+            var (left, right) = (side - lane.Width / 2f, side + lane.Width / 2f);
+            var corners = new[] { (0f, left), (spine.Length, left), (spine.Length, right), (0f, right) }
+                .Select(place => spine.GetPosition(place)).ToArray();
+
+            return corners.All(IsAhead) ? new PolylineGeometry(corners.Select(ToScreen).ToArray(), true) : null;
+        }
+
+        // Where a road would lie if it were let go of.
+        private void DrawDragged(DrawingContext context, Avenue road, Vector2 way)
+        {
+            var (spine, (left, right)) = (road.Spine, DraftScene.GetSides(road));
+            foreach (var side in new[] { left, 0f, right })
+                DrawStep(context, _draftPen, spine.GetPosition((0f, side)) + way,
+                    spine.GetPosition((spine.Length, side)) + way);
+        }
+
+        // What a click would take away, and a cross at the pointer. A lane that has to stay only has a broken line.
+        // Where the others close up, both edges of the pavement show how wide the road would be.
+        private void DrawMarked(DrawingContext context, DraftScene draft)
+        {
+            if (draft.Marked == null) return;
+            if (draft.Marked is not Lane lane) DrawErased(context, draft.MarkedGround);
+            else if (CreateGround(lane.Avenue, lane) is { } ground)
+                context.DrawGeometry(
+                    draft.CanDraw ? _erasedBrush : null, draft.CanDraw ? _erasedPen : _refusedPen, ground);
+
+            var pen = draft.CanDraw ? _erasedPen : _refusedPen;
+            if (draft.IsClosing && draft.Change is { } change)
+            {
+                var (spine, next) = (change.Road.Spine, new TemplateSketch(change.Template).Pavement);
+                foreach (var side in new[] { next.Left, next.Right }) DrawStep(
+                    context, pen, spine.GetPosition((0f, side)), spine.GetPosition((spine.Length, side)));
+            }
+
+            context.DrawEllipse(_labelBrush, pen, _pointer, 10d, 10d);
+            context.DrawLine(pen, _pointer - new Point(4d, 4d), _pointer + new Point(4d, 4d));
+            context.DrawLine(pen, _pointer - new Point(-4d, 4d), _pointer + new Point(-4d, 4d));
+        }
+
+        // The road as it would be with another lane or with other shoulders, and what the pointer takes hold of there.
+        private void DrawChange(DrawingContext context, DraftScene draft)
+        {
+            var (road, isRight, along) = draft.Edge.Value;
+            var (spine, sides) = (road.Spine, DraftScene.GetSides(road));
+            var pen = draft.Change == null || draft.CanChange ? _draftPen : _refusedPen;
+            var edge = isRight ? sides.Right : sides.Left;
+            if (draft.Change is not { } change)
+            {
+                // The edge that can be dragged, or a place for a lane that the road cannot get.
+                DrawSide(edge, draft.Handle == TdlHandle.Shoulder ? _draftPen : _refusedPen);
+                if (draft.Handle == TdlHandle.NewLane) DrawPlus(edge, _refusedPen);
+                return;
+            }
+
+            var next = new TemplateSketch(change.Template).Pavement;
+            if (draft.IsPulling)
+            {
+                DrawSide(next.Left, pen);
+                DrawSide(next.Right, pen);
+                var middle = spine.GetPosition((along, isRight ? next.Right : next.Left));
+                if (IsAhead(middle)) DrawLabel(context,
+                    FormattableString.Invariant($"갓길 {change.Template.Shoulder:0.##} m"),
+                    ToScreen(middle) - new Point(0d, 22d));
+                return;
+            }
+
+            DrawSide(edge, pen);
+            DrawSide(isRight ? next.Right : next.Left, pen);
+            DrawPlus((edge + (isRight ? next.Right : next.Left)) / 2f, pen);
+
+            void DrawSide(float side, IPen pen) => DrawStep(
+                context, pen, spine.GetPosition((0f, side)), spine.GetPosition((spine.Length, side)));
+
+            void DrawPlus(float side, IPen pen)
+            {
+                var place = spine.GetPosition((along, side));
+                if (!IsAhead(place)) return;
+                var middle = ToScreen(place);
+                context.DrawEllipse(_labelBrush, pen, middle, 10d, 10d);
+                context.DrawLine(pen, middle - new Point(5d, 0d), middle + new Point(5d, 0d));
+                context.DrawLine(pen, middle - new Point(0d, 5d), middle + new Point(0d, 5d));
             }
         }
 
         // Its parts lie on each other and are one ground. Only as long as all of it lies before the eye.
-        private void DrawErased(DrawingContext context, IReadOnlyList<Area> ground)
+        private void DrawErased(DrawingContext context, IReadOnlyList<Vector2[]> parts)
         {
-            var parts = ground.Select(area => area.Outline.SelectMany(side => side.Hinges.SkipLast(1))
-                .Select(hinge => hinge.Position).ToArray()).ToArray();
-            if (parts.Length == 0 || !parts.All(corners => corners.All(IsAhead))) return;
+            if (parts.Count == 0 || !parts.All(corners => corners.All(IsAhead))) return;
 
             context.DrawGeometry(_erasedBrush, _erasedPen, parts
                 .Select(corners => (Geometry)new PolylineGeometry(corners.Select(ToScreen).ToArray(), true))
@@ -428,7 +575,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private void Aim(DraftScene draft)
         {
             if (ToGround(_pointer) is not { } place) return;
-            draft.Point(place, _hovered);
+            draft.Point(place, _hovered, ToView(place).Z / FocalLength);
             Changed?.Invoke();
         }
 
@@ -437,11 +584,21 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             base.OnPointerPressed(e);
             Focus();
+            // The button that holds something is still down.
+            if (_isPulling) return;
+            Keep(e.KeyModifiers);
             (_pointer, _start, _isDragging) = (e.GetPosition(this), e.GetPosition(this), false);
             _pressed = e.GetCurrentPoint(this).Properties.PointerUpdateKind;
             _hovered = _pressed == PointerUpdateKind.LeftButtonPressed ? FindNode() : null;
             _held = Scene.CanTurn ? _hovered : null;
             if (_held != null && ToGround(_pointer) is { } place) Scene.Press(_held, place);
+            if (_pressed == PointerUpdateKind.LeftButtonPressed && Scene is DraftScene draft)
+            {
+                Aim(draft);
+                _isPulling = ToGround(_pointer) is { } edge && draft.Pull(edge);
+            }
+            if (_pressed == PointerUpdateKind.MiddleButtonPressed && ToHold(_pointer) is { } hold)
+                _camera.BeginDrag(hold);
             e.Pointer.Capture(this);
             InvalidateVisual();
         }
@@ -451,24 +608,50 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             base.OnPointerMoved(e);
             var (from, to) = (_pointer, e.GetPosition(this));
             _pointer = to;
+            Keep(e.KeyModifiers);
             if (_pressed != PointerUpdateKind.Other) _isDragging |= Point.Distance(_start, to) > ClickDistance;
 
-            if (_pressed == PointerUpdateKind.Other)
-            {
-                _hovered = FindNode();
-                if (Scene is DraftScene draft) Aim(draft);
-            }
+            if (_pressed == PointerUpdateKind.Other) Hover();
             else if (!_isDragging) return;
             else if (_held != null) Turn(_held);
-            else if (_pressed == PointerUpdateKind.LeftButtonPressed)
-            {
-                _yaw += (float)(to.X - from.X) * 0.006f;
-                _pitch = Math.Clamp(_pitch + (float)(to.Y - from.Y) * 0.006f, 0.2f, MathF.PI / 2f);
-                UpdateRotation();
-            }
-            else if (ToGround(from) is { } start && ToGround(to) is { } end)
-                _target += new Vector3(start.X - end.X, 0f, start.Y - end.Y);
+            else if (_isPulling) PullTo();
+            // The near side of the ground follows the pointer.
+            else if (_pressed == PointerUpdateKind.RightButtonPressed)
+                _camera.Rotate((float)(to.X - from.X) * DegreesPerPixel, (float)(to.Y - from.Y) * DegreesPerPixel);
+            else if (_pressed == PointerUpdateKind.MiddleButtonPressed && ToHold(to) is { } hold) _camera.Drag(hold);
 
+            InvalidateVisual();
+        }
+
+        private void Hover()
+        {
+            _hovered = FindNode();
+            if (Scene is DraftScene draft) Aim(draft);
+        }
+
+        private void PullTo()
+        {
+            if (Scene is not DraftScene draft || ToGround(_pointer) is not { } place) return;
+            draft.PullTo(place);
+            Changed?.Invoke();
+        }
+
+        // With Alt the next road is like the one that it goes on from, or a lane goes together with its place. With
+        // Ctrl a click only takes away, and with Shift the slope is kept. What the pointer is at can be another thing
+        // then.
+        public void Keep(KeyModifiers keys)
+        {
+            var (isAlike, isDeleting, isStraight) = (keys.HasFlag(KeyModifiers.Alt),
+                keys.HasFlag(KeyModifiers.Control), keys.HasFlag(KeyModifiers.Shift));
+            if (Scene is not DraftScene draft
+                || (draft.KeepsTemplate, draft.IsDeleting, draft.KeepsSlope) == (isAlike, isDeleting, isStraight))
+                return;
+
+            (draft.KeepsTemplate, draft.IsClosing) = (isAlike, isAlike);
+            (draft.IsDeleting, draft.KeepsSlope) = (isDeleting, isStraight);
+            if (_isPulling && _isDragging) PullTo();
+            else if (_pressed == PointerUpdateKind.Other && IsPointerOver) Hover();
+            Changed?.Invoke();
             InvalidateVisual();
         }
 
@@ -484,10 +667,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnPointerReleased(PointerReleasedEventArgs e)
         {
             base.OnPointerReleased(e);
-            var isClick = !_isDragging;
+            if (_isPulling && e.InitialPressMouseButton != MouseButton.Left) return;
+            var isClick = !_isDragging && !_isPulling;
             if (_held != null) Scene.EndTurn();
+            if (_isPulling) isClick = (Scene as DraftScene)?.EndPull() == true;
+            _camera.EndDrag();
             var pressed = _pressed;
-            (_pressed, _held, _isDragging) = (PointerUpdateKind.Other, null, false);
+            (_pressed, _held, _isDragging, _isPulling) = (PointerUpdateKind.Other, null, false, false);
             _hovered = FindNode();
             e.Pointer.Capture(null);
 
@@ -508,7 +694,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Aim(draft);
         }
 
-        // The next road starts somewhere else, and a point that is dragged goes back. The tool stays.
+        // The next road starts somewhere else, and what is dragged goes back.
         public void Stop()
         {
             EndGesture();
@@ -517,18 +703,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Refresh();
         }
 
-        // Puts the tool of a draft away as well.
-        public void Cancel()
-        {
-            Stop();
-            if (Scene is DraftScene draft) draft.Tool = DraftTool.None;
-        }
-
         // Whatever the pointer does until its button is let go, it has no meaning any more.
         private void EndGesture()
         {
             if (_held != null) Scene.CancelTurn();
-            (_pressed, _held, _isDragging) = (PointerUpdateKind.Other, null, false);
+            if (_isPulling) (Scene as DraftScene)?.Stop();
+            _camera.EndDrag();
+            (_pressed, _held, _isDragging, _isPulling) = (PointerUpdateKind.Other, null, false, false);
         }
 
         // Another window has come before this one. After a release there is nothing left to end.
@@ -549,22 +730,82 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
         {
             base.OnPointerWheelChanged(e);
-            _distance = Math.Clamp(
-                _distance * MathF.Pow(0.9f, (float)e.Delta.Y), LeastDistance, StartDistance * 2.5f);
+            _camera.Zoom(MathF.Pow(ZoomStep, (float)e.Delta.Y), ToHold(e.GetPosition(this)));
+            FollowView();
+        }
+
+        // The pointer stays, but there may be another place under it now.
+        private void FollowView()
+        {
+            if (_held != null && _isDragging) Turn(_held);
+            else if (_isPulling && _isDragging) PullTo();
+            else if (_pressed == PointerUpdateKind.Other && IsPointerOver) Hover();
             InvalidateVisual();
         }
 
-        // No point stands out while a road or a first lane is looked for.
-        private Node FindNode()
-        {
-            if (Scene is DraftScene { Tool: DraftTool.None or DraftTool.Erase }
-                or DraftScene { IsPicking: true, Picked: null }) return null;
+        private Node FindNode() => Scene.Nodes.Where(node => IsAhead(node.Position))
+            .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
+            .Where(each => each.Distance < NodeReach)
+            .OrderBy(each => each.Distance)
+            .Select(each => each.Node).FirstOrDefault();
 
-            return Scene.Nodes.Where(node => IsAhead(node.Position))
-                .Select(node => (Node: node, Distance: Point.Distance(ToScreen(node.Position), _pointer)))
-                .Where(each => each.Distance < NodeReach)
-                .OrderBy(each => each.Distance)
-                .Select(each => each.Node).FirstOrDefault();
+        // Keys --------------------
+        // They come from the window, so that they work after a click beside the ground. False if a key means nothing.
+        public bool Press(Key key)
+        {
+            if (key == Key.F)
+            {
+                ResetView();
+                FollowView();
+                return true;
+            }
+
+            if (GetDirection(key) == Vector2.Zero && GetTurn(key) == 0f) return false;
+            _keys.Add(key);
+            if (_isMoving) return true;
+
+            (_isMoving, _time) = (true, null);
+            RequestFrame();
+            return true;
         }
+
+        public void Release(Key key) => _keys.Remove(key);
+        public void ReleaseKeys() => _keys.Clear();
+
+        private void RequestFrame() => TopLevel.GetTopLevel(this)?.RequestAnimationFrame(Move);
+
+        // Until all keys are let go. The first frame only starts the clock.
+        private void Move(TimeSpan time)
+        {
+            _isMoving = _keys.Count > 0;
+            if (!_isMoving) return;
+
+            var seconds = _time is { } last ? MathF.Min((float)(time - last).TotalSeconds, LongestFrame) : 0f;
+            _time = time;
+            var direction = _keys.Aggregate(Vector2.Zero, (sum, key) => sum + GetDirection(key));
+            // Seen from farther away, the same key crosses more of the ground.
+            if (direction != Vector2.Zero)
+                _camera.Move(Vector2.Normalize(direction) * (_camera.VisibleSize.Y * MoveSpeed * seconds));
+            _camera.Rotate(_keys.Sum(GetTurn) * TurnSpeed * seconds, 0f);
+
+            FollowView();
+            RequestFrame();
+        }
+
+        private static Vector2 GetDirection(Key key) => key switch
+        {
+            Key.A or Key.Left => -Vector2.UnitX,
+            Key.D or Key.Right => Vector2.UnitX,
+            Key.S or Key.Down => -Vector2.UnitY,
+            Key.W or Key.Up => Vector2.UnitY,
+            _ => Vector2.Zero,
+        };
+
+        private static float GetTurn(Key key) => key switch
+        {
+            Key.Q => -1f,
+            Key.E => 1f,
+            _ => 0f,
+        };
     }
 }

@@ -18,14 +18,11 @@ namespace BlackThunder.UniTraffic
         public override IReadOnlyList<GdlLineKind<Vector2>> LineKinds { get; }
         public override bool HasSides => true;
 
-        // Internal
-        private readonly RoadNetwork _network;
-
 
         // Content
         public TdlSpace(RoadNetwork network)
         {
-            (_network, Road) = (network, new RoadKind(network));
+            Road = new RoadKind(network);
             (ValueKinds, LineKinds) = (new[] { Road.ValueKind }, new[] { Road });
         }
 
@@ -36,12 +33,6 @@ namespace BlackThunder.UniTraffic
         {
             point = line is RoadLine road ? new LanePoint(road, location, side) : null;
             return point != null;
-        }
-
-        public override void CopySettings(IReadOnlySegment<Vector2> source, IReadOnlySegment<Vector2> target)
-        {
-            base.CopySettings(source, target);
-            if (source is RoadLine from && target is RoadLine to) _network.PutBehind(from, to);
         }
     }
 
@@ -150,6 +141,10 @@ namespace BlackThunder.UniTraffic
 
         public override bool Includes(IReadOnlySegment<Vector2> line) => line is RoadLine;
         public override object GetValue(IReadOnlySegment<Vector2> line) => ((RoadLine)line).GetTemplate();
+        public override void Split(IReadOnlySegment<Vector2> front, IReadOnlySegment<Vector2> back) =>
+            _network.PutBehind((RoadLine)front, (RoadLine)back);
+        public override void Replace(IReadOnlySegment<Vector2> line, IReadOnlySegment<Vector2> made) =>
+            _network.PutInPlace((RoadLine)line, (RoadLine)made);
 
         // Only the Junction goes with its point, and each road ends where it has begun.
         public override bool TryFindEnd(IReadOnlySegment<Vector2> line, INode<Vector2> dropped, out Vector2 place)

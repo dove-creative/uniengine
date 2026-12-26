@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using BlackThunder.GeoSystem.Gdl;
 using BlackThunder.UniTraffic;
 using NUnit.Framework;
 
@@ -47,10 +48,26 @@ namespace BlackThunder.UniEngine.Tests
             (MathF.Round(value * 1000f) + 0f).ToString(CultureInfo.InvariantCulture);
 
         // Runs all that was done once more in another editor.
-        public static void CheckSentences(TdlEditor editor)
+        public static void CheckSentences(TdlEditor editor) =>
+            CheckSentences(editor, new[] { string.Join("\n", editor.Sentences) });
+
+        // A road that has got too short because another one was dropped stays, but a text that draws it like that is
+        // refused. Then the same sentences have to do one after another.
+        public static void CheckManySentences(TdlEditor editor)
+        {
+            try { CheckSentences(editor); }
+            catch (GdlException refusal)
+            {
+                Assert.That(refusal.Message, Does.Contain("long, but needs").Or.Contain("No vehicle can go on"));
+                Assert.That(editor.Sentences, Has.Some.Contains("DROP"));
+                CheckSentences(editor, editor.Sentences);
+            }
+        }
+
+        private static void CheckSentences(TdlEditor editor, IEnumerable<string> texts)
         {
             using var again = new TdlEditor();
-            again.Run(string.Join("\n", editor.Sentences));
+            foreach (var text in texts) again.Run(text);
             Assert.That(Describe(again), Is.EqualTo(Describe(editor)));
             Assert.That(again.Names, Is.EquivalentTo(editor.Names));
         }
