@@ -1,8 +1,8 @@
 # Direct Mapping 사용법
 
-Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓을 자리의 번호로 모델이나 텍스처를 받는 순서로 사용한다. Unity에서는 Unity 어댑터 패키지의 컴포넌트가 4~6절의 일을 대신한다.
+Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓을 자리의 번호로 모델이나 텍스처를 받는 순서로 사용한다. Unity에서는 Unity 어댑터 패키지의 컴포넌트가 4~6절과 10절의 일을 대신한다.
 
-각 절의 예제는 앞 절에서 만든 객체를 이어서 사용한다. ShowPart, ShowWall, Clear, Ask처럼 앞에서 만들지 않은 함수와 windowPlaces, wallPlaces는 앱이 제공한다.
+각 절의 예제는 앞 절에서 만든 객체를 이어서 사용한다. ShowPart, ShowWall, Clear, Ask, GetLevel처럼 앞에서 만들지 않은 함수와 windowPlaces, wallPlaces는 앱이 제공한다.
 
 ## 목차
 
@@ -15,7 +15,8 @@ Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓�
 7. 저장하고 열기
 8. 다른 space로 옮기기
 9. 겹친 id 묻기
-10. 정리하기
+10. 단계별로 보여 주기
+11. 정리하기
 
 ## 1. 텍스처와 모델 만들기
 
@@ -173,7 +174,42 @@ loading.Apply();
 
 Loaded는 비교하기 위한 객체이다. 이름과 그림의 경로를 보여 주거나, 번호를 넘겨 무엇이 나오는지 미리 볼 수 있다. 취소하려면 Apply를 부르지 않는다.
 
-## 10. 정리하기
+## 10. 단계별로 보여 주기
+
+먼 창을 간단한 모델 하나로 보여 주려면, 유리마다 먼 창에 맞는 그림을 LodTexture의 1단계에 넣는다.
+
+```csharp
+LodTexture NewGlass(SingleTexture near, string farName)
+{
+    var glassLevels = new LodTexture(space);
+    glassLevels.Add(near.TextureStream, level: 0);
+    glassLevels.Add(NewTexture(farName, Vector2.One).TextureStream, level: 1); // The whole window with this glass
+    return glassLevels;
+}
+
+var leveledGlassKinds = new SubjectTexture(space, seed: 11);
+leveledGlassKinds.Add(NewGlass(clear, "window_clear").TextureStream, 7f);
+leveledGlassKinds.Add(NewGlass(dark, "window_dark").TextureStream, 3f);
+```
+
+가까운 유리와 먼 창을 같은 묶음에 연결하고, 두 모습을 LodModel에 넣는다. 자리마다 고른 유리는 단계가 달라져도 같다.
+
+```csharp
+glass.TextureStream = leveledGlassKinds.TextureStream;
+var farWindow = new SingleModel(space, new SourceModel("window_far.fbx"), leveledGlassKinds.TextureStream);
+
+var windowLevels = new LodModel(space);
+windowLevels.Add(window.ModelStream, level: 0);
+windowLevels.Add(farWindow.ModelStream, level: 1);
+
+foreach (var place in windowPlaces)
+    foreach (var part in windowLevels.Get(place.Number, GetLevel(place)))
+        ShowPart(place, part.ModelPath, part.Texture);
+```
+
+GetLevel은 앱이 거리나 화면에서의 크기로 정한다. 단계를 넘기지 않으면 0단계가 나온다. 모델과 텍스처는 한 번의 요청으로 같은 단계의 것이 함께 나오므로 따로 맞추지 않는다.
+
+## 11. 정리하기
 
 space를 폐기하면 안에 있는 것이 모두 함께 끝난다.
 

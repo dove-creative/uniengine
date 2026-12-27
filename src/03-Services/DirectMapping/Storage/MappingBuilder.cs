@@ -36,6 +36,8 @@ namespace BlackThunder.UniEngine.DirectMapping
                 SubjectTextureData subject => new SubjectTexture(_space, subject.Seed, id, data.Name, _file),
                 ModelData model => new SingleModel(_space, GetSource(model), null, id, data.Name, _file),
                 SubjectModelData subject => new SubjectModel(_space, subject.Seed, id, data.Name, _file),
+                LodTextureData _ => new LodTexture(_space, id, data.Name, _file),
+                LodModelData _ => new LodModel(_space, id, data.Name, _file),
                 _ => throw new NotSupportedException(data.GetType().Name),
             });
 
@@ -64,6 +66,12 @@ namespace BlackThunder.UniEngine.DirectMapping
                     subject.TextureOverride = null;
                     subject.Restart(((SubjectModelData)data).Seed);
                     break;
+                case LodTexture lod:
+                    lod.Restart();
+                    break;
+                case LodModel lod:
+                    lod.Restart();
+                    break;
             }
 
             Targets.Add(data.Id, provider);
@@ -86,8 +94,14 @@ namespace BlackThunder.UniEngine.DirectMapping
                             break;
                         case SubjectModelData subject:
                             var target = (SubjectModel)Targets[data.Id];
-                            AddStreams(target, subject.Streams, id => Find<IModel>(id).ModelStream);
+                            AddStreams(target, subject.Streams, FindModel);
                             if (subject.TextureOverride is { } cover) target.TextureOverride = FindTexture(cover);
+                            break;
+                        case LodTextureData lod:
+                            AddLevels((LodTexture)Targets[data.Id], lod.Levels, FindTexture);
+                            break;
+                        case LodModelData lod:
+                            AddLevels((LodModel)Targets[data.Id], lod.Levels, FindModel);
                             break;
                     }
                 });
@@ -102,6 +116,12 @@ namespace BlackThunder.UniEngine.DirectMapping
             foreach (var each in streams) subject.Add(find(each.Id), each.Weight, each.Key ?? each.Id);
         }
 
+        private void AddLevels<T>(LodProvider<T> lod, List<LevelData> levels, Func<Guid, Stream<T>> find)
+        {
+            foreach (var each in levels) lod.Add(find(each.Id), each.Level);
+        }
+
+        private ModelStream FindModel(Guid id) => Find<IModel>(id).ModelStream;
         private TextureStream FindTexture(Guid id) => Find<ITexture>(id).TextureStream;
         private T Find<T>(Guid id) where T : class, IProvider
         {

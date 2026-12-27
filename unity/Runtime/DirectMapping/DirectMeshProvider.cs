@@ -41,9 +41,9 @@ namespace BlackThunder.UniEngine.DirectMapping.Unity
             _before = (_filter.sharedMesh, _renderer.sharedMaterials);
         }
 
-        private protected override void Show(int number)
+        private protected override void Show(int number, int level)
         {
-            var models = _model.Get(number);
+            var models = _model.Get(number, level);
             if (models.Count > 0 && models.SequenceEqual(Models)) return;
 
             Models = models;

@@ -22,10 +22,10 @@ namespace BlackThunder.UniEngine.DirectMapping
             string name = null,
             string file = null) : base(space, seed, id, name, file)
         {
-            TextureStream = new TextureStream(this, number => Pick(number)?.Get(number));
+            TextureStream = new TextureStream(this, request => Pick(request.Number)?.Get(request));
             Join();
         }
 
-        public SourceTexture Get(int number) => TextureStream.Get(number);
+        public SourceTexture Get(int number, int level = 0) => TextureStream.Get(number, level);
     }
 }

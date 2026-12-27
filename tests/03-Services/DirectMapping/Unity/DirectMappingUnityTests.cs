@@ -232,6 +232,111 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Show(wall), Is.EqualTo("steel"));
         }
 
+        // Levels --------------------
+        // A window that is only a frame from far, whose picture shows the glass of the place too
+        private LodModel NewLevels()
+        {
+            var kinds = new SubjectTexture(_space, 11, NextId());
+            foreach (var (near, far, weight) in new[] { ("clear", "gray_brick", 7f), ("dark", "red_brick", 3f) })
+            {
+                var glass = new LodTexture(_space, NextId());
+                glass.Add(NewTexture(near).TextureStream, 0);
+                glass.Add(NewTexture(far).TextureStream, 1);
+                kinds.Add(glass.TextureStream, weight);
+            }
+
+            var pane = new SingleModel(_space, new SourceModel("window.obj#glass"), kinds.TextureStream, NextId());
+            var whole = new SubjectModel(_space, 5, NextId());
+            whole.Add(_frame.ModelStream);
+            whole.Add(pane.ModelStream);
+            var simple = new SingleModel(_space, new SourceModel("window.obj#frame"), kinds.TextureStream, NextId());
+            var levels = new LodModel(_space, NextId());
+            levels.Add(whole.ModelStream, 0);
+            levels.Add(simple.ModelStream, 1);
+
+            return levels;
+        }
+
+        [Test]
+        public void TheLevelsOfAPlaceBelongTogether()
+        {
+            var levels = NewLevels();
+            var looks = new HashSet<string>();
+            for (int number = 0; number < 40; number++)
+            {
+                var (near, far) = (NewObject<DirectMeshProvider>(number, levels),
+                    NewObject<DirectMeshProvider>(number, levels));
+                far.Level = 1;
+                Assert.That(near.Connect(_space, _assets) && far.Connect(_space, _assets));
+                Assert.That((GetMesh(near).subMeshCount, GetMesh(far).subMeshCount), Is.EqualTo((2, 1)));
+                looks.Add($"{Show(near)} | {Show(far)}");
+
+                far.Level = 0;
+                Assert.That((GetMesh(far), Show(far)), Is.EqualTo((GetMesh(near), Show(near))));
+            }
+
+            Assert.That(looks, Is.EquivalentTo(new[] { "steel clear | gray_brick", "steel dark | red_brick" }));
+        }
+
+        [Test]
+        public void AWallHasATextureForItsLevel()
+        {
+            var levels = new LodTexture(_space, NextId());
+            levels.Add(_steel.TextureStream, 0);
+            levels.Add(_dark.TextureStream, 2);
+            var wall = NewObject<DirectTextureProvider>(0, levels);
+            wall.Level = 2;
+            wall.Connect(_space, _assets);
+            Assert.That(Show(wall), Is.EqualTo("dark"));
+
+            wall.Level = 1;
+            Assert.That(Show(wall), Is.EqualTo("steel"));
+            Assert.That(() => wall.Level = -1, Throws.TypeOf<ArgumentOutOfRangeException>());
+            Assert.That(wall.Level, Is.EqualTo(1));
+        }
+
+        // Unity makes an LODGroup of a file with these names.
+        [Test]
+        public void AFileWithLevelsShowsOnlyOneOfThem()
+        {
+            var file = _finder.FindModel("levels.obj");
+            Assert.That(file.GetComponent<U.LODGroup>().lodCount, Is.EqualTo(2));
+
+            foreach (var (path, size) in new[] { ("levels.obj", 2f), ("levels.obj#box_LOD0", 2f),
+                ("levels.obj#box_LOD1", 1f) })
+            {
+                var mesh = _assets.GetMesh(new[] { new SourceModel(path) }).Mesh;
+                Assert.That((mesh.subMeshCount, mesh.GetIndexCount(0)), Is.EqualTo((1, 36u)), path);
+                Assert.That(U.Vector3.Distance(mesh.bounds.size, U.Vector3.one * size), Is.LessThan(0.001f), path);
+            }
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        // What belongs to no level, or also to the nearest one, is there from near.
+        [Test]
+        public void OnlyWhatIsJustForFarIsLeftOut()
+        {
+            var root = Keep(new U.GameObject("root"));
+            var parts = Enumerable.Range(0, 4).Select(index =>
+            {
+                var part = U.GameObject.CreatePrimitive(U.PrimitiveType.Cube);
+                part.transform.SetParent(root.transform, false);
+                part.transform.localPosition = new U.Vector3(index * 10f, 0f, 0f);
+                return part.GetComponent<U.Renderer>();
+            }).ToArray();
+            // The second level is the nearest one with something in it.
+            root.AddComponent<U.LODGroup>().SetLODs(new[]
+            {
+                new U.LOD(0.8f, new U.Renderer[] { null }), new U.LOD(0.5f, new[] { parts[0], parts[1] }),
+                new U.LOD(0.1f, new[] { parts[1], parts[3] }),
+            });
+            using var assets = new DirectMappingAssets(new OneAsset(root), _template, Properties);
+
+            var bounds = assets.GetMesh(new[] { new SourceModel("root") }).Mesh.bounds;
+            Assert.That((bounds.min.x, bounds.max.x), Is.EqualTo((-0.5f, 20.5f)));
+        }
+
         // Changes --------------------
         [UnityTest]
         public IEnumerator ObjectsFollowTheSpaceAtTheEndOfTheFrame()
@@ -410,6 +515,30 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(windows.Select(each => each.Number), Is.Unique);
             Assert.That(windows.Take(2).Select(each => each.Number), Is.EqualTo(new[] { 1, 2 }));
             Assert.That(wall.Number, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void TheLevelsOfAPlaceGetTheirNewNumberTogether()
+        {
+            // A house with two windows, which have the same number by mistake, and a copy of the whole house
+            var house = Keep(new U.GameObject("house"));
+            house.AddComponent<U.LODGroup>();
+            foreach (var level in new[] { 0, 0, 1, 1 })
+            {
+                var window = NewObject<DirectMeshProvider>(1, _window);
+                window.Level = level;
+                window.transform.SetParent(house.transform);
+            }
+
+            var copy = Keep(U.Object.Instantiate(house));
+            UnityEditor.EditorApplication.ExecuteMenuItem("Tools/UniEngine/Direct Mapping/Renew Duplicate Numbers");
+
+            var numbers = new[] { house, copy }.SelectMany(each => each.GetComponentsInChildren<DirectProvider>())
+                .Select(each => each.Number).ToArray();
+            Assert.That(numbers[0], Is.EqualTo(1));
+            Assert.That(new[] { numbers[2], numbers[3], numbers[6], numbers[7] },
+                Is.EqualTo(new[] { numbers[0], numbers[1], numbers[4], numbers[5] }));
+            Assert.That(numbers.Distinct().Count(), Is.EqualTo(4));
         }
 #endif
     }

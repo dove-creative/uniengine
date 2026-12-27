@@ -43,6 +43,6 @@ namespace BlackThunder.UniEngine.DirectMapping
             Join();
         }
 
-        public SourceTexture Get(int number) => TextureStream.Get(number);
+        public SourceTexture Get(int number, int level = 0) => TextureStream.Get(number, level);
     }
 }

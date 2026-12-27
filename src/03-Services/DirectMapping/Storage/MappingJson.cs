@@ -46,6 +46,10 @@ namespace BlackThunder.UniEngine.DirectMapping
             Require(file.Models, nameof(file.Models));
             foreach (var each in Require(file.SubjectModels, nameof(file.SubjectModels)))
                 Require(each.Streams, nameof(each.Streams));
+            foreach (var each in Require(file.LodTextures, nameof(file.LodTextures)))
+                Require(each.Levels, nameof(each.Levels));
+            foreach (var each in Require(file.LodModels, nameof(file.LodModels)))
+                Require(each.Levels, nameof(each.Levels));
 
             var ids = new HashSet<Guid>();
             foreach (var each in file.Objects)

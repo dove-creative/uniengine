@@ -25,7 +25,7 @@ namespace BlackThunder.UniEngine.DirectMapping.Unity
                 if (value == _isRealLength) return;
                 _isRealLength = value;
                 Texture = null;
-                if (IsConnected) Show(Number);
+                if (IsConnected) Show(Number, Level);
             }
         }
 
@@ -56,9 +56,9 @@ namespace BlackThunder.UniEngine.DirectMapping.Unity
             _before = _renderer.sharedMaterials;
         }
 
-        private protected override void Show(int number)
+        private protected override void Show(int number, int level)
         {
-            var texture = _texture.Get(number);
+            var texture = _texture.Get(number, level);
             if (texture != null && texture == Texture) return;
 
             Texture = texture;

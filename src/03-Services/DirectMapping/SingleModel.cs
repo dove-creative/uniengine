@@ -52,13 +52,17 @@ namespace BlackThunder.UniEngine.DirectMapping
             string file = null) : base(space, id, name, file)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
-            ModelStream = new ModelStream(this, number => new[] { _source.Cover(TextureStream?.Get(number)) });
+            ModelStream = new ModelStream(this, request => new[]
+            {
+                _source.Cover(request.GetCover() ?? TextureStream?.Get(request)),
+            });
+
             _texture = new StreamInput<TextureStream, SourceTexture>(Node);
             TextureStream = textureStream;
             Join();
         }
 
-        public IReadOnlyList<SourceModel> Get(int number) => ModelStream.Get(number);
+        public IReadOnlyList<SourceModel> Get(int number, int level = 0) => ModelStream.Get(number, level);
 
         public override void Dispose()
         {

@@ -8,8 +8,9 @@ namespace BlackThunder.UniEngine.DirectMapping
         TextureStream TextureStream { get; }
 
         /// <summary>
-        /// The texture for the place with this number, or null when there is none.
+        /// The texture for the place with this number at this level, or null when there is none. 0 is the nearest
+        /// level.
         /// </summary>
-        SourceTexture Get(int number);
+        SourceTexture Get(int number, int level = 0);
     }
 }

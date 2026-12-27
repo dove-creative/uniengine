@@ -18,10 +18,15 @@ namespace BlackThunder.UniEngine.DirectMapping
         [Preserve] public List<SubjectTextureData> SubjectTextures { get; set; } = new();
         [Preserve] public List<ModelData> Models { get; set; } = new();
         [Preserve] public List<SubjectModelData> SubjectModels { get; set; } = new();
+        // Only written when there are any, so that files without levels stay as they were.
+        [Preserve] public List<LodTextureData> LodTextures { get; set; } = new();
+        [Preserve] public List<LodModelData> LodModels { get; set; } = new();
 
         [JsonIgnore]
         public IEnumerable<ProviderData> Objects =>
-            Textures.Concat<ProviderData>(SubjectTextures).Concat(Models).Concat(SubjectModels);
+            Textures.Concat<ProviderData>(SubjectTextures).Concat(Models).Concat(SubjectModels)
+                .Concat(LodTextures ?? Enumerable.Empty<ProviderData>())
+                .Concat(LodModels ?? Enumerable.Empty<ProviderData>());
     }
 
     // Reads only the version, so that a later file is refused for that and not for what is new in it.
@@ -127,6 +132,38 @@ namespace BlackThunder.UniEngine.DirectMapping
             && Seed == subject.Seed
             && TextureOverride == subject.TextureOverride
             && StreamData.AreSame(Streams, subject.Streams);
+    }
+
+    [Preserve]
+    internal abstract class LodData : ProviderData
+    {
+        [Preserve, JsonRequired] public List<LevelData> Levels { get; set; }
+
+        [JsonIgnore] public override IEnumerable<Guid> References => Levels.Select(each => each.Id);
+
+
+        public override bool HasContentsOf(ProviderData other) =>
+            base.HasContentsOf(other) && LevelData.AreSame(Levels, ((LodData)other).Levels);
+    }
+
+    [Preserve]
+    internal class LodTextureData : LodData { }
+
+    [Preserve]
+    internal class LodModelData : LodData { }
+
+    [Preserve]
+    internal class LevelData
+    {
+        [Preserve, JsonRequired] public int Level { get; set; }
+        [Preserve, JsonRequired] public Guid Id { get; set; }
+
+
+        public static bool AreSame(List<LevelData> one, List<LevelData> other) =>
+            Order(one).SequenceEqual(Order(other));
+
+        private static IEnumerable<(int, Guid)> Order(List<LevelData> levels) =>
+            levels.Select(each => (each.Level, each.Id)).OrderBy(each => each.Level);
     }
 
     [Preserve]

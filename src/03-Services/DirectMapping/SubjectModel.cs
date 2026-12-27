@@ -42,16 +42,15 @@ namespace BlackThunder.UniEngine.DirectMapping
             Join();
         }
 
-        public IReadOnlyList<SourceModel> Get(int number) => ModelStream.Get(number);
+        public IReadOnlyList<SourceModel> Get(int number, int level = 0) => ModelStream.Get(number, level);
 
-        private IReadOnlyList<SourceModel> Collect(int number)
+        private IReadOnlyList<SourceModel> Collect(StreamRequest request)
         {
-            var models = HasWeights
-                ? Pick(number)?.Get(number) ?? Array.Empty<SourceModel>()
-                : Streams.SelectMany(stream => stream.Get(number));
-            var texture = TextureOverride?.Get(number);
+            var covered = request.CoverWith(TextureOverride);
 
-            return models.Select(model => model.Cover(texture)).ToArray();
+            return HasWeights
+                ? Pick(request.Number)?.Get(covered) ?? Array.Empty<SourceModel>()
+                : Streams.SelectMany(stream => stream.Get(covered)).ToArray();
         }
 
         public override void Dispose()

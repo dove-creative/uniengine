@@ -56,6 +56,8 @@ Direct Mapping의 저장 형식은 space 하나를 JSON 파일이 모인 폴더 
     { "Id": "3f2504e0-4f89-41d3-9a0c-0305e82c3301", "Name": "창틀", "ModelPath": "window.fbx#frame",
       "TextureStream": "0f8fad5b-d9cb-469f-a165-70867728950e" },
     { "Id": "9b2d8a4c-1c5e-4b0f-8a77-52f0d6a1c9e2", "Name": "유리", "ModelPath": "window.fbx#glass",
+      "TextureStream": "7c9e6679-7425-40de-944b-e07fc1f90ae7" },
+    { "Id": "e4eaaaf2-d142-41b3-b2f8-8a1f1c0d6f27", "Name": "간단한 창", "ModelPath": "window_far.fbx",
       "TextureStream": "7c9e6679-7425-40de-944b-e07fc1f90ae7" }
   ],
   "SubjectModels": [
@@ -63,6 +65,13 @@ Direct Mapping의 저장 형식은 space 하나를 JSON 파일이 모인 폴더 
       "Streams": [
         { "Id": "3f2504e0-4f89-41d3-9a0c-0305e82c3301", "Key": "3f2504e0-4f89-41d3-9a0c-0305e82c3301" },
         { "Id": "9b2d8a4c-1c5e-4b0f-8a77-52f0d6a1c9e2", "Key": "9b2d8a4c-1c5e-4b0f-8a77-52f0d6a1c9e2" }
+      ] }
+  ],
+  "LodModels": [
+    { "Id": "7d444840-9dc0-41d1-b245-5ffdce74fad2", "Name": "창의 단계",
+      "Levels": [
+        { "Level": 0, "Id": "c56a4180-65aa-42ec-a945-5fd21dec0538" },
+        { "Level": 1, "Id": "e4eaaaf2-d142-41b3-b2f8-8a1f1c0d6f27" }
       ] }
   ]
 }
@@ -74,7 +83,7 @@ Version은 형식의 번호이다. 이미 퍼진 파일은 고칠 수 없으므�
 
 ## 객체마다 적는 값
 
-모든 객체는 Id와 Name을 가진다.
+모든 객체는 Id와 Name을 가진다. 적지 않은 목록은 비어 있는 것으로 읽으며, LodTextures와 LodModels는 있을 때만 적는다.
 
 | 목록 | 적는 값 |
 | --- | --- |
@@ -82,6 +91,8 @@ Version은 형식의 번호이다. 이미 퍼진 파일은 고칠 수 없으므�
 | SubjectTextures | Seed, Streams |
 | Models | ModelPath, 자기 텍스처인 Texture, 연결한 TextureStream의 id |
 | SubjectModels | Seed, Streams, 덮는 텍스처인 TextureOverride의 id |
+| LodTextures | Levels |
+| LodModels | Levels |
 
 Texture, TextureStream, TextureOverride는 있을 때만 적는다. Streams에는 후보마다 다음을 적는다.
 
@@ -90,6 +101,13 @@ Texture, TextureStream, TextureOverride는 있을 때만 적는다. Streams에�
 | Id | 후보의 id |
 | Key | 고를 때 쓰는 값이다. 묶음에 넣을 때의 id이며, 나중에 후보의 id를 바꿔도 그대로이다. 적지 않으면 Id와 같다. |
 | Weight | 묶음에 Weight가 있을 때만 적는다. |
+
+Levels에는 넣은 단계마다 다음을 적으며, 가까운 단계부터 적는다. 비워 둔 단계는 적지 않는다.
+
+| 값 | 설명 |
+| --- | --- |
+| Level | 단계의 수이다. 0이 가장 가깝다. |
+| Id | 그 단계에 쓰는 것의 id |
 
 ## 저장할 때
 
@@ -114,6 +132,7 @@ Texture, TextureStream, TextureOverride는 있을 때만 적는다. Streams에�
 - 어디에도 없는 id를 가리키거나, 텍스처가 올 자리에서 모델을 가리킨다.
 - 연결이 자기 자신에게 돌아온다.
 - 경로가 비었거나, 크기나 Weight가 쓸 수 없는 값이거나, Weight를 일부에만 적었다.
+- Level이 0보다 작거나, 한 객체의 Levels에 같은 Level이나 같은 Id가 두 번 있다.
 
 두 파일에 같은 id가 있으면 ArgumentException의 일종인 SameIdException이며, 두 파일의 이름을 알린다.
 

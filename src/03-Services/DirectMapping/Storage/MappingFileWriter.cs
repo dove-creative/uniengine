@@ -50,7 +50,13 @@ namespace BlackThunder.UniEngine.DirectMapping
             SubjectTextures = _objects.Values.OfType<SubjectTextureData>().ToList(),
             Models = _objects.Values.OfType<ModelData>().ToList(),
             SubjectModels = _objects.Values.OfType<SubjectModelData>().ToList(),
+            LodTextures = ToOptionalList<LodTextureData>(),
+            LodModels = ToOptionalList<LodModelData>(),
         };
+
+        // Null is left out of the text.
+        private List<T> ToOptionalList<T>() where T : ProviderData =>
+            _objects.Values.OfType<T>().ToList() is { Count: > 0 } list ? list : null;
 
         // Objects
         /// <summary>
@@ -74,6 +80,8 @@ namespace BlackThunder.UniEngine.DirectMapping
                     Streams = GetStreams(subject),
                     TextureOverride = subject.TextureOverride?.Provider.Id,
                 },
+                LodTexture lod => new LodTextureData { Levels = GetLevels(lod) },
+                LodModel lod => new LodModelData { Levels = GetLevels(lod) },
                 _ => throw new NotSupportedException($"There is no place for a {provider.GetType().Name} in a file."),
             };
 
@@ -95,5 +103,9 @@ namespace BlackThunder.UniEngine.DirectMapping
                 Key = subject.GetKey(stream),
                 Weight = subject.GetWeight(stream),
             }).ToList();
+
+        private static List<LevelData> GetLevels<T>(LodProvider<T> lod) =>
+            lod.Streams.Select(stream => new LevelData { Level = lod.GetLevel(stream), Id = stream.Provider.Id })
+                .ToList();
     }
 }

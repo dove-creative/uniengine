@@ -144,6 +144,21 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Show(house), Is.EqualTo("frame:steel glass:none door:none"));
         }
 
+        [Test]
+        public void AnOverrideIsPickedForEachPlace()
+        {
+            var windows = new SubjectModel(_space, 4, NextId());
+            windows.Add(NewModel("a", NewTexture("own").TextureStream).ModelStream, 1f);
+            windows.Add(NewModel("b").ModelStream, 1f);
+            var paths = Places.Select(place => windows.Get(place).Single().ModelPath).ToArray();
+            var cover = NewSubject(7, (NewTexture("light"), 1f), (NewTexture("dark"), 1f));
+            windows.TextureOverride = cover.TextureStream;
+
+            Assert.That(Places.Select(place => Show(windows, place)),
+                Is.EqualTo(paths.Zip(Pick(cover), (path, name) => $"{path}:{name}")));
+            Assert.That(Places.Select(place => Show(windows, place)).Distinct().Count(), Is.EqualTo(4));
+        }
+
         // Picking --------------------
         [Test]
         public void TheSameNumberAlwaysPicksTheSame()

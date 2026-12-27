@@ -75,12 +75,13 @@ namespace BlackThunder.UniEngine.DirectMapping.Unity
             if (!model) yield break;
 
             var origin = U.Matrix4x4.Translate(-model.transform.root.position);
+            var far = GetFarRenderers(model);
             // Nothing in a prefab counts as active, so each object has to be asked itself.
             foreach (var filter in model.GetComponentsInChildren<U.MeshFilter>(true))
             {
                 var mesh = filter.sharedMesh;
                 if (!mesh || !filter.TryGetComponent<U.MeshRenderer>(out var renderer) || !renderer.enabled) continue;
-                if (!IsOn(filter.transform, model.transform)) continue;
+                if (far.Contains(renderer) || !IsOn(filter.transform, model.transform)) continue;
 
                 var place = origin * filter.transform.localToWorldMatrix;
                 var materials = renderer.sharedMaterials;
@@ -94,6 +95,21 @@ namespace BlackThunder.UniEngine.DirectMapping.Unity
                     });
                 }
             }
+        }
+
+        // A file with levels of its own has all of them in the same place. Only the nearest one with something in it
+        // counts, and a path to a part stands for another one.
+        private static HashSet<U.Renderer> GetFarRenderers(U.GameObject model)
+        {
+            var far = new HashSet<U.Renderer>();
+            foreach (var group in model.GetComponentsInChildren<U.LODGroup>(true))
+            {
+                var levels = group.GetLODs().Select(each => each.renderers.Where(renderer => renderer).ToArray())
+                    .Where(renderers => renderers.Length > 0).ToArray();
+                if (levels.Length > 0) far.UnionWith(levels.Skip(1).SelectMany(each => each).Except(levels[0]));
+            }
+
+            return far;
         }
 
         private static bool IsOn(U.Transform part, U.Transform model)

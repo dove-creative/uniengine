@@ -11,9 +11,9 @@ namespace BlackThunder.UniEngine.DirectMapping
         ModelStream ModelStream { get; }
 
         /// <summary>
-        /// All models that stand together at the place with this number, each with its texture. Empty when there are
-        /// none.
+        /// All models that stand together at the place with this number, each with its texture for the same level. 0 is
+        /// the nearest level. Empty when there are none.
         /// </summary>
-        IReadOnlyList<SourceModel> Get(int number);
+        IReadOnlyList<SourceModel> Get(int number, int level = 0);
     }
 }

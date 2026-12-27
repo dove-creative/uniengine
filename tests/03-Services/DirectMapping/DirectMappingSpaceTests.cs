@@ -623,7 +623,7 @@ namespace BlackThunder.UniEngine.Tests
             var types = typeof(MappingFile).Assembly.GetTypes().Where(type =>
                 type.Namespace == typeof(MappingFile).Namespace
                 && type.GetProperties().Any(property => property.IsDefined(typeof(JsonRequiredAttribute))));
-            Assert.That(types.Count(), Is.EqualTo(10));
+            Assert.That(types.Count(), Is.EqualTo(14));
             foreach (var type in types)
             {
                 Assert.That(type.IsDefined(typeof(PreserveAttribute), false), type.Name);
