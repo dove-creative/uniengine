@@ -18,6 +18,10 @@ namespace BlackThunder.UniEngine.DirectMapping
         /// The file of objects that were made without one.
         /// </summary>
         public const string DefaultFile = "mapping";
+        /// <summary>
+        /// The file in the folder that stands for the whole space, for programs that are opened with it.
+        /// </summary>
+        public const string SpaceFile = FileName.Space + FileName.SpaceExtension;
         public IReadOnlyCollection<IProvider> Providers => _providers.Values.ToArray();
         /// <summary>
         /// The names of the files that the objects are saved in, without their extensions.
@@ -166,7 +170,7 @@ namespace BlackThunder.UniEngine.DirectMapping
 
         // Opening
         /// <summary>
-        /// Reads all JSON files of a folder, in which a file space.json is the one of the space itself. A broken file
+        /// Reads all JSON files of a folder, and space.dmap, which is the one of the space itself. A broken file
         /// is an ArgumentException.
         /// </summary>
         /// <param name="folder">The folder of the space.</param>

@@ -5,7 +5,7 @@ Direct Mapping의 저장 형식은 space 하나를 JSON 파일이 모인 폴더 
 ## 목차
 
 - 폴더의 모양
-- space.json
+- space.dmap
 - 객체를 적는 파일
 - 객체마다 적는 값
 - 저장할 때
@@ -18,16 +18,18 @@ Direct Mapping의 저장 형식은 space 하나를 JSON 파일이 모인 폴더 
 
 ```text
 동네/
-├─ space.json      space 자신의 것
+├─ space.dmap      space 자신의 것
 ├─ 재료.json       객체
 └─ 집 A.json       객체
 ```
 
-- 폴더 바로 아래에 있는 JSON 파일을 모두 읽는다. 하위 폴더와 다른 종류의 파일은 보지 않는다.
+- 폴더 바로 아래에 있는 JSON 파일과 space.dmap을 읽는다. 하위 폴더와 다른 종류의 파일은 보지 않는다.
 - 파일의 이름은 확장자를 뺀 것이며, 대소문자만 다른 이름은 같은 것으로 본다.
-- space.json이 없어도 열 수 있다. 이때는 그림과 모델이 같은 폴더에 있는 것으로 본다.
+- space.dmap이 없어도 열 수 있다. 이때는 그림과 모델이 같은 폴더에 있는 것으로 본다.
 
-## space.json
+## space.dmap
+
+이 파일도 내용은 JSON이다. 확장자가 따로 있어, 파일을 두 번 클릭하면 space 전체를 여는 편집기를 만들 수 있다.
 
 ```json
 {

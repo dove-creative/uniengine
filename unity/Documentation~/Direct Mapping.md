@@ -78,7 +78,7 @@ public class House : MonoBehaviour
 }
 ```
 
-space의 폴더를 Assets 안에 두고, 그 안의 JSON 파일을 space.json까지 모두 Files에 넣는다. 파일의 순서는 상관없다. 에디터나 PC용 프로그램에서는 DirectMappingSpace.Open에 폴더의 경로를 넘겨 바로 열 수도 있다.
+space의 폴더를 Assets 안에 두고, 그 안의 JSON 파일을 모두 Files에 넣는다. 파일의 순서는 상관없다. space.dmap은 Unity가 글로 읽지 않으므로 넣을 수 없고, 넣지 않아도 결과는 같다. 에디터나 PC용 프로그램에서는 DirectMappingSpace.Open에 폴더의 경로를 넘겨 바로 열 수도 있다.
 
 Connect는 space에 그 id가 있으면 참을 반환하고, 없거나 종류가 다르면 경고를 남기고 거짓을 반환한다. 거짓이면 오브젝트는 바뀌지 않는다.
 
@@ -86,7 +86,7 @@ Disconnect를 부르거나 space 또는 물어본 객체를 폐기하면, 오브
 
 ## 4. 파일 찾기
 
-ResourcesAssetFinder는 Resources 폴더를 기준으로 경로를 읽는다. 그래서 space.json에 적는 그림과 모델의 폴더도 Resources로 정한다. 확장자는 있어도 되고 없어도 된다.
+ResourcesAssetFinder는 Resources 폴더를 기준으로 경로를 읽는다. 그래서 편집기에서 고르는 그림과 모델의 폴더도 Resources로 정한다. 확장자는 있어도 되고 없어도 된다.
 
 | 경로 | 찾는 것 |
 | --- | --- |

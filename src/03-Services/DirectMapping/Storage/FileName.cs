@@ -11,9 +11,10 @@ namespace BlackThunder.UniEngine.DirectMapping
         // Front
         public const string Extension = ".json";
         /// <summary>
-        /// The file of the space itself.
+        /// The file of the space itself. Its extension is one of its own, so that a program can be opened with it.
         /// </summary>
         public const string Space = "space";
+        public const string SpaceExtension = ".dmap";
         /// <summary>
         /// Windows and macOS do not tell names apart by their case, so nobody does.
         /// </summary>

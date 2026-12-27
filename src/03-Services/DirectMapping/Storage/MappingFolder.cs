@@ -29,8 +29,19 @@ namespace BlackThunder.UniEngine.DirectMapping
         /// <summary>
         /// The texts of all its files by their names.
         /// </summary>
-        public IReadOnlyDictionary<string, string> Read() =>
-            _known = FindFiles().ToDictionary(Path.GetFileNameWithoutExtension, File.ReadAllText, FileName.Comparer);
+        public IReadOnlyDictionary<string, string> Read()
+        {
+            var files = FindFiles().ToArray();
+            var taken = files.FirstOrDefault(path => IsSpace(path) && HasExtension(path, FileName.Extension));
+            if (taken != null)
+            {
+                throw new ArgumentException(
+                    $"'{taken}' has the name of the file of the space, which is {DirectMappingSpace.SpaceFile}.",
+                    "folder");
+            }
+
+            return _known = files.ToDictionary(Path.GetFileNameWithoutExtension, File.ReadAllText, FileName.Comparer);
+        }
 
         /// <summary>
         /// Makes the folder have these files. It checks all of them before it changes the first.
@@ -89,9 +100,16 @@ namespace BlackThunder.UniEngine.DirectMapping
         }
 
         private IEnumerable<string> FindFiles() => Directory.EnumerateFiles(FullPath)
-            .Where(path => FileName.Extension.Equals(Path.GetExtension(path), StringComparison.OrdinalIgnoreCase))
+            .Where(path => HasExtension(path, FileName.Extension)
+                || IsSpace(path) && HasExtension(path, FileName.SpaceExtension))
             .OrderBy(path => path, StringComparer.Ordinal);
 
-        private string GetPath(string name) => Path.Combine(FullPath, name + FileName.Extension);
+        private bool IsSpace(string path) =>
+            FileName.Comparer.Equals(Path.GetFileNameWithoutExtension(path), FileName.Space);
+        private bool HasExtension(string path, string extension) =>
+            extension.Equals(Path.GetExtension(path), StringComparison.OrdinalIgnoreCase);
+
+        private string GetPath(string name) =>
+            Path.Combine(FullPath, name + (IsSpace(name) ? FileName.SpaceExtension : FileName.Extension));
     }
 }

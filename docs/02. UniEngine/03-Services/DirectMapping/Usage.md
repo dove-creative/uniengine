@@ -122,7 +122,7 @@ window.TextureOverride = null;
 ```csharp
 foreach (var each in space.Providers) each.File = each is ITexture ? "재료" : "집 A";
 space.Assets = "../Assets"; // Where the paths of the pictures and models begin
-space.Save("동네");         // space.json, 재료.json and 집 A.json
+space.Save("동네");         // space.dmap, 재료.json and 집 A.json
 
 using var town = DirectMappingSpace.Open("동네");
 var house = town.Find<SubjectModel>(window.Id);

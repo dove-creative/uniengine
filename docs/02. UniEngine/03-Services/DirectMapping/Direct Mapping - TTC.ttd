@@ -88,7 +88,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "그림과 모델이 있는 폴더의 경로",
-              "detail": "- 객체의 모든 경로가 여기에서 시작\n- `space.json`에 저장"
+              "detail": "- 객체의 모든 경로가 여기에서 시작\n- `space.dmap`에 저장"
             },
             {
               "id": "d0f0003a05",
@@ -101,7 +101,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "노드를 놓은 자리처럼 편집기가 적어 두는 것",
-              "detail": "- 내용을 보지 않고 보관\n- `space.json`에 저장"
+              "detail": "- 내용을 보지 않고 보관\n- `space.dmap`에 저장"
             },
             {
               "id": "dc32e39e38",

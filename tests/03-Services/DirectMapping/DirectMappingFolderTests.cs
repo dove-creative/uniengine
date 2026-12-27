@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace BlackThunder.UniEngine.Tests
 {
     /// <summary>
-    /// Spaces as folders with one JSON for each file and space.json for the space itself.
+    /// Spaces as folders with one JSON for each file and space.dmap for the space itself.
     /// </summary>
     [TestFixture, Category("DirectMapping")]
     public class DirectMappingFolderTests
@@ -69,7 +69,8 @@ namespace BlackThunder.UniEngine.Tests
             .Select(each => $"{each.ModelPath} {each.Texture?.TypeTextures["color"]}"))).ToArray();
         private static string[] ShowWindow(DirectMappingSpace space) => ShowAll(space.Find<SubjectModel>(Id(7)));
 
-        private string GetPath(string name) => Path.Combine(_folder, name + ".json");
+        private string GetPath(string name) =>
+            Path.Combine(_folder, name == "space" ? DirectMappingSpace.SpaceFile : $"{name}.json");
         private string ReadText(string name) => File.ReadAllText(GetPath(name));
         private string[] GetNames(string folder = null) => Directory.EnumerateFileSystemEntries(folder ?? _folder)
             .Select(Path.GetFileName).OrderBy(each => each, StringComparer.Ordinal).ToArray();
@@ -80,7 +81,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             _space.AddFile("빈 집");
             _space.Save(_folder);
-            Assert.That(GetNames(), Is.EqualTo(new[] { "space.json", "빈 집.json", "재료.json", "집 A.json" }));
+            Assert.That(GetNames(), Is.EqualTo(new[] { "space.dmap", "빈 집.json", "재료.json", "집 A.json" }));
             Assert.That(ReadText("집 A"), Does.Contain("창틀").And.Not.Contain("steel").And.Not.Contain("유리 종류"));
             Assert.That(ReadText("재료"), Does.Contain("steel.png").And.Not.Contain("창틀"));
 
@@ -164,6 +165,19 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(other.Export(), Is.EqualTo(Keep(DirectMappingSpace.Open(before)).Export()));
         }
 
+        // Its name is that of the file of the space, so nobody could tell what it is.
+        [Test]
+        public void AnotherSpaceFileIsRefusedOrLeftAlone()
+        {
+            _space.Save(_folder);
+            File.Copy(GetPath("space"), Path.Combine(_folder, "space - 복사본.dmap"));
+            Assert.That(Open().Files, Is.EqualTo(new[] { "재료", "집 A" }));
+
+            File.Move(GetPath("space"), Path.Combine(_folder, "space.json"));
+            Assert.That(() => Open(), Throws.ArgumentException.With.Message.Contains("space.dmap"));
+            Assert.That(GetNames(), Has.Length.EqualTo(4));
+        }
+
         // Files --------------------
         [Test]
         public void ObjectsMoveBetweenFilesWithoutANotice()
@@ -208,10 +222,10 @@ namespace BlackThunder.UniEngine.Tests
             _space.RenameFile("재료", "재료");
             _space.AddFile("빈 집");
             Assert.That(_window.File, Is.EqualTo("가게"));
-            Assert.That(GetNames(), Is.EqualTo(new[] { "space.json", "재료.json", "집 A.json" }));
+            Assert.That(GetNames(), Is.EqualTo(new[] { "space.dmap", "재료.json", "집 A.json" }));
 
             _space.Save();
-            Assert.That(GetNames(), Is.EqualTo(new[] { "space.json", "가게.json", "빈 집.json", "재료.json" }));
+            Assert.That(GetNames(), Is.EqualTo(new[] { "space.dmap", "가게.json", "빈 집.json", "재료.json" }));
 
             var heard = 0;
             _window.ModelStream.Subscribe(this).OnUpdated(() => heard++);
@@ -219,7 +233,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((heard, _frame.TextureStream), Is.EqualTo((1, (TextureStream)null)));
             Assert.That(_space.Providers.Select(each => each.File), Is.All.EqualTo("가게"));
             _space.Save();
-            Assert.That(GetNames(), Is.EqualTo(new[] { "space.json", "가게.json", "빈 집.json" }));
+            Assert.That(GetNames(), Is.EqualTo(new[] { "space.dmap", "가게.json", "빈 집.json" }));
         }
 
         [Test]
@@ -230,7 +244,7 @@ namespace BlackThunder.UniEngine.Tests
             _space.RenameFile("house", "House");
             _space.Save();
 
-            Assert.That(GetNames(), Is.EqualTo(new[] { "House.json", "space.json", "재료.json" }));
+            Assert.That(GetNames(), Is.EqualTo(new[] { "House.json", "space.dmap", "재료.json" }));
             Assert.That(Open().Find<IProvider>(Id(7)).File, Is.EqualTo("House"));
         }
 
@@ -344,7 +358,7 @@ namespace BlackThunder.UniEngine.Tests
             // From here on it saves there, and leaves the first folder alone.
             _space.RemoveFile("집 A");
             _space.Save(second + Path.DirectorySeparatorChar);
-            Assert.That(GetNames(second), Is.EqualTo(new[] { "space.json", "재료.json" }));
+            Assert.That(GetNames(second), Is.EqualTo(new[] { "space.dmap", "재료.json" }));
             Assert.That(GetNames(), Has.Length.EqualTo(3));
         }
 
