@@ -15,6 +15,15 @@ namespace BlackThunder.UniEngine.DirectMapping
             get => _name;
             set => _name = value ?? "";
         }
+        public string File
+        {
+            get => _file;
+            set
+            {
+                Node.ThrowIfDisposed();
+                _file = Space.AcceptFile(value);
+            }
+        }
 
         // Property
         public bool IsDisposed => Node.IsDisposed;
@@ -22,14 +31,16 @@ namespace BlackThunder.UniEngine.DirectMapping
         // Internal
         private protected abstract StreamNode Node { get; }
         private string _name;
+        private string _file;
 
 
         // Content
         // Only an object that was there before has an id already.
-        private protected Provider(DirectMappingSpace space, Guid? id, string name)
+        private protected Provider(DirectMappingSpace space, Guid? id, string name, string file)
         {
             Space = space ?? throw new ArgumentNullException(nameof(space));
             (Id, Name) = (space.Accept(id), name);
+            _file = space.AcceptFile(file ?? DirectMappingSpace.DefaultFile);
         }
 
         // Comes last in each constructor, so that the space never has an object that was not finished.

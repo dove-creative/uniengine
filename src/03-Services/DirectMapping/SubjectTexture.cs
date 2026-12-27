@@ -15,8 +15,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public SubjectTexture(DirectMappingSpace space, int? seed = null, Guid? id = null, string name = null)
-            : base(space, seed, id, name)
+        public SubjectTexture(
+            DirectMappingSpace space,
+            int? seed = null,
+            Guid? id = null,
+            string name = null,
+            string file = null) : base(space, seed, id, name, file)
         {
             TextureStream = new TextureStream(this, number => Pick(number)?.Get(number));
             Join();

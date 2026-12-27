@@ -36,8 +36,8 @@ namespace BlackThunder.UniEngine.DirectMapping
         // Content --------------------
         // Construction
         // Without a seed, each group gets another one.
-        private protected SubjectProvider(DirectMappingSpace space, int? seed, Guid? id, string name)
-            : base(space, id, name) => Seed = seed ?? Guid.NewGuid().GetHashCode();
+        private protected SubjectProvider(DirectMappingSpace space, int? seed, Guid? id, string name, string file)
+            : base(space, id, name, file) => Seed = seed ?? Guid.NewGuid().GetHashCode();
 
         // Streams
         public void Add(Stream<T> stream) => Add(stream, null, null);

@@ -1,6 +1,6 @@
 # Direct Mapping 사용법
 
-Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓을 자리의 번호로 모델이나 텍스처를 받는 순서로 사용한다. Unity에서는 [Unity 연결](Unity.md)의 컴포넌트가 4~6절의 일을 대신한다.
+Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓을 자리의 번호로 모델이나 텍스처를 받는 순서로 사용한다. Unity에서는 Unity 어댑터 패키지의 컴포넌트가 4~6절의 일을 대신한다.
 
 각 절의 예제는 앞 절에서 만든 객체를 이어서 사용한다. ShowPart, ShowWall, Clear, Ask처럼 앞에서 만들지 않은 함수와 windowPlaces, wallPlaces는 앱이 제공한다.
 
@@ -12,14 +12,16 @@ Direct Mapping은 space에 텍스처와 모델을 만들어 서로 잇고, 놓�
 4. 자리에 놓기
 5. 코드가 만든 메시에 붙이기
 6. 바꾸기
-7. 저장하고 불러오기
-8. 겹친 id 묻기
-9. 정리하기
+7. 저장하고 열기
+8. 다른 space로 옮기기
+9. 겹친 id 묻기
+10. 정리하기
 
 ## 1. 텍스처와 모델 만들기
 
 ```csharp
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Numerics;
 using BlackThunder.UniEngine.DirectMapping;
@@ -61,7 +63,7 @@ glassKinds.Add(dark.TextureStream, 3f);
 glass.TextureStream = glassKinds.TextureStream;
 ```
 
-Seed를 정하지 않으면 무작위로 정해진다. 결과를 다음 실행에서도 그대로 보여 주려면 객체를 새로 만들지 않고 7절의 방법으로 저장했다가 불러온다. Seed와 함께 후보의 id도 같아야 하기 때문이다.
+Seed를 정하지 않으면 무작위로 정해진다. 결과를 다음 실행에서도 그대로 보여 주려면 객체를 새로 만들지 않고 7절의 방법으로 저장했다가 연다. Seed와 함께 후보의 id도 같아야 하기 때문이다.
 
 ## 4. 자리에 놓기
 
@@ -112,40 +114,56 @@ window.TextureOverride = null;
 
 알림은 변경마다 한 번씩 온다. 여러 가지를 이어서 바꾼다면 알림에서는 표시만 해 두고, 다음에 그릴 때 한 번만 다시 받는다.
 
-## 7. 저장하고 불러오기
+## 7. 저장하고 열기
 
-파일을 읽고 쓰는 일은 앱이 한다. 저장할 객체를 넘기면 그 아래에 연결된 것까지 글 하나가 된다. 아무것도 넘기지 않으면 space 전체를 저장한다.
+객체마다 저장할 파일을 정하고 space를 폴더에 저장한다. 파일의 이름은 확장자 없이 적는다. 만들 때 file 인자로 정할 수도 있다.
 
 ```csharp
-window.Name = "창";
-string all = space.Save(new[] { window }); // Everything the window is made of
+foreach (var each in space.Providers) each.File = each is ITexture ? "재료" : "집 A";
+space.Assets = "../Assets"; // Where the paths of the pictures and models begin
+space.Save("동네");         // space.json, 재료.json and 집 A.json
+
+using var town = DirectMappingSpace.Open("동네");
+var house = town.Find<SubjectModel>(window.Id);
+house.Name = "창";
+town.Save();                // Only 집 A.json has changed.
+```
+
+받은 경로는 AssetFolder를 기준으로 찾는다.
+
+```csharp
+string picture = Path.Combine(town.AssetFolder, house.Get(0)[0].Texture.TypeTextures["color"]);
+```
+
+폴더가 없는 곳에서는 파일의 이름과 내용을 직접 넘긴다. Write는 저장할 내용을 같은 모양으로 돌려준다.
+
+```csharp
+IReadOnlyDictionary<string, string> files = town.Write();
+using var same = DirectMappingSpace.Open(files);
+```
+
+깨진 파일은 ArgumentException으로, 두 파일에 같은 id가 있으면 SameIdException으로 알린다. 복사본이 어느 파일인지 정했으면 copies에 그 이름을 넘겨 다시 연다. 저장하려는 파일을 다른 프로그램이 그사이에 바꾸었으면 IOException이며, 아무것도 쓰지 않는다.
+
+## 8. 다른 space로 옮기기
+
+Export는 넘긴 객체와 그 아래에 연결된 것을 모두 JSON 하나에 담고, Load는 그것을 다른 space의 파일 하나에 넣는다.
+
+```csharp
+string all = space.Export(new[] { window }); // Everything the window is made of
 
 using var other = new DirectMappingSpace();
-var loaded = other.Load(all);              // By the ids in the file
+var loaded = other.Load(all, "받은 것");      // By the ids in the JSON
 var copy = (SubjectModel)loaded[window.Id];
 ```
 
-여러 건물이 함께 쓰는 재료는 따로 저장하고, 건물보다 먼저 불러온다.
+그림의 경로는 그대로 옮겨진다. 두 space의 AssetFolder가 다르면 앱이 경로를 고치거나 그림을 복사한다.
+
+## 9. 겹친 id 묻기
+
+불러오는 것에 id가 같고 내용이 다른 것이 있으면, Load는 둘 다 둔다. 사용자에게 물으려면 Read로 읽고, 정한 뒤에 Apply로 넣는다.
 
 ```csharp
-var materials = new IProvider[] { steel, glassKinds };
-string materialFile = space.Save(materials);
-string houseFile = space.Save(new[] { window }, shared: materials);
-
-using var town = new DirectMappingSpace();
-town.Load(materialFile);
-town.Load(houseFile);
-var house = town.Find<SubjectModel>(window.Id);
-```
-
-깨진 파일이나 빠진 재료는 ArgumentException으로 알린다.
-
-## 8. 겹친 id 묻기
-
-불러오는 파일에 id가 같고 내용이 다른 것이 있으면, Load는 둘 다 둔다. 사용자에게 물으려면 Read로 읽고, 정한 뒤에 Apply로 넣는다.
-
-```csharp
-clear.Source = NewTexture("frosted", Vector2.One).Source; // Now the file has another clear glass than the space.
+clear.Source = NewTexture("frosted", Vector2.One).Source; // Now the JSON has another clear glass than the space.
 
 var loading = space.Read(all);
 foreach (var conflict in loading.Conflicts)
@@ -155,7 +173,7 @@ loading.Apply();
 
 Loaded는 비교하기 위한 객체이다. 이름과 그림의 경로를 보여 주거나, 번호를 넘겨 무엇이 나오는지 미리 볼 수 있다. 취소하려면 Apply를 부르지 않는다.
 
-## 9. 정리하기
+## 10. 정리하기
 
 space를 폐기하면 안에 있는 것이 모두 함께 끝난다.
 

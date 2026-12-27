@@ -5,7 +5,7 @@ using System.Linq;
 namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
-    /// A file that was read for a space and is not in it yet. Leaving it alone changes nothing.
+    /// A JSON that was read for a space and is not in it yet. Leaving it alone changes nothing.
     /// </summary>
     public sealed class MappingLoading
     {
@@ -19,29 +19,36 @@ namespace BlackThunder.UniEngine.DirectMapping
         // Internal
         private readonly DirectMappingSpace _space;
         private readonly MappingFile _file;
+        private readonly string _target;
+        private readonly Guid[] _outside;
         private bool _isApplied;
 
 
         // Content --------------------
         // Reading
-        internal MappingLoading(DirectMappingSpace space, MappingFile file)
+        internal MappingLoading(DirectMappingSpace space, MappingFile file, string target)
         {
-            (_space, _file) = (space, file);
-            CheckShared();
-            var loaded = MappingJson.Guard(Preview);
+            (_space, _file, _target) = (space, file, target);
+            _outside = file.Objects.SelectMany(each => each.References)
+                .Except(file.Objects.Select(each => each.Id)).ToArray();
+            CheckOutside();
+
+            var loaded = MappingJson.Guard(Preview, "json");
             Conflicts = FindConflicts()
                 .Select(each => new MappingConflict(_space.Find<IProvider>(each.Id), loaded[each.Id]))
                 .ToList().AsReadOnly();
         }
 
-        private void CheckShared()
+        // What the objects point to is either in the JSON or in the space.
+        private void CheckOutside()
         {
-            var missing = _file.Shared.Where(each => _space.Find<IProvider>(each.Id) == null).ToArray();
+            var missing = _outside.Where(id => !_space.Has(id)).ToArray();
             if (missing.Length == 0) return;
 
+            var users = _file.Objects.Where(each => each.References.Intersect(missing).Any());
             throw new ArgumentException(
-                "The space does not have these shared objects of the file: "
-                + string.Join(", ", missing.Select(each => $"'{each.Name}' ({each.Id})")),
+                $"Neither the JSON nor the space has {string.Join(", ", missing)}, which are needed by "
+                + string.Join(", ", users.Select(each => $"'{each.Name}' ({each.Id})")),
                 "json");
         }
 
@@ -49,15 +56,13 @@ namespace BlackThunder.UniEngine.DirectMapping
         private Dictionary<Guid, IProvider> Preview()
         {
             var space = new DirectMappingSpace();
-            var shared = new MappingBuilder(space);
-            var copies = new MappingFileWriter(Enumerable.Empty<IProvider>())
-                .Write(_file.Shared.Select(each => _space.Find<IProvider>(each.Id)));
+            var outside = new MappingBuilder(space, _target);
+            var copies = new MappingFileWriter().WriteAll(_outside.Select(id => _space.Find<IProvider>(id)));
             var ids = new HashSet<Guid>(_file.Objects.Select(each => each.Id));
-            foreach (var data in copies.Objects) shared.Create(data, ids.Contains(data.Id) ? Guid.NewGuid() : data.Id);
-            shared.Connect();
+            foreach (var data in copies.Objects) outside.Create(data, ids.Contains(data.Id) ? Guid.NewGuid() : data.Id);
+            outside.Connect();
 
-            var builder = new MappingBuilder(space);
-            foreach (var each in _file.Shared) builder.Targets.Add(each.Id, shared.Targets[each.Id]);
+            var builder = new MappingBuilder(space, _target);
             foreach (var data in _file.Objects) builder.Create(data, data.Id);
             builder.Connect();
 
@@ -72,27 +77,26 @@ namespace BlackThunder.UniEngine.DirectMapping
         /// Brings the objects in as it was chosen. Subscribers hear of it once, after everything is there. When it is
         /// not possible, the space stays as it is.
         /// </summary>
-        /// <returns>The objects by the ids that they have in the file.</returns>
+        /// <returns>The objects by the ids that they have in the JSON.</returns>
         public IReadOnlyDictionary<Guid, IProvider> Apply()
         {
             _space.ThrowIfDisposed();
-            if (_isApplied) throw new InvalidOperationException("The file is in the space already.");
-            CheckShared();
+            if (_isApplied) throw new InvalidOperationException("The JSON is in the space already.");
+            CheckOutside();
 
             var choices = Conflicts.ToDictionary(each => each.Loaded.Id, each => each.Choice);
             var conflicts = new HashSet<Guid>(FindConflicts().Select(each => each.Id));
             if (!conflicts.IsSubsetOf(choices.Keys))
-                throw new InvalidOperationException("The space has changed since the file was read. Read it again.");
+                throw new InvalidOperationException("The space has changed since the JSON was read. Read it again.");
 
             var doubled = FindDoubled(id => conflicts.Contains(id) && choices[id] == MappingChoice.KeepBoth);
             bool IsTaken(Guid id) => conflicts.Contains(id) && choices[id] == MappingChoice.TakeLoaded;
             CheckLoops(doubled, IsTaken);
 
             _isApplied = true;
-            var builder = new MappingBuilder(_space);
+            var builder = new MappingBuilder(_space, _target);
             _space.Changes.Together(() =>
             {
-                foreach (var each in _file.Shared) builder.Targets.Add(each.Id, _space.Find<IProvider>(each.Id));
                 foreach (var data in _file.Objects)
                 {
                     var present = _space.Find<IProvider>(data.Id);

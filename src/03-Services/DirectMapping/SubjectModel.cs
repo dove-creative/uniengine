@@ -30,8 +30,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public SubjectModel(DirectMappingSpace space, int? seed = null, Guid? id = null, string name = null)
-            : base(space, seed, id, name)
+        public SubjectModel(
+            DirectMappingSpace space,
+            int? seed = null,
+            Guid? id = null,
+            string name = null,
+            string file = null) : base(space, seed, id, name, file)
         {
             ModelStream = new ModelStream(this, Collect);
             _override = new StreamInput<TextureStream, SourceTexture>(ModelStream.Node);

@@ -18,7 +18,6 @@ namespace BlackThunder.UniEngine.Tests
         // A file that was published once. Later versions have to read it and pick the same.
         private const string PublishedFile = @"{
   ""Version"": 1,
-  ""Shared"": [],
   ""Textures"": [
     {
       ""Id"": ""00000001-0000-0000-0000-000000000000"",
@@ -176,7 +175,7 @@ namespace BlackThunder.UniEngine.Tests
                 kinds.Add(window.ModelStream, i + 1f / 3f);
             }
 
-            var loaded = _other.Load(_space.Save());
+            var loaded = _other.Load(_space.Export());
 
             var copy = (SubjectModel)loaded[kinds.Id];
             Assert.That((copy.Id, copy.Seed, copy.Space), Is.EqualTo((kinds.Id, kinds.Seed, _other)));
@@ -199,7 +198,7 @@ namespace BlackThunder.UniEngine.Tests
             var glass = string.Concat(Enumerable.Range(-2, 32).Select(place =>
                 window.Get(place)[1].Texture.TypeTextures["color"][0]));
             Assert.That(glass, Is.EqualTo("cccccdcdcccccccccccccddcccddcccc"));
-            Assert.That(_space.Save(), Is.EqualTo(Published));
+            Assert.That(_space.Export(), Is.EqualTo(Published));
 
             _space.Find<SingleModel>(Id(5)).TextureStream = null;
             Assert.That(Show(window, 0), Does.StartWith("window.fbx#frame [color, own.png]"));
@@ -213,63 +212,68 @@ namespace BlackThunder.UniEngine.Tests
             var before = ShowAll(window);
             foreach (var each in _space.Providers) each.RenewId();
 
-            _other.Load(_space.Save());
+            _other.Load(_space.Export());
             Assert.That(ShowAll(Find<SubjectModel>(_other, "창")), Is.EqualTo(before));
             Assert.That(Find<SubjectTexture>(_other, "유리 종류").Id, Is.EqualTo(glassKinds.Id));
             Assert.That(glassKinds.Id, Is.Not.EqualTo(Id(4)));
         }
 
         [Test]
-        public void AFileHasWhatTheObjectsReceiveFromAndNoMore()
+        public void AnExportHasWhatTheObjectsReceiveFromAndNoMore()
         {
             var (steel, _) = (NewTexture("steel"), NewTexture("unused"));
             var frame = new SingleModel(_space, new SourceModel("frame"), steel.TextureStream);
             new SubjectModel(_space).Add(frame.ModelStream);
 
-            Assert.That(_other.Load(_space.Save(new[] { frame })).Keys, Is.EquivalentTo(new[] { steel.Id, frame.Id }));
-            Assert.That(_other.Load(_space.Save(new IProvider[] { frame, steel, frame })), Has.Count.EqualTo(2));
-            Assert.That(_other.Load(_space.Save(Array.Empty<IProvider>())), Is.Empty);
+            var loaded = _other.Load(_space.Export(new[] { frame }));
+            Assert.That(loaded.Keys, Is.EquivalentTo(new[] { steel.Id, frame.Id }));
+            Assert.That(_other.Load(_space.Export(new IProvider[] { frame, steel, frame })), Has.Count.EqualTo(2));
+            Assert.That(_other.Load(_space.Export(Array.Empty<IProvider>())), Is.Empty);
             Assert.That(_other.Providers, Has.Count.EqualTo(2));
         }
 
-        // Shared materials --------------------
+        // Objects of the space --------------------
+        // The house of the file above without its materials, as it is in a space where they have a file of their own
+        private static string House
+        {
+            get
+            {
+                using var space = new DirectMappingSpace();
+                space.Load(Published);
+                foreach (var each in space.Providers.OfType<ITexture>()) each.File = "materials";
+                return space.Write()[DirectMappingSpace.DefaultFile];
+            }
+        }
+
         [Test]
-        public void HousesUseTheMaterialsOfTheirSpace()
+        public void AJsonMayUseWhatTheSpaceHas()
         {
             _space.Load(Published);
-            var window = Find<SubjectModel>(_space, "창");
-            var glassKinds = Find<SubjectTexture>(_space, "유리 종류");
-            var shared = new IProvider[] { Find<SingleTexture>(_space, "강철"), glassKinds };
-            var (materialFile, houseFile) = (_space.Save(shared), _space.Save(new[] { window }, shared));
-            Assert.That(_space.Save(shared: shared), Is.EqualTo(_space.Save(_space.Providers.Except(shared), shared)));
-            Assert.That(houseFile, Does.Contain("유리 종류").And.Contain("강철"));
-            Assert.That(houseFile, Does.Not.Contain("steel.png").And.Not.Contain("맑은 유리"));
+            foreach (var each in _space.Find<SubjectModel>(Id(7)).Streams.ToArray()) each.Provider.Dispose();
+            _space.Find<SubjectModel>(Id(7)).Dispose();
+            Assert.That(House, Does.Not.Contain("steel.png").And.Not.Contain("맑은 유리"));
 
-            Assert.That(() => _other.Load(houseFile), Throws.ArgumentException);
-            Assert.That(_other.Load(materialFile), Has.Count.EqualTo(4));
-            Assert.That(_other.Load(houseFile), Has.Count.EqualTo(3));
-            var house = Find<SubjectModel>(_other, "창");
-            Assert.That(ShowAll(house), Is.EqualTo(ShowAll(window)));
+            var house = (SubjectModel)_space.Load(House, "house")[Id(7)];
+            _other.Load(Published);
+            Assert.That(ShowAll(house), Is.EqualTo(ShowAll(_other.Find<SubjectModel>(Id(7)))));
+            Assert.That(_space.Providers, Has.Count.EqualTo(7));
 
             var heard = 0;
             house.ModelStream.Subscribe(this).OnUpdated(() => heard++);
-            Find<SingleTexture>(_other, "강철").Source = Source("gold");
+            Find<SingleTexture>(_space, "강철").Source = Source("gold");
             Assert.That(heard, Is.EqualTo(1));
             Assert.That(Show(house, 0), Does.StartWith("window.fbx#frame [color, gold.png]"));
         }
 
         [Test]
-        public void MissingMaterialsAreNamed()
+        public void WhatIsMissingIsNamedWithThoseWhoNeedIt()
         {
-            _space.Load(Published);
-            var shared = _space.Providers.Take(4).ToArray();
-            var house = _space.Save(shared: shared);
-            _other.Load(_space.Save(shared.Take(1)));
+            _space.Load(_other.Load(Published)[Id(1)].Space.Export(new[] { _other.Find<ITexture>(Id(1)) }));
 
-            Assert.That(() => _other.Read(house), Throws.ArgumentException
-                .With.Message.Contains($"'유리 종류' ({Id(4)})")
-                .And.Message.Not.Contains("강철").And.Property("ParamName").EqualTo("json"));
-            Assert.That(_other.Providers, Has.Count.EqualTo(1));
+            Assert.That(() => _space.Read(House), Throws.ArgumentException
+                .With.Message.Contains($"{Id(4)}").And.Message.Contains($"'유리' ({Id(6)})")
+                .And.Message.Not.Contains("창틀").And.Property("ParamName").EqualTo("json"));
+            Assert.That(_space.Providers, Has.Count.EqualTo(1));
         }
 
         // Ids that are there already --------------------
@@ -326,7 +330,7 @@ namespace BlackThunder.UniEngine.Tests
 
             loading.Conflicts[0].Choice = MappingChoice.TakeLoaded;
             loading.Apply();
-            Assert.That(_space.Save(), Is.EqualTo(changed));
+            Assert.That(_space.Export(), Is.EqualTo(changed));
             _other.Load(changed);
             Assert.That(ShowAll(Find<SubjectModel>(_space, "창")), Is.EqualTo(ShowAll(Find<SubjectModel>(_other, "창"))));
         }
@@ -372,7 +376,7 @@ namespace BlackThunder.UniEngine.Tests
 
             // What came in stays the same in files as well.
             using var third = new DirectMappingSpace();
-            var again = third.Load(_space.Save(new[] { loaded[Id(7)] }));
+            var again = third.Load(_space.Export(new[] { loaded[Id(7)] }));
             Assert.That(ShowAll((IModel)again[loaded[Id(7)].Id]), Is.EqualTo(expected));
         }
 
@@ -479,7 +483,7 @@ namespace BlackThunder.UniEngine.Tests
             a.Add(b.ModelStream);
             var (otherA, otherB) = (New(_other, 1), New(_other, 2));
             otherB.Add(otherA.ModelStream);
-            var loading = _space.Read(_other.Save());
+            var loading = _space.Read(_other.Export());
             Assert.That(loading.Conflicts.Select(each => each.Present), Is.EquivalentTo(new[] { a, b }));
 
             loading.Conflicts.Single(each => each.Present == b).Choice = MappingChoice.TakeLoaded;
@@ -507,9 +511,9 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(() => loading.Apply(), Throws.InvalidOperationException);
         }
 
-        // A shared group has the dark glass of this space, and the file one of its own with the same id.
+        // A group of this space has its dark glass, and the JSON one of its own with the same id.
         [Test]
-        public void ASharedGroupIsNotMixedUpWithTheFile()
+        public void AGroupOfTheSpaceIsNotMixedUpWithTheJson()
         {
             _space.Load(Published);
             var kinds = Find<SubjectTexture>(_space, "유리 종류");
@@ -517,7 +521,9 @@ namespace BlackThunder.UniEngine.Tests
             var otherKinds = Find<SubjectTexture>(_other, "유리 종류");
             var black = Find<SingleTexture>(_other, "어두운 유리");
             var model = new SingleModel(_other, new SourceModel("both"), otherKinds.TextureStream, Id(20));
-            var file = _other.Save(new IProvider[] { model, black }, new[] { otherKinds });
+            foreach (var each in _other.Providers) each.File = "others";
+            (model.File, black.File) = ("house", "house");
+            var file = _other.Write()["house"];
 
             var loading = _space.Read(file);
             Assert.That(loading.Conflicts.Single().Present.Name, Is.EqualTo("어두운 유리"));
@@ -527,21 +533,20 @@ namespace BlackThunder.UniEngine.Tests
 
         // Refusals --------------------
         [Test]
-        public void OnlyObjectsOfTheSpaceAreSaved()
+        public void OnlyObjectsOfTheSpaceAreExported()
         {
             var (steel, ended, stranger) = (NewTexture("steel"), NewTexture("ended"), new SubjectModel(_other));
             ended.Dispose();
 
-            Assert.That(() => _space.Save(new IProvider[] { null }), Throws.ArgumentException);
-            Assert.That(() => _space.Save(new[] { ended }), Throws.ArgumentException);
-            Assert.That(() => _space.Save(new[] { stranger }), Throws.ArgumentException);
-            Assert.That(() => _space.Save(new[] { steel }, new[] { stranger }), Throws.ArgumentException);
-            Assert.That(() => _space.Save(new[] { steel }, new[] { steel }), Throws.ArgumentException);
+            Assert.That(() => _space.Export(new IProvider[] { null }), Throws.ArgumentException);
+            Assert.That(() => _space.Export(new[] { ended }), Throws.ArgumentException);
+            Assert.That(() => _space.Export(new[] { stranger }), Throws.ArgumentException);
+            Assert.That(() => _space.Export(new IProvider[] { steel, stranger }), Throws.ArgumentException);
             Assert.That(() => _space.Read(null), Throws.ArgumentNullException);
         }
 
-        // Each of them changes the first place where the text is found in a file with a house that uses the steel of
-        // another file.
+        // Each of them changes the first place where the text is found in the JSON of a house. The house uses the steel
+        // of the space.
         [TestCase("{", "", TestName = "No JSON")]
         [TestCase("\"Version\": 1", "\"Version\": 2, \"New\": 3", TestName = "Later version")]
         [TestCase("\"Version\": 1", "\"Version\": 0", TestName = "Earlier version")]
@@ -559,7 +564,6 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("\"Weight\": 7", "\"Weight\": null", TestName = "Only some weights")]
         [TestCase("\"Id\": \"00000002", "\"Id\": \"00000000", TestName = "Empty id")]
         [TestCase("\"Id\": \"00000002", "\"Id\": \"00000003", TestName = "Id twice")]
-        [TestCase("\"Id\": \"00000002", "\"Id\": \"00000001", TestName = "Id of a shared object")]
         [TestCase("\"Id\": \"00000002", "\"Id\": \"x", TestName = "No id")]
         [TestCase("\"TextureStream\": \"00000004", "\"TextureStream\": \"00000008", TestName = "Points to nothing")]
         [TestCase("\"TextureStream\": \"00000004", "\"TextureStream\": \"00000005", TestName = "Points to a model")]
@@ -571,8 +575,9 @@ namespace BlackThunder.UniEngine.Tests
         {
             _other.Load(Published);
             var steel = _other.Find<SingleTexture>(Id(1));
-            _space.Load(_other.Save(new[] { steel }));
-            var file = _other.Save(shared: new[] { steel });
+            _space.Load(_other.Export(new[] { steel }));
+            steel.File = "materials";
+            var file = _other.Write()[DirectMappingSpace.DefaultFile];
             var broken = Swap(file, text, replacement);
 
             Assert.That(() => _space.Load(broken), Throws.ArgumentException.With.Property("ParamName").EqualTo("json"));
@@ -599,7 +604,7 @@ namespace BlackThunder.UniEngine.Tests
             string Drop(int number) => Published.Replace($"          \"Key\": \"{Id(number)}\",\n", "");
             Assert.That(Drop(2), Is.Not.EqualTo(Published));
             _space.Load(Drop(2));
-            Assert.That(_space.Save(), Is.EqualTo(Published));
+            Assert.That(_space.Export(), Is.EqualTo(Published));
             Assert.That(_space.Read(Published).Conflicts, Is.Empty);
 
             var taken = Swap(Drop(9), $"\"Key\": \"{Id(2)}\"", $"\"Key\": \"{Id(3)}\"");
@@ -618,7 +623,7 @@ namespace BlackThunder.UniEngine.Tests
             var types = typeof(MappingFile).Assembly.GetTypes().Where(type =>
                 type.Namespace == typeof(MappingFile).Namespace
                 && type.GetProperties().Any(property => property.IsDefined(typeof(JsonRequiredAttribute))));
-            Assert.That(types.Count(), Is.EqualTo(9));
+            Assert.That(types.Count(), Is.EqualTo(10));
             foreach (var type in types)
             {
                 Assert.That(type.IsDefined(typeof(PreserveAttribute), false), type.Name);

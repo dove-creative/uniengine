@@ -10,7 +10,7 @@ using BlackThunder.UniEngine.Utilities.Json;
 namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
-    /// The text of a file. Everything that is wrong with one is an ArgumentException for the parameter json.
+    /// The texts of the files. Everything that is wrong with one is a JsonException.
     /// </summary>
     internal static class MappingJson
     {
@@ -31,19 +31,15 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public static string Write(MappingFile file) => JsonSerializer.Serialize(file, _options);
+        public static string Write<T>(T file) => JsonSerializer.Serialize(file, _options);
 
         /// <summary>
         /// Checks the shape of the file and that no id comes twice, but not what the values mean.
         /// </summary>
-        public static MappingFile Read(string json) => Guard(() =>
+        public static MappingFile Read(string json)
         {
-            var version = JsonSerializer.Deserialize<MappingFileVersion>(json)?.Version;
-            if (version != Version)
-                throw new JsonException($"Its version is {version}, and only {Version} can be read.");
-
+            CheckVersion(json);
             var file = JsonSerializer.Deserialize<MappingFile>(json, _options);
-            Require(file.Shared, nameof(file.Shared));
             Require(file.Textures, nameof(file.Textures));
             foreach (var each in Require(file.SubjectTextures, nameof(file.SubjectTextures)))
                 Require(each.Streams, nameof(each.Streams));
@@ -52,18 +48,36 @@ namespace BlackThunder.UniEngine.DirectMapping
                 Require(each.Streams, nameof(each.Streams));
 
             var ids = new HashSet<Guid>();
-            foreach (var each in file.Shared.Concat(file.Objects))
+            foreach (var each in file.Objects)
                 if (!ids.Add(each.Id)) throw new JsonException($"The id {each.Id} is there twice.");
 
             return file;
-        });
 
-        private static List<T> Require<T>(List<T> list, string name) where T : class =>
-            list != null && list.All(each => each != null)
-                ? list
-                : throw new JsonException($"{name} has null where a value belongs.");
+            List<T> Require<T>(List<T> list, string name) where T : class =>
+                list != null && list.All(each => each != null)
+                    ? list
+                    : throw new JsonException($"{name} has null where a value belongs.");
+        }
 
-        public static T Guard<T>(Func<T> read)
+        public static SpaceFile ReadSpace(string json)
+        {
+            CheckVersion(json);
+            return JsonSerializer.Deserialize<SpaceFile>(json, _options);
+        }
+
+        public static JsonElement ReadElement(string json) => JsonSerializer.Deserialize<JsonElement>(json, _options);
+
+        private static void CheckVersion(string json)
+        {
+            var version = JsonSerializer.Deserialize<MappingFileVersion>(json)?.Version;
+            if (version != Version)
+                throw new JsonException($"Its version is {version}, and only {Version} can be read.");
+        }
+
+        /// <summary>
+        /// Turns what is wrong into an ArgumentException for the parameter that the text came with.
+        /// </summary>
+        public static T Guard<T>(Func<T> read, string parameter)
         {
             try
             {
@@ -71,7 +85,7 @@ namespace BlackThunder.UniEngine.DirectMapping
             }
             catch (JsonException error)
             {
-                throw new ArgumentException($"The file is broken. {error.Message}", "json", error);
+                throw new ArgumentException($"The JSON is broken. {error.Message}", parameter, error);
             }
         }
     }

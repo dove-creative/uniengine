@@ -7,7 +7,7 @@ namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
     /// Makes objects in a space from what a file says about them. All of them are there before the first connection, so
-    /// their order does not matter.
+    /// their order does not matter. What is not in the file is looked for in the space.
     /// </summary>
     internal class MappingBuilder
     {
@@ -19,20 +19,23 @@ namespace BlackThunder.UniEngine.DirectMapping
 
         // Internal
         private readonly DirectMappingSpace _space;
+        private readonly string _file;
         private readonly List<ProviderData> _unconnected = new();
 
 
         // Content
-        public MappingBuilder(DirectMappingSpace space) => _space = space;
+        /// <param name="space">The space of the objects.</param>
+        /// <param name="file">The file that new ones belong to.</param>
+        public MappingBuilder(DirectMappingSpace space, string file) => (_space, _file) = (space, file);
 
         public void Create(ProviderData data, Guid id) => Do(data, () =>
         {
             Targets.Add(data.Id, data switch
             {
-                TextureData texture => new SingleTexture(_space, GetSource(texture.Source), id, data.Name),
-                SubjectTextureData subject => new SubjectTexture(_space, subject.Seed, id, data.Name),
-                ModelData model => new SingleModel(_space, GetSource(model), id: id, name: data.Name),
-                SubjectModelData subject => new SubjectModel(_space, subject.Seed, id, data.Name),
+                TextureData texture => new SingleTexture(_space, GetSource(texture.Source), id, data.Name, _file),
+                SubjectTextureData subject => new SubjectTexture(_space, subject.Seed, id, data.Name, _file),
+                ModelData model => new SingleModel(_space, GetSource(model), null, id, data.Name, _file),
+                SubjectModelData subject => new SubjectModel(_space, subject.Seed, id, data.Name, _file),
                 _ => throw new NotSupportedException(data.GetType().Name),
             });
 
@@ -102,8 +105,8 @@ namespace BlackThunder.UniEngine.DirectMapping
         private TextureStream FindTexture(Guid id) => Find<ITexture>(id).TextureStream;
         private T Find<T>(Guid id) where T : class, IProvider
         {
-            if (!Targets.TryGetValue(id, out var provider))
-                throw new JsonException($"It points to {id}, which is not there.");
+            var provider = Targets.TryGetValue(id, out var own) ? own : _space.Find<IProvider>(id);
+            if (provider == null) throw new JsonException($"It points to {id}, which is not there.");
 
             return provider as T
                 ?? throw new JsonException($"It points to {id}, which is a {provider.GetType().Name}.");

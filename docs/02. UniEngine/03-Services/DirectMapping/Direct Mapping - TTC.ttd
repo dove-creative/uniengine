@@ -23,9 +23,9 @@
           "type": "box",
           "x": 40,
           "y": 80,
-          "width": 410,
+          "width": 660,
           "height": 90,
-          "columns": [120, 290],
+          "columns": [280, 380],
           "rows": [20, 70],
           "cells": [
             {
@@ -50,7 +50,7 @@
             }
           ],
           "summary": "함께 쓰는 텍스처와 모델, 묶음을 Id로 가진 공간",
-          "detail": "- 폐기하면 안에 있는 것이 모두 함께 끝남\n- 다른 space와는 연결하지 않으므로 Id가 같아도 부딪히지 않음",
+          "detail": "- 폴더 하나에 저장\n- 폐기하면 안에 있는 것이 모두 함께 끝남\n- 다른 space와는 연결하지 않으므로 Id가 같아도 부딪히지 않음",
           "children": [
             {
               "id": "ce68e4e362",
@@ -59,17 +59,56 @@
               "text": "Providers",
               "x": 50,
               "y": 110,
-              "width": 100,
+              "width": 120,
               "height": 20,
               "fontSize": 12,
               "summary": "space 안의 모든 객체"
+            },
+            {
+              "id": "d0f0001357",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Files",
+              "x": 50,
+              "y": 140,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "객체를 나누어 적는 JSON 파일",
+              "detail": "- 폴더에 있는 JSON 파일이 곧 목록\n- 연결은 파일을 넘어 이어짐"
+            },
+            {
+              "id": "d0f00026ae",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Assets",
+              "x": 190,
+              "y": 110,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "그림과 모델이 있는 폴더의 경로",
+              "detail": "- 객체의 모든 경로가 여기에서 시작\n- `space.json`에 저장"
+            },
+            {
+              "id": "d0f0003a05",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Editor Data",
+              "x": 190,
+              "y": 140,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "노드를 놓은 자리처럼 편집기가 적어 두는 것",
+              "detail": "- 내용을 보지 않고 보관\n- `space.json`에 저장"
             },
             {
               "id": "dc32e39e38",
               "type": "box",
               "cell": [1, 1],
               "text": "Find(id)",
-              "x": 170,
+              "x": 330,
               "y": 110,
               "width": 100,
               "height": 20,
@@ -78,43 +117,69 @@
               "detail": "- 없거나 종류가 다르면 없음을 반환"
             },
             {
+              "id": "d0f0004d5c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Open(folder)",
+              "x": 440,
+              "y": 110,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "폴더의 JSON 파일을 모두 읽어 space를 만듦",
+              "detail": "- 파일의 순서는 상관없음\n- 두 파일에 같은 Id가 있으면 거부, 복사본을 정하면 새 Id를 발급"
+            },
+            {
               "id": "9f1fdb94e3",
               "type": "box",
               "cell": [1, 1],
-              "text": "Save(providers, shared)",
-              "x": 280,
+              "text": "Save(folder)",
+              "x": 560,
               "y": 110,
-              "width": 160,
+              "width": 130,
               "height": 20,
               "fontSize": 12,
-              "summary": "넘긴 객체와 그 아래에 연결된 것을 JSON으로 저장",
-              "detail": "- shared에 있는 것은 Id와 이름만 저장\n- shared 없이 저장하면 파일 하나로 완결"
-            },
-            {
-              "id": "a7a4785c36",
-              "type": "box",
-              "cell": [1, 1],
-              "text": "Load(json)",
-              "x": 170,
-              "y": 140,
-              "width": 100,
-              "height": 20,
-              "fontSize": 12,
-              "summary": "묻지 않고 파일의 객체를 넣음",
-              "detail": "- 겹친 Id의 내용이 다르면 둘 다 둠"
+              "summary": "객체를 저마다 자기 파일에 저장",
+              "detail": "- 내용이 바뀐 파일만 씀\n- 다른 프로그램이 그사이에 바꾼 파일은 덮어쓰지 않음"
             },
             {
               "id": "a3ada6881c",
               "type": "box",
               "cell": [1, 1],
               "text": "Read(json)",
-              "x": 280,
+              "x": 330,
               "y": 140,
               "width": 100,
               "height": 20,
               "fontSize": 12,
-              "summary": "space를 바꾸지 않고 파일을 읽음",
-              "detail": "- 깨진 파일과 빠진 재료를 이때 거부"
+              "summary": "space를 바꾸지 않고 JSON을 읽음",
+              "detail": "- 깨진 JSON과 어디에도 없는 Id를 이때 거부"
+            },
+            {
+              "id": "a7a4785c36",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Load(json)",
+              "x": 440,
+              "y": 140,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "다른 space에서 온 JSON의 객체를 묻지 않고 넣음",
+              "detail": "- 넣을 파일을 정할 수 있음\n- 겹친 Id의 내용이 다르면 둘 다 둠"
+            },
+            {
+              "id": "d0f00060b3",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Export(providers)",
+              "x": 560,
+              "y": 140,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "넘긴 객체와 그 아래에 연결된 것을 JSON 하나에 모두 담음",
+              "detail": "- 다른 space로 옮길 때 사용"
             }
           ]
         },
@@ -166,7 +231,7 @@
               "width": 140,
               "height": 20,
               "fontSize": 12,
-              "summary": "파일에 있는 객체",
+              "summary": "JSON에 있는 객체",
               "detail": "- 비교하기 위해 따로 만든 것, 번호를 넘겨 미리 볼 수 있음"
             },
             {
@@ -215,7 +280,7 @@
               "fill": "none"
             }
           ],
-          "summary": "읽었지만 아직 넣지 않은 파일",
+          "summary": "읽었지만 아직 넣지 않은 JSON",
           "detail": "- 넣지 않고 버리면 아무것도 바뀌지 않음",
           "children": [
             {
@@ -589,9 +654,9 @@
           "x": 40,
           "y": 670,
           "width": 260,
-          "height": 120,
+          "height": 150,
           "columns": [120, 140],
-          "rows": [20, 100],
+          "rows": [20, 130],
           "cells": [
             {
               "row": 0,
@@ -653,7 +718,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "Id를 새것으로 교체",
-              "detail": "- 받아 온 것을 고쳐 다른 객체로 구분할 때 사용\n- 연결과 고르기의 결과는 유지\n- 이전 Id만 적은 파일은 다시 저장"
+              "detail": "- 받아 온 것을 고쳐 다른 객체로 구분할 때 사용\n- 연결과 고르기의 결과는 유지\n- 씬처럼 space 밖에 적어 둔 이전 Id는 바뀌지 않음"
             },
             {
               "id": "af7dd8e3ea",
@@ -667,6 +732,19 @@
               "fontSize": 12,
               "summary": "객체가 만들어져 끝까지 속하는 공간",
               "detail": "- 같은 space에 있는 것끼리만 연결"
+            },
+            {
+              "id": "d0f000740a",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "File",
+              "x": 50,
+              "y": 790,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "객체를 저장할 파일의 이름",
+              "detail": "- 바꾸면 그 파일로 옮겨짐, 연결과 고르기의 결과는 유지"
             }
           ]
         },
@@ -674,7 +752,7 @@
           "id": "2ca4cdba6f",
           "type": "box",
           "x": 360,
-          "y": 670,
+          "y": 700,
           "width": 260,
           "height": 60,
           "columns": [140, 120],
@@ -710,7 +788,7 @@
               "cell": [1, 0],
               "text": "Texture Stream",
               "x": 370,
-              "y": 700,
+              "y": 730,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -723,7 +801,7 @@
               "cell": [1, 1],
               "text": "Get(number)",
               "x": 510,
-              "y": 700,
+              "y": 730,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -798,7 +876,7 @@
           "id": "57d8758a82",
           "type": "box",
           "x": 40,
-          "y": 800,
+          "y": 880,
           "width": 260,
           "height": 150,
           "columns": [120, 140],
@@ -834,7 +912,7 @@
               "cell": [1, 0],
               "text": "Provider",
               "x": 50,
-              "y": 830,
+              "y": 910,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -847,7 +925,7 @@
               "cell": [1, 0],
               "text": "Subscribers",
               "x": 50,
-              "y": 860,
+              "y": 940,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -860,7 +938,7 @@
               "cell": [1, 1],
               "text": "Subscribe",
               "x": 170,
-              "y": 830,
+              "y": 910,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -872,7 +950,7 @@
               "cell": [1, 1],
               "text": "Unsubscribe",
               "x": 170,
-              "y": 860,
+              "y": 940,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -885,7 +963,7 @@
               "cell": [1, 1],
               "text": "Get(number)",
               "x": 170,
-              "y": 890,
+              "y": 970,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -897,7 +975,7 @@
               "cell": [1, 1],
               "text": "Notify",
               "x": 170,
-              "y": 920,
+              "y": 1000,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -911,7 +989,7 @@
           "type": "box",
           "text": "Texture Stream",
           "x": 370,
-          "y": 800,
+          "y": 880,
           "width": 120,
           "height": 20,
           "bold": true,
@@ -923,7 +1001,7 @@
           "type": "box",
           "text": "Model Stream",
           "x": 650,
-          "y": 840,
+          "y": 910,
           "width": 170,
           "height": 20,
           "bold": true,
@@ -936,7 +1014,7 @@
           "type": "text",
           "text": "Basic Components",
           "x": 40,
-          "y": 990,
+          "y": 1070,
           "width": 131,
           "height": 28,
           "bold": true
@@ -945,7 +1023,7 @@
           "id": "21f4c46030",
           "type": "box",
           "x": 40,
-          "y": 1030,
+          "y": 1110,
           "width": 140,
           "height": 90,
           "rows": [20, 70],
@@ -973,7 +1051,7 @@
               "cell": [1, 0],
               "text": "Type Textures",
               "x": 50,
-              "y": 1060,
+              "y": 1140,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -985,7 +1063,7 @@
               "cell": [1, 0],
               "text": "Size",
               "x": 50,
-              "y": 1090,
+              "y": 1170,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -997,9 +1075,9 @@
         {
           "id": "299ca2cd33",
           "type": "box",
-          "x": 230,
-          "y": 1030,
-          "width": 150,
+          "x": 240,
+          "y": 1110,
+          "width": 140,
           "height": 90,
           "rows": [20, 70],
           "cells": [
@@ -1025,7 +1103,7 @@
               "cell": [1, 0],
               "text": "Model Path",
               "x": 250,
-              "y": 1060,
+              "y": 1140,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -1038,7 +1116,7 @@
               "cell": [1, 0],
               "text": "Source Texture",
               "x": 250,
-              "y": 1090,
+              "y": 1170,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -1081,8 +1159,8 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [430, 720],
-            [430, 800]
+            [430, 750],
+            [430, 880]
           ]
         },
         {
@@ -1099,7 +1177,7 @@
           "dashed": true,
           "points": [
             [735, 720],
-            [735, 840]
+            [735, 910]
           ]
         },
         {
@@ -1114,8 +1192,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [300, 810],
-            [370, 810]
+            [300, 890],
+            [370, 890]
           ]
         },
         {
@@ -1131,10 +1209,10 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [300, 810],
-            [330, 810],
-            [330, 850],
-            [650, 850]
+            [300, 890],
+            [330, 890],
+            [330, 920],
+            [650, 920]
           ]
         },
         {
@@ -1143,8 +1221,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [40, 990],
-            [950, 990]
+            [40, 1070],
+            [950, 1070]
           ]
         },
         {
@@ -1161,8 +1239,8 @@
           "markerSize": 65,
           "dashed": true,
           "points": [
-            [180, 1100],
-            [250, 1100]
+            [180, 1180],
+            [250, 1180]
           ]
         },
         {
@@ -1178,7 +1256,9 @@
           "markerSize": 65,
           "points": [
             [300, 680],
-            [360, 680]
+            [330, 680],
+            [330, 710],
+            [360, 710]
           ]
         },
         {
@@ -1195,10 +1275,6 @@
           "manualRoute": true,
           "points": [
             [300, 680],
-            [330, 680],
-            [330, 650],
-            [630, 650],
-            [630, 680],
             [640, 680]
           ]
         },
@@ -1214,9 +1290,7 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [330, 160],
-            [330, 185],
-            [380, 185],
+            [380, 160],
             [380, 210]
           ]
         },

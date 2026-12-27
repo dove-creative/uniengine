@@ -31,8 +31,12 @@ namespace BlackThunder.UniEngine.DirectMapping
 
 
         // Content
-        public SingleTexture(DirectMappingSpace space, SourceTexture source, Guid? id = null, string name = null)
-            : base(space, id, name)
+        public SingleTexture(
+            DirectMappingSpace space,
+            SourceTexture source,
+            Guid? id = null,
+            string name = null,
+            string file = null) : base(space, id, name, file)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             TextureStream = new TextureStream(this, _ => _source);

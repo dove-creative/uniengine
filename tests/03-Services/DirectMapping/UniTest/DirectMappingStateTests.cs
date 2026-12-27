@@ -30,7 +30,7 @@ namespace BlackThunder.UniEngine.Tests
         private static void Verify(string[] history)
         {
             var space = new DirectMappingSpace();
-            var lastId = 0;
+            var (lastId, lastFile) = (0, 0);
             var names = Enumerable.Range(0, SlotCount).Select(slot => $"{slot}").ToArray();
             var textures = names.Select(NewTexture).ToArray();
             var subject = new SubjectTexture(space, 9);
@@ -130,15 +130,16 @@ namespace BlackThunder.UniEngine.Tests
             void Reload()
             {
                 var old = GetAll();
-                var file = space.Save();
-                space = new DirectMappingSpace();
-                var loaded = space.Load(file);
-                Assert.That(loaded.Keys, Is.EquivalentTo(old.Select(each => each.Id)));
-                window = (SubjectModel)loaded[window.Id];
-                glass = (SingleModel)loaded[glass.Id];
-                frame = (SingleModel)loaded[frame.Id];
-                subject = (SubjectTexture)loaded[subject.Id];
-                textures = textures.Select(each => (SingleTexture)loaded[each.Id]).ToArray();
+                // Everything is somewhere else than its neighbours, so that all connections go across files.
+                for (int i = 0; i < old.Length; i++) old[i].File = $"{(i + lastFile) % 3}";
+                lastFile++;
+                space = DirectMappingSpace.Open(space.Write());
+                Assert.That(space.Providers.Select(each => each.Id), Is.EquivalentTo(old.Select(each => each.Id)));
+                window = space.Find<SubjectModel>(window.Id);
+                glass = space.Find<SingleModel>(glass.Id);
+                frame = space.Find<SingleModel>(frame.Id);
+                subject = space.Find<SubjectTexture>(subject.Id);
+                textures = textures.Select(each => space.Find<SingleTexture>(each.Id)).ToArray();
                 old[0].Space.Dispose();
                 window.ModelStream.Subscribe(weights).OnUpdated(() => heard++);
                 heard = 0;

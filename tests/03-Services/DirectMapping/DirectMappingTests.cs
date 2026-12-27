@@ -695,6 +695,12 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_space.Providers, Is.Empty);
             Assert.That(() => NewTexture("b"), Throws.TypeOf<ObjectDisposedException>());
             Assert.That(() => _space.Save(), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Save("space"), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Write(), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Restore(new Dictionary<string, string>()),
+                Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.AddFile("house"), Throws.TypeOf<ObjectDisposedException>());
+            Assert.That(() => _space.Export(), Throws.TypeOf<ObjectDisposedException>());
             Assert.That(() => _space.Read("{}"), Throws.TypeOf<ObjectDisposedException>());
         }
 
@@ -711,6 +717,7 @@ namespace BlackThunder.UniEngine.Tests
             Refuses(() => texture.Source = Source("b"));
             Refuses(() => texture.TextureStream.Subscribe(this));
             Refuses(() => texture.RenewId());
+            Refuses(() => texture.File = "house");
             Refuses(() => model.Get(0));
             Refuses(() => model.Source = new SourceModel("door"));
             Refuses(() => model.TextureStream = alive.TextureStream);

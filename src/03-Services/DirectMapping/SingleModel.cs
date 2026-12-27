@@ -48,7 +48,8 @@ namespace BlackThunder.UniEngine.DirectMapping
             SourceModel source,
             TextureStream textureStream = null,
             Guid? id = null,
-            string name = null) : base(space, id, name)
+            string name = null,
+            string file = null) : base(space, id, name, file)
         {
             _source = source ?? throw new ArgumentNullException(nameof(source));
             ModelStream = new ModelStream(this, number => new[] { _source.Cover(TextureStream?.Get(number)) });

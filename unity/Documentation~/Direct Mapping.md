@@ -1,6 +1,6 @@
 # Direct Mapping의 Unity 연결
 
-Unity 연결은 씬에 이미 있는 오브젝트에 컴포넌트를 붙여, space가 정한 메시와 텍스처를 넣어 주는 기능이다. [Unity 어댑터 패키지](../../Unity%20Development.md)에 들어 있다.
+Unity 연결은 씬에 이미 있는 오브젝트에 컴포넌트를 붙여, space가 정한 메시와 텍스처를 넣어 주는 기능이다. space에 텍스처와 모델을 만들어 잇는 방법은 본체의 Direct Mapping 문서에 있다.
 
 ## 목차
 
@@ -11,8 +11,7 @@ Unity 연결은 씬에 이미 있는 오브젝트에 컴포넌트를 붙여, spa
 5. 메시 합치기
 6. 머티리얼
 7. 바뀔 때
-8. 겹친 id를 물어보기
-9. 포함하지 않는 것
+8. 포함하지 않는 것
 
 ## 1. 구성
 
@@ -47,14 +46,14 @@ DirectMappingSpace                 텍스처와 모델을 id로 가지고 있음
 
 ```csharp
 using System.Collections.Generic;
+using System.Linq;
 using BlackThunder.UniEngine.DirectMapping;
 using BlackThunder.UniEngine.DirectMapping.Unity;
 using UnityEngine;
 
 public class House : MonoBehaviour
 {
-    [SerializeField] private TextAsset _materials;
-    [SerializeField] private TextAsset _house;
+    [SerializeField] private TextAsset[] _files; // All JSON files in the folder of the space
     [SerializeField] private Material _template;
 
     private DirectMappingSpace _space;
@@ -63,9 +62,7 @@ public class House : MonoBehaviour
 
     private void Start()
     {
-        _space = new DirectMappingSpace();
-        _space.Load(_materials.text);
-        _space.Load(_house.text);
+        _space = DirectMappingSpace.Open(_files.ToDictionary(each => each.name, each => each.text));
 
         _assets = new DirectMappingAssets(new ResourcesAssetFinder(), _template,
             new Dictionary<string, string> { ["color"] = "_BaseMap", ["normal"] = "_BumpMap" });
@@ -80,13 +77,15 @@ public class House : MonoBehaviour
 }
 ```
 
+space의 폴더를 Assets 안에 두고, 그 안의 JSON 파일을 space.json까지 모두 Files에 넣는다. 파일의 순서는 상관없다. 에디터나 PC용 프로그램에서는 DirectMappingSpace.Open에 폴더의 경로를 넘겨 바로 열 수도 있다.
+
 Connect는 space에 그 id가 있으면 참을 반환하고, 없거나 종류가 다르면 경고를 남기고 거짓을 반환한다. 거짓이면 오브젝트는 바뀌지 않는다.
 
 Disconnect를 부르거나 space 또는 물어본 객체를 폐기하면, 오브젝트는 연결하기 전의 메시와 머티리얼로 돌아간다. DirectMappingAssets는 연결을 모두 끊은 뒤에 폐기한다. 위의 예처럼 space를 먼저 폐기하면 된다.
 
 ## 4. 파일 찾기
 
-ResourcesAssetFinder는 Resources 폴더를 기준으로 경로를 읽는다. 확장자는 있어도 되고 없어도 된다.
+ResourcesAssetFinder는 Resources 폴더를 기준으로 경로를 읽는다. 그래서 space.json에 적는 그림과 모델의 폴더도 Resources로 정한다. 확장자는 있어도 되고 없어도 된다.
 
 | 경로 | 찾는 것 |
 | --- | --- |
@@ -125,20 +124,7 @@ DirectTextureProvider의 Is Real Length는 메시의 UV가 실제 길이인지�
 
 Weight나 텍스처를 바꾸면 그 프레임의 LateUpdate에서 한 번에 반영한다. 한 프레임에 여러 번 바꿔도 한 번만 다시 넣으며, 결과가 같은 오브젝트는 건드리지 않는다. Number를 바꾸면 바로 바뀐다.
 
-## 8. 겹친 id를 물어보기
-
-불러오는 파일에 id는 같고 내용이 다른 객체가 있으면, 어느 쪽으로 할지 사용자에게 물을 수 있다. 화면은 앱이 만든다.
-
-```csharp
-var loading = _space.Read(file.text);
-foreach (var conflict in loading.Conflicts)
-    conflict.Choice = await AskUser(conflict.Present, conflict.Loaded); // The application's own window
-loading.Apply();
-```
-
-Apply를 부르기 전에는 아무것도 바뀌지 않으므로, 사용자가 취소하면 그대로 버린다.
-
-## 9. 포함하지 않는 것
+## 8. 포함하지 않는 것
 
 - 인스펙터에서 id를 이름으로 고르는 목록
 - 재생하지 않는 동안 씬에 미리 보여 주기

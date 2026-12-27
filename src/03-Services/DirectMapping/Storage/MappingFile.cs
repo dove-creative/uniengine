@@ -7,24 +7,18 @@ using System.Text.Json.Serialization;
 namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
-    /// A file as it is written. Objects are kept apart by what they are, and point to each other by their ids.
+    /// A file as it is written. Objects are kept apart by what they are, and point to each other by their ids, also to
+    /// those in other files of their space.
     /// </summary>
     [Preserve]
     internal class MappingFile
     {
         [Preserve, JsonRequired] public int Version { get; set; }
-        /// <summary>
-        /// What the file uses but does not have. The names are only for those who look for them.
-        /// </summary>
-        [Preserve] public List<ProviderData> Shared { get; set; } = new();
         [Preserve] public List<TextureData> Textures { get; set; } = new();
         [Preserve] public List<SubjectTextureData> SubjectTextures { get; set; } = new();
         [Preserve] public List<ModelData> Models { get; set; } = new();
         [Preserve] public List<SubjectModelData> SubjectModels { get; set; } = new();
 
-        /// <summary>
-        /// All that the file has itself.
-        /// </summary>
         [JsonIgnore]
         public IEnumerable<ProviderData> Objects =>
             Textures.Concat<ProviderData>(SubjectTextures).Concat(Models).Concat(SubjectModels);

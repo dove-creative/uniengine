@@ -267,7 +267,7 @@ namespace BlackThunder.UniEngine.Tests
         public void AFileThatIsTakenChangesTheObjects()
         {
             var windows = ShowWindows(40);
-            var loading = _space.Read(_space.Save().Replace("steel.png", "gold.png"));
+            var loading = _space.Read(_space.Export().Replace("steel.png", "gold.png"));
             loading.Conflicts.Single().Choice = MappingChoice.TakeLoaded;
             loading.Apply();
             foreach (var window in windows)
@@ -376,8 +376,11 @@ namespace BlackThunder.UniEngine.Tests
         public void ASavedSpaceShowsTheSame()
         {
             var expected = ShowWindows(40).Select(Show).ToArray();
-            using var other = new DirectMappingSpace();
-            other.Load(_space.Save());
+            foreach (var texture in _space.Providers.OfType<ITexture>()) texture.File = "materials";
+            var files = _space.Write().Select(each => new U.TextAsset(each.Value) { name = each.Key });
+            // A space that is part of the program, in assets that have the names of its files
+            using var other = DirectMappingSpace.Open(files.ToDictionary(each => Keep(each).name, each => each.text));
+            Assert.That(other.Files, Is.EqualTo(new[] { "mapping", "materials" }));
             var windows = Enumerable.Range(0, 40)
                 .Select(number => NewObject<DirectMeshProvider>(number, _window)).ToArray();
             foreach (var window in windows) window.Connect(other, _assets);

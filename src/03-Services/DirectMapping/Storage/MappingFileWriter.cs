@@ -5,46 +5,52 @@ using System.Linq;
 namespace BlackThunder.UniEngine.DirectMapping
 {
     /// <summary>
-    /// Collects objects with all that they receive from, each of them once.
+    /// Collects objects for a file, each of them once. The order of their ids decides, so a space always gives the same
+    /// text for the same contents, whatever was done to it before.
     /// </summary>
     internal class MappingFileWriter
     {
         // Internal
-        private readonly MappingFile _file = new() { Version = MappingJson.Version };
-        private readonly HashSet<IProvider> _shared;
-        private readonly HashSet<IProvider> _written = new();
+        private readonly SortedDictionary<Guid, ProviderData> _objects = new();
 
 
         // Content --------------------
         // Files
-        public MappingFileWriter(IEnumerable<IProvider> shared) => _shared = new HashSet<IProvider>(shared);
-
+        /// <summary>
+        /// Only these objects. What they receive from is in the other files of the space.
+        /// </summary>
         public MappingFile Write(IEnumerable<IProvider> providers)
         {
-            foreach (var provider in providers) Add(provider);
-            return _file;
+            foreach (var provider in providers) _objects.Add(provider.Id, Describe(provider));
+            return ToFile();
         }
 
-        private void Add(IProvider provider)
+        /// <summary>
+        /// These objects with all that they receive from.
+        /// </summary>
+        public MappingFile WriteAll(IEnumerable<IProvider> providers)
         {
-            if (!_written.Add(provider)) return;
-            if (_shared.Contains(provider))
-            {
-                _file.Shared.Add(new ProviderData { Id = provider.Id, Name = provider.Name });
-                return;
-            }
+            foreach (var provider in providers) Visit(provider);
+            return ToFile();
 
-            var data = Describe(provider);
-            switch (data)
+            void Visit(IProvider provider)
             {
-                case TextureData texture: _file.Textures.Add(texture); break;
-                case SubjectTextureData subject: _file.SubjectTextures.Add(subject); break;
-                case ModelData model: _file.Models.Add(model); break;
-                case SubjectModelData subject: _file.SubjectModels.Add(subject); break;
-            }
+                if (_objects.ContainsKey(provider.Id)) return;
 
-            foreach (var id in data.References) Add(provider.Space.Find<IProvider>(id));
+                var data = Describe(provider);
+                _objects.Add(provider.Id, data);
+                foreach (var id in data.References) Visit(provider.Space.Find<IProvider>(id));
+            }
         }
+
+        private MappingFile ToFile() => new()
+        {
+            Version = MappingJson.Version,
+            Textures = _objects.Values.OfType<TextureData>().ToList(),
+            SubjectTextures = _objects.Values.OfType<SubjectTextureData>().ToList(),
+            Models = _objects.Values.OfType<ModelData>().ToList(),
+            SubjectModels = _objects.Values.OfType<SubjectModelData>().ToList(),
+        };
 
         // Objects
         /// <summary>
