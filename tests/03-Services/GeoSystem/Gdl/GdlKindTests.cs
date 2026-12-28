@@ -326,14 +326,144 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(editor.Names, Is.EquivalentTo(names));
         }
 
-        // Without a kind of line there is nothing to apply, and the word is free.
+        // Without a kind of line there are only curves to apply, and without curves the word is free.
         [Test]
         public void APlainSpaceHasNoValues()
         {
             using var plain = new GdlEditor<Vector2>(new PlanarGdlSpace());
+            plain.Run("DEFINE line a FROM (0, 0), (10, 0)");
             var error = Assert.Throws<GdlException>(() => plain.Run("APPLY s TO a"));
+            Assert.That((error.Message, error.Column), Is.EqualTo((
+                "Line 1, column 7: There is no curve 's', but quadratic and cubic.", 7)));
+            using var solid = new GdlEditor<Vector3>(new SolidGdlSpace());
+            error = Assert.Throws<GdlException>(() => solid.Run("APPLY quadratic((0, 0, 0)) TO a"));
             Assert.That(error.Message, Does.Contain("no word 'APPLY'"));
         }
+
+        // Curves --------------------
+        // A line of a kind is curved like any other one, and stays so when it gets another value or is split.
+        [Test]
+        public void ALineOfAKindIsCurved()
+        {
+            using var editor = new PipeEditor { Most = 9 };
+            editor.Run("DEFINE size s AS 1 WIDE DEFINE size big AS 4 WIDE\n"
+                + "DEFINE tube a FROM (0, 0), (10, 0) WITH s, cubic((0, 5), (10, 5))\n"
+                + "DEFINE h AS a.handles[1] DEFINE b AS a, h DEFINE point v ON a AT 4 SIDE 1");
+            Assert.That(editor.Sentences[2], Is.EqualTo(
+                "DEFINE tube a FROM (0, 0), (10, 0) WITH s, cubic((0, 5), (10, 5))  -- p1, p2"));
+            var (pipe, valve) = ((Pipe)editor.Find("a").Single(), (Valve)editor.Find("v").Single());
+            var (places, handle, at) = (GetPlaces(pipe), editor.Find("h").Single(), valve.Position);
+            Assert.That(places.Count, Is.GreaterThan(9));
+
+            editor.Run("APPLY big TO a");
+            var made = (Pipe)editor.Find("a").Single();
+            Assert.That((made == pipe, made.Size.Width, GetPlaces(made)), Is.EqualTo((false, 4f, places)));
+            Assert.That(editor.Find("h").Single(), Is.SameAs(made.ShaperEntry.Handles[1]).And.Not.SameAs(handle));
+            Assert.That(editor.Find("b"), Is.EqualTo(new[] { made, editor.Find("h").Single() }));
+            Assert.That((valve.AnchorSegment, valve.Position), Is.EqualTo(((object)made, at)));
+            editor.Run("MOVE h BY (0, 3)");
+            Assert.That(GetPlaces(made), Is.Not.EqualTo(places));
+
+            editor.Run("SPLIT a AT v INTO a, c");
+            var parts = new[] { "a", "c" }.Select(name => (Pipe)editor.Find(name).Single()).ToArray();
+            Assert.That(parts.Select(part => (part.Size.Width, part.ShaperEntry.Handles.Count)),
+                Is.EqualTo(new[] { (4f, 2), (4f, 2) }));
+
+            for (int i = 0; i < 3; i++) Assert.That(editor.Undo(), Is.True);
+            Assert.That((editor.Find("a").Single(), GetPlaces(pipe)), Is.EqualTo(((object)pipe, places)));
+            Assert.That(editor.Find("h").Single(), Is.SameAs(handle));
+            Assert.That((valve.AnchorSegment, valve.Position), Is.EqualTo(((object)pipe, at)));
+        }
+
+        // The line stays the same one, whether it was straight or another curve before.
+        [TestCase("DEFINE line a FROM (0, 0), (10, 0)")]
+        [TestCase("DEFINE tube a FROM (0, 0), (10, 0) WITH s")]
+        [TestCase("DEFINE tube a FROM (0, 0), (10, 0) WITH s, cubic((0, 5), (10, 5))")]
+        public void ALineIsBent(string text)
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE size s AS 1 WIDE " + text);
+            var line = (Segment)editor.Find("a").Single();
+            var (places, entry) = (GetPlaces(line), line.ShaperEntry);
+            // There can be a value with the same name.
+            editor.Run("DEFINE size quadratic AS 2 WIDE APPLY quadratic((5, 8)) TO a");
+
+            Assert.That(editor.Sentences[^1], Is.EqualTo("APPLY quadratic((5, 8)) TO a"));
+            Assert.That(editor.Find("a").Single(), Is.SameAs(line));
+            using var other = new GdlEditor<Vector2>(new PlanarGdlSpace());
+            other.Run("DEFINE line a FROM (0, 0), (10, 0) WITH quadratic((5, 8))");
+            Assert.That(GetPlaces(line), Is.EqualTo(GetPlaces((Segment)other.Find("a").Single())));
+            Assert.That(editor.Undo(), Is.True);
+            Assert.That((line.ShaperEntry, GetPlaces(line)), Is.EqualTo((entry, places)));
+        }
+
+        [TestCase("APPLY quadratic((5, 8), (1, 1)) TO a", 7, "'quadratic' needs 1 places, not 2")]
+        [TestCase("APPLY quadratic((5, 8)) TO a, b", 29, "not with ','")]
+        [TestCase("APPLY quadratic((5, 8)) TO two", 28, "two is t1 and t2, not a line")]
+        [TestCase("APPLY quadratic((5, 8)) TO p", 28, "p is a point, not a line")]
+        [TestCase("APPLY round((5, 8)) TO a", 7, "There is no curve 'round'")]
+        [TestCase("DEFINE tube c FROM (0, 0), (9, 0) WITH s, big", 43, "There is no curve 'big'")]
+        [TestCase("DEFINE tube c FROM (0, 0), (9, 0), (9, 9) WITH s, quadratic((5, 8))", 20, "A curve only goes")]
+        public void ACurveThatCannotBeIsRefused(string text, int column, string reason)
+        {
+            using var editor = new PipeEditor();
+            editor.Run("DEFINE size s AS 1 WIDE DEFINE size big AS 1 WIDE DEFINE tube a FROM (0, 0), (10, 0) WITH s\n"
+                + "DEFINE tube two FROM (0, 9), (9, 9), (9, 19) WITH s DEFINE point p AS (0, 40)");
+            var (names, places) = (editor.Names.ToArray(), GetPlaces((Segment)editor.Find("a").Single()));
+            var error = Assert.Throws<GdlException>(() => editor.Run(text));
+
+            Assert.That((error.Message, error.Column), Is.EqualTo((error.Message, column)));
+            Assert.That(error.Message, Does.Contain(reason));
+            Assert.That(editor.Names, Is.EquivalentTo(names));
+            Assert.That(GetPlaces((Segment)editor.Find("a").Single()), Is.EqualTo(places));
+        }
+
+        // What follows another line has its shape from there.
+        [Test]
+        public void OnlyALineOfItsOwnIsBent()
+        {
+            using var editor = new PipeEditor();
+            using var source = new Segment(new Node(Vector2.Zero), new Node(new Vector2(20f, 0f)));
+            using var shaper = new OffsetShaper(source);
+            var entry = shaper.CreateEntry();
+            foreach (var (key, value) in new[]
+            {
+                (OffsetShaper.From, 0f), (OffsetShaper.To, 20f), (OffsetShaper.FromSide, 3f), (OffsetShaper.ToSide, 3f),
+            }) entry.Values[key] = value;
+            using var beside = new Segment(new Node(), new Node(), entry);
+            editor.Selection = () => new object[] { beside };
+            var error = Assert.Throws<GdlException>(() => editor.Run("APPLY quadratic((5, 8)) TO selected"));
+            Assert.That(error.Message, Does.Contain("follows other lines and cannot be curved"));
+            Assert.That(beside.ShaperEntry, Is.SameAs(entry));
+        }
+
+        // The Creator draws curves of the space as long as it has one, of a kind or not.
+        [TestCase(true), TestCase(false)]
+        public void AClickDrawsACurve(bool hasKind)
+        {
+            var place = Vector2.Zero;
+            using var editor = new PipeEditor();
+            using var creator = new LinearGeometricNetworkCreator<Vector2>(() => new Detection<Vector2>(place), editor);
+            if (hasKind) creator.LineKind = (((PipeSpace)editor.Space).Pipe, new Size(3f));
+            creator.Curve = ("quadratic", new[] { new Vector2(5f, 5f) });
+            creator.Begin();
+            foreach (var x in new[] { 0f, 10f, 20f })
+            {
+                place = new Vector2(x, 0f);
+                Assert.That(creator.TryConfirm(out _), Is.True);
+                if (x == 10f) creator.Curve = null;
+            }
+
+            var (kind, with) = hasKind ? ("tube t", " WITH s1") : ("line l", "");
+            Assert.That(editor.Sentences.Where(sentence => sentence.Contains("FROM")), Is.EqualTo(new[]
+            {
+                $"DEFINE {kind}1 FROM p1, p2{(hasKind ? " WITH s1, " : " WITH ")}quadratic((5, 5))",
+                $"DEFINE {kind}2 FROM p2, p3{with}",
+            }));
+        }
+
+        private static IReadOnlyList<Vector2> GetPlaces(Segment line) =>
+            line.Hinges.Select(hinge => hinge.Position).ToArray();
 
         // What a click is made with gets a name and a sentence of its own, but only once.
         [Test]

@@ -29,7 +29,7 @@ namespace BlackThunder.GeoSystem.Gdl
         public static SentenceLanguage CreateLanguage(GdlSpace<TPosition> space) => new(
             _keywords.Concat(space.ValueKinds.SelectMany(kind => kind.Keywords))
                 .Concat(space.HasSides ? new[] { GdlTerm.Side } : Enumerable.Empty<string>())
-                .Concat(space.LineKinds.Take(1).Select(_ => ApplySentence<TPosition>.Word)),
+                .Concat(CanApply(space) ? new[] { ApplySentence<TPosition>.Word } : Enumerable.Empty<string>()),
             new[] { GdlTerm.Selected },
             (message, line, column) => new GdlException(message, line, column));
 
@@ -41,18 +41,21 @@ namespace BlackThunder.GeoSystem.Gdl
             return parser._sentences;
         }
 
+        // Whether there is anything that a line is made WITH.
+        private static bool CanApply(GdlSpace<TPosition> space) => space.LineKinds.Count > 0 || space.Curves.Count > 0;
+
         protected override void ReadSentence()
         {
             var start = Next;
-            var hasKinds = _space.LineKinds.Count > 0;
+            var canApply = CanApply(_space);
             _sentences.Add(TryTake("DEFINE") ? ReadDefine(start)
                 : TryTake("MOVE") ? ReadMove(start)
                 : TryTake("SPLIT") ? ReadSplit(start)
                 : TryTake("DROP") ? new DropSentence<TPosition>(start, ReadTerms(), false)
                 : TryTake("SINGLE") ? ReadSingleDrop(start)
-                : hasKinds && TryTake(ApplySentence<TPosition>.Word) ? ReadApply(start)
+                : canApply && TryTake(ApplySentence<TPosition>.Word) ? ReadApply(start)
                 : throw start.Fail($"A sentence starts with DEFINE, MOVE, SPLIT"
-                    + $"{(hasKinds ? $", {ApplySentence<TPosition>.Word}" : "")} or [SINGLE] DROP, not with {start}."));
+                    + $"{(canApply ? $", {ApplySentence<TPosition>.Word}" : "")} or [SINGLE] DROP, not with {start}."));
         }
 
         // DEFINE --------------------
@@ -143,7 +146,9 @@ namespace BlackThunder.GeoSystem.Gdl
                 throw Next.Fail($"A {kind.Name} is made WITH a {kind.ValueKind.Name}, "
                     + $"as in DEFINE {kind.Name} a FROM p, q WITH {kind.ValueKind.Name[0]}.");
 
-            return new LineSentence<TPosition>(start, name.Value, ends, kind, ReadTerm());
+            var value = ReadTerm();
+            return new LineSentence<TPosition>(
+                start, name.Value, ends, kind, value, TryTake(",") ? ReadCurve() : null);
         }
 
         private IReadOnlyList<GdlEnd<TPosition>> ReadEnds(string kind)
@@ -165,8 +170,11 @@ namespace BlackThunder.GeoSystem.Gdl
         {
             var name = TakeNewName();
             var ends = ReadEnds(Line);
-            if (!TryTake("WITH")) return new LineSentence<TPosition>(start, name.Value, ends);
+            return new LineSentence<TPosition>(start, name.Value, ends, TryTake("WITH") ? ReadCurve() : null);
+        }
 
+        private GdlCurve<TPosition> ReadCurve()
+        {
             var curve = Next;
             var known = _space.Curves.TryGetValue(curve.Value, out var found) && curve.Kind == TokenKind.Name;
             if (!known)
@@ -184,7 +192,7 @@ namespace BlackThunder.GeoSystem.Gdl
             if (handles.Count != found.HandleCount)
                 throw curve.Fail($"{curve} needs {found.HandleCount} places, not {handles.Count}.");
 
-            return new LineSentence<TPosition>(start, name.Value, ends, curve.Value, handles);
+            return new GdlCurve<TPosition>(curve.Value, handles);
         }
 
         // Editing --------------------
@@ -217,6 +225,14 @@ namespace BlackThunder.GeoSystem.Gdl
 
         private GdlSentence<TPosition> ReadApply(SentenceToken start)
         {
+            // A value can have the same name as a curve.
+            if (AfterNext.Is("(") || _space.LineKinds.Count == 0)
+            {
+                var curve = ReadCurve();
+                Take("TO");
+                return new BendSentence<TPosition>(start, curve, ReadTerm());
+            }
+
             var value = ReadTerm();
             Take("TO");
             return new ApplySentence<TPosition>(start, value, ReadTerms());

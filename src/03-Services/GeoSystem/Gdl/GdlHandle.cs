@@ -22,6 +22,9 @@ namespace BlackThunder.GeoSystem.Gdl
                 ? entry.Handles[_index]
                 : null;
 
+        // The same part of another line that is there instead.
+        public GdlHandle<TPosition> MoveTo(IReadOnlySegment<TPosition> line) => new(line, _index);
+
         public bool Equals(GdlHandle<TPosition> other) => ReferenceEquals(Line, other.Line) && _index == other._index;
         public override bool Equals(object obj) => obj is GdlHandle<TPosition> other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(Line, _index);

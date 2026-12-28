@@ -45,6 +45,11 @@ namespace BlackThunder.GeoSystem.Geometry
         /// made WITH. Without a kind they are ordinary lines.
         /// </summary>
         public (GdlLineKind<TPosition> Kind, object Value) LineKind { get; set; }
+        /// <summary>
+        /// The curve of the lines that it draws, which is one of the space of its editor, and where its handles are.
+        /// Null for straight lines. The handles stay when a point is put, so change them for the next line.
+        /// </summary>
+        public (string Name, IReadOnlyList<TPosition> Handles)? Curve { get; set; }
 
         // Internal
         private readonly GdlEditor<TPosition> _editor;
@@ -169,9 +174,10 @@ namespace BlackThunder.GeoSystem.Geometry
                 new GdlEnd<TPosition>(new GdlTerm(() => anchor)), new GdlEnd<TPosition>(new GdlTerm(getNode)),
             };
             var (kind, value) = LineKind;
+            var curve = Curve is { } bent ? new GdlCurve<TPosition>(bent.Name, bent.Handles) : null;
             var way = anchor == null ? null
-                : kind == null ? new LineSentence<TPosition>(default, null, ends)
-                : new LineSentence<TPosition>(default, null, ends, kind, new GdlTerm(() => value));
+                : kind == null ? new LineSentence<TPosition>(default, null, ends, curve)
+                : new LineSentence<TPosition>(default, null, ends, kind, new GdlTerm(() => value), curve);
             if (way != null) sentences.Add(way);
 
             var made = default(NetworkCreation<TPosition>);

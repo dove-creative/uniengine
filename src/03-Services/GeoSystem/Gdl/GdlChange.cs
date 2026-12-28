@@ -336,14 +336,13 @@ namespace BlackThunder.GeoSystem.Gdl
             foreach (NavSegment line in ((INavNode)attached).Segments.ToArray())
                 Connect(line, line.From == attached ? ConnectionSide.From : ConnectionSide.To, point);
             Drop(attached);
-            foreach (var name in Network.FindNames(attached).ToArray())
-                SetName(name, Network.GetMeaning(name).Select(each => each == attached ? point : each).ToArray());
+            Rename(attached, point);
 
             return point;
         }
 
         // Puts a line with another value in the place of one of a kind, between the same points. It takes over the
-        // names and the points that are attached.
+        // shape, the names and the points that are attached.
         public void Replace(
             GdlTerm term, IReadOnlySegment<TPosition> line, GdlLineKind<TPosition> kind, object value)
         {
@@ -352,12 +351,34 @@ namespace BlackThunder.GeoSystem.Gdl
 
             var made = CreateLine(from, to, kind, value);
             Network.Space.CopySettings(line, made);
+            var entry = (line as IShapedSegment<TPosition>)?.ShaperEntry;
+            if (entry != null) SetShape((IShapedSegment<TPosition>)made, Copy(entry));
             kind.Replace(line, made);
             foreach (var pin in Network.FindAttached(line).Select(GdlNetwork<TPosition>.GetPin))
                 Attach(pin, made, pin.Location);
             Drop(line);
-            foreach (var name in Network.FindNames(line).ToArray())
-                SetName(name, Network.GetMeaning(name).Select(each => each == line ? made : each).ToArray());
+            Rename(line, made);
+            for (int i = 0; i < (entry?.Handles.Count ?? 0); i++)
+            {
+                var handle = new GdlHandle<TPosition>(line, i);
+                Rename(handle, handle.MoveTo(made));
+            }
+        }
+
+        // The names of something mean something else from now on.
+        private void Rename(object thing, object other)
+        {
+            foreach (var name in Network.FindNames(thing).ToArray())
+                SetName(name, Network.GetMeaning(name).Select(each => Equals(each, thing) ? other : each).ToArray());
+        }
+
+        // With handles of its own, so that the line which has the first one can come back.
+        private ShaperEntry<TPosition> Copy(ShaperEntry<TPosition> entry)
+        {
+            var copy = entry.Shaper.CreateEntry();
+            foreach (var (name, value) in entry.Values) copy.Values[name] = value;
+            foreach (var handle in entry.Handles) copy.Handles.Add(Network.Space.CreateHandle(handle.Position));
+            return copy;
         }
 
         // Dropping --------------------

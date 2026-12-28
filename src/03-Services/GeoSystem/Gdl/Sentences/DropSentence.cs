@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Navigation;
+using BlackThunder.UniEngine.Mathematics;
 using BlackThunder.UniEngine.Sentences;
 
 namespace BlackThunder.GeoSystem.Gdl
@@ -38,10 +39,13 @@ namespace BlackThunder.GeoSystem.Gdl
             {
                 foreach (var attached in change.Network.FindAttached(thing))
                     change.Release(attached, attached.Position);
+                var parts = ends.Select(end => (end.Line, end.Side, Part: Cut(change, end.Line, end.Side, end.Place)))
+                    .ToArray();
                 change.Drop(thing);
 
-                foreach (var (line, side, place) in ends)
+                foreach (var (line, side, (place, shape)) in parts)
                 {
+                    if (shape != null) change.SetShape((IShapedSegment<TPosition>)line, shape);
                     var point = change.CreatePoint(new Detection<TPosition>(place));
                     change.Connect(line, side, (INavNode)point);
                     made.Add(point);
@@ -66,6 +70,22 @@ namespace BlackThunder.GeoSystem.Gdl
             }
 
             return ends.ToArray();
+        }
+
+        // What is left of a curve stays as it is, and so does all of it when it goes on to its end. A straight line
+        // needs no other shape.
+        private static (TPosition Place, ShaperEntry<TPosition> Shape) Cut(
+            GdlChange<TPosition> change, NavSegment line, ConnectionSide side, TPosition place)
+        {
+            var way = (IReadOnlySegment<TPosition>)line;
+            if (line is not IShapedSegment<TPosition> { ShaperEntry: { } entry }
+                || way.From is not { } from || way.To is not { } to
+                || !way.TryGetLocation(place, out var location, epsilon: line.Length / 2f)
+                || location.Value <= UniMath.Epsilon || line.Length - location.Value <= UniMath.Epsilon
+                || !entry.TrySplit(from.Position, to.Position, location.Value, change.Network.Space.CreateHandle,
+                    out var end, out var front, out var back)) return (place, null);
+
+            return (end, side == ConnectionSide.From ? back : front);
         }
 
         public override string Write(GdlSpace<TPosition> space) =>

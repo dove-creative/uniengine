@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.Navigation;
 
 namespace BlackThunder.GeoSystem.Gdl
 {
@@ -26,8 +27,8 @@ namespace BlackThunder.GeoSystem.Gdl
         /// </summary>
         public TPosition Origin { get; private set; }
         /// <summary>
-        /// Where the Origin would be if the drag ended now. A derived class can hold back a single point or handle that
-        /// cannot go there.
+        /// Where the Origin would be if the drag ended now. A derived class can hold back what cannot go there,
+        /// together with the Way.
         /// </summary>
         public TPosition Target { get; protected set; }
         /// <summary>
@@ -50,12 +51,14 @@ namespace BlackThunder.GeoSystem.Gdl
         public Func<TPosition, TPosition> Snap { get; set; }
 
         // Internal
+        /// <summary>
+        /// How far everything goes. A single point or handle goes to the Target instead.
+        /// </summary>
+        protected TPosition Way { get; set; }
         private readonly GdlEditor<TPosition> _editor;
         // They are in the order in which they were selected.
         private readonly List<object> _selected = new();
         private readonly List<object> _dragged = new();
-        // How far everything goes.
-        private TPosition _way;
 
         // Lines and several things only move together, and not to a place.
         private bool IsSingle => _dragged.Count == 1 && _dragged[0] is IPositioned<TPosition>;
@@ -159,6 +162,7 @@ namespace BlackThunder.GeoSystem.Gdl
         protected override void BeginDrag()
         {
             Origin = Held is IPositioned<TPosition> positioned ? positioned.Position : Detection.Position;
+            (Target, Way) = (Origin, default);
             if (Held == null) return;
 
             var selected = FindSelected();
@@ -171,13 +175,28 @@ namespace BlackThunder.GeoSystem.Gdl
         {
             var way = Subtract(Position, Start);
             var place = _editor.Space.Add(Origin, way);
-            if (Snap == null) (_way, Target) = (way, place);
-            else if (IsSingle) Target = Snap(place);
+            if (Snap == null) (Way, Target) = (way, place);
+            else if (IsSingle)
+            {
+                Target = Snap(place);
+                Way = Subtract(Target, Origin);
+            }
             else
             {
-                _way = Subtract(Snap(place), Snap(Origin));
-                Target = _editor.Space.Add(Origin, _way);
+                Way = Subtract(Snap(place), Snap(Origin));
+                Target = _editor.Space.Add(Origin, Way);
             }
+        }
+
+        /// <summary>
+        /// Finds the points and handles that go along with what is dragged, such as the ends of a line. Null when they
+        /// cannot move, which the sentence says in the end.
+        /// </summary>
+        protected IReadOnlyList<object> FindMoving()
+        {
+            var things = _dragged.Where(thing => !IsGone(thing)).ToArray();
+            var moving = MoveSentence<TPosition>.FindMoving(things, out _);
+            return moving?.Any(each => each is IGeoLockable { IsLocked: true }) == false ? moving : null;
         }
 
         protected override bool EndDrag()
@@ -187,7 +206,7 @@ namespace BlackThunder.GeoSystem.Gdl
             if (things.Length == 0 || EqualityComparer<TPosition>.Default.Equals(Origin, Target)) return false;
 
             var terms = CreateTerms(things);
-            var sentence = new MoveSentence<TPosition>(default, terms, !IsSingle, IsSingle ? Target : _way);
+            var sentence = new MoveSentence<TPosition>(default, terms, !IsSingle, IsSingle ? Target : Way);
             var isDone = TryRun(sentence, Held is ControlHandle<TPosition> ? null : things);
             if (isDone) ClearDrag();
             return isDone;
@@ -198,7 +217,7 @@ namespace BlackThunder.GeoSystem.Gdl
         private void ClearDrag()
         {
             _dragged.Clear();
-            (Origin, Target, _way) = (default, default, default);
+            (Origin, Target, Way) = (default, default, default);
         }
 
         // Sentences --------------------

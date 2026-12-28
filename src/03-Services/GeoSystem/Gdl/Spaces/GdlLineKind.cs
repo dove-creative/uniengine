@@ -5,7 +5,8 @@ namespace BlackThunder.GeoSystem.Gdl
 {
     /// <summary>
     /// A kind of line that a domain adds to GDL, as in DEFINE road a FROM p, q WITH two. Every other sentence treats it
-    /// like a line. Both parts of one that is split are of the same kind and have the same value.
+    /// like a line, and it can be curved like one. Both parts of one that is split are of the same kind and have the
+    /// same value.
     /// </summary>
     public abstract class GdlLineKind<TPosition>
     {
@@ -52,8 +53,9 @@ namespace BlackThunder.GeoSystem.Gdl
         public virtual void Replace(IReadOnlySegment<TPosition> line, IReadOnlySegment<TPosition> made) { }
 
         /// <summary>
-        /// Finds where a line gets a new point when the one at an end of it is dropped alone. Returns false when it
-        /// stays without a point there, like an ordinary line.
+        /// Finds where a line gets a new point when the one at an end of it is dropped alone. The place lies on the
+        /// line, and a curve keeps its shape up to there. Returns false when it stays without a point there, like an
+        /// ordinary line.
         /// </summary>
         public virtual bool TryFindEnd(
             IReadOnlySegment<TPosition> line, INode<TPosition> dropped, out TPosition place)

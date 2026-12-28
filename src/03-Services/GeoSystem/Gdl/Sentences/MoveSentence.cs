@@ -35,21 +35,32 @@ namespace BlackThunder.GeoSystem.Gdl
             change.Move(GetMovable(things[0]) ?? throw change.Fail(_things[0], AttachedPoint), _position);
         }
 
-        // A line moves with its ends and its handles. Whatever is there more than once still moves once.
         private void MoveBy(GdlChange<TPosition> change, IReadOnlyList<object> things)
         {
+            var moving = FindMoving(things, out var refusal) ?? throw change.Fail(_things[0], refusal);
+            foreach (var each in moving) change.Move(each, change.Network.Space.Add(each.Position, _position));
+        }
+
+        // A line moves with its ends and its handles. Whatever is there more than once still moves once. Null when some
+        // of it cannot move without something else.
+        public static IReadOnlyList<IMovable<TPosition>> FindMoving(IReadOnlyList<object> things, out string refusal)
+        {
+            refusal = null;
             var lines = things.OfType<IReadOnlySegment<TPosition>>().ToArray();
             if (!lines.All(HasShapeOfItsOwn))
-                throw change.Fail(_things[0], "A line that follows other lines cannot be moved.");
+            {
+                refusal = "A line that follows other lines cannot be moved.";
+                return null;
+            }
 
             var points = things.Concat(lines.SelectMany(line => line.Nodes)).OfType<INode<TPosition>>().ToArray();
             var handles = things.Where(thing => thing is not (INode<TPosition> or IReadOnlySegment<TPosition>))
                 .Select(GetMovable).Concat(lines.SelectMany(GetHandles));
             var moving = new HashSet<object>(points.Concat<object>(handles));
-            if (!points.All(IsMoving)) throw change.Fail(_things[0], AttachedPoint);
+            if (points.All(IsMoving)) return moving.OfType<IMovable<TPosition>>().ToArray();
 
-            foreach (var each in moving.OfType<IMovable<TPosition>>())
-                change.Move(each, change.Network.Space.Add(each.Position, _position));
+            refusal = AttachedPoint;
+            return null;
 
             // An attached point is carried along when its line moves as a whole.
             bool IsMoving(INode<TPosition> point) => point is IMovable<TPosition>
