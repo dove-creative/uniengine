@@ -4,7 +4,11 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
+using BlackThunder.UniEngine.CameraSystem;
+using BlackThunder.UniEngine.Mep;
+using BlackThunder.UniEngine.SelectionSystem;
 using BlackThunder.UniTraffic;
+using SkiaSharp;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
@@ -49,10 +53,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             VerifyEdges();
             VerifyMarks();
             VerifySlopes();
+            VerifyCurves();
+            VerifyBending();
+            VerifySelecting();
             VerifyTexts();
             VerifyDrag();
             VerifyStation();
-            VerifyTextures();
+            VerifyPictures();
             Console.WriteLine($"UniTraffic sample verification passed ({_count} checks).");
         }
 
@@ -455,12 +462,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(Pull(new Vector2(-40f, 0f), start, new Vector2(-40f, 10f)) && scene.Undo() && scene.Text == text,
                 "a point is dragged");
 
-            // The road only goes there in the end.
+            // The road comes along, and what is built of it as well.
             scene.Point(new Vector2(0f, 0.3f), null);
             Require(scene.Pull(new Vector2(0f, 0.3f)), "a road is held by its Spine");
             scene.PullTo(new Vector2(2f, 8.3f));
             Require(scene.Dragged is { Way: var way } && way == new Vector2(2f, 8f)
-                && start.Position == new Vector2(-40f, 0f), "a road shows where it would lie");
+                && start.Position == new Vector2(-38f, 8f) && scene.Text == text
+                && scene.Mesh.Positions.Max(place => place.Z) > 8f, "a road follows the pointer");
             Require(!scene.EndPull() && start.Position == new Vector2(-38f, 8f)
                 && scene.Text == text + "\nMOVE r1 BY (2, 8)" && scene.Undo(), "a road is dragged");
 
@@ -676,14 +684,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var text = scene.Text;
             Pull(-7f, -7.6f);
             Require(scene.IsPulling && scene.Change?.Template.Shoulder == 1.5f && scene.Text == text
-                && scene.Avenues.Single().Shoulder == 1f, "a road waits until the shoulder is let go");
+                && scene.Avenues.Single().Shoulder == 1.5f, "a shoulder follows the pointer");
+            CheckGround(scene, "a road that is getting other shoulders", 12f);
             scene.EndPull();
             Require(scene.Avenues.Single().Shoulder == 1.5f && scene.Text.EndsWith("APPLY t2 TO r1"),
                 "a road gets other shoulders");
             CheckGround(scene, "a road with other shoulders", 12f);
             Pull(4.5f, 3f);
+            CheckGround(scene, "a road that is getting no shoulders", 9f);
             scene.Stop();
             Require(!scene.IsPulling && scene.Avenues.Single().Shoulder == 1.5f, "a pull is taken back");
+            CheckGround(scene, "a road that has its shoulders again", 12f);
             Require(scene.Undo() && scene.Undo() && scene.Avenues.Single().Lanes.Count == 2
                 && scene.Avenues.Single().Shoulder == 1f, "both are undone");
 
@@ -769,7 +780,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
         }
 
-        // Straight on from a road, along the line of what is dragged, and to other roads on the way.
+        // Straight on from a road or turned by 45 degrees, along the line of what is dragged, and to other roads on the
+        // way.
         private static void VerifySlopes()
         {
             using var scene = new DraftScene();
@@ -782,9 +794,21 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // The way comes to the place on the line that is nearest to the pointer.
             Require(Click(scene, -10f, -10f, scene.Nodes[1]), "a road goes on from the end of another one");
-            scene.Point(new Vector2(3f, 12f), null);
-            Require(IsAhead(scene.End) && MathF.Abs(Vector2.Dot(scene.End - new Vector2(3f, 12f), new Vector2(3f, 1f)))
+            scene.Point(new Vector2(3f, -3f), null);
+            Require(IsAhead(scene.End) && MathF.Abs(Vector2.Dot(scene.End - new Vector2(3f, -3f), new Vector2(3f, 1f)))
                 < 0.01f && scene.CanDraw, "the next road goes straight on");
+            foreach (var (x, y, turn) in new[]
+            {
+                (3f, 12f, 45f), (-14f, 0f, 90f), (-30f, 5f, 135f), (5f, -22f, -45f), (-8f, -25f, -90f),
+            })
+            {
+                scene.Point(new Vector2(x, y), null);
+                var (next, ahead) = (scene.End - new Vector2(-10f, -10f), new Vector2(3f, 1f));
+                var angle = MathF.Atan2(ahead.X * next.Y - ahead.Y * next.X, Vector2.Dot(ahead, next))
+                    * 180f / MathF.PI;
+                Require(MathF.Abs(angle - turn) < 0.01f && scene.CanDraw,
+                    $"the next road turns by {turn} degrees, not by {angle}");
+            }
             // Another road is met where both lines cross.
             scene.Point(new Vector2(31.5f, 6f), null);
             Require(scene.IsOnRoad && scene.End.X == 30f && IsAhead(scene.End), "the slope is kept up to another road");
@@ -811,13 +835,263 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.KeepsSlope = true;
             scene.Point(new Vector2(-25f, 25.2f), null);
             Require(scene.Pull(new Vector2(-25f, 25.2f)), "the road is held");
-            scene.PullTo(new Vector2(-18f, 29f));
+            scene.PullTo(new Vector2(-18f, 27f));
             Require(scene.Dragged is { Way: { Y: 0f } way } && MathF.Abs(way.X - 7f) < 0.1f,
                 "a road glides in its line");
+            scene.PullTo(new Vector2(-24f, 35f));
+            Require(scene.Dragged is { Way: { X: 0f } aside } && MathF.Abs(aside.Y - 10f) < 0.3f, "or straight aside");
             scene.Stop();
 
             // On the line of the first road, to a millimeter.
             static bool IsAhead(Vector2 place) => MathF.Abs((place.Y + 10f) * 3f - (place.X + 10f)) < 0.01f;
+        }
+
+        // A curve needs one click more. The road is as large as a straight one of its length, and never folds.
+        private static void VerifyCurves()
+        {
+            foreach (var template in DraftScene.Templates)
+                foreach (var (bend, end) in new[]
+                {
+                    (new Vector2(10f, -20f), new Vector2(10f, 20f)), (new Vector2(-10f, 30f), new Vector2(40f, -20f)),
+                    (new Vector2(-5f, -21f), new Vector2(35f, -20f)),
+                })
+                {
+                    using var scene = new DraftScene();
+                    scene.Take(template);
+                    scene.Line = SpineType.Quadratic;
+                    Require(!scene.AwaitsBend && Click(scene, -30f, -20f) && scene.AwaitsBend,
+                        "a curve starts at a point");
+                    var count = scene.Editor.Sentences.Count;
+                    Require(!Click(scene, -30f, -20.5f) && Click(scene, bend.X, bend.Y) && scene.Bend == bend
+                        && scene.Editor.Sentences.Count == count, "the bend is no text yet");
+                    scene.Point(end, null);
+                    Require(scene.CanDraw && scene.Way.Count > 10 && scene.Way[0] == new Vector2(-30f, -20f)
+                        && scene.Way[^1] == end, "the way is shown before");
+                    var way = scene.Way.Skip(1).Select((place, i) => Vector2.Distance(place, scene.Way[i])).Sum();
+                    Require(scene.Click() && scene.AwaitsBend && scene.Text.EndsWith(FormattableString.Invariant(
+                        $"DEFINE road r1 FROM p1, p2 WITH now, quadratic(({bend.X}, {bend.Y}))")),
+                        $"it is a text: {scene.Text}");
+                    scene.Stop();
+
+                    var (left, right) = new TemplateSketch(template).Pavement;
+                    Require(MathF.Abs(scene.Avenues[0].Spine.Length - way) < 0.001f, "it is as long as it was shown");
+                    CheckGround(scene, "a curve", right - left);
+                    // What is dropped is shown in its form.
+                    scene.IsDeleting = true;
+                    scene.Point(scene.Avenues[0].Spine.GetPosition((way * 0.3f, 0f)), null);
+                    var (corners, design) = (scene.MarkedGround, scene.Designs.GetDesign(scene.Avenues[0]));
+                    Require(scene.Marked == scene.Avenues[0] && corners.Count == design.Pavement.Count
+                        && corners.Sum(each => each.Length) > 40, "a whole curve is marked");
+                    scene.IsDeleting = false;
+
+                    // A road goes on from the middle of it, and all of it is the same once more.
+                    var middle = scene.Avenues[0].Spine.GetPosition((way / 2f, 0f));
+                    var across = scene.Avenues[0].Spine.GetPosition((way / 2f, 18f)) - middle;
+                    scene.Line = SpineType.Straight;
+                    Require(Click(scene, middle.X, middle.Y) && scene.Avenues.Count == 2
+                        && Click(scene, middle.X + across.X, middle.Y + across.Y) && scene.Junctions.Count() == 1,
+                        "a curve is split like any other road");
+                    scene.Stop();
+                    Require(MathF.Abs(scene.Bends.Count - 2f) < 1f, "both halves are curves");
+                    CheckGround(scene, "a road from a curve");
+                    while (scene.Undo()) { }
+                    Require(scene.IsEmpty, "all of it is undone");
+                }
+
+            // The kind of line can be changed on the way.
+            using var draft = new DraftScene();
+            draft.Line = SpineType.Quadratic;
+            Require(Click(draft, -30f, 0f) && Click(draft, 0f, 20f) && draft.Bend != null, "a curve is begun");
+            draft.Line = SpineType.Straight;
+            Require(draft.Bend == null && draft.Way.Count == 2 && Click(draft, 20f, 0f)
+                && draft.Text.EndsWith("DEFINE road r1 FROM p1, p2 WITH now"), "it gets straight again");
+            draft.Line = SpineType.Quadratic;
+            Require(draft.AwaitsBend && !Click(draft, 0f, 1f) && draft.Text.EndsWith("로 휘기"),
+                "it does not lead back over the road");
+            Require(Click(draft, 25f, 0f) && !Click(draft, 21f, 3f) && draft.Bend != null && !draft.CanDraw,
+                "the lanes cannot turn like that, and the bend stays");
+        }
+
+        // By its Spine, which stays under the pointer, and by the place that it is pulled to.
+        private static void VerifyBending()
+        {
+            using var scene = new DraftScene();
+            scene.Run("DEFINE road r1 FROM (-40, 0), (0, 0) WITH now DEFINE road r2 FROM p2, (0, 30) WITH now");
+            var text = scene.Text;
+            scene.IsBending = true;
+            scene.Point(new Vector2(-24f, 0.3f), null);
+            Require(scene.Handle == TdlHandle.Spine && scene.Pull(new Vector2(-24f, 0.3f)), "the Spine is held");
+            scene.PullTo(new Vector2(-24f, -7.7f));
+            Require(scene.Bending is { } bending && scene.CanChange && scene.Text == text
+                && bending.Spine.Min(place => Vector2.Distance(place, new Vector2(-24f, -8f))) < 0.7f,
+                "the line follows the pointer");
+            CheckGround(scene, "a road that is bent now");
+            scene.Stop();
+            Require(scene.Text == text && scene.Bends.Count == 0, "it can be stopped");
+            CheckGround(scene, "a road that is straight again");
+            scene.Point(new Vector2(-24f, 0.3f), null);
+            scene.Pull(new Vector2(-24f, 0.3f));
+            scene.PullTo(new Vector2(-24f, -7.7f));
+            Require(!scene.EndPull() && scene.Text == text + "\nAPPLY quadratic((-20, -16.7)) TO r1",
+                $"it is a text: {scene.Text}");
+            CheckGround(scene, "a road that was bent");
+
+            // A click with the same key still goes on from there.
+            scene.Point(new Vector2(-40f, 0f), scene.Nodes[0]);
+            scene.IsBending = false;
+            scene.Point(new Vector2(-20f, -16.6f), null);
+            Require(scene.Handle == TdlHandle.Bend && !scene.CanDraw && scene.PointedBend != null,
+                "the bend can be taken");
+            Require(scene.Pull(new Vector2(-20f, -16.6f)), "it is held");
+            scene.PullTo(new Vector2(-16f, 12.4f));
+            Require(!scene.EndPull() && scene.Text.EndsWith("MOVE r1.handles[0] TO (-16, 12.3)"),
+                $"the bend goes along: {scene.Text}");
+
+            // Straight on into the road behind it.
+            scene.KeepsSlope = true;
+            scene.Point(new Vector2(-16f, 12.3f), null);
+            scene.Pull(new Vector2(-16f, 12.3f));
+            scene.PullTo(new Vector2(-3f, -17f));
+            Require(scene.Bending?.Bend == new Vector2(0f, -17f), $"the bend keeps the slope: {scene.Bending?.Bend}");
+            scene.EndPull();
+            Require(scene.Junctions.Count() == 0, "both roads lie in one line at the point");
+            CheckGround(scene, "a road that goes on into a curve");
+
+            // Too much for its lanes
+            text = scene.Text;
+            scene.KeepsSlope = false;
+            scene.Point(new Vector2(0f, -17f), null);
+            scene.Pull(new Vector2(0f, -17f));
+            scene.PullTo(new Vector2(-39f, -4f));
+            Require(!scene.CanChange && !scene.EndPull() && scene.Text == text + "\n-- 안 됨: r1: (-39, -4)로 휘기"
+                && scene.Error.Contains("turns with a radius of"), $"it is refused: {scene.Error}");
+            // From a bend that does fit it stays there.
+            scene.Pull(new Vector2(0f, -17f));
+            scene.PullTo(new Vector2(-4f, -17f));
+            scene.PullTo(new Vector2(-39f, -4f));
+            Require(!scene.CanChange && !scene.EndPull() && scene.Text.EndsWith("MOVE r1.handles[0] TO (-4, -17)"),
+                $"it stays where it did fit: {scene.Text}");
+            while (scene.Undo()) { }
+            Require(scene.IsEmpty, "all of it is undone");
+        }
+
+        // A rectangle selects roads, or deletes them at once, and what is selected moves and goes together.
+        private static void VerifySelecting()
+        {
+            using var scene = new DraftScene();
+            scene.Run("DEFINE road r1 FROM (-40, 0), (0, 0) WITH now DEFINE road r2 FROM p2, (0, 30) WITH now "
+                + "DEFINE road r3 FROM (20, -20), (50, -20) WITH now");
+            var (text, roads) = (scene.Text, scene.Avenues.ToArray());
+            scene.Point(new Vector2(-20f, -10f), null);
+            Require(!scene.IsSelecting && !scene.Pull(new Vector2(-20f, -10f)), "nothing is selected to draw");
+            Click(scene, -20f, 20f);
+            var changes = 0;
+            scene.LineChanged += () => changes++;
+            scene.Line = null;
+            Require(scene.IsSelecting && scene.Text == text && !scene.IsDrawing && changes == 1,
+                "a road that was begun ends with the line");
+
+            // A road is clicked anywhere on its pavement, and its points mean nothing.
+            Require(Click(scene, -20f, 2.5f) && scene.Selected.SequenceEqual(roads[..1]), "a click selects a road");
+            scene.SelectType = SelectType.Additional;
+            Require(Click(scene, 30f, -21f) && !Click(scene, 30f, -21f) && scene.Selected.Count == 2, "or adds it");
+            scene.SelectType = SelectType.Subtractive;
+            Require(Click(scene, -20f, 0f) && scene.Selected.SequenceEqual(roads[2..]), "or takes it away");
+            scene.SelectType = SelectType.Clean;
+            scene.Point(new Vector2(0f, 0f), scene.Nodes[1]);
+            Require(scene.Handle == TdlHandle.Ground && scene.PointedRoad == null, "a point is only ground");
+            Require(Click(scene, -20f, 20f) && scene.Selected.Count == 0 && !Click(scene, -20f, 20f)
+                && scene.Text == text, "a click beside the roads lets go of them");
+
+            Require(Frame(-20f, -10f, 10f, 10f) && scene.Selected.SequenceEqual(roads[..2]) && scene.Text == text,
+                "a rectangle selects what it touches");
+            scene.IsEnclosing = true;
+            Require(Frame(-20f, -10f, 10f, 40f) && scene.Selected.SequenceEqual(new[] { roads[1] }),
+                "or only what lies inside");
+            Require(Frame(10f, -30f, 54f, -10f, SelectType.Additional)
+                && scene.Selected.SequenceEqual(roads[1..]), "a rectangle adds");
+            Require(Frame(10f, -30f, 54f, -10f, SelectType.Subtractive)
+                && scene.Selected.SequenceEqual(new[] { roads[1] }), "and takes away");
+            scene.IsEnclosing = false;
+
+            // The view can be turned.
+            scene.AreaRotation = 90f;
+            Begin(-20f, -10f);
+            scene.PullTo(new Vector2(10f, 10f));
+            Require(scene.Area is { Roads: { Count: 2 }, Corners: var corners }
+                && Vector2.Distance(corners[1], new Vector2(-20f, 10f)) < 0.001f, "its sides are turned like the view");
+            scene.Stop();
+            Require(scene.Area == null && scene.Selected.SequenceEqual(new[] { roads[1] }), "it can be stopped");
+            scene.AreaRotation = 0f;
+
+            // One of them takes the other along.
+            Frame(-20f, -10f, 10f, 10f);
+            scene.Point(new Vector2(-20f, 0.2f), null);
+            Require(scene.Handle == TdlHandle.Spine && scene.Pull(new Vector2(-20f, 0.2f)), "the Spine is held");
+            scene.PullTo(new Vector2(-22f, -9.8f));
+            Require(scene.Dragged is { Roads: { Count: 2 }, Way: var way } && way == new Vector2(-2f, -10f),
+                $"both are dragged: {scene.Dragged?.Way}");
+            Require(scene.IsFollowing && scene.Text == text && scene.Nodes[0].Position == new Vector2(-42f, -10f)
+                && scene.Nodes[2].Position == new Vector2(-2f, 20f), "both follow the pointer before there is a text");
+            CheckGround(scene, "roads that are on their way");
+            Require(!scene.EndPull() && scene.Text == text + "\nMOVE r1, r2 BY (-2, -10)",
+                $"both ways are one text: {scene.Text}");
+            CheckGround(scene, "roads that were moved together");
+            scene.Undo();
+            Require(scene.Selected.Count == 2 && scene.Text == text, "they are still selected after an Undo");
+
+            // Anywhere on one of them, also at a lane.
+            scene.IsDeleting = true;
+            scene.Point(new Vector2(-20f, 2f), null);
+            Require(scene.Handle == TdlHandle.Spine && scene.MarkedRoads.Count == 2 && scene.MarkedGround.Count >= 2
+                && scene.CanDraw, "both would go");
+            Require(scene.Click() && scene.Text == text + "\nDROP r1, r2, p1, p2, p3" && scene.Avenues.Count == 1,
+                $"both have gone: {scene.Text}");
+            scene.Undo();
+            Begin(-20f, -1f);
+            scene.PullTo(new Vector2(30f, 10f));
+            Require(scene.MarkedRoads.SequenceEqual(roads[..2]) && scene.Text == text, "a rectangle shows what goes");
+            scene.PullTo(new Vector2(30f, -30f));
+            Require(!scene.EndPull() && scene.Text == text + "\nDROP r1, r3, p1, p4, p5",
+                $"a rectangle deletes: {scene.Text}");
+            scene.Undo();
+            scene.IsDeleting = false;
+
+            Require(!scene.EraseSelected(), "nothing is selected any more");
+            Frame(10f, 40f, -10f, 20f);
+            Require(scene.EraseSelected() && scene.Text == text + "\nDROP r2, p3", $"the key deletes: {scene.Text}");
+            Frame(-20f, -30f, 30f, 10f);
+            scene.Stop();
+            Require(scene.Selected.Count == 0, "a stop lets go of them");
+
+            // Another road than the selected ones goes alone, and is selected then. None is any more to draw.
+            scene.Undo();
+            Frame(-20f, -10f, 10f, 10f);
+            scene.Point(new Vector2(35f, -21f), null);
+            scene.Pull(new Vector2(35f, -21f));
+            scene.PullTo(new Vector2(35f, -26f));
+            Require(!scene.EndPull() && scene.Text == text + "\nMOVE r3 BY (0, -5)"
+                && scene.Selected.SequenceEqual(roads[2..]), $"another road goes alone: {scene.Text}");
+            scene.Line = SpineType.Quadratic;
+            Require(scene.Selected.Count == 0 && !scene.IsSelecting && Click(scene, -40f, 0f, scene.Nodes[0])
+                && scene.AwaitsBend, "a line draws again");
+            scene.Stop();
+            while (scene.Undo()) { }
+            Require(scene.IsEmpty, "all of it is undone");
+
+            void Begin(float x, float y)
+            {
+                scene.Point(new Vector2(x, y), null);
+                Require(scene.Pull(new Vector2(x, y)), "a rectangle begins");
+            }
+
+            bool Frame(float startX, float startY, float endX, float endY, SelectType type = SelectType.Clean)
+            {
+                Begin(startX, startY);
+                scene.SelectType = type;
+                scene.PullTo(new Vector2(endX, endY));
+                return scene.Area != null && !scene.EndPull();
+            }
         }
 
         // Everything that is done on the ground is a text, and running all of it again makes the same roads.
@@ -1001,27 +1275,83 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "the way of the point is a text");
         }
 
-        private static void VerifyTextures()
+        // What a pixel shows is what lies on the ground there, also from low above and with ground behind the eye.
+        private static void VerifyPictures()
         {
-            var dashes = RoadTexture.Create(RoadMaterial.WhiteDashed);
-            var painted = Enumerable.Range(0, 600).Select(i => dashes.Sample(new Vector2(0.1f, i * 0.1f)).W).ToArray();
-            Require(MathF.Abs(painted.Average() - 0.5f) < 0.01f, "half of a dashed line is painted");
-            Require(painted[15] == 1f && painted[45] == 0f && painted[75] == 1f, "a dash comes every 6 m");
+            var views = new[] { CreateView(0f, 90f, 40f), CreateView(40f, 30f, 35f), CreateView(-60f, 11.5f, 12f) };
+            var dashes = new[] { (RoadMaterial.WhiteDashed, 3f), (RoadMaterial.WhiteGuide, 1f) };
+            foreach (var view in views)
+                foreach (var (material, length) in dashes)
+                {
+                    using var picture = Paint(view, material);
+                    var (painted, empty) = (0, 0);
+                    for (int y = 0; y < picture.Height; y += 5)
+                        for (int x = 0; x < picture.Width; x += 5)
+                        {
+                            var ray = view.Project(new Vector2(x + 0.5f, picture.Height - y - 0.5f)).Value;
+                            var place = ray.Origin - ray.Direction * (ray.Origin.Y / ray.Direction.Y);
+                            // Edges are soft, and far away one pixel shows more than one dash.
+                            var rest = ((place.Z % length) + length) % length;
+                            if (MathF.Min(rest, length - rest) < length / 4f || MathF.Abs(place.X) is > 7f and < 9f
+                                || Vector3.Distance(place, view.Position) > 60f * length) continue;
 
-            var guide = RoadTexture.Create(RoadMaterial.WhiteGuide);
-            Require(
-                guide.Sample(new Vector2(0.1f, 0.5f)).W == 1f && guide.Sample(new Vector2(0.1f, 1.5f)).W == 0f
-                    && guide.Sample(new Vector2(0.1f, 2.5f)).W == 1f, "a dash of a guide comes every 2 m");
-            Require(
-                GetColor(RoadMaterial.WhiteHatch) == GetColor(RoadMaterial.White)
-                    && GetColor(RoadMaterial.YellowHatch) == GetColor(RoadMaterial.Yellow),
-                "a hatching has the color of the lines around it");
+                            var isPainted = MathF.Abs(place.X) < 8f && MathF.Floor(place.Z / length) % 2f == 0f;
+                            var alpha = picture.GetPixel(x, y).Alpha;
+                            if (isPainted ? alpha > 250 : alpha < 5) (painted, empty) =
+                                (painted + (isPainted ? 1 : 0), empty + (isPainted ? 0 : 1));
+                            else Require(false, $"{material} from {view.Pitch}° at {place} is painted with {alpha}");
+                        }
+                    Require(painted > 100 && empty > 100, $"half of {material} is painted: {painted}, {empty}");
+                }
 
-            static Vector3 GetColor(RoadMaterial material)
+            foreach (var (hatch, line) in new[]
+                { (RoadMaterial.WhiteHatch, RoadMaterial.White), (RoadMaterial.YellowHatch, RoadMaterial.Yellow) })
             {
-                var color = RoadTexture.Create(material).Sample(new Vector2(0f, 0.1f));
-                return new Vector3(color.X, color.Y, color.Z);
+                using var lines = Paint(views[0], line);
+                using var hatches = Paint(views[0], hatch);
+                var color = lines.GetPixel(200, 150);
+                var solid = hatches.Pixels.Where(pixel => pixel.Alpha == 255).ToArray();
+                Require(solid.Length > 100 && solid.All(pixel => IsSame(pixel, color))
+                    && hatches.Pixels.Contains(SKColors.Empty),
+                    "a hatching has the color of the lines around it, and gaps");
+                // The line lies on the pavement, whichever comes first in the mesh.
+                using var both = Paint(views[1], line, RoadMaterial.Pavement);
+                Require(IsSame(both.GetPixel(200, 150), color), "a line is painted over the pavement");
             }
+
+            // Apart from rounding
+            static bool IsSame(SKColor a, SKColor b) => Math.Abs(a.Red - b.Red) < 3 && Math.Abs(a.Green - b.Green) < 3
+                && Math.Abs(a.Blue - b.Blue) < 3 && a.Alpha == b.Alpha;
+
+            static CameraView3D CreateView(float yaw, float pitch, float distance) => new(
+                new Vector3(1f, 0f, 2f), yaw, pitch, distance, CameraProjection.Perspective(35f),
+                new Viewport(Vector2.Zero, new Vector2(400f, 300f)), 0.1f, 1000f);
+        }
+
+        // Of a strip that is 16 m wide and longer than what is seen, without a window and by the processor.
+        private static SKBitmap Paint(CameraView3D view, params RoadMaterial[] materials)
+        {
+            var mesh = new MeshBuffer();
+            foreach (var material in materials)
+            {
+                var first = mesh.Positions.Count;
+                foreach (var (x, z) in new[] { (-8f, -300f), (-8f, 300f), (8f, 300f), (8f, -300f) })
+                {
+                    mesh.Positions.Add(new Vector3(x, 0f, z));
+                    mesh.UVs.Add(new Vector2(x, z));
+                }
+                mesh.Indices[(int)material] = new[] { 0, 1, 2, 0, 2, 3 }.Select(index => first + index).ToList();
+            }
+
+            var size = view.Viewport.Size;
+            using var picture = new RoadPicture(new Avalonia.Size(size.X, size.Y));
+            picture.AddMesh(mesh, view, materials.ToDictionary(each => (int)each, RoadTexture.Create));
+            var image = new SKBitmap(new SKImageInfo((int)size.X, (int)size.Y));
+            using var canvas = new SKCanvas(image);
+            canvas.Clear(SKColors.Transparent);
+            picture.Draw(canvas);
+
+            return image;
         }
 
         private static float GetArea(Design design)

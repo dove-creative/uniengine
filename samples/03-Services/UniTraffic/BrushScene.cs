@@ -5,6 +5,7 @@ using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.RouteSystem;
+using BlackThunder.UniEngine.SpatialSystem;
 using BlackThunder.UniTraffic;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
@@ -45,13 +46,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Internal
         private readonly List<object> _things = new();
         private readonly List<Junction> _junctions = new();
+        // Null where nobody selects roads.
+        private readonly RoadColliders _colliders;
+        // The roads only meet what looks for them, and not each other.
+        private const uint SelectorLayer = 1U << 0;
+        private const uint RoadLayer = 1U << 1;
 
 
         // Content --------------------
-        protected BrushScene(Template template)
+        protected BrushScene(Template template, CollisionSpace2D space = null)
         {
-            Manipulator = new TdlManipulator(Editor, template);
-            Manipulator.Mover.Snap = Round;
+            if (space != null) _colliders = new RoadColliders(Editor, space, RoadLayer, SelectorLayer);
+            Manipulator = new TdlManipulator(Editor, template, _colliders);
+            Manipulator.Mover.Snap = place => Round(place);
             Editor.Added += _things.Add;
             Editor.Removed += thing => _things.Remove(thing);
             Editor.Drawn += avenue => Add(avenue, avenue.Shoulder);
@@ -65,7 +72,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // Nobody points more exactly than this, and the texts stay easy to read.
-        protected static Vector2 Round(Vector2 place) => new(MathF.Round(place.X, 1), MathF.Round(place.Y, 1));
+        protected static Vector2 Round(Vector2 place, int digits = 1) =>
+            // Without a negative zero, which looks odd in a text.
+            new(MathF.Round(place.X, digits) + 0f, MathF.Round(place.Y, digits) + 0f);
 
         // Edit --------------------
         public override void Press(Node end, Vector2 place)
@@ -88,7 +97,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Ends what the pointer has begun.
         public void Stop()
         {
-            var isMoving = Manipulator.Mover.State == ManipulatorState.Dragging;
+            var isMoving = Manipulator.Step is TdlStep.Move or TdlStep.ModifyShoulder or TdlStep.ModifySpine;
             Manipulator.Cancel();
             if (isMoving) Refresh();
         }
@@ -97,6 +106,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public override void Dispose()
         {
             Manipulator.Dispose();
+            _colliders?.Dispose();
             // The editor still joins those that are left.
             while (Avenues.Count > 0) Remove(Avenues[^1]);
             Editor.Dispose();

@@ -129,7 +129,6 @@ namespace BlackThunder.UniEngine.Tests
         {
             foreach (var road in roads)
             {
-                var way = road.Spine.GetDirection(0f);
                 var ways = road.Lanes.Select(road.GetWay).ToArray();
                 var (left, right) = (
                     ways.Min(each => each.From.Side - each.Width / 2f) - road.Shoulder,
@@ -137,9 +136,11 @@ namespace BlackThunder.UniEngine.Tests
 
                 foreach (var side in new[] { left, right }.Concat(ways.Select(each => each.From.Side)))
                 {
-                    var places = Enumerable.Range(0, 101).Select(i =>
-                        Vector2.Dot(road.Spine.GetPosition((road.Spine.Length * i / 100f, side)), way)).ToArray();
-                    Assert.That(places.Zip(places.Skip(1)).All(each => each.First < each.Second), Is.True,
+                    var places = Enumerable.Range(0, 101)
+                        .Select(i => road.Spine.GetPosition((road.Spine.Length * i / 100f, side))).ToArray();
+                    // Ahead of each place, whichever way a curve goes there.
+                    Assert.That(places.Skip(1).Select((place, i) => Vector2.Dot(place - places[i],
+                        road.Spine.GetDirection(road.Spine.Length * (i + 0.5f) / 100f))), Is.All.GreaterThan(0f),
                         () => $"side {side} of {road.Spine.Length} m turns back");
                 }
             }

@@ -1,13 +1,14 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 
 namespace BlackThunder.UniTraffic
 {
     /// <summary>
-    /// Draws straight roads on the ground from point to point. Each click is a text of TDL that runs in its editor, so
-    /// it can be read and undone like one that was written. A point on a road splits it there, and a road can also
-    /// branch off some lanes of another one.
+    /// Draws roads on the ground from point to point, straight or as curves. Each click is a text of TDL that runs in
+    /// its editor, so it can be read and undone like one that was written. A point on a road splits it there, and a
+    /// road can also branch off some lanes of another one.
     /// </summary>
     public class Brush : IDisposable
     {
@@ -42,6 +43,16 @@ namespace BlackThunder.UniTraffic
             set => _creator.KeepsTemplate = value;
         }
         /// <summary>
+        /// Where the next road is pulled to between its two ends, as a quadratic Bezier curve. It leaves its start
+        /// straight toward there. Null for a straight road, and as long as nothing is there to start from. It only
+        /// counts for one road.
+        /// </summary>
+        public Vector2? Bend
+        {
+            get => _creator.Bend;
+            set => _creator.Bend = value;
+        }
+        /// <summary>
         /// Tells of the roads, and knows what they are called.
         /// </summary>
         public TdlEditor Editor { get; }
@@ -55,11 +66,20 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public bool CanDraw => _creator.CanDraw;
         /// <summary>
+        /// Whether the next road can be pulled to the place that the Creator has detected last, as far as its start
+        /// can tell. Where it can end then is another question.
+        /// </summary>
+        public bool CanBend => _creator.CanBend;
+        /// <summary>
         /// Where the next road would start, and of which kind it would be, if it led to the place that the Creator has
         /// detected last. Null as long as nothing is there to start from.
         /// </summary>
         public (Vector2 Start, Template Template)? Next =>
             _creator.Start is { } start ? (start, _creator.Next) : ((Vector2, Template)?)null;
+        /// <summary>
+        /// The way of the Spine of that road. It is straight between two of its places. Empty when there is no Next.
+        /// </summary>
+        public IReadOnlyList<Vector2> NextSpine => _creator.Shape?.Positions ?? Array.Empty<Vector2>();
 
         // Internal
         private const float EndTolerance = 0.001f;

@@ -9,6 +9,8 @@ namespace BlackThunder.UniTraffic
     {
         // Front
         public Template Template { get; }
+        // How it lies now. It has to have both ends.
+        public RoadShape Shape => _shape = _shape?.IsOf(this) == true ? _shape : new RoadShape(this);
         // Null until the first text with it is done.
         public BrushRoad Road { get; set; }
         // The one that it was split from.
@@ -20,6 +22,9 @@ namespace BlackThunder.UniTraffic
         // Neither dropped nor left without its Avenue.
         public bool IsPresent =>
             !IsDisposed && From != null && To != null && Road?.Avenue.IsDisposed != true;
+
+        // Internal
+        private RoadShape _shape;
 
 
         // Content

@@ -6,12 +6,15 @@ using BlackThunder.GeoSystem.Gdl;
 using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.GeoSystem.Geometry.Planar;
 using BlackThunder.GeoSystem.RouteSystem;
+using BlackThunder.UniEngine.SelectionSystem;
+using BlackThunder.UniEngine.SpatialSystem;
+using BlackThunder.UniEngine.SpatialSystem.Rapier;
 using BlackThunder.UniTraffic;
 using Segment = BlackThunder.GeoSystem.Geometry.Planar.Segment;
 
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
-    // Empty ground, on which straight roads are drawn from point to point. What the pointer is at decides whether one
+    // Empty ground, on which roads are drawn from point to point. What the pointer is at decides whether one
     // starts there, goes on from another road or from some lanes of it, or whether that road is changed. Everything
     // that is done here is a text of TDL, whether it comes from the mouse or was typed. So all of it can be read,
     // copied and undone in the same way.
@@ -33,6 +36,24 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             get => Manipulator.KeepsTemplate;
             set => Manipulator.KeepsTemplate = value;
         }
+        // The line that is chosen for the next road: straight, or a curve, which is pulled to a place that is clicked
+        // before its end. Without one, nothing is drawn or changed, and whole roads are selected.
+        public SpineType? Line
+        {
+            get => IsSelecting ? null : Manipulator.SpineType;
+            set
+            {
+                if (value == Line) return;
+                if (value is { } type) Manipulator.SpineType = type;
+                Manipulator.Mode = value == null ? TdlMode.Selection : TdlMode.Craft;
+                LineChanged?.Invoke();
+            }
+        }
+        public event Action LineChanged;
+        public bool IsSelecting => Manipulator.Mode == TdlMode.Selection;
+        public bool AwaitsBend => Manipulator.AwaitsBend;
+        public Vector2? Bend => Manipulator.Bend;
+        public IReadOnlyList<Vector2> Way => Manipulator.NextSpine;
         public bool IsDrawing => Picked == null && Manipulator.Next != null;
         // Whether a click where the pointer is now does something.
         public bool CanDraw => Manipulator.CanClick;
@@ -52,20 +73,47 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             get => Manipulator.IsClosing;
             set => Manipulator.IsClosing = value;
         }
-        // Whether the next road goes straight on, and what is dragged stays in the line of its road.
-        public bool KeepsSlope { get; set; }
-        // The Lane, the Avenue or the Junction that a click would delete, and the corners of the ground that the last
-        // two have. Its parts lie on each other.
-        public object Marked => Manipulator.Marked;
-        public IReadOnlyList<Vector2[]> MarkedGround => (Marked switch
+        // Whether a drag at the Spine of a road bends it.
+        public bool IsBending
         {
-            Junction junction => Designs.GetDesign(junction),
-            Avenue avenue => Designs.GetDesign(avenue),
-            _ => null,
-        })?.Pavement.Select(FindCorners).ToArray() ?? Array.Empty<Vector2[]>();
+            get => Manipulator.IsBending;
+            set => Manipulator.IsBending = value;
+        }
+        // Whether the next road goes straight on or turns by 45 degrees at a time, and so does what is dragged.
+        public bool KeepsSlope { get; set; }
+        // The Lane, the Avenue or the Junction that a click would delete, and all roads that would go together with
+        // it or with the end of a drag. The ground of a Junction or of the roads has parts that lie on each other.
+        public object Marked => Manipulator.Marked;
+        public IReadOnlyList<Avenue> MarkedRoads => Manipulator.MarkedRoads;
+        public IReadOnlyList<Vector2[]> MarkedGround => (Marked is Junction junction
+                ? new[] { Designs.GetDesign(junction) } : MarkedRoads.Select(road => Designs.GetDesign(road)))
+            .Where(design => design != null).SelectMany(design => design.Pavement).Select(FindCorners).ToArray();
         // From the Spine of the next road to the left and the right edge of its pavement.
         public (float Left, float Right) Sides =>
             new TemplateSketch(Manipulator.Next?.Template ?? Template).Pavement;
+
+        // Selected roads
+        public IReadOnlyList<Avenue> Selected => Manipulator.Selected;
+        // The one that a click would select, or a drag would move.
+        public Avenue PointedRoad => Manipulator.PointedRoad;
+        // The rectangle that is dragged, and the roads that it has caught. Its sides are turned like the view.
+        public (IReadOnlyList<Vector2> Corners, IReadOnlyList<Avenue> Roads)? Area => Manipulator.Area;
+        public float AreaRotation
+        {
+            get => Manipulator.Selector.Rotation;
+            set => Manipulator.Selector.Rotation = value;
+        }
+        // Whether a road is only caught when all of it lies in the rectangle.
+        public bool IsEnclosing
+        {
+            get => Manipulator.Selector.IsEnclosing;
+            set => Manipulator.Selector.IsEnclosing = value;
+        }
+        public SelectType SelectType
+        {
+            get => Manipulator.SelectType;
+            set => Manipulator.SelectType = value;
+        }
 
         // Lanes
         // Those from which the next road branches off, or null.
@@ -73,7 +121,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The one that a click would pick or let go of, and where on its road.
         public LanePick PointedLane => Manipulator.PointedLane;
         // Whether a click at a lane picks it.
-        public bool IsPicking => Manipulator.Step is TdlStep.Select or TdlStep.SelectLanes;
+        public bool IsPicking => !IsSelecting && Manipulator.Step is TdlStep.Idle or TdlStep.SelectLanes;
         // The ends of lanes that have nothing to go on into.
         public IReadOnlyList<(Avenue Avenue, Lane Lane, float Along, Vector2 Place)> FreeLanes => Avenues
             .SelectMany(avenue => avenue.Lanes
@@ -88,11 +136,24 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public bool CanChange => Manipulator.CanChange;
         public bool IsPulling => Manipulator.Step == TdlStep.ModifyShoulder;
         // Whether the pointer has hold of anything.
-        public bool IsHolding => IsPulling || Manipulator.Step == TdlStep.Move;
-        // The road that is dragged, and how far. It only goes there in the end.
-        public (Avenue Road, Vector2 Way)? Dragged =>
-            Avenues.FirstOrDefault(avenue => Manipulator.Mover.Dragged.Contains(GetLine(avenue))) is { } road
-                ? (road, Manipulator.Mover.Target - Manipulator.Mover.Origin) : null;
+        public bool IsHolding =>
+            IsPulling || Manipulator.Step is TdlStep.Move or TdlStep.ModifySpine or TdlStep.SelectRoads;
+        // The places that curved roads are pulled to, and the one that the pointer would take hold of.
+        public IReadOnlyList<(Avenue Road, int Index, Vector2 Place)> Bends => Avenues.SelectMany(avenue =>
+            (GetLine(avenue).ShaperEntry?.Handles ?? Array.Empty<ControlHandle<Vector2>>())
+                .Select((handle, i) => (avenue, i, handle.Position))).ToArray();
+        // The two points of a road, before anything is left out for a Junction.
+        public static (Vector2 From, Vector2 To) GetEnds(Avenue avenue) =>
+            (GetLine(avenue).From.Position, GetLine(avenue).To.Position);
+        public (Avenue Road, int Index, Vector2 Place)? PointedBend =>
+            _bend is { } bend && Handle == TdlHandle.Bend ? bend : null;
+        // The road that is bent now, as it would be where the pointer is.
+        public (Avenue Road, IReadOnlyList<Vector2> Spine, Vector2 Bend)? Bending => Manipulator.Bending;
+        // The roads that are dragged, and how far. They lie there already, unless they cannot move at all.
+        public (IReadOnlyList<Avenue> Roads, Vector2 Way)? Dragged =>
+            Avenues.Where(avenue => Manipulator.Mover.Dragged.Contains(GetLine(avenue))).ToArray() is
+                { Length: > 0 } roads ? (roads, Manipulator.Mover.Target - Manipulator.Mover.Origin) : null;
+        public bool IsFollowing => Manipulator.Mover.IsFollowing;
         // The side of the road that the pointer is at, and how far along the road, while it would take hold of that or
         // has done so.
         public (Avenue Road, bool IsRight, float Along)? Edge =>
@@ -133,20 +194,28 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private const float NewLaneReach = 2f;
         private const float EdgeSize = 7f;
         private const float NewLaneSize = 22f;
+        private const float BendSize = 10f;
         // How much of the ground one pixel shows where the pointer is.
         private float _scale;
         private (Avenue Road, bool IsRight, float Along)? _edge;
+        private (Avenue Road, int Index, Vector2 Place)? _bend;
         // What the pointer is at, and where it is before it goes to the line of a road.
         private Detection<Vector2> _pointed;
         private Vector2 _pointer;
         // With the number of sentences that were there before.
         private readonly List<(int Count, string Text)> _refusals = new();
+        // Where the rectangle finds the roads. Nothing moves by itself there, so the step can have any length.
+        private readonly CollisionSpace2D _space;
+        private const float SpaceStep = 1f;
 
 
         // Content --------------------
         // Construction
-        public DraftScene() : base(Templates[0])
+        public DraftScene() : this(CreateSpace()) { }
+
+        private DraftScene(CollisionSpace2D space) : base(Templates[0], space)
         {
+            _space = space;
             Editor.Changed += Follow;
             Manipulator.Mover.Snap = place => KeepsSlope && Manipulator.Align(place) is { } aligned
                 ? RoundFinely(aligned) : Round(place);
@@ -156,6 +225,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Editor.HistoryLimit = UndoLimit;
         }
 
+        private static CollisionSpace2D CreateSpace()
+        {
+            var space = new CollisionSpace2D();
+            space.Connect(new CollisionAgency2DRapier());
+            return space;
+        }
+
         // The lanes on the left of the Spine come toward its start.
         private static Template Create(params float[] sides) => new(Shoulder, sides.Select(side =>
             new LaneData(side * LaneWidth, side < 0f ? Backward : Forward, LaneWidth)).ToArray());
@@ -163,6 +239,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // After each text, wherever it comes from.
         private void Follow()
         {
+            // The colliders have followed already, and are found where they are from now on.
+            _space.Update(SpaceStep);
             if (Editor.FindTemplate(Now) is { } template && template != Template) Manipulator.Template = template;
             _refusals.RemoveAll(each => each.Count > Editor.Sentences.Count);
             Refresh();
@@ -205,13 +283,34 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var exact = place;
             place = Round(place);
             _pointer = node?.Position ?? place;
+            if (IsSelecting)
+            {
+                // All of the pavement is the road, and a Junction is only ground between roads.
+                (_edge, _bend) = (null, null);
+                _pointed = Avenues.Select(avenue => FindOn(avenue, place)).Where(each => each is { Segment: not null })
+                    .OrderBy(each => Vector2.Distance(each.Value.Position, place)).FirstOrDefault()
+                    ?? new Detection<Vector2>(place);
+                Manipulator.Point(_pointed);
+                return;
+            }
+
             // A Junction reaches a little under its roads, and comes first there.
             var crossing = Junctions.FirstOrDefault(junction => LiesOn(Designs.GetDesign(junction)));
-            _edge = null;
-            var handle = node == null && IsPicking ? FindHandle(place, exact, crossing != null) : null;
-            if (handle == null && KeepsSlope && Manipulator.Align(exact) is { } aligned)
+            (_edge, _bend) = (null, null);
+            var handle = node == null && IsPicking
+                ? FindBend(exact) ?? FindHandle(place, exact, crossing != null) : null;
+            var isStraight = KeepsSlope && Manipulator.Align(exact) != null;
+            if (handle == null && AwaitsBend && !isStraight)
             {
-                _pointed = FindAhead(RoundFinely(aligned));
+                // Whatever lies there, the road does not end at it.
+                _pointed = new Detection<Vector2>(_pointer);
+                Manipulator.Point(_pointed);
+                return;
+            }
+            if (handle == null && isStraight)
+            {
+                var aligned = RoundFinely(Manipulator.Align(exact).Value);
+                _pointed = AwaitsBend ? new Detection<Vector2>(aligned) : FindAhead(aligned);
                 _pointer = _pointed.Position;
                 Manipulator.Point(_pointed);
                 return;
@@ -232,8 +331,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // Fine enough that a road which goes straight on does not turn.
-        private static Vector2 RoundFinely(Vector2 place) =>
-            new(MathF.Round(place.X, 3), MathF.Round(place.Y, 3));
+        private static Vector2 RoundFinely(Vector2 place) => Round(place, 3);
 
         // What lies at a place straight ahead. The way there keeps its slope, so it comes to a road where both lines
         // cross, and only to a point that lies on it. In a Junction it still goes to the point.
@@ -241,7 +339,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             const float reach = 1f;
             const float tolerance = 0.05f;
-            var start = Picked?.Position ?? Start;
+            var start = Bend ?? Start;
             var way = place - start;
             if (way.Length() < tolerance) return new Detection<Vector2>(place);
             way = Vector2.Normalize(way);
@@ -252,32 +350,49 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var found = Avenues.Select(avenue => FindOn(avenue, place)).FirstOrDefault(each => each.HasValue);
             if (found is not { Segment: { } line }) return found ?? new Detection<Vector2>(place);
 
-            var (from, along) = (((INode<Vector2>)line.From).Position, line.To.Position - line.From.Position);
-            var slant = Cross(way, along);
-            var rate = Cross(way, start - from) / slant;
-            return MathF.Abs(slant) < 0.001f || !(rate > 0f && rate < 1f) ? found.Value
-                : new Detection<Vector2>(RoundFinely(from + along * rate), segment: line);
+            // A curve can be crossed more than once.
+            var crossings = new List<Vector2>();
+            var hinges = ((Segment)line).Hinges;
+            for (int i = 1; i < hinges.Count; i++)
+            {
+                var (from, along) = (hinges[i - 1].Position, hinges[i].Position - hinges[i - 1].Position);
+                var slant = Cross(way, along);
+                var rate = Cross(way, start - from) / slant;
+                if (MathF.Abs(slant) >= 0.001f && rate >= 0f && rate <= 1f) crossings.Add(from + along * rate);
+            }
+
+            return crossings.Count == 0 ? found.Value : new Detection<Vector2>(
+                RoundFinely(crossings.OrderBy(each => Vector2.Distance(each, place)).First()), segment: line);
 
             static float Cross(Vector2 one, Vector2 other) => one.X * other.Y - one.Y * other.X;
+        }
+
+        // The place that a curved road is pulled to, which can lie far beside it.
+        private RoadHandle FindBend(Vector2 exact)
+        {
+            if (Picked != null || IsDeleting) return null;
+            var reach = Math.Max(EdgeReach, BendSize * _scale);
+            _bend = Bends.Where(bend => Vector2.Distance(bend.Place, exact) <= reach)
+                .OrderBy(bend => Vector2.Distance(bend.Place, exact))
+                .Select(bend => ((Avenue, int, Vector2)?)bend).FirstOrDefault();
+
+            return _bend is { } found ? RoadHandle.OfBend(found.Road, found.Index) : null;
         }
 
         // Null when the place does not lie on the road.
         private Detection<Vector2>? FindOn(Avenue avenue, Vector2 place)
         {
             var line = GetLine(avenue);
-            var (from, to) = ((INode<Vector2>)line.From, (INode<Vector2>)line.To);
-            var length = Vector2.Distance(from.Position, to.Position);
-            var way = (to.Position - from.Position) / length;
-            var along = Vector2.Dot(place - from.Position, way);
-            var side = Vector2.Dot(place - from.Position, new Vector2(way.Y, -way.X));
+            var (along, side) = Measure(line.Hinges, place);
             var (left, right) = GetSides(avenue);
-            if (along < 0f || along > length || side < left || side > right) return null;
+            if (along < 0f || along > line.Length || side < left || side > right) return null;
 
             // Before the Avenue begins or behind its end lies a Junction.
-            var start = Vector2.Distance(from.Position, avenue.Spine.GetPosition((0f, 0f)));
-            return along < start ? Meet(from)
-                : along > start + avenue.Spine.Length ? Meet(to)
-                : new Detection<Vector2>(from.Position + way * along, segment: line);
+            var start = Measure(line.Hinges, avenue.Spine.GetPosition((0f, 0f))).Along;
+            return along < start ? Meet(line.From)
+                : along > start + avenue.Spine.Length ? Meet(line.To)
+                : new Detection<Vector2>(
+                    line.TryGetPosition(new Location(along), out var on) ? on : place, segment: line);
 
             // Where the road branches off another one, both meet at the point of that one.
             Detection<Vector2>? Meet(INode<Vector2> end)
@@ -333,7 +448,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // What lies beside a road can be the pavement of the next one.
             var roads = (Picked != null ? new[] { Picked.Avenue } : Avenues)
-                .Select(avenue => (Avenue: avenue, Place: Measure(avenue, exact), Sides: GetSides(avenue)))
+                .Select(avenue => (Avenue: avenue, Place: Measure(avenue.Spine.Line.Hinges, exact),
+                    Sides: GetSides(avenue)))
                 .Where(road => road.Place.Along >= 0f && road.Place.Along <= road.Avenue.Spine.Length).ToArray();
             foreach (var (avenue, (along, side), (left, right)) in roads)
             {
@@ -356,12 +472,28 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             return RoadHandle.OfLane(new LanePick(found, at, isRight ? order[^1] : order[0]));
         }
 
-        // Along its Spine, and to the right of it.
-        private static (float Along, float Side) Measure(Avenue avenue, Vector2 place)
+        // Along a line, and to the right of it. Before its start and behind its end it would go straight on.
+        private static (float Along, float Side) Measure(
+            IReadOnlyList<Hinge<Vector2, float>> hinges, Vector2 place)
         {
-            var way = avenue.Spine.GetDirection(0f);
-            var offset = place - avenue.Spine.GetPosition((0f, 0f));
-            return (Vector2.Dot(offset, way), Vector2.Dot(offset, new Vector2(way.Y, -way.X)));
+            var (nearest, found) = (float.PositiveInfinity, (0f, 0f));
+            for (int i = 1; i < hinges.Count; i++)
+            {
+                var (from, to) = (hinges[i - 1], hinges[i]);
+                var (way, offset) = (Vector2.Normalize(to.Position - from.Position), place - from.Position);
+                var (along, side) = (Vector2.Dot(offset, way), Vector2.Dot(offset, new Vector2(way.Y, -way.X)));
+                var on = Math.Clamp(along, 0f, to.Distance - from.Distance);
+                var gap = Vector2.Distance(from.Position + way * on, place);
+                if (gap >= nearest) continue;
+
+                nearest = gap;
+                var isBeyond = i == 1 && along < 0f || i == hinges.Count - 1 && along > on;
+                // On the outside of a turn, no leg lies straight beside the place.
+                found = isBeyond || on == along ? (from.Distance + along, side)
+                    : (from.Distance + on, MathF.CopySign(gap, side));
+            }
+
+            return found;
         }
 
         // Inside of the pavement the edge does not reach far over the shoulder, so that the lane can still be meant.
@@ -393,15 +525,17 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Does what the tool is for, where the pointer is.
         public bool Click()
         {
-            var (change, handle, marked) = (_edge?.Road, Handle, Marked);
+            var (change, handle, marked, names) = (_edge?.Road, Handle, Marked, GetNames(MarkedRoads));
             var click = Manipulator.Click();
             if (click == TdlClick.Refused)
             {
                 var start = Picked == null ? "" : FormattableString.Invariant(
                     $"{GetName(Picked.Avenue)}의 {Picked.Along} m에서 차선 {Picked.Lanes.Count}개로 ");
                 Refuse(marked is Lane lane ? $"{GetName(lane.Avenue)}의 차선 지우기"
+                    : marked is Avenue ? $"{names} 지우기"
                     : handle == TdlHandle.NewLane ? $"{GetName(change)}에 차선 더하기"
-                    : FormattableString.Invariant($"{start}({_pointer.X}, {_pointer.Y})"));
+                    : FormattableString.Invariant(
+                        $"{start}({_pointer.X}, {_pointer.Y}){(AwaitsBend ? "로 휘기" : "")}"));
             }
             else if (click != TdlClick.None) Error = null;
 
@@ -409,6 +543,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         private string GetName(Avenue avenue) => Editor.GetName(GetLine(avenue));
+        private string GetNames(IEnumerable<Avenue> avenues) => string.Join(", ", avenues.Select(GetName));
 
         private void Refuse(string what, string reason = null)
         {
@@ -424,33 +559,58 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             if (!IsHolding) return;
             Manipulator.Drag(place);
-            // The roads at a point come along before there is a text.
-            if (Manipulator.Mover.Dragged.Any(thing => thing is Node)) Refresh();
+            // The roads come along before there is a text.
+            if (IsFollowing || Manipulator.Step is TdlStep.ModifyShoulder or TdlStep.ModifySpine) Refresh();
         }
 
         // Whether nothing was dragged, so that it was a click.
         public bool EndPull()
         {
-            var change = Change;
-            var name = change is { } road ? GetName(road.Road) : Dragged is { } dragged ? GetName(dragged.Road) : null;
+            var (change, bent) = (Change, Bending);
+            var name = change is { } road ? GetName(road.Road) : bent is { } bending ? GetName(bending.Road)
+                : Dragged is { } dragged ? GetNames(dragged.Roads) : null;
+            var erased = Area != null ? GetNames(MarkedRoads) : null;
             var result = Manipulator.Release();
             if (result == ManipulatorResult.Dragged) Error = null;
-            else if (result == ManipulatorResult.Canceled)
+            // Everything is as before again.
+            else Refresh();
+            if (result == ManipulatorResult.Canceled)
             {
                 if (change is { } refused)
                     Refuse(FormattableString.Invariant($"{name}의 갓길 {refused.Template.Shoulder} m"));
+                else if (bent is { Bend: var place })
+                    Refuse(FormattableString.Invariant($"{name}: ({place.X}, {place.Y})로 휘기"));
+                else if (erased != null) Refuse($"{erased} 지우기");
                 else if (name != null && Manipulator.Mover.Refusal is { } reason) Refuse($"{name} 옮기기", reason);
-                else Refresh();
             }
 
             return result == ManipulatorResult.Clicked;
         }
 
         // Edit --------------------
+        public bool EraseSelected()
+        {
+            var names = GetNames(Selected);
+            var click = Manipulator.DropSelected();
+            if (click == TdlClick.Refused) Refuse($"{names} 지우기");
+            else if (click == TdlClick.Dropped) Error = null;
+
+            return click == TdlClick.Dropped;
+        }
+
         public bool EraseAll()
         {
             Stop();
             return !IsEmpty && Run($"DROP {string.Join(", ", Things.Select(Editor.GetName))}");
+        }
+
+        // Lifetime
+        public override void Dispose()
+        {
+            base.Dispose();
+            var agency = _space.Agency;
+            _space.Dispose();
+            agency.Dispose();
         }
     }
 }

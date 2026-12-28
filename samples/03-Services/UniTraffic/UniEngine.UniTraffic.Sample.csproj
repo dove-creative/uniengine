@@ -4,6 +4,8 @@
     <TargetFramework>net10.0</TargetFramework>
     <IsPackable>false</IsPackable>
     <ApplicationIcon>UniTraffic.ico</ApplicationIcon>
+    <!-- Collecting garbage beside the program would stop it more often while roads are dragged. -->
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../../src/UniEngine.csproj" />

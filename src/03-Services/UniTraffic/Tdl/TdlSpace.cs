@@ -13,6 +13,8 @@ namespace BlackThunder.UniTraffic
     internal class TdlSpace : PlanarGdlSpace
     {
         // Front
+        // The curve that is drawn with a single handle.
+        public const string Quadratic = "quadratic";
         public RoadKind Road { get; }
         public override IReadOnlyList<GdlValueKind> ValueKinds { get; }
         public override IReadOnlyList<GdlLineKind<Vector2>> LineKinds { get; }
@@ -117,7 +119,7 @@ namespace BlackThunder.UniTraffic
         }
     }
 
-    // DEFINE road a FROM p, q WITH two
+    // DEFINE road a FROM p, q WITH two[, quadratic((20, 10))]
     internal class RoadKind : GdlLineKind<Vector2>
     {
         // Internal

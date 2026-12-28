@@ -113,17 +113,20 @@ namespace BlackThunder.UniEngine.Tests
 
 
         // Machine --------------------
-        // It is the tree of the diagram, in which three nodes come to the same one that draws.
+        // It is the tree of the diagram, in which three nodes come to the same one that draws, and both modes move and
+        // delete with the same ones.
         [Test]
         public void TheStatesAreThoseOfTheDiagram()
         {
             Begin();
             var nodes = new List<StateNode>();
-            const string create = "Create/MatrixTransitioner(Draw Spine, Construct/Selector(Joint, Normal))";
-            Assert.That(Write(_hand.Root), Is.EqualTo("Select/DirectTransitioner(Build/Selector("
-                + $"From Ground/MatrixTransitioner({create}), From Spine/MatrixTransitioner({create}), "
-                + $"From Lanes/MatrixTransitioner(Select Lanes, {create})), "
-                + "Modify/Selector(Add Lane, Delete Lane, Modify Shoulder), Move, Delete)"));
+            const string build = "Build/MatrixTransitioner(Draw Spine, Construct/Selector(Joint, Normal))";
+            Assert.That(Write(_hand.Root), Is.EqualTo("Mode Selector/DirectTransitioner("
+                + "Selection Mode/DirectTransitioner(Select Roads, Move, Delete), "
+                + "Craft Mode/DirectTransitioner(Create/Selector("
+                + $"From Ground/MatrixTransitioner({build}), From Spine/MatrixTransitioner({build}), "
+                + $"From Lanes/MatrixTransitioner(Select Lanes, {build})), "
+                + "Modify/Selector(Add Lane, Empty Lane, Delete Lane, Modify Shoulder, Modify Spine), Move, Delete))"));
             Assert.That(nodes.Distinct().GroupBy(node => node.Id).Select(group => group.Count()), Is.All.EqualTo(1));
 
             string Write(StateNode node)
@@ -137,14 +140,14 @@ namespace BlackThunder.UniEngine.Tests
         // Whoever leaves out a job gets none of its gestures, and all others as before.
         [Test]
         public void OnlyTheJobsThatAreWantedAreDone([Values(
-            TdlJobs.None, TdlJobs.Build, TdlJobs.Modify, TdlJobs.Move, TdlJobs.Delete, TdlJobs.All)] TdlJobs jobs)
+            TdlJobs.None, TdlJobs.Create, TdlJobs.Modify, TdlJobs.Move, TdlJobs.Delete, TdlJobs.All)] TdlJobs jobs)
         {
-            foreach (var job in new[] { TdlJobs.Build, TdlJobs.Modify, TdlJobs.Move, TdlJobs.Delete })
+            foreach (var job in new[] { TdlJobs.Create, TdlJobs.Modify, TdlJobs.Move, TdlJobs.Delete })
             {
                 var isWanted = jobs.HasFlag(job);
                 Begin(Road + " DEFINE road b FROM (0, 60), (90, 60) WITH four");
                 _hand.Jobs = jobs;
-                if (job == TdlJobs.Build)
+                if (job == TdlJobs.Create)
                 {
                     Assert.That(Click(10f, 40f), Is.EqualTo(isWanted ? TdlClick.Started : TdlClick.None));
                     _hand.Cancel();
@@ -161,7 +164,7 @@ namespace BlackThunder.UniEngine.Tests
                 }
                 else if (job == TdlJobs.Move)
                     Assert.That((Press("p1"), _hand.Step), Is.EqualTo(
-                        (isWanted, isWanted ? TdlStep.Move : TdlStep.Select)));
+                        (isWanted, isWanted ? TdlStep.Move : TdlStep.Idle)));
                 else
                 {
                     _hand.IsDeleting = true;
@@ -176,7 +179,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             foreach (var step in new[]
             {
-                TdlStep.Select, TdlStep.DrawSpine, TdlStep.SelectLanes, TdlStep.ModifyShoulder, TdlStep.Move,
+                TdlStep.Idle, TdlStep.DrawSpine, TdlStep.SelectLanes, TdlStep.ModifyShoulder, TdlStep.Move,
             })
             {
                 Begin(Road);
@@ -191,7 +194,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(_hand.Step, Is.EqualTo(step));
 
                 _hand.Cancel();
-                Assert.That(_hand.Step, Is.EqualTo(TdlStep.Select));
+                Assert.That(_hand.Step, Is.EqualTo(TdlStep.Idle));
                 // The place where the pointer still is can be asked for at once.
                 if (step == TdlStep.DrawSpine) Assert.That(_hand.CanClick, Is.True);
                 Assert.That((_hand.Lanes, _hand.Next.HasValue), Is.EqualTo(((LanePick)null, false)));
@@ -300,7 +303,7 @@ namespace BlackThunder.UniEngine.Tests
 
             Assert.That(click, Is.EqualTo(expected));
             Assert.That(_hand.Step, Is.EqualTo(
-                expected == TdlClick.Joined ? TdlStep.Select : TdlStep.DrawSpine));
+                expected == TdlClick.Joined ? TdlStep.Idle : TdlStep.DrawSpine));
             Assert.That(_editor.Roads.Count, Is.EqualTo(roads + (place == "the middle of a road" ? 2 : 1)));
             // The next click goes on from the end, or starts somewhere else.
             var next = (_hand.Next?.Start ?? new Vector2(230f, 150f)) - new Vector2(60f, 20f);
@@ -430,10 +433,24 @@ namespace BlackThunder.UniEngine.Tests
             _editor.HistoryLimit = 0;
             Click(10f, 40f);
             _hand.Cancel();
-            Assert.That((News.Count(), _hand.Step), Is.EqualTo((1, TdlStep.Select)));
+            Assert.That((News.Count(), _hand.Step), Is.EqualTo((1, TdlStep.Idle)));
         }
 
         // From lanes --------------------
+        // The end of the road has come nearer to them than any point could lie to it, or passes them.
+        [TestCase(50.2f, true)]
+        [TestCase(50.05f, false)]
+        [TestCase(49.95f, false)]
+        [TestCase(40f, false)]
+        public void SelectedLanesNeedAPlaceOnTheirRoad(float length, bool isThere)
+        {
+            Begin("DEFINE road a FROM (0, 0), (100, 0) WITH four");
+            ClickLane("a", 50f, 3);
+            _editor.Run(FormattableString.Invariant($"MOVE p2 TO ({length}, 0)"));
+            Assert.That((_hand.Lanes != null, _hand.Step), Is.EqualTo(
+                (isThere, isThere ? TdlStep.SelectLanes : TdlStep.Idle)));
+        }
+
         [Test]
         public void RoadsAreDrawnFromSelectedLanes()
         {
@@ -461,7 +478,7 @@ namespace BlackThunder.UniEngine.Tests
 
             // Another road is the end, and the next one is a new one.
             Assert.That(Click("p2"), Is.EqualTo(TdlClick.Joined));
-            Assert.That(_hand.Step, Is.EqualTo(TdlStep.Select));
+            Assert.That(_hand.Step, Is.EqualTo(TdlStep.Idle));
             Assert.That((_hand.Lanes, _hand.Next.HasValue), Is.EqualTo(((LanePick)null, false)));
             Assert.That(Click(130f, 60f), Is.EqualTo(TdlClick.Started));
             Assert.That(_hand.Next?.Template, Is.SameAs(BrushHand.TwoWay));
@@ -486,7 +503,7 @@ namespace BlackThunder.UniEngine.Tests
                 Is.EqualTo(expected.Select(letter => FindRoad("a").Lanes[letter - '0'])));
             // Without a lane it is as if none had been clicked.
             Assert.That((News.Count(), _hand.Step), Is.EqualTo(
-                (0, expected == "" ? TdlStep.Select : TdlStep.SelectLanes)));
+                (0, expected == "" ? TdlStep.Idle : TdlStep.SelectLanes)));
         }
 
         [Test]
@@ -554,7 +571,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(ClickNewLane("a", isRight), Is.EqualTo(TdlClick.Added));
             Assert.That(News, Is.EqualTo(new[] { $"DEFINE template t1 AS {expected}", "APPLY t1 TO a" }));
             Assert.That((_hand.Step, WriteRoad("a"), FindRoad("b")), Is.EqualTo(
-                (TdlStep.Select, expected, other)));
+                (TdlStep.Idle, expected, other)));
             // The road that the pointer was at is another one now.
             Assert.That(_hand.Change, Is.Null);
             BrushHand.CheckGround(_editor.Roads.ToArray(), _editor.Junctions.ToArray());
@@ -587,7 +604,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_hand.Refusal, Is.Null);
         }
 
-        // Both shoulders are as wide as the one that is dragged, and the road only changes in the end.
+        // Both shoulders are as wide as the one that is dragged, at once and with one text in the end.
         [TestCase(true, 1.4f, 2.5f)]
         [TestCase(false, 0.3f, 1.25f)]
         [TestCase(true, -0.6f, 0.5f)]
@@ -601,11 +618,13 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_hand.Step, Is.EqualTo(TdlStep.ModifyShoulder));
             Assert.That((_hand.Change?.Road, _hand.Change?.Template.Shoulder, _hand.CanChange),
                 Is.EqualTo((FindRoad("a"), (float?)expected, true)));
-            Assert.That((Describe(_editor), News.Count(), _hand.CanClick), Is.EqualTo((before, 0, false)));
+            Assert.That((FindRoad("a").Shoulder, News.Count(), _hand.CanClick), Is.EqualTo((expected, 0, false)));
+            var dragged = Describe(_editor);
 
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That(Describe(_editor), Is.EqualTo(dragged));
             Assert.That((_hand.Step, _hand.Change), Is.EqualTo(
-                (TdlStep.Select, ((Avenue, Template)?)null)));
+                (TdlStep.Idle, ((Avenue, Template)?)null)));
             Assert.That((FindRoad("a").Shoulder, FindRoad("a").Lanes.Count), Is.EqualTo((expected, 4)));
             Assert.That(News.Last(), Is.EqualTo("APPLY t1 TO a"));
             Assert.That(_editor.Undo(), Is.True);
@@ -621,13 +640,23 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Pull("a", true, 3f), Is.EqualTo(ManipulatorResult.Canceled));
             Assert.That(_hand.Refusal, Does.Contain("b is 15 long, but needs"));
 
+            // It stops where it still fits, and that is what is written.
+            Pull("a", true, 0.5f, isReleased: false);
+            var road = FindRoad("a");
+            _hand.Drag(new Vector2(0f, -90f));
+            Assert.That((road.Shoulder, _hand.Change?.Template.Shoulder, _hand.CanChange), Is.EqualTo(
+                (1.5f, (float?)5f, false)));
+            Assert.That((_hand.Release(), FindRoad("a").Shoulder), Is.EqualTo((ManipulatorResult.Dragged, 1.5f)));
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+
             // A click has no meaning there, and neither has one while it is dragged.
             Assert.That(Click(default, RoadHandle.OfShoulder(FindRoad("a"), true)), Is.EqualTo(TdlClick.None));
             Pull("a", true, 0.5f, isReleased: false);
             Assert.That((_hand.Click(), _hand.Press(default)), Is.EqualTo((TdlClick.None, false)));
             _editor.Run("DROP a");
             Assert.That((_hand.Step, _hand.Change, _hand.Release()), Is.EqualTo(
-                (TdlStep.Select, ((Avenue, Template)?)null, ManipulatorResult.None)));
+                (TdlStep.Idle, ((Avenue, Template)?)null, ManipulatorResult.None)));
             _editor.Undo();
             Assert.That((Describe(_editor), News.Count()), Is.EqualTo((before, 0)));
 
@@ -657,7 +686,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(News, Is.EqualTo(new[] { $"DEFINE template t1 AS {expected}", "APPLY t1 TO a" }));
             Assert.That(FindRoad("a").Lanes.Select(lane => lane.Start.Position),
                 Is.EqualTo(places.Where((_, i) => i != index)));
-            Assert.That((_hand.Step, _hand.Marked), Is.EqualTo((TdlStep.Select, (object)null)));
+            Assert.That((_hand.Step, _hand.Marked), Is.EqualTo((TdlStep.Idle, (object)null)));
             BrushHand.CheckGround(_editor.Roads.ToArray(), _editor.Junctions.ToArray());
             CheckSentences(_editor);
             Assert.That(_editor.Undo(), Is.True);
@@ -681,7 +710,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_hand.Marked, Is.SameAs(FindRoad("a").Lanes[index]));
             Assert.That((Write(_hand.Change?.Template), _hand.CanClick), Is.EqualTo((expected, true)));
             Assert.That(ClickLane("a", 50f, index), Is.EqualTo(TdlClick.Dropped));
-            Assert.That((WriteRoad("a"), _hand.Step), Is.EqualTo((expected, TdlStep.Select)));
+            Assert.That((WriteRoad("a"), _hand.Step), Is.EqualTo((expected, TdlStep.Idle)));
             CheckSentences(_editor);
         }
 
@@ -761,7 +790,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((_hand.Marked, _hand.CanClick), Is.EqualTo(((object)FindRoad("a").Lanes[3], false)));
             Assert.That(ClickLane("a", 50f, 3), Is.EqualTo(TdlClick.Refused));
             Assert.That(_hand.Refusal, Does.Contain("has other lanes than"));
-            Assert.That((Describe(_editor), _hand.Step), Is.EqualTo((before, TdlStep.Select)));
+            Assert.That((Describe(_editor), _hand.Step), Is.EqualTo((before, TdlStep.Idle)));
             Assert.That(ClickLane("a", 50f, 0), Is.EqualTo(TdlClick.Dropped));
 
             TearDown();
@@ -777,6 +806,21 @@ namespace BlackThunder.UniEngine.Tests
             FindRoad("a").AddLane((0f, 3f), (40f, 3f), 3f);
             _hand.IsDeleting = true;
             Assert.That(ClickLane("a", 20f, 0), Is.EqualTo(TdlClick.Refused));
+        }
+
+        // Both are states of their own, like in the diagram.
+        [TestCase(false, "Empty Lane")]
+        [TestCase(true, "Delete Lane")]
+        public void AGapIsNotTheSameAsClosingUp(bool isClosing, string expected)
+        {
+            Begin(Road);
+            (_hand.IsDeleting, _hand.IsClosing) = (!isClosing, isClosing);
+            Assert.That(ClickLane("a", 50f, 1), Is.EqualTo(TdlClick.Dropped));
+            Assert.That(FindLeaves(_hand.Root).Where(node => node.LastResult.Result is TdlClick.Dropped)
+                .Select(node => node.Id).Distinct(), Is.EqualTo(new[] { expected }));
+
+            static IEnumerable<StateNode> FindLeaves(StateNode node) => node.Children.Count == 0
+                ? new[] { node } : node.Children.Cast<StateNode>().SelectMany(FindLeaves);
         }
 
         // Delete --------------------
@@ -798,7 +842,7 @@ namespace BlackThunder.UniEngine.Tests
             // The point at its far end goes with it, and the others join again.
             Assert.That(Click("b", 50f, 40f), Is.EqualTo(TdlClick.Dropped));
             Assert.That(News.Last(), Does.StartWith("DROP b, p"));
-            Assert.That((_editor.Roads.Count, _hand.Step), Is.EqualTo((2, TdlStep.Select)));
+            Assert.That((_editor.Roads.Count, _hand.Step), Is.EqualTo((2, TdlStep.Idle)));
             Assert.That(_editor.Find("s"), Has.Count.EqualTo(1));
             _editor.Undo();
             Assert.That(Describe(_editor), Is.EqualTo(before));
@@ -863,7 +907,7 @@ namespace BlackThunder.UniEngine.Tests
             {
                 Assert.That(_editor.Undo(), Is.True);
                 Assert.That((_hand.Step, _hand.Next?.Start), Is.EqualTo(
-                    (start == null ? TdlStep.Select : TdlStep.DrawSpine, start)));
+                    (start == null ? TdlStep.Idle : TdlStep.DrawSpine, start)));
             }
             Assert.That(Click(0f, 60f), Is.EqualTo(TdlClick.Started));
 
@@ -871,7 +915,7 @@ namespace BlackThunder.UniEngine.Tests
             ClickLane("a", 40f, 3);
             Click(80f, -40f);
             Assert.That(_editor.Undo(), Is.True);
-            Assert.That((_hand.Step, News.Count()), Is.EqualTo((TdlStep.Select, 0)));
+            Assert.That((_hand.Step, News.Count()), Is.EqualTo((TdlStep.Idle, 0)));
             Assert.That(ClickLane("a", 40f, 3), Is.EqualTo(TdlClick.Selected));
         }
 
@@ -884,7 +928,7 @@ namespace BlackThunder.UniEngine.Tests
                 FindRoad("a"), 60f, FindRoad("a").Lanes[3])));
             _editor.Run("DROP a");
             Assert.That((_hand.Step, _hand.Lanes, _hand.PointedLane), Is.EqualTo(
-                (TdlStep.Select, (LanePick)null, (LanePick)null)));
+                (TdlStep.Idle, (LanePick)null, (LanePick)null)));
             Assert.That((_hand.Handle, _hand.Click()), Is.EqualTo((TdlHandle.Ground, TdlClick.Started)));
 
             Assert.That(_editor.Undo() && _editor.Undo(), Is.True);
@@ -892,12 +936,12 @@ namespace BlackThunder.UniEngine.Tests
             Click(80f, -40f);
             var line = BrushHand.GetLine(_editor.Roads[^1]);
             _editor.Run($"DROP {_editor.GetName(line)}, {_editor.GetName(line.To)}");
-            Assert.That(_hand.Step, Is.EqualTo(TdlStep.Select));
+            Assert.That(_hand.Step, Is.EqualTo(TdlStep.Idle));
 
             var point = _editor.FindFreeNames("p", 1)[0];
             Click(0f, 60f);
             _editor.Run($"DROP {point}");
-            Assert.That((_hand.Step, _hand.Next.HasValue), Is.EqualTo((TdlStep.Select, false)));
+            Assert.That((_hand.Step, _hand.Next.HasValue), Is.EqualTo((TdlStep.Idle, false)));
             Assert.That(Click(0f, 60f), Is.EqualTo(TdlClick.Started));
         }
 
@@ -923,7 +967,7 @@ namespace BlackThunder.UniEngine.Tests
             _hand.Drag(new Vector2(100f, 20f));
             Assert.That((FindPoint("p2").Position, News.Count()), Is.EqualTo((new Vector2(100f, 20f), 0)));
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
-            Assert.That((News.Single(), _hand.Step), Is.EqualTo(("MOVE p2 TO (100, 20)", TdlStep.Select)));
+            Assert.That((News.Single(), _hand.Step), Is.EqualTo(("MOVE p2 TO (100, 20)", TdlStep.Idle)));
 
             // A road goes on from there.
             Assert.That(Press("p2"), Is.True);
@@ -934,7 +978,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_editor.Roads, Has.Count.EqualTo(2));
         }
 
-        // With both of its ends, so that the others come along. It only goes there in the end.
+        // With both of its ends, so that the others come along.
         [Test]
         public void ARoadIsDraggedByItsSpine()
         {
@@ -944,88 +988,111 @@ namespace BlackThunder.UniEngine.Tests
             _hand.Drag(new Vector2(52f, -12f));
             Assert.That((_hand.Mover.Target - _hand.Mover.Origin, _hand.Mover.Dragged.Single()),
                 Is.EqualTo((new Vector2(2f, -12f), (object)BrushHand.GetLine(FindRoad("a")))));
-            Assert.That(Describe(_editor), Is.EqualTo(before));
+            Assert.That((FindPoint("p2").Position, News.Count()), Is.EqualTo((new Vector2(102f, -12f), 0)));
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
             Assert.That(News, Is.EqualTo(new[] { "MOVE a BY (2, -12)" }));
             Assert.That(FindPoint("p2").Position, Is.EqualTo(new Vector2(102f, -12f)));
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+            _editor.Run("MOVE a BY (2, -12)");
 
-            // Where the next one would be too short it stays, and says why.
+            // Where the next one would be too short it stays.
             before = Describe(_editor);
             PressRoad("a", new Vector2(50f, -12f));
             _hand.Drag(new Vector2(124f, 58f));
-            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
-            Assert.That((_hand.Mover.Refusal != null, Describe(_editor), _hand.Step),
-                Is.EqualTo((true, before, TdlStep.Select)));
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+            Assert.That((_hand.Release(), _hand.Step), Is.EqualTo((ManipulatorResult.Canceled, TdlStep.Idle)));
         }
 
         // Slope --------------------
-        // Straight on from the road before, and never back over it.
-        [TestCase("p1", -50f, 10f, -50f, -25f)]
-        [TestCase("p2", 90f, 80f, 98f, 49f)]
-        [TestCase("p2", 0f, 0f, 40f, 20f)]
-        public void ARoadGoesStraightOn(string point, float x, float y, float atX, float atY)
+        // From the road before, in steps of 45 degrees, but never back over it.
+        [TestCase("p1", -50f, -10f, 0f)]
+        [TestCase("p2", 90f, 60f, 0f)]
+        [TestCase("p2", 70f, 90f, 45f)]
+        [TestCase("p2", 90f, 10f, -45f)]
+        [TestCase("p2", 20f, 50f, 90f)]
+        [TestCase("p2", 60f, -30f, -90f)]
+        [TestCase("p1", 20f, -42f, 90f)]
+        [TestCase("p2", 0f, 30f, 135f)]
+        [TestCase("p2", 10f, -30f, -135f)]
+        [TestCase("p2", 10f, 6f, 135f, TestName = "NotBackOverTheRoad")]
+        public void ARoadTurnsInSteps(string point, float x, float y, float turn)
         {
             Begin("DEFINE road a FROM (0, 0), (40, 20) WITH two");
-            Assert.That(_hand.Align(new Vector2(x, y)), Is.Null);
+            var pointer = new Vector2(x, y);
+            Assert.That(_hand.Align(pointer), Is.Null);
             Click(point);
-            var place = _hand.Align(new Vector2(x, y));
-            Assert.That(Vector2.Distance(place.Value, new Vector2(atX, atY)), Is.LessThan(17f));
-            var (start, way) = (FindPoint(point).Position, Vector2.Normalize(new Vector2(2f, 1f)));
-            Assert.That(MathF.Abs(way.X * (place.Value - start).Y - way.Y * (place.Value - start).X),
-                Is.LessThan(0.0001f));
-            // No other place on the line is nearer.
-            var (gap, outward) = (Vector2.Distance(place.Value, new Vector2(x, y)), point == "p1" ? -way : way);
-            foreach (var step in new[] { -1f, 1f })
-                if (Vector2.Dot(place.Value + way * step - start, outward) >= 0f)
-                    Assert.That(Vector2.Distance(place.Value + way * step, new Vector2(x, y)), Is.GreaterThan(gap));
+            var (start, ahead) = (FindPoint(point).Position, new Vector2(2f, 1f) * (point == "p1" ? -1f : 1f));
+            var way = _hand.Align(pointer).Value - start;
+            Assert.That(MathF.Atan2(ahead.X * way.Y - ahead.Y * way.X, Vector2.Dot(ahead, way)) * 180f / MathF.PI,
+                Is.EqualTo(turn).Within(0.001f));
+            // No other place on the way is nearer.
+            Assert.That(Vector2.Dot(pointer - start - way, way), Is.EqualTo(0f).Within(0.01f));
 
-            if (place == start) return;
-            Assert.That(Click(place.Value.X, place.Value.Y), Is.EqualTo(TdlClick.Drawn));
-            Assert.That(_editor.Junctions, Is.Empty, "both roads lie in one line");
+            var place = start + way;
+            Assert.That(Click(place.X, place.Y), Is.EqualTo(TdlClick.Drawn));
+            Assert.That(_editor.Junctions, Has.Count.EqualTo(turn == 0f ? 0 : 1), "in one line there is no Junction");
             // The next one goes on in the same way.
-            Assert.That(_hand.Align(place.Value + outward * 30f), Is.EqualTo(place.Value + outward * 30f)
-                .Using<Vector2>((one, other) => Vector2.Distance(one, other) < 0.001f));
+            var next = place + Vector2.Normalize(way) * 30f;
+            Assert.That(Vector2.Distance(_hand.Align(next).Value, next), Is.LessThan(0.001f));
         }
 
-        // Only where nothing lies already, and otherwise the nearest of several.
+        // Of every road at a point, as long as nothing lies there already.
         [Test]
         public void TheNearestFreeWayCounts()
         {
-            Begin("DEFINE road a FROM (0, 0), (50, 0), (100, 0) WITH two DEFINE road b FROM (50, 60), p2 WITH two "
+            Begin("DEFINE road a FROM (0, 0), (50, 0), (100, 0) WITH two DEFINE road b FROM (90, 60), p2 WITH two "
                 + "DEFINE road c FROM (200, 0), (250, 0), (250, 50) WITH two DEFINE point free AS (0, 200)");
             Click("p2");
-            // On from b, but not from both halves of a.
-            Assert.That(_hand.Align(new Vector2(90f, -20f)), Is.EqualTo(new Vector2(50f, -20f)));
+            // Straight on from b, and straight across a, but not along either half of a.
+            CheckAlign(23f, -40f, (23.23f, -40.15f), 0.01f);
+            CheckAlign(50f, -30f, (50f, -30f));
+            CheckAlign(95f, 1f, (80.69f, -20.46f), 0.01f);
             _hand.Cancel();
             Click("p6");
-            Assert.That(_hand.Align(new Vector2(300f, -10f)), Is.EqualTo(new Vector2(300f, 0f)));
-            Assert.That(_hand.Align(new Vector2(260f, -40f)), Is.EqualTo(new Vector2(250f, -40f)));
+            CheckAlign(300f, -3f, (300f, 0f));
+            CheckAlign(253f, -40f, (250f, -40f));
+            CheckAlign(290f, 38f, (289f, 39f));
             _hand.Cancel();
             Click("free");
             Assert.That(_hand.Align(new Vector2(30f, 200f)), Is.Null);
             _hand.Cancel();
-            // In the middle of a road there is no way on.
+            // In the middle of a road it goes to both sides.
             Click("r1", 20f);
-            Assert.That(_hand.Align(new Vector2(20f, 30f)), Is.Null);
+            CheckAlign(22f, 30f, (20f, 30f));
+            CheckAlign(-5f, -28f, (-6.5f, -26.5f));
+        }
+
+        private void CheckAlign(float x, float y, (float X, float Y) expected, float tolerance = 0.1f)
+        {
+            var place = _hand.Align(new Vector2(x, y));
+            Assert.That(place.HasValue, Is.True);
+            TrafficFixture.CheckNear(place.Value, new Vector2(expected.X, expected.Y), tolerance);
         }
 
         [Test]
-        public void SelectedLanesGoStraightOnAtAnEnd()
+        public void SelectedLanesTurnInSteps()
         {
             Begin(Road);
+            // In the middle no way leads along the road.
             ClickLane("a", 50f, 3);
-            Assert.That(_hand.Align(new Vector2(80f, -40f)), Is.Null);
+            CheckAlign(80f, -40f, (82.75f, -37.25f));
+            CheckAlign(52f, -40f, (50f, -40f));
+            CheckAlign(90f, -6f, (70.75f, -25.25f), 0.01f);
+            Assert.That(Click(82.75f, -37.25f), Is.EqualTo(TdlClick.Drawn));
             _hand.Cancel();
+            _editor.Undo();
             foreach (var (along, x) in new[] { (100f, 140f), (0f, -40f) })
             {
                 ClickLane("a", along, 3);
-                Assert.That(_hand.Align(new Vector2(x, 20f)), Is.EqualTo(new Vector2(x, -4.5f)));
+                CheckAlign(x, -9f, (x, -4.5f), 0.001f);
+                CheckAlign(x < 0f ? -30f : 130f, -40f, (x < 0f ? -32.75f : 132.75f, -37.25f), 0.001f);
                 Assert.That(Click(x, -4.5f), Is.EqualTo(TdlClick.Drawn));
                 _hand.Cancel();
             }
         }
 
-        // The road gets longer or shorter in its own line, and a road that is dragged glides along it.
+        // The road gets longer or shorter in its own line or turns in steps, and one that is dragged glides along it.
         [Test]
         public void ADragKeepsTheSlope()
         {
@@ -1036,26 +1103,427 @@ namespace BlackThunder.UniEngine.Tests
             Press("p1");
             _hand.Drag(new Vector2(-10f, 20f));
             // It does not depend on where the point has been in the meantime.
-            foreach (var place in new[] { new Vector2(-30f, 5f), new Vector2(10f, -20f), new Vector2(-20f, -10f) })
+            foreach (var place in new[] { new Vector2(-30f, 5f), new Vector2(10f, -20f), new Vector2(-21f, -8f) })
                 _hand.Drag(place);
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
-            Assert.That(Vector2.Distance(FindPoint("p1").Position, new Vector2(-20f, -10f)), Is.LessThan(0.001f));
+            TrafficFixture.CheckNear(FindPoint("p1").Position, new Vector2(-20f, -10f), 0.001f);
 
-            // At a corner it is the line of the nearer road.
+            // At a corner it is the line of the nearer road, or of one that turns from it.
             Press("p2");
-            _hand.Drag(new Vector2(43f, 5f));
-            Assert.That(Vector2.Distance(FindPoint("p2").Position, new Vector2(40f, 5f)), Is.LessThan(0.001f));
-            _hand.Drag(new Vector2(60f, 29f));
-            Assert.That(Vector2.Distance(FindPoint("p2").Position, new Vector2(59.6f, 29.8f)), Is.LessThan(0.01f));
+            foreach (var (pointer, expected) in new[]
+            {
+                ((43f, 5f), (40f, 5f)), ((60f, 29f), (59.6f, 29.8f)), ((14f, 52f), (13f, 53f)),
+                // Half a turn from a, as it lies now.
+                ((30f, -32f), (31.6f, -27.2f)),
+            })
+            {
+                _hand.Drag(new Vector2(pointer.Item1, pointer.Item2));
+                TrafficFixture.CheckNear(
+                    FindPoint("p2").Position, new Vector2(expected.Item1, expected.Item2), 3f);
+                Assert.That(IsKept(FindPoint("p2").Position), Is.True, $"{FindPoint("p2").Position}");
+            }
             _hand.Cancel();
 
             PressRoad("b", new Vector2(40f, 50f));
-            _hand.Drag(new Vector2(70f, 58f));
-            Assert.That(_hand.Mover.Target, Is.EqualTo(new Vector2(40f, 58f)));
+            foreach (var (pointer, expected) in new[] { ((44f, 61f), (40f, 61f)), ((70f, 55f), (70f, 50f)) })
+            {
+                _hand.Drag(new Vector2(pointer.Item1, pointer.Item2));
+                TrafficFixture.CheckNear(_hand.Mover.Target, new Vector2(expected.Item1, expected.Item2), 1e-4f);
+            }
             _hand.Cancel();
             Press("free");
             _hand.Drag(new Vector2(3f, 203f));
             Assert.That(FindPoint("free").Position, Is.EqualTo(new Vector2(3f, 203f)));
+
+            // From p1 as a lies now, or from p3 as b does, turned by any number of steps.
+            static bool IsKept(Vector2 place) => IsStep(place - new Vector2(-20f, -10f), new Vector2(2f, 1f))
+                || IsStep(place - new Vector2(40f, 80f), Vector2.UnitY);
+            static bool IsStep(Vector2 way, Vector2 other)
+            {
+                var angle = (MathF.Atan2(way.Y, way.X) - MathF.Atan2(other.Y, other.X)) * 4f / MathF.PI;
+                return MathF.Abs(angle - MathF.Round(angle)) < 0.001f;
+            }
+        }
+
+        // Curves --------------------
+        // The first click after the start tells where the road is pulled to, and is no text yet.
+        [Test]
+        public void ACurveNeedsAThirdClick()
+        {
+            Begin();
+            _hand.SpineType = SpineType.Quadratic;
+            Assert.That((_hand.AwaitsBend, _hand.NextSpine.Count), Is.EqualTo((false, 0)));
+            Assert.That(Click(0f, 0f), Is.EqualTo(TdlClick.Started));
+            Assert.That((_hand.AwaitsBend, _hand.Bend), Is.EqualTo((true, (Vector2?)null)));
+            Assert.That(Click(0.5f, 0.5f), Is.EqualTo(TdlClick.Refused), "too near to tell a direction");
+            Assert.That(Click(40f, 0f), Is.EqualTo(TdlClick.Bent));
+            Assert.That((_hand.Step, _hand.AwaitsBend, _hand.Bend), Is.EqualTo(
+                (TdlStep.DrawSpine, false, (Vector2?)new Vector2(40f, 0f))));
+            Assert.That(News.Count(), Is.EqualTo(1));
+
+            // It is known before how the road will go. One that is refused can still end somewhere else.
+            Assert.That(Click(2f, 3f), Is.EqualTo(TdlClick.Refused));
+            _hand.Point(new Detection<Vector2>(new Vector2(40f, 40f)));
+            var way = _hand.NextSpine;
+            Assert.That((way[0], way[^1], way.Count > 10), Is.EqualTo((Vector2.Zero, new Vector2(40f, 40f), true)));
+            Assert.That(_hand.Click(), Is.EqualTo(TdlClick.Drawn));
+            Assert.That(News.Last(), Is.EqualTo("DEFINE road r1 FROM p1, p2 WITH t1, quadratic((40, 0))"));
+            Assert.That(BrushHand.GetLine(FindRoad("r1")).Hinges.Select(hinge => hinge.Position), Is.EqualTo(way));
+
+            // The next one is pulled to another place, which cannot lie back over the road.
+            Assert.That((_hand.AwaitsBend, Click(40f, 20f)), Is.EqualTo((true, TdlClick.Refused)));
+            Assert.That(Click(40f, 80f), Is.EqualTo(TdlClick.Bent));
+            Assert.That(Click("r1", 12f, 5f), Is.EqualTo(TdlClick.Refused).Or.EqualTo(TdlClick.Joined));
+            _hand.Cancel();
+            Assert.That((_hand.Step, _hand.Bend, _hand.AwaitsBend), Is.EqualTo(
+                (TdlStep.Idle, (Vector2?)null, false)));
+            CheckSentences(_editor);
+        }
+
+        [Test]
+        public void TheSpineTypeChangesOnTheWay()
+        {
+            Begin();
+            Assert.That(() => _hand.SpineType = (SpineType)7, Throws.InstanceOf<ArgumentOutOfRangeException>());
+            Click(0f, 0f);
+            _hand.SpineType = SpineType.Quadratic;
+            Assert.That(Click(30f, 20f), Is.EqualTo(TdlClick.Bent));
+            _hand.SpineType = SpineType.Straight;
+            Assert.That((_hand.Bend, _hand.NextSpine.Count), Is.EqualTo(((Vector2?)null, 2)));
+            Assert.That(Click(60f, 0f), Is.EqualTo(TdlClick.Drawn));
+            Assert.That(News.Last(), Is.EqualTo("DEFINE road r1 FROM p1, p2 WITH t1"));
+
+            // A bend goes with its start, and does not come back with it.
+            _hand.SpineType = SpineType.Quadratic;
+            Assert.That(Click(90f, 10f), Is.EqualTo(TdlClick.Bent));
+            _editor.Run("DROP p2");
+            Assert.That((_hand.Step, _hand.Bend), Is.EqualTo((TdlStep.Idle, (Vector2?)null)));
+            _editor.Undo();
+            Click("p2");
+            Assert.That((_hand.AwaitsBend, _hand.Bend), Is.EqualTo((true, (Vector2?)null)));
+
+            // Neither does it with lanes.
+            _hand.Cancel();
+            ClickLane("r1", 60f, 1);
+            Assert.That(Click(90f, -20f), Is.EqualTo(TdlClick.Bent));
+            _editor.Run("DROP r1");
+            Assert.That((_hand.Step, _hand.Bend), Is.EqualTo((TdlStep.Idle, (Vector2?)null)));
+            Click(200f, 0f);
+            Assert.That((_hand.AwaitsBend, _hand.Bend), Is.EqualTo((true, (Vector2?)null)));
+        }
+
+        // The click after the lanes is the bend, and the road leaves in the direction of it.
+        [TestCase(50f), TestCase(100f), TestCase(0f)]
+        public void ACurveBranchesOffLanes(float along)
+        {
+            Begin(Road);
+            _hand.SpineType = SpineType.Quadratic;
+            var sign = along == 0f ? -1f : 1f;
+            Assert.That(ClickLane("a", along, 3), Is.EqualTo(TdlClick.Selected));
+            Assert.That((_hand.Step, _hand.AwaitsBend), Is.EqualTo((TdlStep.SelectLanes, true)));
+            Assert.That(Click(along + 0.2f, -4.6f), Is.EqualTo(TdlClick.Refused));
+            Assert.That(Click(along + 40f * sign, -20f), Is.EqualTo(TdlClick.Bent));
+            Assert.That((_hand.Step, _hand.Lanes != null), Is.EqualTo((TdlStep.DrawSpine, true)));
+            // Where it ends does not matter for that any more.
+            Assert.That(Click(along + 30f * sign, -70f), Is.EqualTo(TdlClick.Drawn));
+            Assert.That(News.Last(), Does.EndWith(
+                $", quadratic(({along + 40f * sign}, -20))  -- p{(along == 50f ? 5 : 4)}"));
+            var ramp = _editor.Roads[^1];
+            TrafficFixture.CheckNear(BrushHand.GetLine(ramp).From.Position, new Vector2(along, -4.5f));
+            Assert.That(ramp.Lanes.Single().Previous.Concat(ramp.Lanes.Single().Next).Count(), Is.EqualTo(1));
+            Assert.That((_hand.AwaitsBend, _hand.Bend), Is.EqualTo((true, (Vector2?)null)));
+            BrushHand.CheckGround(_editor.Roads.ToArray(), _editor.Junctions.ToArray());
+            CheckSentences(_editor);
+        }
+
+        // The place where it is taken stays under the pointer, also near an end and on a curve.
+        [TestCase("", 50f, 10f), TestCase("", 30f, -8f), TestCase("", 80f, 6f)]
+        [TestCase(", quadratic((50, 40))", 50f, 12f), TestCase(", quadratic((50, 40))", 40f, -25f)]
+        [TestCase(", cubic((30, 20), (70, -20))", 60f, 7f)]
+        public void ARoadIsBentByItsSpine(string curve, float along, float way)
+        {
+            Begin(Road + curve);
+            var (road, before) = (FindRoad("a"), Describe(_editor));
+            var start = road.Spine.GetPosition((along, 0f));
+            _hand.IsBending = true;
+            Assert.That(PressRoad("a", start), Is.True);
+            Assert.That((_hand.Step, _hand.Change, _hand.Marked),
+                Is.EqualTo((TdlStep.ModifySpine, ((Avenue, Template)?)null, (object)null)));
+            _hand.Drag(start + new Vector2(0.1f, 0.1f));
+            Assert.That(_hand.Bending?.Spine.Count ?? 2, Is.EqualTo(BrushHand.GetLine(road).Hinges.Count));
+
+            foreach (var part in new[] { 0.5f, 1f }) _hand.Drag(start + new Vector2(0f, way * part));
+            var bending = _hand.Bending.Value;
+            Assert.That((bending.Road, _hand.CanChange, News.Count()), Is.EqualTo((road, true, 0)));
+            Assert.That(BrushHand.GetLine(road).Hinges.Select(hinge => hinge.Position), Is.EqualTo(bending.Spine));
+            var dragged = Describe(_editor);
+            Assert.That(bending.Spine.Min(place => Vector2.Distance(place, start + new Vector2(0f, way))),
+                Is.LessThan(0.6f));
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That((News.Count(), _hand.Step, Describe(_editor)), Is.EqualTo((1, TdlStep.Idle, dragged)));
+            Assert.That(News.Single(), curve == "" ? Does.Match(@"^APPLY quadratic\(.*\) TO a$")
+                : Does.Match($@"^MOVE a\.handles\[{(curve.Contains("cubic") ? 1 : 0)}\] TO \(.*\)$"));
+            Assert.That(BrushHand.GetLine(road).Hinges.Select(hinge => hinge.Position), Is.EqualTo(bending.Spine));
+            CheckSentences(_editor);
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+        }
+
+        // A click with the same key goes on from there, and a point is still moved.
+        [Test]
+        public void OnlyADragBends()
+        {
+            Begin(Road);
+            _hand.IsBending = true;
+            Assert.That(PressRoad("a", new Vector2(50f, 0f)), Is.True);
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Clicked));
+            Assert.That((_hand.Step, _hand.Click()), Is.EqualTo((TdlStep.Idle, TdlClick.Started)));
+            _hand.Cancel();
+            Press("p2");
+            Assert.That(_hand.Step, Is.EqualTo(TdlStep.Move));
+            _hand.Cancel();
+
+            // Whoever only wants to move roads gets nothing else.
+            _hand.Jobs = TdlJobs.All & ~TdlJobs.Modify;
+            Assert.That((PressRoad("a", new Vector2(50f, 0f)), _hand.Step), Is.EqualTo((false, TdlStep.Idle)));
+            _hand.IsBending = false;
+            Assert.That((PressRoad("a", new Vector2(50f, 0f)), _hand.Step), Is.EqualTo((true, TdlStep.Move)));
+        }
+
+        [Test]
+        public void ABendIsDragged()
+        {
+            Begin("DEFINE road a FROM (0, 0), (100, 0) WITH two, quadratic((50, 60)) "
+                + "DEFINE road b FROM p2, (180, 0) WITH two");
+            var (road, before) = (FindRoad("a"), Describe(_editor));
+            Assert.That(PressBend("a"), Is.True);
+            Assert.That((_hand.Step, _hand.CanClick), Is.EqualTo((TdlStep.ModifySpine, false)));
+            _hand.Drag(new Vector2(60f, 34f));
+            Assert.That((_hand.Bending?.Bend, _hand.Bending?.Road), Is.EqualTo((new Vector2(60f, 34f), road)));
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That(News, Is.EqualTo(new[] { "MOVE a.handles[0] TO (60, 34)" }));
+
+            // Nothing is there to click, and a handle that the curve does not have is none.
+            PressBend("a");
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Clicked));
+            Assert.That((_hand.Handle, _hand.Click()), Is.EqualTo((TdlHandle.Bend, TdlClick.None)));
+            _hand.IsDeleting = true;
+            Assert.That((_hand.Marked, _hand.CanClick, _hand.Click()),
+                Is.EqualTo(((object)null, false, TdlClick.None)));
+            _hand.IsDeleting = false;
+            _hand.Point(new Detection<Vector2>(Vector2.Zero), RoadHandle.OfBend(road, 1));
+            Assert.That(_hand.Handle, Is.EqualTo(TdlHandle.Ground));
+            _hand.Point(new Detection<Vector2>(Vector2.Zero), RoadHandle.OfBend(FindRoad("b")));
+            Assert.That(_hand.Handle, Is.EqualTo(TdlHandle.Ground));
+            Assert.That(() => RoadHandle.OfBend(road, -1), Throws.InstanceOf<ArgumentOutOfRangeException>());
+
+            // Where it does not fit it stays, and says why.
+            before = Describe(_editor);
+            PressBend("a");
+            _hand.Drag(new Vector2(101f, 12f));
+            Assert.That(_hand.CanChange, Is.False);
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
+            Assert.That((_hand.Refusal != null, Describe(_editor), _hand.Step),
+                Is.EqualTo((true, before, TdlStep.Idle)));
+            // It stops where it did fit the last time.
+            PressBend("a");
+            foreach (var place in new Vector2[] { new(60f, 30f), new(101f, 12f) }) _hand.Drag(place);
+            Assert.That((GetBend("a"), _hand.Bending?.Bend, _hand.CanChange), Is.EqualTo(
+                (new Vector2(60f, 30f), (Vector2?)new Vector2(101f, 12f), false)));
+            Assert.That((_hand.Release(), News.Last()), Is.EqualTo(
+                (ManipulatorResult.Dragged, "MOVE a.handles[0] TO (60, 30)")));
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+            // And back again, there is nothing to write.
+            PressBend("a");
+            foreach (var place in new Vector2[] { new(60f, 30f), new(60f, 34f) }) _hand.Drag(place);
+            Assert.That((_hand.Release(), Describe(_editor)), Is.EqualTo((ManipulatorResult.Clicked, before)));
+
+            PressBend("a");
+            _hand.Drag(new Vector2(60f, 30f));
+            _hand.Cancel();
+            Assert.That((Describe(_editor), _hand.Bending), Is.EqualTo((before,
+                ((Avenue, IReadOnlyList<Vector2>, Vector2)?)null)));
+        }
+
+        private Vector2 GetBend(string road) => BrushHand.GetLine(FindRoad(road)).ShaperEntry.Handles[0].Position;
+
+        // A road that went straight on into the next one gets a Junction as soon as it does not any more, and loses it.
+        [TestCase("Cancel"), TestCase("Dispose"), TestCase("Undo"), TestCase("Release")]
+        public void ABendOnItsWayIsPutBack(string end)
+        {
+            Begin("DEFINE road a FROM (0, 0), (60, 0) WITH two DEFINE road b FROM p2, (120, 0) WITH two");
+            var (before, count) = (Describe(_editor), 0);
+            _editor.Joined += _ => count++;
+            _hand.IsBending = true;
+            PressRoad("a", new Vector2(30f, 0f));
+            _hand.Drag(new Vector2(30f, 8f));
+            Assert.That((_editor.Junctions.Count, count, GetBend("a")), Is.EqualTo((1, 1, new Vector2(30f, 16f))));
+            var junction = _editor.Junctions.Single();
+            _hand.Drag(new Vector2(30f, 9f));
+            Assert.That((_editor.Junctions.Single(), count), Is.EqualTo((junction, 1)));
+            var dragged = Describe(_editor);
+
+            // The next text finds everything as it was, and the drag goes on.
+            _editor.Run("DEFINE point free AS (0, 90)");
+            Assert.That((Describe(_editor), junction.IsDisposed), Is.EqualTo((before, true)));
+            Assert.That(BrushHand.GetLine(FindRoad("a")).ShaperEntry, Is.Null);
+            _hand.Drag(new Vector2(30f, 9f));
+            Assert.That((_hand.Step, Describe(_editor)), Is.EqualTo((TdlStep.ModifySpine, dragged)));
+            if (end == "Release")
+            {
+                Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+                Assert.That((News.Last(), Describe(_editor)), Is.EqualTo(("APPLY quadratic((30, 18)) TO a", dragged)));
+                return;
+            }
+
+            if (end == "Cancel") _hand.Cancel();
+            else if (end == "Dispose") _hand.Dispose();
+            else
+            {
+                _editor.Undo();
+                Assert.That(Describe(_editor), Is.EqualTo(before));
+                return;
+            }
+            Assert.That((Describe(_editor), News.Count()), Is.EqualTo((before, 1)));
+        }
+
+        // The same for shoulders. Someone else can end the road meanwhile, or lock a part of it.
+        [Test]
+        public void AShoulderOnItsWayIsPutBack()
+        {
+            Begin("DEFINE road a FROM (0, 0), (60, 0) WITH four DEFINE road b FROM p2, (60, 60) WITH two");
+            var (before, road) = (Describe(_editor), FindRoad("a"));
+            Pull("a", true, 2f, isReleased: false);
+            Assert.That((road.Shoulder, Describe(_editor) == before), Is.EqualTo((3f, false)));
+            _editor.Run("DEFINE point free AS (0, 90)");
+            Assert.That((Describe(_editor), _hand.Step), Is.EqualTo((before, TdlStep.ModifyShoulder)));
+            _hand.Drag(new Vector2(0f, -30f));
+            Assert.That(road.Shoulder, Is.EqualTo(5f));
+            _hand.Cancel();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+
+            ((Node)FindPoint("p2")).IsLocked = true;
+            Pull("a", true, 2f, isReleased: false);
+            Assert.That(Describe(_editor), Is.EqualTo(before), "only the text can tell whether that goes");
+            _hand.Cancel();
+            ((Node)FindPoint("p2")).IsLocked = false;
+
+            Pull("a", true, 2f, isReleased: false);
+            road.Dispose();
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
+            Assert.That((_hand.Step, _editor.Roads.Count), Is.EqualTo((TdlStep.Idle, 1)));
+        }
+
+        // A curve starts somewhere else as it gets wider, but the pointer means the same as before.
+        [Test]
+        public void AShoulderOfACurveFollowsThePointer()
+        {
+            Begin("DEFINE road b FROM (-60, 0), (0, 0) WITH four DEFINE road c FROM p2, (60, 0) WITH four "
+                + "DEFINE road a FROM p2, (-20, 60) WITH two, quadratic((40, 30))");
+            _hand.ShoulderStep = 0f;
+            var road = FindRoad("a");
+            var start = road.Spine.GetPosition((0f, 0f));
+            Pull("a", true, 1.5f, isReleased: false);
+            Assert.That(Vector2.Distance(road.Spine.GetPosition((0f, 0f)), start), Is.GreaterThan(1f));
+            Assert.That(road.Shoulder, Is.EqualTo(2.5f).Within(0.001f));
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That(FindRoad("a").Shoulder, Is.EqualTo(2.5f).Within(0.001f));
+        }
+
+        // Its line stays, and is straight again, unless it has ended as well.
+        [TestCase(true), TestCase(false)]
+        public void ARoadCanEndOnItsWay(bool isLineEnding)
+        {
+            Begin(Road);
+            var (road, line) = (FindRoad("a"), BrushHand.GetLine(FindRoad("a")));
+            _hand.IsBending = true;
+            PressRoad("a", new Vector2(50f, 0f));
+            _hand.Drag(new Vector2(50f, 8f));
+            Assert.That(line.ShaperEntry, Is.Not.Null);
+            road.Dispose();
+            if (isLineEnding) line.Dispose();
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
+            Assert.That((line.IsDisposed || line.ShaperEntry == null, _hand.Step), Is.EqualTo((true, TdlStep.Idle)));
+        }
+
+        // Another text that bends the road or takes it away ends the drag.
+        [TestCase("MOVE a.handles[0] TO (50, 50)"), TestCase("MOVE p2 TO (100, 5)"), TestCase("DROP a")]
+        [TestCase("APPLY four TO a")]
+        public void ATextEndsABend(string text)
+        {
+            Begin("DEFINE road a FROM (0, 0), (100, 0) WITH two, quadratic((50, 60))");
+            PressBend("a");
+            _hand.Drag(new Vector2(60f, 34f));
+            _editor.Run(text);
+            var after = Describe(_editor);
+            Assert.That((_hand.Step, _hand.Release()), Is.EqualTo((TdlStep.Idle, ManipulatorResult.None)));
+            Assert.That(Describe(_editor), Is.EqualTo(after));
+        }
+
+        // Of the roads at both of its ends, and of the road itself. A bend and an end can also be put where the road
+        // turns by a round angle.
+        [Test]
+        public void ABendKeepsTheSlope()
+        {
+            Begin("DEFINE road a FROM (0, 0), (60, 40) WITH two DEFINE road b FROM p2, (60, 120) WITH two "
+                + "DEFINE road c FROM (-50, 0), p1 WITH two");
+            _hand.Mover.Snap = place => _hand.Align(place) ?? place;
+            _hand.IsBending = true;
+            PressRoad("a", new Vector2(30f, 20f));
+            // Straight on from c, straight on into b, and half a turn from c.
+            foreach (var (pointer, expected) in new[]
+            {
+                ((38f, 11f), (46f, 0f)), ((44f, 10f), (60f, 1f)), ((26f, 24f), (22f, 28f)),
+            })
+            {
+                _hand.Drag(new Vector2(pointer.Item1, pointer.Item2));
+                var (place, near) = (_hand.Bending.Value.Bend, new Vector2(expected.Item1, expected.Item2));
+                TrafficFixture.CheckNear(place, near, 6f);
+                Assert.That(new[] { place.Y, place.X - 60f, place.X - place.Y, place.X + place.Y - 100f, place.X * 2f
+                    - place.Y * 3f }.Min(MathF.Abs), Is.LessThan(0.01f), $"{place}");
+            }
+            // As the road goes now, but not turned from that: the pointer is half as far as the bend.
+            _hand.Drag(new Vector2(30.2f, 20.6f));
+            var bend = _hand.Bending.Value.Bend;
+            Assert.That(bend.X * 2f, Is.EqualTo(bend.Y * 3f).Within(0.01f));
+            _hand.Drag(new Vector2(35f, 6f));
+            TrafficFixture.CheckNear(_hand.Bending.Value.Bend, new Vector2(40f, 0f));
+            _hand.Cancel();
+
+            // Without other roads it only keeps its way.
+            _editor.Run("DEFINE road d FROM (200, 0), (260, 0) WITH two");
+            PressRoad("d", new Vector2(230f, 0f));
+            _hand.Drag(new Vector2(228f, 11f));
+            TrafficFixture.CheckNear(_hand.Bending?.Bend ?? new Vector2(226f, 0f), new Vector2(226f, 0f));
+            _hand.Cancel();
+
+            // The end of a curve, seen from its bend.
+            _hand.SpineType = SpineType.Quadratic;
+            _hand.IsBending = false;
+            Click("p3");
+            CheckAlign(63f, 160f, (60f, 160f), 0.001f);
+            Assert.That(Click(60f, 160f), Is.EqualTo(TdlClick.Bent));
+            CheckAlign(102f, 157f, (102f, 160f), 0.001f);
+            CheckAlign(92f, 190f, (91f, 191f), 0.001f);
+            CheckAlign(61f, 100f, (60f, 160f), 60f);
+            Assert.That(Click(102f, 160f), Is.EqualTo(TdlClick.Drawn));
+            Assert.That(_editor.Junctions.Count, Is.EqualTo(2), "it goes straight on from b");
+            _hand.Cancel();
+            Press("p7");
+            _hand.Drag(new Vector2(130f, 164f));
+            TrafficFixture.CheckNear(FindPoint("p7").Position, new Vector2(130f, 160f), 0.001f);
+            _hand.Drag(new Vector2(95f, 199f));
+            TrafficFixture.CheckNear(FindPoint("p7").Position, new Vector2(97f, 197f), 0.001f);
+            _hand.Cancel();
+        }
+
+        private bool PressBend(string road)
+        {
+            var place = BrushHand.GetLine(FindRoad(road)).ShaperEntry.Handles[0].Position;
+            _hand.Point(new Detection<Vector2>(place), RoadHandle.OfBend(FindRoad(road)));
+            Assert.That(_hand.Handle, Is.EqualTo(TdlHandle.Bend));
+            return _hand.Press(place);
         }
 
         [Test]
@@ -1070,7 +1538,7 @@ namespace BlackThunder.UniEngine.Tests
             // Also when the road below it is told.
             var spine = new Detection<Vector2>(new Vector2(50f, 0f), segment: BrushHand.GetLine(road));
             _hand.Point(spine, RoadHandle.OfNewLane(road, true));
-            Assert.That((_hand.Press(Vector2.Zero), _hand.Step), Is.EqualTo((false, TdlStep.Select)));
+            Assert.That((_hand.Press(Vector2.Zero), _hand.Step), Is.EqualTo((false, TdlStep.Idle)));
 
             // While a road is drawn its end can lie at a point, which is not dragged then.
             Click(50f, 60f);
@@ -1091,7 +1559,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((Press("p1"), _hand.Click(), _hand.Step), Is.EqualTo((false, TdlClick.None, TdlStep.Move)));
             _editor.Run("DROP p2");
             _hand.Drag(new Vector2(100f, 30f));
-            Assert.That((_hand.Step, _hand.Release()), Is.EqualTo((TdlStep.Select, ManipulatorResult.None)));
+            Assert.That((_hand.Step, _hand.Release()), Is.EqualTo((TdlStep.Idle, ManipulatorResult.None)));
             _editor.Undo();
 
             // Somebody has canceled the Mover alone.
@@ -1137,7 +1605,7 @@ namespace BlackThunder.UniEngine.Tests
             _hand.Point(new Detection<Vector2>(new Vector2(50f, 0f)));
             Assert.Throws<NotSupportedException>(() => _hand.Click());
             Assert.That((_hand.Step, _editor.Roads.Count, _hand.Next.HasValue),
-                Is.EqualTo((TdlStep.Select, 1, false)));
+                Is.EqualTo((TdlStep.Idle, 1, false)));
 
             _editor.Drawn -= Fail;
             Assert.That((Click(0f, 60f), Click(50f, 60f)), Is.EqualTo((TdlClick.Started, TdlClick.Drawn)));
@@ -1152,7 +1620,7 @@ namespace BlackThunder.UniEngine.Tests
             _hand.Dispose();
             _hand.Dispose();
             Assert.That((_hand.IsDisposed, _hand.Mover.IsDisposed, _hand.Step),
-                Is.EqualTo((true, true, TdlStep.Select)));
+                Is.EqualTo((true, true, TdlStep.Idle)));
             Assert.That((FindPoint("p2").Position, News.Count()), Is.EqualTo((new Vector2(100f, 0f), 0)));
             Assert.Throws<ObjectDisposedException>(_hand.Cancel);
             Assert.Throws<ObjectDisposedException>(() => _hand.Click());

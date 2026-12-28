@@ -1,17 +1,12 @@
-using BlackThunder.GeoSystem.Geometry;
 using BlackThunder.UniEngine.StateMachines.Usm;
 
 namespace BlackThunder.UniTraffic
 {
-    // Waits for a gesture, and begins what it means at the place where the pointer is. The Brush is ready all the time,
-    // so that it is known before a click what would come of it.
-    internal class SelectWork : TdlWork
+    // Draws and changes roads one by one. The Brush is ready all the time, so that it is known before a click what
+    // would come of it.
+    internal class CraftModeWork : ModeWork
     {
-        private readonly DirectTransitioner _jobs;
-
-
-        // Content
-        public SelectWork(DirectTransitioner jobs) => _jobs = jobs;
+        public CraftModeWork(DirectTransitioner jobs) : base(jobs) { }
 
         public override void Start(object input)
         {
@@ -19,16 +14,12 @@ namespace BlackThunder.UniTraffic
             Brush.Creator.Begin();
         }
 
-        public override OperationInfo Update(object input)
+        protected override TdlJobs FindJob(object input) => input switch
         {
-            // What is begun goes on until it ends.
-            var job = Manipulator.Step != TdlStep.Select ? TdlJobs.None
-                : input is TdlSignal.Click ? FindClicked()
-                : input is TdlSignal.Press ? FindPressed() : TdlJobs.None;
-            if (job != TdlJobs.None && Manipulator.Jobs.HasFlag(job)) _jobs.SetNext(job.ToString());
-
-            return Running(input);
-        }
+            TdlSignal.Click => FindClicked(),
+            TdlSignal.Press => FindPressed(),
+            _ => TdlJobs.None,
+        };
 
         private TdlJobs FindClicked()
         {
@@ -42,8 +33,8 @@ namespace BlackThunder.UniTraffic
             return Manipulator.Handle switch
             {
                 TdlHandle.NewLane => TdlJobs.Modify,
-                TdlHandle.Shoulder => TdlJobs.None,
-                _ => TdlJobs.Build,
+                TdlHandle.Shoulder or TdlHandle.Bend => TdlJobs.None,
+                _ => TdlJobs.Create,
             };
         }
 
@@ -54,7 +45,8 @@ namespace BlackThunder.UniTraffic
 
             return Manipulator.Handle switch
             {
-                TdlHandle.Shoulder => TdlJobs.Modify,
+                TdlHandle.Shoulder or TdlHandle.Bend => TdlJobs.Modify,
+                TdlHandle.Spine when Manipulator.IsBending && Manipulator.HeldRoad != null => TdlJobs.Modify,
                 TdlHandle.Ground or TdlHandle.Spine =>
                     Manipulator.Held is { Node: null, Segment: null } ? TdlJobs.None : TdlJobs.Move,
                 _ => TdlJobs.None,

@@ -4,10 +4,20 @@ using System.Linq;
 using System.Numerics;
 using BlackThunder.GeoSystem.Gdl;
 using BlackThunder.GeoSystem.Geometry;
+using BlackThunder.GeoSystem.RouteSystem;
+using BlackThunder.UniEngine.SelectionSystem;
+using BlackThunder.UniEngine.SpatialSystem;
 using BlackThunder.UniEngine.StateMachines.Usm;
+using Selector = BlackThunder.UniEngine.StateMachines.Usm.Selector;
 
 namespace BlackThunder.UniTraffic
 {
+    /// <summary>
+    /// What the gestures are for. In Selection only whole roads are taken hold of, and none of them gets another shape.
+    /// In Craft roads are drawn and changed one by one.
+    /// </summary>
+    public enum TdlMode { Selection, Craft }
+
     /// <summary>
     /// What a TdlManipulator can do. Whoever only wants some of it leaves out the rest.
     /// </summary>
@@ -15,45 +25,78 @@ namespace BlackThunder.UniTraffic
     public enum TdlJobs
     {
         None = 0,
-        Build = 1 << 0,
+        Create = 1 << 0,
         Modify = 1 << 1,
         Move = 1 << 2,
         Delete = 1 << 3,
-        All = Build | Modify | Move | Delete,
+        SelectRoads = 1 << 4,
+        All = Create | Modify | Move | Delete | SelectRoads,
     }
 
     /// <summary>
-    /// What the hand has begun, or Select as long as it has not. Construct is only there while a click draws a road.
+    /// What the hand has begun, or Idle as long as it has not. Construct is only there while a click draws a road.
     /// </summary>
-    public enum TdlStep { Select, SelectLanes, DrawSpine, Construct, ModifyShoulder, Move }
+    public enum TdlStep
+    {
+        Idle, SelectLanes, DrawSpine, Construct, ModifyShoulder, ModifySpine, Move, SelectRoads,
+    }
 
     /// <summary>
     /// What has come of a click. A road that is Drawn goes on from its end with the next click, and one that is Joined
-    /// has come to another road and ends there. Selected means that other lanes are selected than before, Added that a
-    /// road has got one lane more, and Dropped that a lane, a road or a Junction is gone.
+    /// has come to another road and ends there. Bent means that the next road is a curve that is pulled there, Selected
+    /// that other lanes or roads are selected than before, Added that a road has got one lane more, and Dropped that a
+    /// lane, a road or a Junction is gone.
     /// </summary>
-    public enum TdlClick { None, Refused, Selected, Started, Drawn, Joined, Added, Dropped }
+    public enum TdlClick { None, Refused, Selected, Started, Bent, Drawn, Joined, Added, Dropped }
 
     /// <summary>
-    /// The hand that works on the roads of an editor. It has no tools: what is taken hold of, and whether it is clicked
-    /// or dragged, decides what is done. A click draws a road from the ground, from another road or from some lanes of
-    /// it, or gives a road another lane. A drag moves a point or a road, or makes shoulders wider. While IsDeleting is
-    /// on, a click takes away. What is begun is a state of one machine, so that nothing else begins before it has
-    /// ended. The hand knows neither the mouse nor the screen, and is told what lies under the pointer.
+    /// The hand that works on the roads of an editor. Besides its two modes it has no tools: what is taken hold of, and
+    /// whether it is clicked or dragged, decides what is done. In Craft a click draws a road from the ground, from
+    /// another road or from some lanes of it, or gives a road another lane, and a drag moves a point or a road, bends a
+    /// road, or makes shoulders wider. In Selection a click and a rectangle select roads, and a drag moves all of them.
+    /// While IsDeleting is on, the same gestures take away. What is begun is a state of one machine, so that nothing
+    /// else begins before it has ended. The hand knows neither the mouse nor the screen, and is told what lies under
+    /// the pointer.
     /// </summary>
     public class TdlManipulator : IDisposable
     {
         // Front --------------------
         // State
+        /// <summary>
+        /// What is begun ends when the mode changes, as with a Cancel. No road is selected in Craft. Selection needs
+        /// the colliders of the roads.
+        /// </summary>
+        public TdlMode Mode
+        {
+            get => _mode;
+            set
+            {
+                ThrowIfNotReady();
+                if (!Enum.IsDefined(typeof(TdlMode), value)) throw new ArgumentOutOfRangeException(nameof(value));
+                if (value == TdlMode.Selection && Selector == null)
+                    throw new InvalidOperationException("Roads are only selected where they have colliders.");
+                if (value == _mode) return;
+
+                Restart(() =>
+                {
+                    _mode = value;
+                    if (value == TdlMode.Craft) Selection.Clear();
+                });
+            }
+        }
         public TdlStep Step => _construct.IsActive ? TdlStep.Construct
             : _drawSpine.IsActive ? TdlStep.DrawSpine
             : _selectLanes.IsActive ? TdlStep.SelectLanes
             : _modifyShoulder.IsActive ? TdlStep.ModifyShoulder
-            : _move.IsActive ? TdlStep.Move : TdlStep.Select;
+            : _modifySpine.IsActive ? TdlStep.ModifySpine
+            : _move.IsActive ? TdlStep.Move
+            : _selectRoads.IsActive ? TdlStep.SelectRoads : TdlStep.Idle;
         /// <summary>
-        /// What would be taken hold of where the pointer is. None as long as something is begun.
+        /// What would be taken hold of where the pointer is. None as long as something is begun. In Selection it is
+        /// only the Spine for all of a road, or the Ground.
         /// </summary>
-        public TdlHandle Handle => Step != TdlStep.Select ? TdlHandle.None
+        public TdlHandle Handle => Step != TdlStep.Idle ? TdlHandle.None
+            : Mode == TdlMode.Selection ? PointedRoad != null ? TdlHandle.Spine : TdlHandle.Ground
             : Pointed?.Kind ?? (IsOnRoad ? TdlHandle.Spine : TdlHandle.Ground);
 
         // Next road
@@ -76,6 +119,29 @@ namespace BlackThunder.UniTraffic
             set => Brush.KeepsTemplate = value;
         }
         /// <summary>
+        /// Whether the next road is straight or a curve. A curve needs one click more, which tells where it is pulled
+        /// to before the one at its end. It can be changed on the way there, and a road that gets straight again lets
+        /// go of that place.
+        /// </summary>
+        public SpineType SpineType
+        {
+            get => _spineType;
+            set
+            {
+                if (!Enum.IsDefined(typeof(SpineType), value)) throw new ArgumentOutOfRangeException(nameof(value));
+                _spineType = value;
+                if (value == SpineType.Straight) Brush.Bend = null;
+            }
+        }
+        /// <summary>
+        /// Where the next road is pulled to. Null for a straight one, and as long as nobody has clicked there.
+        /// </summary>
+        public Vector2? Bend => Brush.Bend;
+        /// <summary>
+        /// Whether the next click tells where the next road is pulled to, and not where it ends.
+        /// </summary>
+        public bool AwaitsBend => SpineType == SpineType.Quadratic && Next != null && Bend == null;
+        /// <summary>
         /// The lanes from which the next road branches off, or null.
         /// </summary>
         public LanePick Lanes => Brush.Lanes;
@@ -89,12 +155,15 @@ namespace BlackThunder.UniTraffic
         /// long as nothing is there to start from.
         /// </summary>
         public (Vector2 Start, Template Template)? Next => Brush.Next;
+        /// <summary>
+        /// The way of its Spine to there, which is straight between two of the places. Empty when there is no Next.
+        /// </summary>
+        public IReadOnlyList<Vector2> NextSpine => Brush.NextSpine;
 
         // Roads that are there
         /// <summary>
-        /// The road that a click or the end of the drag would change, and the kind that it would have then: with one
-        /// lane more or less, or with other shoulders. Null when none is meant, and when it has as many lanes as it
-        /// can.
+        /// The road that a click or a drag would change, and the kind that it would have then: with one lane more or
+        /// less, or with other shoulders. Null when none is meant, and when it has as many lanes as it can.
         /// </summary>
         public (Avenue Road, Template Template)? Change
         {
@@ -102,7 +171,7 @@ namespace BlackThunder.UniTraffic
             {
                 if (Step == TdlStep.ModifyShoulder && Editor.Network.FindRoad(_shoulder.Road) is { } dragged)
                     return (_shoulder.Road, dragged.Line.GetTemplate().WithShoulder(_shoulder.Width));
-                if (Step != TdlStep.Select || Pointed is not { } pointed) return null;
+                if (Mode != TdlMode.Craft || Step != TdlStep.Idle || Pointed is not { } pointed) return null;
 
                 var road = Editor.Network.FindRoad(pointed.Avenue);
                 var template = road.Line.GetTemplate();
@@ -114,20 +183,31 @@ namespace BlackThunder.UniTraffic
             }
         }
         /// <summary>
-        /// Whether the road could be like that, and still go on into the others.
+        /// The road that is bent, the way that its Spine would take where the pointer is, and the place that it would
+        /// be pulled to. Null when none is.
         /// </summary>
-        public bool CanChange => Change is { } change
-            && Editor.Network.CanApply(Editor.Network.FindRoad(change.Road), change.Template);
+        public (Avenue Road, IReadOnlyList<Vector2> Spine, Vector2 Bend)? Bending =>
+            Step == TdlStep.ModifySpine && _spine.Shape is { IsStraight: false } shape
+                ? (_spine.Road, shape.Positions, shape.Handles[_spine.Index]) : null;
+        /// <summary>
+        /// Whether the road of Change or of Bending could be like that, and still go on into the others. While it is
+        /// dragged it is like that already then, and otherwise as it could be the last time.
+        /// </summary>
+        public bool CanChange => Bending is { } bending
+            ? Editor.Network.FindRoad(bending.Road) is { } road && Editor.Network.CanBend(road, _spine.Shape)
+            : Change is { } change
+                && Editor.Network.CanApply(Editor.Network.FindRoad(change.Road), change.Template);
         /// <summary>
         /// The Lane, the Avenue or the Junction that a click would take away while IsDeleting is on, or the Lane while
-        /// IsClosing is. The last lane of a road stands for all of it. Null when none is there.
+        /// IsClosing is. The last lane of a road stands for all of it. In Selection it is always an Avenue. Null when
+        /// none is there.
         /// </summary>
         public object Marked
         {
             get
             {
                 if (!TakesAway) return null;
-                object thing = Pointed is { } pointed
+                object thing = Mode == TdlMode.Selection ? PointedRoad : Pointed is { } pointed
                     ? pointed.Lane == null ? null
                         : pointed.Avenue.Lanes.Count > 1 ? pointed.Lane.Lanes[0] : (object)pointed.Avenue
                     : _pointed.Node is { } point
@@ -137,36 +217,77 @@ namespace BlackThunder.UniTraffic
                 return Jobs.HasFlag(thing is Lane ? TdlJobs.Modify : TdlJobs.Delete) ? thing : null;
             }
         }
+        /// <summary>
+        /// All roads that would go together: that of Marked, with all others that are selected when it is one of them,
+        /// or those in the rectangle that is dragged while IsDeleting is on.
+        /// </summary>
+        public IReadOnlyList<Avenue> MarkedRoads
+        {
+            get
+            {
+                if (IsDeleting && Area is { } area) return area.Roads;
+                if (Marked is not Avenue road) return Array.Empty<Avenue>();
+                return Mode == TdlMode.Selection && Selected is var selected && selected.Contains(road)
+                    ? selected : new[] { road };
+            }
+        }
 
         /// <summary>
-        /// Whether a click where the pointer is would do something. A shoulder is dragged and not clicked.
+        /// Whether a click where the pointer is would do something. A shoulder and a bend are dragged and not clicked.
         /// </summary>
         public bool CanClick => Step switch
         {
-            TdlStep.SelectLanes => PointedLane != null || Lanes != null && Brush.CanDraw,
-            TdlStep.DrawSpine => Brush.CanDraw,
-            TdlStep.Select when TakesAway => Marked is Lane ? CanChange : Marked != null,
-            TdlStep.Select => Handle switch
+            TdlStep.SelectLanes => PointedLane != null || Lanes != null && CanGoOn,
+            TdlStep.DrawSpine => CanGoOn,
+            TdlStep.Idle when TakesAway => Marked is Lane ? CanChange : Marked != null,
+            TdlStep.Idle when Mode == TdlMode.Selection => Jobs.HasFlag(TdlJobs.SelectRoads) && ChangesSelected,
+            TdlStep.Idle => Handle switch
             {
-                TdlHandle.Ground or TdlHandle.Spine => Jobs.HasFlag(TdlJobs.Build) && Brush.CanDraw,
-                TdlHandle.Lanes => Jobs.HasFlag(TdlJobs.Build),
+                TdlHandle.Ground or TdlHandle.Spine => Jobs.HasFlag(TdlJobs.Create) && Brush.CanDraw,
+                TdlHandle.Lanes => Jobs.HasFlag(TdlJobs.Create),
                 TdlHandle.NewLane => Jobs.HasFlag(TdlJobs.Modify) && CanChange,
                 _ => false,
             },
             _ => false,
         };
         /// <summary>
-        /// Why the last click, or the last drag of a shoulder, could not be done. Null when nothing was wrong, and also
-        /// when a road could not be drawn, which CanClick tells before.
+        /// Why the last click, or the last drag of a shoulder, of a bend or of a rectangle, could not be done. Null
+        /// when nothing was wrong, and also when a road could not be drawn, which CanClick tells before.
         /// </summary>
         public string Refusal { get; internal set; }
 
         // Moving
         /// <summary>
-        /// Knows what is selected and what is dragged, and where to. Give the gestures to the Manipulator, so that they
-        /// only count while nothing else is begun.
+        /// Knows what is dragged, and where to. Give the gestures to the Manipulator, so that they only count while
+        /// nothing else is begun. Before each drag it learns which roads go together, whatever it had selected.
         /// </summary>
         public TdlMover Mover { get; }
+
+        // Selecting
+        /// <summary>
+        /// Finds the roads in the rectangle of a drag. Without colliders for the roads it is null, and no drag selects
+        /// anything.
+        /// </summary>
+        public RoadSelector Selector { get; }
+        /// <summary>
+        /// The colliders of the roads that are selected. Someone else can select some as well.
+        /// </summary>
+        public SelectionSystem Selection { get; } = new();
+        /// <summary>
+        /// The roads that are selected, in the order in which they were drawn. In Selection they move together when one
+        /// of them is dragged, and go together when one of them is deleted.
+        /// </summary>
+        public IReadOnlyList<Avenue> Selected => FindRoads(Selection.Selections);
+        /// <summary>
+        /// The road that a click or a drag in Selection would mean. Null when none is there.
+        /// </summary>
+        public Avenue PointedRoad => Mode == TdlMode.Selection && Step == TdlStep.Idle ? RoadThere : null;
+        /// <summary>
+        /// The corners of the rectangle that is dragged, one after another, and the roads that it has caught. Null when
+        /// none is dragged.
+        /// </summary>
+        public (IReadOnlyList<Vector2> Corners, IReadOnlyList<Avenue> Roads)? Area =>
+            Step == TdlStep.SelectRoads && _area.IsDragged ? (Selector.Corners, FindRoads(_area.Found)) : null;
 
         // Property
         public bool IsDisposed { get; private set; }
@@ -177,8 +298,8 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public TdlJobs Jobs { get; set; } = TdlJobs.All;
         /// <summary>
-        /// Whether a click takes away what is there. Nothing else can be begun then, and what is begun goes on. Like
-        /// KeepsTemplate it can be a key that is held down.
+        /// Whether a click takes away what is there, and a drag in Selection everything in a rectangle. Nothing else
+        /// can be begun then, and what is begun goes on. Like KeepsTemplate it can be a key that is held down.
         /// </summary>
         public bool IsDeleting { get; set; }
         /// <summary>
@@ -186,6 +307,21 @@ namespace BlackThunder.UniTraffic
         /// With IsDeleting they stay, and a gap is left. Everything else is as usual.
         /// </summary>
         public bool IsClosing { get; set; }
+        /// <summary>
+        /// Whether a drag at the Spine of a road bends it there, instead of moving the road. A straight one gets a
+        /// quadratic curve. A click is as usual, so that it can be the same key as KeepsTemplate.
+        /// </summary>
+        public bool IsBending { get; set; }
+        /// <summary>
+        /// Whether the road that is clicked, or those in a rectangle, are selected instead of the ones before, together
+        /// with them, or not any more. It counts with the click and when the drag ends.
+        /// </summary>
+        public SelectType SelectType
+        {
+            get => _selectType;
+            set => _selectType = Enum.IsDefined(typeof(SelectType), value)
+                ? value : throw new ArgumentOutOfRangeException(nameof(value));
+        }
         /// <summary>
         /// How far along the road from the selected lanes another one is still selected together with them. Farther
         /// away a new selection begins.
@@ -221,20 +357,53 @@ namespace BlackThunder.UniTraffic
         // What the states work with
         internal TdlEditor Editor { get; }
         internal Brush Brush { get; }
+        internal SelectionHub Hub { get; }
+        internal RoadPreview Preview { get; }
         // Where the pointer is while something is held, and what was there at first.
         internal Vector2 Position { get; private set; }
         internal Detection<Vector2> Held { get; private set; }
         // As long as it is there.
-        internal RoadHandle Pointed => _pointedHandle is { } handle && Editor.Network.Has(handle.Avenue)
-            && (handle.Lane == null || Editor.Network.Has(handle.Lane)) ? handle : null;
+        internal RoadHandle Pointed => _pointedHandle is { } handle
+            && Editor.Network.FindRoad(handle.Avenue) is { } road
+            && (handle.Lane == null || Editor.Network.Has(handle.Lane))
+            && (handle.Kind != TdlHandle.Bend || handle.Index < road.Line.Shape.Handles.Count) ? handle : null;
+        // The road that is bent now, and by which handle.
+        internal (Avenue Road, int Index, RoadShape Before) Bent => (_spine.Road, _spine.Index, _spine.Before);
+        // The road whose Spine was there when the pointer was pressed. Null at a point.
+        internal BrushRoad HeldRoad => Held.Node == null ? Editor.Network.Find(Held.Segment) : null;
+        // Whether that is a selected one.
+        internal bool HoldsSelected =>
+            Mode == TdlMode.Selection && HeldRoad is { } road && Selected.Contains(road.Avenue);
+        // The one where the pointer is, unless it has no colliders. A point is not a part of any road.
+        internal Avenue RoadThere => (Pointed?.Avenue
+                ?? (_pointed.Node == null ? Editor.Network.Find(_pointed.Segment)?.Avenue : null)) is { } road
+            && Selector.Roads.Find(road).Count > 0 ? road : null;
+        // Whether a click there, or beside all roads, would select others than now.
+        internal bool ChangesSelected
+        {
+            get
+            {
+                var (selected, road) = (Selected, RoadThere);
+                if (road == null) return SelectType == SelectType.Clean && selected.Count > 0;
+                var isSelected = selected.Contains(road);
+                return SelectType == SelectType.Subtractive ? isSelected
+                    : !isSelected || SelectType == SelectType.Clean && selected.Count > 1;
+            }
+        }
+        // Whether the next road can go on to where the pointer is, to its bend or to its end.
+        internal bool CanGoOn => AwaitsBend ? Brush.CanBend : Brush.CanDraw;
         // Whether a click would not begin anything, but only take away.
-        internal bool TakesAway => Step == TdlStep.Select && (IsDeleting || IsClosing && Pointed?.Lane != null);
+        internal bool TakesAway => Step == TdlStep.Idle
+            && (IsDeleting || Mode == TdlMode.Craft && IsClosing && Pointed?.Lane != null);
         // Whether the next road would start or end at another one.
         internal bool IsOnRoad => Brush.Creator.CurrentDetection is var place
             && (Editor.Network.Find(place.Segment) != null
                 || place.Node != null && Editor.Network.HasRoadAt(place.Node));
+        private TdlMode _mode = TdlMode.Craft;
         private Detection<Vector2> _pointed;
         private RoadHandle _pointedHandle;
+        private SpineType _spineType;
+        private SelectType _selectType;
         private float _selectDistance = 10f;
         private int _mostLanes = 10;
         private float _mostShoulder = 5f;
@@ -242,15 +411,22 @@ namespace BlackThunder.UniTraffic
 
         // The machine. Its nodes have the names that they have in the diagram.
         internal Node Root { get; }
-        private readonly DirectTransitioner _jobs = new();
         private readonly Node _move;
         private readonly Node _selectLanes;
         private readonly Node _drawSpine;
         private readonly Node _construct;
         private readonly Node _modifyShoulder;
+        private readonly Node _modifySpine;
+        private readonly Node _selectRoads;
         private readonly ModifyShoulderWork _shoulder = new();
+        private readonly ModifySpineWork _spine = new();
+        private readonly SelectRoadsWork _area = new();
+        private readonly SlopeFinder _slopes;
+        internal const string SelectRoads = "Select Roads";
+        internal const string SelectionMode = "Selection Mode";
+        internal const string CraftMode = "Craft Mode";
         private const string SelectLanes = "Select Lanes";
-        private const string Create = "Create";
+        private const string Build = "Build";
         private const string DrawSpine = "Draw Spine";
         private const string Construct = "Construct";
         private bool _isUpdating;
@@ -259,13 +435,27 @@ namespace BlackThunder.UniTraffic
         // Content --------------------
         // Construction
         /// <summary>
-        /// The editor stays the caller's.
+        /// The editor and the colliders stay the caller's.
         /// </summary>
-        public TdlManipulator(TdlEditor editor, Template template)
+        /// <param name="editor">Draws and changes the roads.</param>
+        /// <param name="template">The kind of the next road.</param>
+        /// <param name="roads">
+        /// Where the roads are found that a rectangle selects. Update the space after a text and before the next drag.
+        /// Without them there is only Craft.
+        /// </param>
+        public TdlManipulator(TdlEditor editor, Template template, RoadColliders roads = null)
         {
             Editor = editor ?? throw new ArgumentNullException(nameof(editor));
             Brush = new Brush(template, () => _pointed, editor);
             Mover = new TdlMover(editor);
+            Preview = new RoadPreview(editor);
+            if (roads != null)
+            {
+                Selector = new RoadSelector(roads);
+                Hub = new SelectionHub(Selector, Selection);
+            }
+
+            _slopes = new SlopeFinder(this);
 
             _drawSpine = new Node(DrawSpine, new DrawSpineWork());
             _construct = new Node(Construct, transitioner: new Selector(), children: new[]
@@ -276,7 +466,7 @@ namespace BlackThunder.UniTraffic
 
             // A road that has come to another one ends there, and one whose start is gone cannot be drawn. Any other
             // goes on from its end.
-            var create = new Node(Create, transitioner: new MatrixTransitioner(new DecisionMatrixBuilder()
+            var build = new Node(Build, transitioner: new MatrixTransitioner(new DecisionMatrixBuilder()
                 .FromEntry().GoTo(DrawSpine)
                 .From(DrawSpine).When(DetailedOperationStatus.Success).GoTo(Construct)
                 .From(Construct).When(DetailedOperationStatus.ChildCompleted).With(TdlClick.Joined).GoTo(null)
@@ -285,31 +475,41 @@ namespace BlackThunder.UniTraffic
                 .Build()), children: new[] { _drawSpine, _construct });
 
             // They only differ in how they come to a start, and share the rest.
-            var draw = new DecisionMatrixBuilder().FromEntry().GoTo(Create).Build();
+            var draw = new DecisionMatrixBuilder().FromEntry().GoTo(Build).Build();
             _selectLanes = new Node(SelectLanes, new SelectLanesWork());
             // One that has failed ends its parent as well, because no other one waits for what has come of it.
             const AbortPolicies next = AbortPolicies.StopOnFailure;
             _modifyShoulder = new Node("Modify Shoulder", _shoulder, abortPolicies: next);
-            var build = new Node(nameof(TdlJobs.Build), transitioner: new Selector(), children: new[]
+            _modifySpine = new Node("Modify Spine", _spine, abortPolicies: next);
+            var create = new Node(nameof(TdlJobs.Create), transitioner: new Selector(), children: new[]
             {
-                CreateFrom(TdlHandle.Ground, draw, create), CreateFrom(TdlHandle.Spine, draw, create),
+                CreateFrom(TdlHandle.Ground, draw, build), CreateFrom(TdlHandle.Spine, draw, build),
                 CreateFrom(TdlHandle.Lanes, new DecisionMatrixBuilder()
                     .FromEntry().GoTo(SelectLanes)
-                    .From(SelectLanes).When(DetailedOperationStatus.Success).GoTo(Create)
-                    .Build(), _selectLanes, create),
+                    .From(SelectLanes).When(DetailedOperationStatus.Success).GoTo(Build)
+                    .Build(), _selectLanes, build),
             });
             var modify = new Node(nameof(TdlJobs.Modify), transitioner: new Selector(), children: new[]
             {
                 new Node("Add Lane", new AddLaneWork(), abortPolicies: next),
-                new Node("Delete Lane", new DeleteLaneWork(), abortPolicies: next),
+                new Node("Empty Lane", new DeleteLaneWork(isClosing: false), abortPolicies: next),
+                new Node("Delete Lane", new DeleteLaneWork(isClosing: true), abortPolicies: next),
                 _modifyShoulder,
+                _modifySpine,
             });
 
-            // It ends together with what was begun, and begins again at once.
+            // Both modes move and delete in the same way.
             _move = new Node(nameof(TdlJobs.Move), new MoveWork());
-            Root = new Node(nameof(TdlStep.Select), new SelectWork(_jobs), _jobs, new[]
+            var delete = new Node(nameof(TdlJobs.Delete), new DeleteWork());
+            _selectRoads = new Node(SelectRoads, _area);
+            var (modes, selectionJobs, craftJobs) = (
+                new DirectTransitioner(), new DirectTransitioner(), new DirectTransitioner());
+            // A mode ends together with what was begun, and begins again at once.
+            Root = new Node("Mode Selector", new ModeSelectorWork(modes), modes, new[]
             {
-                build, modify, _move, new Node(nameof(TdlJobs.Delete), new DeleteWork()),
+                new Node(SelectionMode, new SelectionModeWork(selectionJobs), selectionJobs,
+                    new[] { _selectRoads, _move, delete }),
+                new Node(CraftMode, new CraftModeWork(craftJobs), craftJobs, new[] { create, modify, _move, delete }),
             });
 
             Root.Initialize(this);
@@ -323,15 +523,30 @@ namespace BlackThunder.UniTraffic
         // Gestures --------------------
         /// <summary>
         /// Ends what is begun. What was not finished is taken back: a drag, the selected lanes, and a first point that
-        /// no road has come from.
+        /// no road has come from. When nothing is begun, no road is selected any more. The mode stays.
         /// </summary>
         public void Cancel()
         {
             ThrowIfNotReady();
+            var isIdle = Step == TdlStep.Idle;
+            Restart(() =>
+            {
+                if (isIdle) Selection.Clear();
+            });
+        }
+
+        // Ends what is begun, and waits again.
+        private void Restart(Action change)
+        {
             _isUpdating = true;
             try
             {
-                try { Root.Stop(); }
+                try
+                {
+                    // Also when somebody has thrown an error.
+                    try { Root.Stop(); }
+                    finally { change(); }
+                }
                 finally { Root.Update(TdlSignal.Follow); }
             }
             finally { _isUpdating = false; }
@@ -356,7 +571,8 @@ namespace BlackThunder.UniTraffic
 
         /// <summary>
         /// Clicks where the pointer is. While lanes are selected, a click at one selects it, and one anywhere else
-        /// draws from there. A click only does nothing or all of what it is for.
+        /// draws from there. In Selection it selects the road there. A click only does nothing or all of what it is
+        /// for.
         /// </summary>
         public TdlClick Click()
         {
@@ -364,46 +580,30 @@ namespace BlackThunder.UniTraffic
             Refusal = null;
             Look();
             // No state waits for a place from which no road can be drawn.
-            var isStart = !TakesAway && Handle is TdlHandle.Ground or TdlHandle.Spine;
-            if (isStart && Jobs.HasFlag(TdlJobs.Build) && !CanClick) return TdlClick.Refused;
+            var isStart = Mode == TdlMode.Craft && !TakesAway && Handle is TdlHandle.Ground or TdlHandle.Spine;
+            if (isStart && Jobs.HasFlag(TdlJobs.Create) && !CanClick) return TdlClick.Refused;
             return Update(TdlSignal.Click) is TdlClick click ? click : TdlClick.None;
         }
 
         /// <summary>
-        /// Finds the place nearest to another one where the slope of a road that is there is kept: where the next road
-        /// goes straight on from the one before it, or where a road that is dragged, or whose end is, still lies on its
-        /// line. Of several roads it is the nearest one. Null when there is none, such as in the middle of a road, from
-        /// where no other one can go straight on. A Snap of the Mover can use it as well.
+        /// Takes away the roads that are selected, as a click at one of them does while IsDeleting is on. It does
+        /// nothing in Craft, when none is selected, or when something is begun.
         /// </summary>
-        public Vector2? Align(Vector2 place)
+        public TdlClick DropSelected()
         {
-            if (Step == TdlStep.Move)
-            {
-                var (origin, held) = (Mover.Origin, Mover.Dragged.Count == 1 ? Mover.Dragged.First() : null);
-                return held switch
-                {
-                    INode<Vector2> point =>
-                        Find(origin, Editor.Network.FindNeighbors(point).Select(far => origin - far)),
-                    IReadOnlySegment<Vector2> { From: INode<Vector2> from, To: INode<Vector2> to } =>
-                        Find(origin, new[] { to.Position - from.Position }),
-                    _ => null,
-                };
-            }
-
-            if (Lanes is { Side: { } side } lanes)
-            {
-                var way = lanes.Avenue.Spine.GetDirection(lanes.Along);
-                return Find(lanes.Position, new[] { side == SpineSide.End ? way : -way }, least: 0f);
-            }
-
-            return Step == TdlStep.DrawSpine && Brush.Creator.AnchorNode is { } anchor
-                ? Find(anchor.Position, Editor.Network.FindWaysOn(anchor), least: 0f) : null;
-
-            Vector2? Find(Vector2 start, IEnumerable<Vector2> ways, float least = float.NegativeInfinity) => ways
-                .Where(way => way != default).Select(Vector2.Normalize)
-                .Select(way => (Vector2?)(start + way * MathF.Max(Vector2.Dot(place - start, way), least)))
-                .OrderBy(each => Vector2.Distance(each.Value, place)).FirstOrDefault();
+            ThrowIfNotReady();
+            Refusal = null;
+            return Update(TdlSignal.Drop) is TdlClick click ? click : TdlClick.None;
         }
+
+        /// <summary>
+        /// Finds the place nearest to another one where a road keeps the slope of one that is there, or turns from it
+        /// by 45 degrees or a multiple of that: the next road from the one before it, or a road that is dragged, or
+        /// whose end or bend is, from its own line and from the roads that it goes on from. No way leads back over a
+        /// road.
+        /// Null when nothing is there to keep to. A Snap of the Mover can use it as well.
+        /// </summary>
+        public Vector2? Align(Vector2 place) => _slopes.Find(place);
 
         // What was there can be gone without a text.
         private void Look()
@@ -413,22 +613,34 @@ namespace BlackThunder.UniTraffic
         }
 
         /// <summary>
-        /// Takes hold of what Point has told of last, to drag it: a point, the line of a road, or the edge of a
-        /// shoulder. Returns false when nothing is held. When the pointer lets go of it without a drag, a Click can
-        /// follow.
+        /// Takes hold of what Point has told of last, to drag it. In Craft that is a point, the line of a road, its
+        /// bend, or the edge of a shoulder. In Selection it is a road, or a rectangle that begins beside the roads, and
+        /// everywhere while IsDeleting is on. Returns false when nothing is held. When the pointer lets go of it
+        /// without a drag, a Click can follow.
         /// </summary>
         /// <param name="position">Where the pointer is, without any snapping.</param>
         public bool Press(Vector2 position)
         {
             ThrowIfNotReady();
             Refusal = null;
-            (Position, Held) = (position, _pointed);
+            Position = position;
+            // The press of another button takes nothing, and what is held stays.
+            if (Step == TdlStep.Idle) Held = FindHeld();
             return Update(TdlSignal.Press) is true;
         }
 
+        // All of a road is meant in Selection, and no point.
+        private Detection<Vector2> FindHeld()
+        {
+            if (Mode == TdlMode.Craft) return _pointed;
+            if (PointedRoad == null) return new Detection<Vector2>(_pointed.Position);
+            var road = Editor.Network.FindRoad(PointedRoad);
+            return new Detection<Vector2>(road.GetNearest(_pointed.Position), segment: road.Line);
+        }
+
         /// <summary>
-        /// Follows the pointer with what is held. The roads at a point come along. A road itself only moves or gets its
-        /// shoulders in the end, and the Mover or Change tells before how it would be then.
+        /// Follows the pointer with what is held. The roads follow at once, as far as they fit, and there is one text
+        /// for all of it in the end. Area tells which roads are in a rectangle.
         /// </summary>
         public void Drag(Vector2 position)
         {
@@ -445,6 +657,18 @@ namespace BlackThunder.UniTraffic
             ThrowIfNotReady();
             return Update(TdlSignal.Release) is ManipulatorResult result ? result : ManipulatorResult.None;
         }
+
+        // Roads --------------------
+        internal IReadOnlyList<Avenue> FindRoads(IReadOnlyList<ColliderHandle> handles)
+        {
+            if (handles.Count == 0) return Array.Empty<Avenue>();
+            var subjects = new HashSet<object>(handles.Select(handle => handle.Subject));
+            return Editor.Roads.Where(subjects.Contains).ToArray();
+        }
+
+        // Without a road nothing is meant, so that a clean selection is empty then.
+        internal void Select(Avenue road, SelectType type = SelectType.Clean) =>
+            Hub.Apply(road == null ? Array.Empty<ColliderHandle>() : Selector.Roads.Find(road), type);
 
         // Texts of the states --------------------
         // Returns false when it cannot be done, and nothing of it is.
@@ -473,6 +697,22 @@ namespace BlackThunder.UniTraffic
             return TryRun(string.Join("\n", sentences));
         }
 
+        // DROP r1, r2, p1
+        // They go with the points that no other line needs. Those that have branched off them stay.
+        internal bool TryDrop(IReadOnlyList<Avenue> roads)
+        {
+            var lines = roads.Select(road => Editor.Network.FindRoad(road).Line).ToArray();
+            var ends = lines.SelectMany(line => new INode<Vector2>[] { line.From, line.To })
+                .Where(point => point is not ISegmentPin { AnchorSegment: not RoadLine });
+            var attached = lines.SelectMany(Editor.FindAttached).ToArray();
+            var things = lines.Concat<object>(ends.Concat(attached).Distinct().Where(IsAlone));
+            var isSingle = !attached.All(IsAlone);
+
+            return TryRun($"{(isSingle ? "SINGLE " : "")}DROP {string.Join(", ", things.Select(Editor.GetName))}");
+
+            bool IsAlone(INode<Vector2> point) => point.Segments.All(line => lines.Contains(line));
+        }
+
         // Machine --------------------
         // The signal goes down to the state that waits for it, and what has come of it comes back.
         private object Update(TdlSignal signal)
@@ -480,7 +720,7 @@ namespace BlackThunder.UniTraffic
             _isUpdating = true;
             try
             {
-                // Select is there again as soon as something has ended, also when somebody has thrown an error.
+                // It waits again as soon as something has ended, also when somebody has thrown an error.
                 try { return Root.Update(signal).Result; }
                 finally
                 {
@@ -517,6 +757,8 @@ namespace BlackThunder.UniTraffic
             {
                 (IsDisposed, _isUpdating) = (true, false);
                 Editor.Changed -= Follow;
+                Selection.Dispose();
+                Preview.Dispose();
                 Mover.Dispose();
                 Brush.Dispose();
             }

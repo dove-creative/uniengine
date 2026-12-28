@@ -32,6 +32,8 @@ namespace BlackThunder.UniEngine.Tests
                 var line = BrushHand.GetLine(road);
                 return $"{editor.GetName(line)}: {Write(line.From.Position)} to {Write(line.To.Position)}, "
                     + $"{Write(road.Spine.GetPosition((0f, 0f)))} {Write(road.Spine.Length)} {Write(road.Shoulder)} "
+                    + string.Concat(line.ShaperEntry?.Handles.Select(handle => $"bend {Write(handle.Position)} ")
+                        ?? Array.Empty<string>())
                     + string.Join(" ", road.Lanes.Select(lane => $"{Write(lane.Start.Position)}>"
                         + $"{Write(lane.End.Position)}/{lane.Width}/{lane.Next.Count}/{lane.Previous.Count}"));
             });

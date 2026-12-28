@@ -633,7 +633,7 @@
         {
           "id": "28aa5adcc7",
           "type": "start",
-          "x": 640,
+          "x": 510,
           "y": 120,
           "width": 20,
           "height": 20
@@ -641,8 +641,8 @@
         {
           "id": "1e74c9f92a",
           "type": "box",
-          "x": 600,
-          "y": 180,
+          "x": 920,
+          "y": 310,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -650,7 +650,7 @@
             {
               "row": 0,
               "column": 0,
-              "text": "Select",
+              "text": "Craft Mode",
               "bold": true,
               "fontSize": 12
             },
@@ -663,67 +663,10 @@
           ]
         },
         {
-          "id": "f16482fdbb",
-          "type": "box",
-          "text": "Draw Spine",
-          "x": 600,
-          "y": 690,
-          "width": 100,
-          "height": 30,
-          "bold": true,
-          "fontSize": 12
-        },
-        {
-          "id": "c6dae10406",
-          "type": "box",
-          "x": 740,
-          "y": 690,
-          "width": 120,
-          "height": 60,
-          "rows": [30, 30],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "text": "Construct",
-              "bold": true,
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "text": "Selector",
-              "fontSize": 12
-            }
-          ]
-        },
-        {
-          "id": "dce476f812",
-          "type": "box",
-          "text": "Normal",
-          "x": 810,
-          "y": 800,
-          "width": 90,
-          "height": 30,
-          "bold": true,
-          "fontSize": 12
-        },
-        {
-          "id": "ee5e31d7f6",
-          "type": "box",
-          "text": "Joint",
-          "x": 700,
-          "y": 800,
-          "width": 90,
-          "height": 30,
-          "bold": true,
-          "fontSize": 12
-        },
-        {
           "id": "056081a1dc",
           "type": "box",
-          "x": 480,
-          "y": 450,
+          "x": 800,
+          "y": 580,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -746,8 +689,8 @@
         {
           "id": "70d18237d2",
           "type": "box",
-          "x": 600,
-          "y": 450,
+          "x": 920,
+          "y": 580,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -770,8 +713,8 @@
         {
           "id": "d176bdc95b",
           "type": "box",
-          "x": 720,
-          "y": 450,
+          "x": 1040,
+          "y": 580,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -794,8 +737,8 @@
         {
           "id": "30125051b4",
           "type": "box",
-          "x": 600,
-          "y": 570,
+          "x": 920,
+          "y": 700,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -803,7 +746,7 @@
             {
               "row": 0,
               "column": 0,
-              "text": "Create",
+              "text": "Build",
               "bold": true,
               "fontSize": 12
             },
@@ -819,8 +762,8 @@
           "id": "b217cd5ff8",
           "type": "box",
           "text": "Add Lane",
-          "x": 880,
-          "y": 450,
+          "x": 1200,
+          "y": 580,
           "width": 100,
           "height": 30,
           "bold": true,
@@ -830,19 +773,8 @@
           "id": "cffd471a77",
           "type": "box",
           "text": "Modify Shoulder",
-          "x": 1260,
-          "y": 450,
-          "width": 100,
-          "height": 30,
-          "bold": true,
-          "fontSize": 12
-        },
-        {
-          "id": "7054910413",
-          "type": "box",
-          "text": "Move",
-          "x": 1260,
-          "y": 320,
+          "x": 1560,
+          "y": 580,
           "width": 100,
           "height": 30,
           "bold": true,
@@ -852,8 +784,8 @@
           "id": "3595025a62",
           "type": "box",
           "text": "Empty Lane",
-          "x": 1000,
-          "y": 450,
+          "x": 1320,
+          "y": 580,
           "width": 100,
           "height": 30,
           "bold": true,
@@ -862,8 +794,8 @@
         {
           "id": "b148bce0a9",
           "type": "box",
-          "x": 600,
-          "y": 320,
+          "x": 920,
+          "y": 450,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -871,7 +803,7 @@
             {
               "row": 0,
               "column": 0,
-              "text": "Build",
+              "text": "Create",
               "bold": true,
               "fontSize": 12
             },
@@ -886,8 +818,8 @@
         {
           "id": "07e3011acb",
           "type": "box",
-          "x": 1060,
-          "y": 320,
+          "x": 1380,
+          "y": 450,
           "width": 100,
           "height": 60,
           "rows": [30, 30],
@@ -911,8 +843,8 @@
           "id": "48836833e6",
           "type": "box",
           "text": "Delete",
-          "x": 1420,
-          "y": 320,
+          "x": 590,
+          "y": 450,
           "width": 100,
           "height": 30,
           "bold": true,
@@ -922,8 +854,89 @@
           "id": "4750a26305",
           "type": "box",
           "text": "Delete Lane",
-          "x": 1120,
+          "x": 1440,
+          "y": 580,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "c4fe64132a",
+          "type": "box",
+          "x": 470,
+          "y": 310,
+          "width": 100,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Selection Mode",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Explicit",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "f2662711d3",
+          "type": "box",
+          "x": 470,
+          "y": 180,
+          "width": 100,
+          "height": 60,
+          "rows": [30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Mode Selector",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Explicit",
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "a048cc96cf",
+          "type": "box",
+          "text": "Move",
+          "x": 740,
           "y": 450,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "5940c54561",
+          "type": "box",
+          "text": "Select Roads",
+          "x": 470,
+          "y": 450,
+          "width": 100,
+          "height": 30,
+          "bold": true,
+          "fontSize": 12
+        },
+        {
+          "id": "66c58a9c87",
+          "type": "box",
+          "text": "Modify Spine",
+          "x": 1680,
+          "y": 580,
           "width": 100,
           "height": 30,
           "bold": true,
@@ -966,50 +979,14 @@
           "from": "28aa5adcc7",
           "fromCell": [0, 0],
           "fromSide": "bottom",
-          "to": "1e74c9f92a",
+          "to": "f2662711d3",
           "toCell": [0, 0],
           "startMarker": "none",
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 140],
-            [650, 180]
-          ]
-        },
-        {
-          "id": "0c4835ed1f",
-          "from": "c6dae10406",
-          "fromCell": [1, 0],
-          "fromSide": "bottom",
-          "to": "ee5e31d7f6",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [800, 750],
-            [800, 775],
-            [745, 775],
-            [745, 800]
-          ]
-        },
-        {
-          "id": "e4de2c0427",
-          "from": "c6dae10406",
-          "fromCell": [1, 0],
-          "fromSide": "bottom",
-          "to": "dce476f812",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [800, 750],
-            [800, 775],
-            [855, 775],
-            [855, 800]
+            [520, 140],
+            [520, 180]
           ]
         },
         {
@@ -1024,10 +1001,10 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [530, 510],
-            [530, 540],
-            [650, 540],
-            [650, 570]
+            [850, 640],
+            [850, 670],
+            [970, 670],
+            [970, 700]
           ]
         },
         {
@@ -1042,8 +1019,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 510],
-            [650, 570]
+            [970, 640],
+            [970, 700]
           ]
         },
         {
@@ -1058,43 +1035,10 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [770, 510],
-            [770, 540],
-            [650, 540],
-            [650, 570]
-          ]
-        },
-        {
-          "id": "ad469c9ba1",
-          "from": "30125051b4",
-          "fromCell": [1, 0],
-          "fromSide": "bottom",
-          "to": "f16482fdbb",
-          "toCell": [0, 0],
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [650, 630],
-            [650, 690]
-          ]
-        },
-        {
-          "id": "d4a642dcf5",
-          "from": "30125051b4",
-          "fromCell": [1, 0],
-          "fromSide": "bottom",
-          "to": "c6dae10406",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 65,
-          "points": [
-            [650, 630],
-            [650, 660],
-            [800, 660],
-            [800, 690]
+            [1090, 640],
+            [1090, 670],
+            [970, 670],
+            [970, 700]
           ]
         },
         {
@@ -1110,10 +1054,10 @@
           "endMarker": "arrow",
           "manualRoute": true,
           "points": [
-            [650, 380],
-            [650, 400],
-            [520, 400],
-            [520, 450]
+            [970, 510],
+            [970, 530],
+            [840, 530],
+            [840, 580]
           ]
         },
         {
@@ -1127,8 +1071,8 @@
           "startMarker": "none",
           "endMarker": "arrow",
           "points": [
-            [650, 380],
-            [650, 450]
+            [970, 510],
+            [970, 580]
           ]
         },
         {
@@ -1143,10 +1087,10 @@
           "endMarker": "arrow",
           "manualRoute": true,
           "points": [
-            [650, 380],
-            [650, 400],
-            [770, 400],
-            [770, 450]
+            [970, 510],
+            [970, 530],
+            [1090, 530],
+            [1090, 580]
           ]
         },
         {
@@ -1160,10 +1104,10 @@
           "startMarker": "none",
           "endMarker": "arrow",
           "points": [
-            [1110, 380],
-            [1110, 415],
-            [930, 415],
-            [930, 450]
+            [1430, 510],
+            [1430, 545],
+            [1250, 545],
+            [1250, 580]
           ]
         },
         {
@@ -1177,10 +1121,10 @@
           "startMarker": "none",
           "endMarker": "arrow",
           "points": [
-            [1110, 380],
-            [1110, 415],
-            [1310, 415],
-            [1310, 450]
+            [1430, 510],
+            [1430, 545],
+            [1610, 545],
+            [1610, 580]
           ]
         },
         {
@@ -1194,10 +1138,10 @@
           "startMarker": "none",
           "endMarker": "arrow",
           "points": [
-            [1110, 380],
-            [1110, 415],
-            [1050, 415],
-            [1050, 450]
+            [1430, 510],
+            [1430, 545],
+            [1370, 545],
+            [1370, 580]
           ]
         },
         {
@@ -1210,9 +1154,10 @@
           "toSide": "top",
           "startMarker": "none",
           "endMarker": "arrow",
+          "color": "#ea580c",
           "points": [
-            [650, 240],
-            [650, 320]
+            [970, 370],
+            [970, 450]
           ]
         },
         {
@@ -1225,28 +1170,12 @@
           "toSide": "top",
           "startMarker": "none",
           "endMarker": "arrow",
+          "color": "#ea580c",
           "points": [
-            [650, 240],
-            [650, 280],
-            [1110, 280],
-            [1110, 320]
-          ]
-        },
-        {
-          "id": "9176675c2b",
-          "from": "1e74c9f92a",
-          "fromCell": [1, 0],
-          "fromSide": "bottom",
-          "to": "7054910413",
-          "toCell": [0, 0],
-          "toSide": "top",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "points": [
-            [650, 240],
-            [650, 280],
-            [1310, 280],
-            [1310, 320]
+            [970, 370],
+            [970, 410],
+            [1430, 410],
+            [1430, 450]
           ]
         },
         {
@@ -1257,13 +1186,15 @@
           "to": "48836833e6",
           "toCell": [0, 0],
           "toSide": "top",
+          "toPosition": 30,
           "startMarker": "none",
           "endMarker": "arrow",
+          "color": "#ea580c",
           "points": [
-            [650, 240],
-            [650, 280],
-            [1470, 280],
-            [1470, 320]
+            [970, 370],
+            [970, 410],
+            [620, 410],
+            [620, 450]
           ]
         },
         {
@@ -1277,10 +1208,134 @@
           "startMarker": "none",
           "endMarker": "arrow",
           "points": [
-            [1110, 380],
-            [1110, 415],
-            [1170, 415],
-            [1170, 450]
+            [1430, 510],
+            [1430, 545],
+            [1490, 545],
+            [1490, 580]
+          ]
+        },
+        {
+          "id": "10bb3e8caf",
+          "from": "f2662711d3",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "1e74c9f92a",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [520, 240],
+            [520, 275],
+            [970, 275],
+            [970, 310]
+          ]
+        },
+        {
+          "id": "45e8afeb1b",
+          "from": "f2662711d3",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "c4fe64132a",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [520, 240],
+            [520, 310]
+          ]
+        },
+        {
+          "id": "01f8865925",
+          "from": "c4fe64132a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "a048cc96cf",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 30,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "color": "#4338ca",
+          "manualRoute": true,
+          "points": [
+            [520, 370],
+            [520, 400],
+            [770, 400],
+            [770, 450]
+          ]
+        },
+        {
+          "id": "309f9b03cf",
+          "from": "1e74c9f92a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "a048cc96cf",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 70,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "color": "#ea580c",
+          "points": [
+            [970, 370],
+            [970, 410],
+            [810, 410],
+            [810, 450]
+          ]
+        },
+        {
+          "id": "04586730b1",
+          "from": "c4fe64132a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "5940c54561",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "color": "#4338ca",
+          "points": [
+            [520, 370],
+            [520, 450]
+          ]
+        },
+        {
+          "id": "af4cc10dba",
+          "from": "07e3011acb",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "66c58a9c87",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "points": [
+            [1430, 510],
+            [1430, 545],
+            [1730, 545],
+            [1730, 580]
+          ]
+        },
+        {
+          "id": "9e197aff87",
+          "from": "c4fe64132a",
+          "fromCell": [1, 0],
+          "fromSide": "bottom",
+          "to": "48836833e6",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 70,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "color": "#4338ca",
+          "manualRoute": true,
+          "points": [
+            [520, 370],
+            [520, 400],
+            [660, 400],
+            [660, 450]
           ]
         }
       ]

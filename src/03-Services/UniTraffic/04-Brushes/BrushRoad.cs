@@ -18,7 +18,11 @@ namespace BlackThunder.UniTraffic
         public BrushEnd From { get; private set; }
         public BrushEnd To { get; private set; }
         public bool HasChanged => !From.IsSame(new BrushEnd(Line.From)) || !To.IsSame(new BrushEnd(Line.To))
-            || HasMoved(Line.From) || HasMoved(Line.To);
+            || !Line.Shape.IsSame(_shape);
+        // How the line lies, or how it did as long as it had both ends.
+        public RoadShape Shape => Line.From != null && Line.To != null ? Line.Shape : _shape;
+        // Whether the line is another curve now, wherever its ends are.
+        public bool HasBent => !Line.Shape.HasSameBend(_shape);
 
         // Whether it can be divided: all lanes go straight on from one end to the other.
         public bool IsPlain => Avenue.Lanes.Count > 0 && Avenue.Lanes.Select(Avenue.GetWay).All(way =>
@@ -28,9 +32,8 @@ namespace BlackThunder.UniTraffic
         private readonly Clip _clip;
         private readonly SegmentPin _start;
         private readonly SegmentPin _end;
-        // Where the line started and ended then.
-        private Vector2 _fromPlace;
-        private Vector2 _toPlace;
+        // How the line lay then.
+        private RoadShape _shape;
 
 
         // Content --------------------
@@ -52,16 +55,24 @@ namespace BlackThunder.UniTraffic
         // The nearest place on the line.
         public Vector2 GetNearest(Vector2 position)
         {
+            if (!Line.Shape.IsStraight) return Line.Shape.GetPosition(Measure(position));
             var (start, way) = (Line.From.Position, Line.To.Position - Line.From.Position);
             return start + way * Math.Clamp(Vector2.Dot(position - start, way) / way.LengthSquared(), 0f, 1f);
         }
 
-        // Takes over what the line is now.
-        public void Follow() => (From, To, _fromPlace, _toPlace) =
-            (new BrushEnd(Line.From), new BrushEnd(Line.To), Line.From.Position, Line.To.Position);
+        // How far along the line a place on it lies.
+        public float Measure(Vector2 position)
+        {
+            var shape = Line.Shape;
+            return shape.IsStraight ? Vector2.Distance(shape.From, position) : shape.Measure(position);
+        }
 
-        public bool HasMoved(INode<Vector2> node) => node == From.Node && node.Position != _fromPlace
-            || node == To.Node && node.Position != _toPlace;
+        // Takes over what the line is now.
+        public void Follow() =>
+            (From, To, _shape) = (new BrushEnd(Line.From), new BrushEnd(Line.To), Line.Shape);
+
+        public bool HasMoved(INode<Vector2> node) => node == From.Node && node.Position != _shape.From
+            || node == To.Node && node.Position != _shape.To;
 
         // How much of the line is left out at a point.
         public float GetCut(SpineSide side) => GetPin(side).Location.Value;

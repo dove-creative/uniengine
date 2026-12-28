@@ -50,18 +50,26 @@ namespace BlackThunder.UniEngine.Tests
             // Internal --------------------
             private const int MaxRoads = 8;
             private const string Roads = "DEFINE road a FROM (-60, 0), (0, 0), (60, 0) WITH four "
-                + "DEFINE road b FROM p2, (0, 60) WITH two";
+                + "DEFINE road b FROM p2, (0, 60) WITH two, quadratic((8, 30))";
             private readonly TdlEditor _editor = CreateEditor(Roads);
             private readonly TdlEditor _other = CreateEditor(Roads);
             private readonly TdlMover _hand;
             private readonly int _seed;
             private Random _random;
+            // How far everything went that is dragged, since the drag or the last text has begun.
+            private Vector2 _way;
             // Off for the steps that a shorter history has checked already.
             private bool _isChecking = true;
 
 
             // Content --------------------
-            public Run(int seed) => (_seed, _hand) = (seed, new TdlMover(_editor) { DragDistance = 0.5f });
+            public Run(int seed)
+            {
+                (_seed, _hand) = (seed, new TdlMover(_editor) { DragDistance = 0.5f });
+                // The other one also runs what is only tried.
+                _editor.HistoryLimit = _other.HistoryLimit = 2000;
+                _editor.Changed += () => _way = default;
+            }
 
             public void Verify(string[] history)
             {
@@ -107,7 +115,8 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     var start = action == "Road on" ? point : null;
                     Try($"DEFINE road {Pick(new[] { "a", "b", "c" })} FROM {start ?? Write(PickWay(80))}, "
-                        + $"{Write(PickWay(80))} WITH {Pick(new[] { "two", "four", "one" })}");
+                        + $"{Write(PickWay(80))} WITH {Pick(new[] { "two", "four", "one" })}"
+                        + (_random.Next(2) == 0 ? "" : $", quadratic({Write(PickWay(60))})"));
                 }
                 else if (action == "Branch" && road != null && roads.Length < MaxRoads)
                     Try($"DEFINE point q ON {road} AT 0 FROM last SIDE 4.5 "
@@ -155,6 +164,7 @@ namespace BlackThunder.UniEngine.Tests
             private void Press(string name)
             {
                 if (name == null) return;
+                if (_hand.State == ManipulatorState.Idle) _way = default;
                 var thing = _editor.Find(name).Single();
                 var detection = thing is Node node ? new Detection<Vector2>(node.Position, node)
                     : new Detection<Vector2>(((Segment)thing).From.Position, segment: (Segment)thing);
@@ -164,26 +174,64 @@ namespace BlackThunder.UniEngine.Tests
 
             private void Move(Vector2 place)
             {
+                var before = _hand.Held is Node { Position: var last } ? last : default;
                 _hand.Move(place);
                 if (_hand.State != ManipulatorState.Dragging) return;
 
-                // Only a single point goes there at once, or stays where its roads still fit.
-                if (_hand.Dragged.Count == 1 && _hand.Dragged.First() is Node point)
+                // It lies there as the sentence would put it, or where that was so the last time.
+                var way = _hand.Position - _hand.Start;
+                if (_hand.Dragged.Count == 1 && _hand.Dragged.First() is Node { IsLocked: false } point)
+                {
                     Assert.That(point.Position, Is.EqualTo(_hand.Target));
+                    CheckMove($"TO {Write(_hand.Origin + way)}", $"TO {Write(before)}", _hand.Origin + way);
+                }
+                else if (_hand.Dragged.Count > 0)
+                {
+                    way = new Vector2(MathF.Round(way.X, 4), MathF.Round(way.Y, 4));
+                    CheckMove($"BY {Write(way)}", $"BY {Write(_way)}", _hand.Origin + way);
+                    if (_hand.Target == _hand.Origin + way) _way = way;
+                }
                 else CheckRoads("Move");
+            }
+
+            private void CheckMove(string next, string last, Vector2 target)
+            {
+                if (!_isChecking) return;
+                // A text can have taken some of them away.
+                var names = string.Join(", ", _hand.Dragged.Select(_editor.GetName)
+                    .Where(name => name != null && _editor.Find(name).Count > 0));
+                var fits = TryMove(next, out var refusal);
+                if (!_hand.IsFollowing)
+                {
+                    Assert.That(refusal, Does.Contain("only moves together"));
+                    CheckRoads(next);
+                    return;
+                }
+
+                Assert.That(_hand.Target == target, Is.EqualTo(fits), $"MOVE {names} {next}: {refusal}");
+                if (!fits) Assert.That(TryMove(last, out refusal), Is.True, refusal);
+                Assert.That(Describe(_editor), Is.EqualTo(Describe(_other)), $"MOVE {names} {next}");
+                Assert.That(_other.Undo(), Is.True);
+
+                bool TryMove(string way, out string refusal)
+                {
+                    refusal = null;
+                    try { _other.Run($"MOVE {names} {way}"); }
+                    catch (GdlException error) { refusal = error.Message; }
+                    return refusal == null;
+                }
             }
 
             private void Release()
             {
                 var (count, before) = (_editor.Sentences.Count, _isChecking ? Describe(_editor) : null);
                 // A text that has come since the last Move has put it back.
-                var isThere = _hand.Dragged.Count == 1 && _hand.Dragged.First() is Node point
-                    && point.Position == _hand.Target;
+                var isThere = _hand.IsFollowing;
                 var result = _hand.Release();
                 Results.Add(result);
                 if (result != ManipulatorResult.Dragged) return;
 
-                // The roads do not jump when a point is let go.
+                // The roads do not jump when they are let go.
                 if (isThere && _isChecking) Assert.That(Describe(_editor), Is.EqualTo(before));
                 _other.Run(string.Join("\n", _editor.Sentences.Skip(count)));
             }

@@ -22,7 +22,7 @@ namespace BlackThunder.UniEngine.Tests
                 _ => new[]
                 {
                     "Road", "Road on", "Branch", "Branch off", "Split", "Click", "Move", "Drop", "Part", "Template",
-                    "Apply", "Drag", "Undo",
+                    "Apply", "Bend", "Drag", "Undo",
                 },
                 history => new Run(seed).Verify(history)), seed);
 
@@ -81,13 +81,14 @@ namespace BlackThunder.UniEngine.Tests
                 else if (action == "Template")
                     Try($"DEFINE template {Pick(new[] { "two", "four", "one" })} AS {Pick(_templates)}");
                 else if (action == "Apply" && road != null) Apply(road, Pick(roads));
+                else if (action == "Bend" && road != null) Bend(road);
                 else if (action.StartsWith("Road") && roads.Length < MaxRoads)
                 {
                     var start = action == "Road on" ? point : null;
                     var from = start == null ? Vector2.Zero : ((Node)_editor.Find(start)[0]).Position;
                     var end = _random.Next(4) == 0 && point != start ? point : Write(PickPlace(from));
                     Try($"DEFINE road {Pick(new[] { "a", "b", "c" })} FROM {start ?? Write(PickPlace(from))}, {end} "
-                        + $"WITH {Pick(new[] { "two", "four", "one" })}");
+                        + $"WITH {Pick(new[] { "two", "four", "one" })}{WriteCurve(from)}");
                 }
                 else if (action.StartsWith("Branch") && road != null && roads.Length < MaxRoads)
                     Branch(_editor.FindRoads(road).Single(), action == "Branch off");
@@ -113,6 +114,9 @@ namespace BlackThunder.UniEngine.Tests
             private T Pick<T>(T[] things) => things.Length == 0 ? default : things[_random.Next(things.Length)];
             private Vector2 PickPlace(Vector2 from) => from + new Vector2(_random.Next(-60, 61), _random.Next(-60, 61));
             private static string Write(Vector2 place) => FormattableString.Invariant($"({place.X}, {place.Y})");
+            // Every third road is a curve.
+            private string WriteCurve(Vector2 from) =>
+                _random.Next(3) > 0 ? "" : $", quadratic({Write(PickPlace(from))})";
 
             private void Try(string text)
             {
@@ -146,6 +150,21 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(_editor.Sentences.Count > count, Is.EqualTo(canApply), $"APPLY {name} TO {road}");
             }
 
+            // By a new curve, or by a handle of the one that is there. Mostly not far from the middle.
+            private void Bend(string road)
+            {
+                var line = BrushHand.GetLine(_editor.FindRoads(road).Single());
+                var middle = (line.From.Position + line.To.Position) / 2f;
+                var place = PickPlace(Vector2.Zero) / _random.Next(1, 5) + middle;
+                var (count, network) = (_editor.Sentences.Count, _editor.Network);
+                var canBend = network.CanBend(
+                    network.Find(line), new RoadShape(line.From.Position, line.To.Position, place));
+                var text = line.ShaperEntry != null && _random.Next(2) == 0
+                    ? $"MOVE {road}.handles[0] TO {Write(place)}" : $"APPLY quadratic({Write(place)}) TO {road}";
+                Try(text);
+                Assert.That(_editor.Sentences.Count > count, Is.EqualTo(canBend), text);
+            }
+
             // What the Brush says before is what the text can do.
             private void Click(string road)
             {
@@ -157,7 +176,9 @@ namespace BlackThunder.UniEngine.Tests
             private void Click(Avenue road, Vector2 place)
             {
                 var line = road == null ? null : BrushHand.GetLine(road);
-                if (line != null) place = Vector2.Lerp(line.From.Position, line.To.Position, _random.NextSingle());
+                if (line != null) place = road.Spine.GetPosition((road.Spine.Length * _random.NextSingle(), 0f));
+                _brush.Bend = _brush.Next is { Start: var start } && _random.Next(3) == 0
+                    ? (start + place) / 2f + PickPlace(Vector2.Zero) / 3f : null;
                 _pointed = new Detection<Vector2>(place, segment: line);
                 _brush.Creator.Update();
                 var (before, anchor, canDraw) = (Describe(_editor), _brush.Creator.AnchorNode, _brush.CanDraw);
@@ -165,6 +186,7 @@ namespace BlackThunder.UniEngine.Tests
                 var isFirst = anchor == null && _brush.Lanes == null;
 
                 Assert.That(_brush.Creator.TryConfirm(out _), Is.EqualTo(canDraw || isFirst && line == null));
+                if (canDraw) Assert.That(_brush.Bend, Is.Null);
                 if (_editor.Sentences.Count > count) _before.Push((before, anchor));
                 else Assert.That(Describe(_editor), Is.EqualTo(before));
             }
@@ -209,7 +231,8 @@ namespace BlackThunder.UniEngine.Tests
                         ? LaneDirection.Forward : LaneDirection.Backward, lane.Width));
                 Try($"DEFINE point q ON {_editor.GetName(BrushHand.GetLine(road))} AT 0{(isStart ? "" : " FROM last")} "
                     + FormattableString.Invariant($"SIDE {middle} DEFINE template u AS ")
-                    + $"{new Template(1f, data.ToArray())} DEFINE road g FROM q, {Write(place)} WITH u");
+                    + $"{new Template(1f, data.ToArray())} DEFINE road g FROM q, {Write(place)} WITH u"
+                    + WriteCurve(pick.Position));
             }
 
             // There and back again, which nobody can see afterwards.

@@ -102,16 +102,25 @@ namespace BlackThunder.UniTraffic
         public bool TryMove(Node point, Vector2 position)
         {
             if (point == null) throw new ArgumentNullException(nameof(point));
-            if (!Network.TryMove(point, position, out var joined)) return false;
-            foreach (var junction in joined) Joined?.Invoke(junction);
+            if (!Network.HasRoadAt(point)) throw new ArgumentException("No road ends there.", nameof(point));
+            return TryMove(new Dictionary<object, Vector2> { [point] = position });
+        }
 
+        // The same for several points and handles at once, such as those of a road that moves as a whole.
+        internal bool TryMove(IReadOnlyDictionary<object, Vector2> places)
+        {
+            if (!Network.TryMove(places, out var joined)) return false;
+            Announce(joined);
             return true;
         }
 
-        // To where the last text has left it, whether the roads fit there or not.
-        internal void PutBack(Node point, Vector2 position)
+        // To where the last text has left them, whether the roads fit there or not.
+        internal void PutBack(IReadOnlyDictionary<object, Vector2> places) => Announce(Network.PutBack(places));
+
+        // Whoever changes the Network without a text tells of the new Junctions here.
+        internal void Announce(IEnumerable<Junction> joined)
         {
-            foreach (var junction in Network.PutBack(point, position)) Joined?.Invoke(junction);
+            foreach (var junction in joined) Joined?.Invoke(junction);
         }
 
         // Updates

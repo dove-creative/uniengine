@@ -5,10 +5,14 @@ using System.Numerics;
 
 namespace BlackThunder.UniTraffic
 {
-    // Why the roads at a point cannot go on into each other.
+    // Why roads cannot be as they are: how they go on into each other at a point, or how one of them is by itself.
     internal enum BrushFault
     {
         None,
+        // One is shorter than its corners need.
+        Short,
+        // One turns more than its lanes can.
+        Tight,
         // Two of them are too near to each other.
         Narrow,
         // One branches off with a lane that the other road does not have there.

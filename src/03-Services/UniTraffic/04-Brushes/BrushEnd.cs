@@ -1,4 +1,3 @@
-using System;
 using System.Numerics;
 using BlackThunder.GeoSystem.Geometry;
 
@@ -54,10 +53,5 @@ namespace BlackThunder.UniTraffic
 
         public bool IsSame(BrushEnd other) => Node == other.Node && Point == other.Point && Source == other.Source
             && SourceSide == other.SourceSide && Side == other.Side;
-
-        // The place of the Node while the points lie somewhere else.
-        public static Vector2 GetPlace(INode<Vector2> node, Func<INode<Vector2>, Vector2> getPlace) =>
-            node is LanePoint { Line: { From: not null, To: not null } line } beside
-                ? beside.GetPosition(getPlace(line.From), getPlace(line.To)) : node.Position;
     }
 }

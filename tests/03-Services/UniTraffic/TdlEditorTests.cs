@@ -323,6 +323,228 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(editor.Roads.Select(road => road.Shoulder), Is.EqualTo(new[] { 2f, 0.5f }));
         }
 
+        // Curves --------------------
+        // The Avenue goes along the curve, and leaves its points toward the bend.
+        [Test]
+        public void ARoadIsCurved()
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (60, 60) WITH four, quadratic((60, 0))\n"
+                + "DEFINE road b FROM p2, (60, 120) WITH four DEFINE road c FROM (-40, 0), p1 WITH four");
+            var road = editor.FindRoads("a").Single();
+            Assert.That(editor.Sentences[^3],
+                Is.EqualTo("DEFINE road a FROM (0, 0), (60, 60) WITH four, quadratic((60, 0))  -- p1, p2"));
+            Assert.That((editor.Roads.Count, editor.Junctions.Count), Is.EqualTo((3, 0)), "both go straight on");
+            Assert.That(road.Lanes.SelectMany(lane => lane.Next).Concat(road.Lanes.SelectMany(lane => lane.Previous))
+                .Count(), Is.EqualTo(8));
+            CheckNear(road.Spine.GetPosition((road.Spine.Length / 2f, 0f)), new Vector2(45f, 15f), 0.05f);
+            Assert.That(road.Spine.Length, Is.EqualTo(97.4f).Within(0.1f));
+            BrushHand.CheckGround(editor.Roads.ToArray());
+            CheckSentences(editor);
+
+            // Another point at the end only turns the road, and the bend stays.
+            var before = Describe(editor);
+            editor.Run("MOVE p2 TO (80, 50)");
+            Assert.That(editor.Junctions, Has.Count.EqualTo(1));
+            BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
+            editor.Run("MOVE a.handles[0] BY (5, -5) MOVE a BY (0, 10)");
+            CheckSentences(editor);
+            Assert.That(editor.Undo() && editor.Undo(), Is.True);
+            Assert.That(Describe(editor), Is.EqualTo(before));
+        }
+
+        // Whatever it was before, only the line changes, and the road is the same one.
+        [Test]
+        public void ARoadIsBent()
+        {
+            using var editor = CreateEditor(
+                "DEFINE road a FROM (0, 0), (60, 0) WITH two DEFINE road b FROM p2, (120, 0) WITH two");
+            var (before, road) = (Describe(editor), editor.FindRoads("a").Single());
+            editor.Run("APPLY quadratic((30, 30)) TO a");
+            Assert.That((editor.FindRoads("a").Single(), editor.Junctions.Count), Is.EqualTo((road, 1)));
+            using var other = CreateEditor("DEFINE road a FROM (0, 0), (60, 0) WITH two, quadratic((30, 30)) "
+                + "DEFINE road b FROM p2, (120, 0) WITH two");
+            Assert.That(Describe(editor), Is.EqualTo(Describe(other)));
+            editor.Run("APPLY cubic((20, 0), (40, 0)) TO a");
+            Assert.That((editor.Junctions.Count, road.Spine.Length), Is.EqualTo((0, 60f)));
+            CheckSentences(editor);
+            Assert.That(editor.Undo() && editor.Undo(), Is.True);
+            Assert.That(Describe(editor), Is.EqualTo(before));
+
+            // Another kind of road goes along the same curve.
+            editor.Run("APPLY quadratic((30, 30)) TO a");
+            var middle = road.Spine.GetPosition((20f, 0f));
+            editor.Run("APPLY four TO a MOVE a.handles[0] TO (30, 30)");
+            Assert.That(editor.FindRoads("a").Single().Lanes, Has.Count.EqualTo(4));
+            Assert.That(editor.FindRoads("a").Single().Spine.Line.Hinges
+                .Min(hinge => Vector2.Distance(hinge.Position, middle)), Is.LessThan(0.6f));
+            CheckSentences(editor);
+        }
+
+        // Both halves together lie where the whole road did, and roads can meet there.
+        [Test]
+        public void ACurveIsSplit()
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (80, 0) WITH four, quadratic((40, 60))");
+            var spine = editor.FindRoads("a").Single().Spine;
+            var places = Enumerable.Range(0, 81)
+                .Select(i => spine.GetPosition((spine.Length * i / 80f, 4.5f))).ToArray();
+            var before = Describe(editor);
+            editor.Run("DEFINE point s ON a AT 35 SPLIT a AT s INTO a, b");
+            Assert.That((editor.Roads.Count, editor.Junctions.Count), Is.EqualTo((2, 0)));
+            var halves = editor.Roads.SelectMany(road => road.Lanes.Last().Path.Hinges).ToArray();
+            foreach (var place in places)
+                Assert.That(halves.Min(hinge => Vector2.Distance(hinge.Position, place)), Is.LessThan(0.6f));
+            BrushHand.CheckGround(editor.Roads.ToArray());
+
+            editor.Run("DEFINE road c FROM s, (30, -40) WITH two");
+            Assert.That(editor.Junctions.Single().Ends, Has.Count.EqualTo(3));
+            BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
+            CheckSentences(editor);
+            Assert.That(editor.Undo() && editor.Undo(), Is.True);
+            Assert.That(Describe(editor), Is.EqualTo(before));
+        }
+
+        // What is left of the roads stays where it is when only the Junction goes, at one end or at both.
+        [Test]
+        public void ACurveKeepsItsWayWithoutItsJunctions()
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (80, 0) WITH two, quadratic((40, 50))\n"
+                + "DEFINE road b FROM p2, (120, 60) WITH two "
+                + "DEFINE road c FROM p1, (-60, 0) WITH two, quadratic((-20, 40))");
+            Assert.That(editor.Junctions, Has.Count.EqualTo(2));
+            var ways = editor.Roads.Select(GetWay).ToArray();
+            var before = Describe(editor);
+            foreach (var text in new[] { "SINGLE DROP p2", "SINGLE DROP p1, p2" })
+            {
+                editor.Run(text);
+                foreach (var (road, way) in editor.Roads.Zip(ways))
+                    foreach (var (place, was) in GetWay(road).Zip(way)) CheckNear(place, was, 0.05f);
+                CheckSentences(editor);
+                Assert.That(editor.Undo(), Is.True);
+                Assert.That(Describe(editor), Is.EqualTo(before));
+            }
+
+            static Vector2[] GetWay(Avenue road) => Enumerable.Range(0, 21)
+                .Select(i => road.Spine.GetPosition((road.Spine.Length * i / 20f, 0f))).ToArray();
+        }
+
+        // Beside a curve, a road starts where the lanes are, also when the curve is bent afterwards.
+        [Test]
+        public void ARoadBranchesOffACurve()
+        {
+            using var editor = CreateEditor("DEFINE template ramp AS (0f) WIDTH 3 SHOULDER 1\n"
+                + "DEFINE road a FROM (0, 0), (80, 0) WITH four, quadratic((40, 50))\n"
+                + "DEFINE point s ON a AT 40 SPLIT a AT s INTO a, b\n"
+                + "DEFINE point q ON a AT 0 FROM last SIDE 4.5\nDEFINE road d FROM q, (75, -60) WITH ramp, "
+                + "quadratic((70, 10))");
+            Check();
+            var before = Describe(editor);
+            editor.Run("MOVE a.handles[0] BY (-4, 6)");
+            Check();
+            CheckSentences(editor);
+            editor.Undo();
+            Assert.That(Describe(editor), Is.EqualTo(before));
+
+            void Check()
+            {
+                var (source, point) = (BrushHand.GetLine(editor.FindRoads("a").Single()), editor.Find("q").Single());
+                var way = source.To.Position - source.ShaperEntry.Handles[0].Position;
+                CheckNear(((INode<Vector2>)point).Position, source.To.Position + GetRight(way) * 4.5f);
+                Assert.That(editor.FindRoads("d").Single().Lanes[0].Previous.Count, Is.EqualTo(1));
+                BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
+            }
+        }
+
+        // What a tool asks before is what the text can do, also for the road that branches off.
+        [TestCase("(100, -18)"), TestCase("(94, -20)"), TestCase("(90, -24)"), TestCase("(84, -28)")]
+        public void ItIsKnownWhetherARoadCanBeBent(string end)
+        {
+            using var editor = CreateEditor("DEFINE template ramp AS (0f) WIDTH 3 SHOULDER 1\n"
+                + "DEFINE road a FROM (0, 0), (80, 0), (160, 0) WITH four\n"
+                + "DEFINE point q ON r1 AT 0 FROM last SIDE 4.5 DEFINE road d FROM q, " + end + " WITH ramp");
+            var (road, reasons) = (editor.Network.FindRoad(editor.FindRoads("r1").Single()), new List<string>());
+            for (int x = 40; x <= 130; x += 9)
+                for (int y = -90; y <= 90; y += 15)
+                {
+                    var shape = road.Line.Shape.Bend(0, new Vector2(x, y));
+                    var (canBend, before) = (editor.Network.CanBend(road, shape), Describe(editor));
+                    try
+                    {
+                        editor.Run($"APPLY quadratic(({x}, {y})) TO r1");
+                        Assert.That(canBend, Is.True, $"{x} {y}");
+                        editor.Undo();
+                    }
+                    catch (GdlException error)
+                    {
+                        Assert.That(canBend, Is.False, $"{x} {y}: {error.Message}");
+                        reasons.Add(error.Message);
+                    }
+                    Assert.That(Describe(editor), Is.EqualTo(before));
+                }
+
+            Assert.That(reasons, Has.Some.Contains("30 degrees").And.Some.Contains("turns with a radius"));
+            Assert.That(reasons.Count, Is.InRange(10, 130));
+        }
+
+        // The inner edge of the pavement needs a turn of its own.
+        [TestCase("DEFINE road c FROM (0, 0), (20, 0) WITH four, quadratic((10, 60))",
+            "c turns with a radius of 1.67, but its lanes need 8")]
+        [TestCase("APPLY quadratic((30, -185)) TO a", "a turns with a radius of 4.86, but its lanes need 5")]
+        [TestCase("MOVE b.handles[0] TO (112, 20)", "b turns with a radius of")]
+        [TestCase("APPLY four TO b", "b turns with a radius of 7.07, but its lanes need 8")]
+        [TestCase("APPLY quadratic((70, 0)) TO a", "a turns with a radius of 0, but")]
+        [TestCase("APPLY quadratic((59, 14)) TO a", "Two roads are less than 30 degrees from each other at p2")]
+        [TestCase("DEFINE road d FROM p1, (0, 9) WITH two, quadratic((0.5, 4.5))", "d is 9.02 long, but needs")]
+        public void ACurveThatDoesNotFitIsRefused(string text, string reason)
+        {
+            using var editor = CreateEditor("DEFINE road a FROM (0, 0), (60, 0) WITH two\n"
+                + "DEFINE road e FROM p2, (60, 60) WITH two\n"
+                + "DEFINE road b FROM (100, 0), (110, 10) WITH two, quadratic((110, 0))");
+            var (before, names) = (Describe(editor), editor.Names.ToArray());
+            var error = Assert.Throws<GdlException>(() => editor.Run(text));
+            Assert.That(error.Message, Does.Contain(reason));
+            Assert.That((Describe(editor), editor.Names), Is.EqualTo((before, names)));
+        }
+
+        // As tight as the lanes allow, and also when the lanes only lie on one side.
+        [TestCase(0), TestCase(1), TestCase(2)]
+        public void ACurveThatFitsHasItsGround(int seed)
+        {
+            var random = new Random(seed);
+            var (fits, tight) = (0, 0);
+            while (fits < 25)
+            {
+                var (bend, end) = (Pick(), Pick());
+                var template = random.Next(4) switch
+                {
+                    0 => "two", 1 => "four", 2 => "one", _ => "side",
+                };
+                using var editor = CreateEditor("DEFINE template side AS (3f, 6f) WIDTH 3 SHOULDER 1");
+                try
+                {
+                    editor.Run($"DEFINE road a FROM (0, 0), {Write(end)} WITH {template}, quadratic({Write(bend)})");
+                }
+                catch (GdlException error)
+                {
+                    Assert.That(error.Message, Does.Contain("turns with a radius").Or.Contain("long, but needs"));
+                    tight++;
+                    continue;
+                }
+
+                fits++;
+                BrushHand.CheckGround(editor.Roads.ToArray());
+                // Each half fits as well.
+                var length = editor.Roads.Single().Spine.Length;
+                if (length < 4f) continue;
+                editor.Run(FormattableString.Invariant($"DEFINE point s ON a AT {length * 0.4f:0.0} SPLIT a AT s"));
+                Assert.That((editor.Roads.Count, editor.Junctions.Count), Is.EqualTo((2, 0)));
+            }
+
+            Assert.That(tight, Is.GreaterThan(5));
+            Vector2 Pick() => new(random.Next(-40, 41), random.Next(-40, 41));
+            static string Write(Vector2 place) => FormattableString.Invariant($"({place.X}, {place.Y})");
+        }
+
         private static bool CanApply(TdlEditor editor, string template, string road) => editor.Network.CanApply(
             editor.Network.FindRoad(editor.FindRoads(road).Single()), editor.FindTemplate(template));
 

@@ -24,16 +24,11 @@ namespace BlackThunder.UniTraffic
         protected override bool TryFindPosition(out Vector2 position)
         {
             var isThere = base.TryFindPosition(out position);
-            if (isThere) position = GetPosition(Line.From.Position, Line.To.Position);
+            if (isThere) position = GetPosition(Line.Shape);
             return isThere;
         }
 
-        // As if the road lay between two other places.
-        public Vector2 GetPosition(Vector2 from, Vector2 to)
-        {
-            var length = Vector2.Distance(from, to);
-            var way = (to - from) / length;
-            return from + way * Location.ToDistance(length) + new Vector2(way.Y, -way.X) * Side;
-        }
+        // As if the road lay like that.
+        public Vector2 GetPosition(RoadShape shape) => shape.GetPosition(Location.ToDistance(shape.Length), Side);
     }
 }

@@ -5,6 +5,7 @@ using System.Numerics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Shapes;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -13,7 +14,8 @@ using BlackThunder.UniTraffic;
 namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
     // The kinds of roads at the bottom of a draft. On the left is that of the next road, as it will look and below that
-    // as boxes that can be edited. On the right are those that were saved.
+    // as boxes that can be edited. In the middle are those that were saved, and at the end of them which roads a
+    // rectangle selects. On the right are the lines that a road can follow.
     internal class RoadTools : Grid
     {
         // Front --------------------
@@ -40,6 +42,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private readonly Button _save = CreateButton("＋", 26d);
         private string _slotHint;
 
+        // Lines, in the order of SpineType, each with a picture of 26 by 26
+        private static readonly (SpineType Type, string Name, string Picture, string Hint)[] _lines =
+        {
+            (SpineType.Straight, "직선", "M 3,23 L 23,3",
+                "곧은 길을 긋습니다. 단축키는 1이고, 다시 누르면 꺼져서 길을 고르는 모드가 됩니다."),
+            (SpineType.Quadratic, "곡선", "M 3,23 Q 4,4 23,3",
+                "굽은 길(2차 베지어)을 긋습니다. 시작점, 휘는 점, 끝점을 차례로 누릅니다. 단축키는 2이고, 다시 누르면 꺼집니다."),
+        };
+        private readonly List<Button> _lineButtons = new();
+        // A rectangle with a road in it. It is on when only such roads are selected, and none that it just touches. It
+        // means nothing while a road can be drawn.
+        private readonly Button _enclose = CreatePictureButton("M 2,2 H 24 V 24 H 2 Z M 8,18 L 18,8", "안쪽만");
+
         // Style
         private static readonly IBrush _panelBrush = new SolidColorBrush(Color.Parse("#4A4A4A"));
         private static readonly IBrush _groundBrush = new SolidColorBrush(Color.Parse("#5A5E62"));
@@ -52,7 +67,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public RoadTools(DraftScene draft)
         {
             _draft = draft;
-            ColumnDefinitions = new ColumnDefinitions("Auto,*");
+            ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto");
             ColumnSpacing = 14d;
             VerticalAlignment = VerticalAlignment.Bottom;
 
@@ -85,10 +100,57 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 e.Handled = true;
             };
 
-            var panel = CreatePanel(shelf);
+            // It stays at the end, however many are saved.
+            _enclose.Click += (_, _) =>
+            {
+                _draft.IsEnclosing = !_draft.IsEnclosing;
+                MarkLine();
+            };
+            Tell(_enclose, "켜면 끌어서 그린 사각형 안에 모두 들어온 길만 고르고, 끄면 닿기만 해도 고릅니다.");
+            var middle = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12d };
+            SetColumn(_enclose, 1);
+            middle.Children.AddRange(new Control[] { shelf, _enclose });
+
+            var panel = CreatePanel(middle);
             SetColumn(panel, 1);
             Children.Add(panel);
+
+            var lines = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8d };
+            foreach (var (type, name, picture, hint) in _lines)
+            {
+                var button = CreatePictureButton(picture, $"{name}  {(int)type + 1}");
+                button.Click += (_, _) => Take(type);
+                Tell(button, hint);
+                _lineButtons.Add(button);
+                lines.Children.Add(button);
+            }
+
+            var last = CreatePanel(lines);
+            SetColumn(last, 2);
+            Children.Add(last);
+
+            draft.LineChanged += MarkLine;
             Mark();
+            MarkLine();
+        }
+
+        private static Button CreatePictureButton(string picture, string text)
+        {
+            var content = new StackPanel { Spacing = 3d };
+            content.Children.AddRange(new Control[]
+            {
+                new Path
+                {
+                    Data = Geometry.Parse(picture),
+                    Stroke = Brushes.White,
+                    StrokeThickness = 3d,
+                    StrokeLineCap = PenLineCap.Round,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                },
+                new TextBlock { Text = text, HorizontalAlignment = HorizontalAlignment.Center },
+            });
+
+            return CreateButton(content, 12d);
         }
 
         private static Border CreatePanel(Control content) => new()
@@ -128,6 +190,18 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 _slotHint = text;
                 HintChanged?.Invoke();
             }
+        }
+
+        // Lines --------------------
+        // The next road follows another line, also when it is begun already. The line that is on goes off again.
+        public void Take(SpineType type) => _draft.Line = _draft.Line == type ? null : type;
+
+        private void MarkLine()
+        {
+            for (int i = 0; i < _lines.Length; i++)
+                _lineButtons[i].BorderBrush = _lines[i].Type == _draft.Line ? _markBrush : Brushes.Transparent;
+            _enclose.BorderBrush = _draft.IsEnclosing ? _markBrush : Brushes.Transparent;
+            _enclose.IsEnabled = _draft.IsSelecting;
         }
 
         // The current kind --------------------

@@ -220,26 +220,128 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Others --------------------
-        // They only move when the drag has ended.
         [Test]
-        public void ARoadMovesInTheEnd()
+        public void ARoadFollowsBeforeTheSentence()
         {
             Begin(Line + " DEFINE road b FROM p2, (40, 50) WITH two");
             var before = Describe(_editor);
             Drag("b", (45f, 5f));
-            Assert.That((Describe(_editor), _hand.Target), Is.EqualTo((before, new Vector2(45f, 5f))));
+            Assert.That((_hand.Target, _hand.IsFollowing, News.Count()), Is.EqualTo((new Vector2(45f, 5f), true, 0)));
+            Assert.That((FindPlace("p2"), FindPlace("p4")), Is.EqualTo((new Vector2(45f, 5f), new Vector2(45f, 55f))));
+            var dragged = Describe(_editor);
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
-            Assert.That(News, Is.EqualTo(new[] { "MOVE b BY (5, 5)" }));
-            Assert.That(FindPlace("p2"), Is.EqualTo(new Vector2(45f, 5f)));
+            Assert.That((News.Single(), _hand.IsFollowing), Is.EqualTo(("MOVE b BY (5, 5)", false)));
+            Assert.That(Describe(_editor), Is.EqualTo(dragged), "it does not jump");
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
 
-            // What does not fit is refused only then.
-            before = Describe(_editor);
-            _hand.Select(FindNode("p1"), FindNode("p4"));
+            Drag("b", (45f, 5f), (48f, -9f));
+            _hand.Cancel();
+            Assert.That((Describe(_editor), News.Count()), Is.EqualTo((before, 0)));
+        }
+
+        // They stay where they did fit the last time, and all of them together.
+        [Test]
+        public void SeveralThingsStopWhereTheirRoadsDoNotFit()
+        {
+            Begin(Line + " DEFINE road b FROM p2, (40, 50) WITH two DEFINE point free AS (0, 90)");
+            var before = Describe(_editor);
+            _hand.Select(FindNode("p1"), FindNode("p4"), FindNode("free"));
+            Drag("p1", (-5f, 5f), (90f, 0f));
+            Assert.That((_hand.Dragged.Count, _hand.Target), Is.EqualTo((3, new Vector2(-5f, 5f))));
+            Assert.That(new[] { "p1", "p4", "free" }.Select(FindPlace), Is.EqualTo(new Vector2[]
+            {
+                new(-5f, 5f), new(35f, 55f), new(-5f, 95f),
+            }));
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That(News, Is.EqualTo(new[] { "MOVE p1, p4, free BY (-5, 5)" }));
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+
+            // Nowhere on the way, so that there is nothing to write.
             Drag("p1", (90f, 0f));
-            Assert.That((_hand.Dragged.Count, Describe(_editor)), Is.EqualTo((2, before)));
+            Assert.That((_hand.Target, Describe(_editor)), Is.EqualTo((Vector2.Zero, before)));
+            Assert.That((_hand.Release(), _hand.Refusal, News.Count()), Is.EqualTo(
+                (ManipulatorResult.Canceled, (string)null, 0)));
+        }
+
+        // On a grid the sentence has the numbers of that, although their difference is a little off.
+        [Test]
+        public void ARoadSnapsOnItsWay()
+        {
+            Begin("DEFINE road a FROM (-45, 3.1), (40, 3.1) WITH two");
+            _hand.Snap = place => new Vector2(MathF.Round(place.X, 1), MathF.Round(place.Y, 1));
+            Drag("a", (-48.04f, 11.38f));
+            _hand.Release();
+            Assert.That(News, Is.EqualTo(new[] { "MOVE a BY (-3, 8.3)" }));
+        }
+
+        // The handles go along, and so does what branches off. On the way one end can come to where the other one is.
+        [TestCase("a", 60f, 0f)]
+        [TestCase("a", -60f, 0f)]
+        [TestCase("a", 3f, -8f)]
+        [TestCase("c", 40f, 40f)]
+        [TestCase("c", -40f, -40f)]
+        [TestCase("c", 5f, 9f)]
+        public void ARoadMovesAsAWhole(string road, float x, float y)
+        {
+            Begin("DEFINE road a FROM (0, 0), (60, 0) WITH four DEFINE point q ON a AT 0 FROM last SIDE 4.5 "
+                + "DEFINE road d FROM q, (140, -50) WITH one "
+                + "DEFINE road c FROM (0, 200), (40, 240) WITH two, quadratic((40, 200))");
+            var before = Describe(_editor);
+            using var other = CreateEditor(string.Join("\n", _editor.Sentences.Skip(3)));
+            other.Run(FormattableString.Invariant($"MOVE {road} BY ({x}, {y})"));
+            Press(road);
+            _hand.Move(_hand.Start + new Vector2(x, y));
+            Assert.That(_hand.Target - _hand.Origin, Is.EqualTo(new Vector2(x, y)));
+            Assert.That(Describe(_editor), Is.EqualTo(Describe(other)));
+            _hand.Move(_hand.Start + Vector2.One);
+            _hand.Move(_hand.Start + new Vector2(x, y));
+            _hand.Release();
+            Assert.That(Describe(_editor), Is.EqualTo(Describe(other)));
+            CheckSentences(_editor);
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+        }
+
+        // A handle alone bends its road on the way.
+        [Test]
+        public void ARoadBendsBeforeTheSentence()
+        {
+            Begin("DEFINE road c FROM (0, 0), (60, 0) WITH two, quadratic((30, 20))");
+            var line = (Segment)_editor.Find("c").Single();
+            var handle = line.ShaperEntry.Handles[0];
+            _hand.Press(handle.Position, new Detection<Vector2>(handle.Position, segment: line, handle: handle));
+            // The second one is too narrow for the lanes.
+            foreach (var place in new Vector2[] { new(30f, 30f), new(30f, 400f) }) _hand.Move(place);
+            Assert.That((handle.Position, _hand.Target), Is.EqualTo((new Vector2(30f, 30f), new Vector2(30f, 30f))));
+            var dragged = Describe(_editor);
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged), _hand.Refusal);
+            Assert.That(News, Is.EqualTo(new[] { "MOVE c.handles[0] TO (30, 30)" }));
+            Assert.That(Describe(_editor), Is.EqualTo(dragged));
+        }
+
+        // A road that branches off cannot go without the one that it is on.
+        [Test]
+        public void WhatCannotMoveIsRefusedInTheEnd()
+        {
+            Begin("DEFINE road a FROM (0, 0), (60, 0) WITH four DEFINE point q ON a AT 0 FROM last SIDE 4.5 "
+                + "DEFINE road d FROM q, (140, -50) WITH one");
+            var before = Describe(_editor);
+            Press("d");
+            _hand.Move(_hand.Start + new Vector2(5f, 5f));
+            Assert.That((_hand.IsFollowing, _hand.Target - _hand.Origin, Describe(_editor)), Is.EqualTo(
+                (false, new Vector2(5f, 5f), before)));
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
-            Assert.That(_hand.Refusal, Does.Contain("less than 30 degrees"));
-            Assert.That((News.Count(), Describe(_editor)), Is.EqualTo((1, before)));
+            Assert.That(_hand.Refusal, Does.Contain("only moves together"));
+
+            // Together with that one it can.
+            _hand.Select(_editor.Find("a").Single(), _editor.Find("d").Single());
+            Press("d");
+            _hand.Move(_hand.Start + new Vector2(5f, 5f));
+            Assert.That((_hand.IsFollowing, FindPlace("p1")), Is.EqualTo((true, new Vector2(5f, 5f))));
+            _hand.Release();
+            Assert.That(News, Is.EqualTo(new[] { "MOVE a, d BY (5, 5)" }));
         }
 
         [Test]
@@ -299,6 +401,23 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That((_editor.Undo(), other.Undo()), Is.EqualTo((true, true)));
                 Assert.That(Describe(_editor), Is.EqualTo(Describe(other)));
             }
+        }
+
+        // From where the text has left them, and as far as from where they were.
+        [Test]
+        public void ATextDuringADragOfARoad()
+        {
+            Begin(Line);
+            Drag("r2", (45f, 12f));
+            _editor.Run("MOVE p3 BY (10, 0)");
+            Assert.That((FindPlace("p2"), FindPlace("p3")), Is.EqualTo((new Vector2(40f, 0f), new Vector2(90f, 0f))));
+            _hand.Move(new Vector2(44f, 14f));
+            Assert.That((FindPlace("p2"), FindPlace("p3")), Is.EqualTo((new Vector2(44f, 14f), new Vector2(94f, 14f))));
+            _editor.Run("MOVE p1 BY (0, 1)");
+            Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
+            Assert.That(News.Last(), Is.EqualTo("MOVE r2 BY (4, 14)"));
+            Assert.That(FindPlace("p3"), Is.EqualTo(new Vector2(94f, 14f)));
+            CheckSentences(_editor);
         }
 
         [Test]

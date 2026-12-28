@@ -14,24 +14,28 @@ namespace BlackThunder.UniTraffic
         // What is left of a road between two Junctions.
         public const float MinLength = 1f;
         private const float LengthTolerance = 0.0001f;
+        // Of the turn that the inner edge of a curved road takes.
+        private const float MinRadius = 1f;
+        // As a part of it. Both parts of a road that is split are off by a little.
+        private const float RadiusTolerance = 0.01f;
 
         // Internal
         private readonly List<Stroke> _strokes = new();
 
         // Why the roads at some points cannot be like this. Those at the Point do not go on into each other, or the
-        // Road is shorter than its corners need.
+        // Road is shorter than its corners need, or turns with a smaller radius than its lanes need.
         public readonly struct Fault
         {
-            // None for a road that is too short.
             public readonly BrushFault Kind;
             public readonly INode<Vector2> Point;
             public readonly Stroke? Road;
+            public readonly float Found;
             public readonly float Needed;
 
             public Fault(BrushFault kind, INode<Vector2> point) =>
-                (Kind, Point, Road, Needed) = (kind, point, null, 0f);
-            public Fault(Stroke road, float needed) =>
-                (Kind, Point, Road, Needed) = (BrushFault.None, null, road, needed);
+                (Kind, Point, Road, Found, Needed) = (kind, point, null, 0f, 0f);
+            public Fault(BrushFault kind, Stroke road, float found, float needed) =>
+                (Kind, Point, Road, Found, Needed) = (kind, null, road, found, needed);
         }
 
         // A road between two points.
@@ -44,9 +48,7 @@ namespace BlackThunder.UniTraffic
             public readonly RoadLine Line;
             public readonly BrushEnd From;
             public readonly BrushEnd To;
-            public readonly Vector2 FromPlace;
-            public readonly Vector2 ToPlace;
-            public Vector2 Way => ToPlace - FromPlace;
+            public readonly RoadShape Shape;
 
             // Internal
             // From the points to both places.
@@ -56,25 +58,26 @@ namespace BlackThunder.UniTraffic
 
 
             // Content
-            public Stroke(BrushRoad road, RoadLine line, Template template,
-                (BrushEnd End, Vector2 Place, Vector2 Offset) from, (BrushEnd End, Vector2 Place, Vector2 Offset) to)
+            public Stroke(BrushRoad road, RoadLine line, Template template, RoadShape shape,
+                (BrushEnd End, Vector2 Offset) from, (BrushEnd End, Vector2 Offset) to)
             {
-                (Road, Line, _template) = (road, line, template);
-                (From, FromPlace, _fromOffset) = from;
-                (To, ToPlace, _toOffset) = to;
+                (Road, Line, _template, Shape) = (road, line, template, shape);
+                (From, _fromOffset) = from;
+                (To, _toOffset) = to;
             }
 
             // Both parts have the same lanes as the whole road.
-            public (Stroke Front, Stroke Back) Divide(INode<Vector2> point, Vector2 place)
+            public (Stroke Front, Stroke Back) Divide(INode<Vector2> point, float along)
             {
-                var middle = (new BrushEnd(point), place, default(Vector2));
-                return (new Stroke(Road, Line, _template, (From, FromPlace, _fromOffset), middle),
-                    new Stroke(Road, Line, _template, middle, (To, ToPlace, _toOffset)));
+                var middle = (new BrushEnd(point), default(Vector2));
+                var (front, back) = Shape.Divide(along);
+                return (new Stroke(Road, Line, _template, front, (From, _fromOffset), middle),
+                    new Stroke(Road, Line, _template, back, middle, (To, _toOffset)));
             }
 
             // As if it had been drawn like that.
             public Stroke Apply(Template template) =>
-                new(null, Line, template, (From, FromPlace, _fromOffset), (To, ToPlace, _toOffset));
+                new(null, Line, template, Shape, (From, _fromOffset), (To, _toOffset));
 
             public BrushEnd GetEnd(SpineSide side) => side == SpineSide.Start ? From : To;
 
@@ -83,55 +86,93 @@ namespace BlackThunder.UniTraffic
                 var end = GetEnd(side);
                 var offset = side == SpineSide.Start ? _fromOffset : _toOffset;
                 var shift = end.SourceSide == SpineSide.Start ? end.Side : -end.Side;
-                return Road != null
-                    ? new BrushArm(Road.Avenue.GetEnd(side), Way, offset, shift)
-                    : new BrushArm(_template, side, Way, offset, shift);
+                return CreateArm(side, offset, shift);
+            }
+
+            private BrushArm CreateArm(SpineSide side, Vector2 offset = default, float shift = 0f) => Road != null
+                ? new BrushArm(Road.Avenue.GetEnd(side), Shape.GetWay(side), offset, shift)
+                : new BrushArm(_template, side, Shape.GetWay(side), offset, shift);
+
+            // On the inside of a turn, the edge of the pavement goes around in a smaller one.
+            public Fault? FindTurn()
+            {
+                if (Shape.IsStraight) return null;
+
+                var (start, end) = (CreateArm(SpineSide.Start), CreateArm(SpineSide.End));
+                var (radii, own) = (Shape.FindRadii(), this);
+                // Seen from the end, the left edge lies on the right.
+                return Find(radii.Left, -Math.Min(start.Left, -end.Right))
+                    ?? Find(radii.Right, Math.Max(start.Right, -end.Left));
+
+                Fault? Find(float radius, float reach)
+                {
+                    var needed = Math.Max(reach, 0f) + MinRadius;
+                    return radius >= needed * (1f - RadiusTolerance)
+                        ? (Fault?)null : new Fault(BrushFault.Tight, own, radius, needed);
+                }
             }
         }
 
 
         // Content --------------------
-        // As if one point lay somewhere else. Those beside a road move along with it.
+        // As if some points and handles lay somewhere else, or one road were another curve. The points beside a road
+        // move along.
         public BrushPlan(
-            IReadOnlyCollection<BrushRoad> roads, INode<Vector2> moved = null, Vector2 position = default)
+            IReadOnlyCollection<BrushRoad> roads,
+            IReadOnlyDictionary<object, Vector2> places = null,
+            (BrushRoad Road, RoadShape Shape)? bent = null)
         {
             var lines = roads.Select(road => road.Line).ToHashSet();
             _strokes.AddRange(roads.Select(road => new Stroke(
-                road, road.Line, null, Read(road.From, lines, GetPlace), Read(road.To, lines, GetPlace))));
+                road, road.Line, null, Move(road.Line, road.Shape, road.From.Node, road.To.Node),
+                Read(road.From, lines, GetPlace), Read(road.To, lines, GetPlace))));
 
-            Vector2 GetPlace(INode<Vector2> node) => node == moved ? position : BrushEnd.GetPlace(node, GetPlace);
+            Vector2 GetPlace(INode<Vector2> node) => places != null && places.TryGetValue(node, out var place) ? place
+                : node is LanePoint { Line: { From: not null, To: not null } line } beside
+                    ? beside.GetPosition(Move(line, line.Shape, line.From, line.To)) : node.Position;
+
+            RoadShape Move(RoadLine line, RoadShape shape, INode<Vector2> from, INode<Vector2> to)
+            {
+                if (line == bent?.Road.Line) shape = bent.Value.Shape;
+                // Only a handle that is there can be somewhere else.
+                var handles = line.ShaperEntry?.Handles;
+                return places == null || handles?.Any(places.ContainsKey) != true
+                    ? shape.Move(GetPlace(from), GetPlace(to))
+                    : shape.Move(GetPlace(from), GetPlace(to), handles
+                        .Select(handle => places.TryGetValue(handle, out var place) ? place : handle.Position)
+                        .ToArray());
+            }
         }
 
         // Of what the lines are now, whether there are roads on them already or not.
         public BrushPlan(IReadOnlyCollection<RoadLine> lines)
         {
-            _strokes.AddRange(lines.Select(line => new Stroke(line.Road, line, line.Template,
+            _strokes.AddRange(lines.Select(line => new Stroke(line.Road, line, line.Template, line.Shape,
                 Read(new BrushEnd(line.From), lines, GetPlace), Read(new BrushEnd(line.To), lines, GetPlace))));
 
             static Vector2 GetPlace(INode<Vector2> node) => node.Position;
         }
 
-        private static (BrushEnd, Vector2, Vector2) Read(
+        private static (BrushEnd, Vector2) Read(
             BrushEnd end, IReadOnlyCollection<RoadLine> lines, Func<INode<Vector2>, Vector2> getPlace)
         {
-            var place = getPlace(end.Node);
             if (end.IsBranch && !lines.Contains(end.Source)) end = end.GoAlone();
-            return (end, place, end.IsBranch ? place - getPlace(end.Point) : default);
+            return (end, end.IsBranch ? getPlace(end.Node) - getPlace(end.Point) : default);
         }
 
         // Changes
-        public void Add((BrushEnd End, Vector2 Place) from, (BrushEnd End, Vector2 Place) to, Template template)
+        public void Add(BrushEnd from, BrushEnd to, RoadShape shape, Template template)
         {
-            _strokes.Add(new Stroke(null, null, template, Read(from), Read(to)));
+            _strokes.Add(new Stroke(null, null, template, shape, Read(from, shape.From), Read(to, shape.To)));
 
-            static (BrushEnd, Vector2, Vector2) Read((BrushEnd End, Vector2 Place) end) =>
-                (end.End, end.Place, end.End.IsBranch ? end.Place - end.End.Point.Position : default);
+            static (BrushEnd, Vector2) Read(BrushEnd end, Vector2 place) =>
+                (end, end.IsBranch ? place - end.Point.Position : default);
         }
 
         public void Divide(BrushRoad road, INode<Vector2> point, Vector2 position)
         {
             var index = _strokes.FindIndex(stroke => stroke.Road == road);
-            var (front, back) = _strokes[index].Divide(point, position);
+            var (front, back) = _strokes[index].Divide(point, road.Measure(position));
             _strokes[index] = front;
             _strokes.Insert(index + 1, back);
         }
@@ -171,7 +212,7 @@ namespace BlackThunder.UniTraffic
         {
             var stroke = _strokes.Find(each => each.Line == line);
             var other = side == SpineSide.Start ? SpineSide.End : SpineSide.Start;
-            var room = stroke.Way.Length() - FindCut(other) - MinLength;
+            var room = stroke.Shape.Length - FindCut(other) - MinLength;
             return Math.Max(0f, Math.Min(FindCut(side), room));
 
             float FindCut(SpineSide side)
@@ -182,9 +223,11 @@ namespace BlackThunder.UniTraffic
             }
         }
 
-        // The points of all roads that lie somewhere else than now.
+        // The points of all roads that lie somewhere else than now, or are other curves.
         public IEnumerable<INode<Vector2>> FindMoved() => _strokes
-            .Where(stroke => stroke.FromPlace != stroke.From.Node.Position || stroke.ToPlace != stroke.To.Node.Position)
+            .Where(stroke => stroke.Shape.From != stroke.From.Node.Position
+                || stroke.Shape.To != stroke.To.Node.Position
+                || stroke.Road?.Shape.HasSameBend(stroke.Shape) == false)
             .SelectMany(stroke => new[] { stroke.From.Point, stroke.To.Point }).Distinct();
 
         // Whether the roads at some points can go on into each other, and are long enough.
@@ -202,14 +245,17 @@ namespace BlackThunder.UniTraffic
                 if (fault != BrushFault.None) return new Fault(fault, point);
             }
 
+            foreach (var stroke in strokes)
+                if (stroke.FindTurn() is { } turn) return turn;
+
             // What each end gives, and how much it needs besides.
             var needs = joins.SelectMany(each => each.Ends.Zip(each.Join.Cuts, (end, cut) =>
                 (end.Stroke, Cut: cut, each.Join.Remainder)));
-            foreach (var road in needs.GroupBy(end => (end.Stroke.From.Point, end.Stroke.To.Point, end.Stroke.Way))
-                .Where(road => road.Count() == 2))
+            foreach (var road in needs.GroupBy(end => end.Stroke.Shape).Where(road => road.Count() == 2))
             {
                 var needed = road.Sum(end => end.Cut) + Math.Max(MinLength, road.Max(end => end.Remainder));
-                if (!(road.Key.Way.Length() >= needed - LengthTolerance)) return new Fault(road.First().Stroke, needed);
+                if (!(road.Key.Length >= needed - LengthTolerance))
+                    return new Fault(BrushFault.Short, road.First().Stroke, road.Key.Length, needed);
             }
 
             return null;

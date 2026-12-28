@@ -4,8 +4,9 @@ using BlackThunder.UniEngine.StateMachines.Usm;
 
 namespace BlackThunder.UniTraffic
 {
-    // Finds the two ends of the Spine of the next road. It starts where the last one has ended, at the selected lanes,
-    // or else at a first point that is put here. It fails when the start is gone, such as after an Undo.
+    // Finds the two ends of the Spine of the next road, and the place in between that a curve is pulled to. It starts
+    // where the last one has ended, at the selected lanes, or else at a first point that is put here. It fails when the
+    // start is gone, such as after an Undo.
     internal class DrawSpineWork : TdlWork
     {
         // Internal
@@ -26,7 +27,13 @@ namespace BlackThunder.UniTraffic
         {
             if (_hadStart && !HasStart) return Failure(input);
             if (!(input is TdlSignal.Click)) return Running(input);
-            if (!Brush.CanDraw) return Running(TdlClick.Refused);
+            if (!Manipulator.CanGoOn) return Running(TdlClick.Refused);
+            if (Manipulator.AwaitsBend)
+            {
+                Brush.Bend = Brush.Creator.CurrentDetection.Position;
+                return Running(TdlClick.Bent);
+            }
+
             if (HasStart) return Success(input);
 
             if (!Brush.Creator.TryConfirm(out var creation)) return Running(TdlClick.Refused);
