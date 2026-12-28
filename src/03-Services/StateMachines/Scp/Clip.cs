@@ -5,6 +5,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 {
     public class Clip<TBlackboard> : IClip where TBlackboard : class
     {
+        public string Id { get; init; }
         public string Name { get; init; } = "Clip";
         public bool IsPlaying { get; private set; } = false;
 
@@ -40,16 +41,23 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         }
 
 
-        public void Start(object blackborad, IEnumerable<ClipToken> befores)
+        public void Start(object blackboard, IEnumerable<ClipToken> befores, object state = null)
         {
-            Blackboard = blackborad as TBlackboard ?? throw new ArgumentException(
-                $"{nameof(blackborad)} must be type of {typeof(TBlackboard).Name}");
+            Blackboard = blackboard as TBlackboard ?? throw new ArgumentException(
+                $"{nameof(blackboard)} must be type of {typeof(TBlackboard).Name}");
 
+            // A token that nobody has collected in the last run would end this one at once.
+            _token = null;
             IsPlaying = true;
-            OnStart(befores);
+
+            if (state == null) OnStart(befores);
+            else OnRestore(befores, state);
+
             Started?.Invoke(this, befores);
         }
         protected virtual void OnStart(IEnumerable<ClipToken> befores) { }
+        /// <summary>Goes on from what 'OnExport' gave. A clip that exports nothing starts from the beginning.</summary>
+        protected virtual void OnRestore(IEnumerable<ClipToken> befores, object state) => OnStart(befores);
 
         public void Update(float deltaTime)
         {
@@ -57,6 +65,12 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             Updated?.Invoke(this, deltaTime);
         }
         protected virtual void OnUpdate(float deltaTime) { }
+
+        public void Check() => OnCheck();
+        protected virtual void OnCheck() { }
+
+        public object Export() => OnExport();
+        protected virtual object OnExport() => null;
 
         public void Stop(object payload = null)
         {

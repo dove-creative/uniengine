@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+using BlackThunder.UniTest;
+using BlackThunder.UniEngine.StateMachines.Scp;
+using NUnit.Framework;
+
+namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
+{
+    [Category("Scp")]
+    public class ScpStateProjectTests
+    {
+        // Internal --------------------
+        private static readonly string[] _fixedPath =
+        {
+            "Update", "Check", "End a fail", "End b", "End r", "End a fail", "Restore", "End r", "End a win",
+            "Toggle", "End c", "End d", "Restore", "Update", "End e", "Toggle", "Toggle", "End i", "End j lose",
+            "End i", "Restore", "End j lose", "End i", "End j win", "Restart", "End a win", "End b", "End c",
+            "Restore", "End i", "Restore", "End j win", "Update", "Finish", "Restart",
+        };
+
+        // One condition of a clip, written down apart from the sequence. 'Any' needs one of the tokens, otherwise all.
+        private class Rule
+        {
+            public string Clip;
+            public (string Clip, object Payload)[] Tokens = Array.Empty<(string, object)>();
+            public bool Any;
+            public bool Replay;
+            public bool AsksFlag;
+        }
+
+        // 'n' is a sequence of its own, with the clips 'i' and 'j' and an exit after 'j'.
+        private static readonly Rule[] _outerRules =
+        {
+            new() { Clip = "a" },
+            new() { Clip = "b", Tokens = new[] { ("a", (object)null) } },
+            new() { Clip = "r", Tokens = new[] { ("a", (object)"fail") }, Replay = true },
+            new() { Clip = "a", Tokens = new[] { ("r", (object)null) }, Replay = true },
+            new() { Clip = "c", Tokens = new[] { ("a", (object)"win"), ("b", null) } },
+            new() { Clip = "d", Tokens = new[] { ("b", (object)null), ("c", null) }, Any = true, Replay = true },
+            new() { Clip = "e", Tokens = new[] { ("a", (object)null) }, AsksFlag = true },
+            new() { Clip = "n", Tokens = new[] { ("c", (object)null) } },
+            new() { Clip = "n", Tokens = new[] { ("n", (object)"lose") }, Replay = true },
+        };
+
+        private static readonly Rule[] _innerRules =
+        {
+            new() { Clip = "i" },
+            new() { Clip = "j", Tokens = new[] { ("i", (object)null) } },
+        };
+
+        // What has ended is kept with the time of its end. The expected state follows from the rules alone.
+        private class Level
+        {
+            public List<(string Clip, object Payload)> Ended = new();
+            public HashSet<string> Running = new();
+
+            public void Open(Rule[] rules, bool flag)
+            {
+                foreach (var rule in rules)
+                {
+                    if (Running.Contains(rule.Clip) || rule.AsksFlag && !flag) continue;
+
+                    var times = rule.Tokens
+                        .Select(token => Ended.FindLastIndex(ended =>
+                            ended.Clip == token.Clip
+                            && (token.Payload == null || Equals(token.Payload, ended.Payload))))
+                        .ToArray();
+
+                    if (times.Length > 0 && (rule.Any ? times.All(time => time < 0) : times.Any(time => time < 0)))
+                        continue;
+
+                    if (rule.Any) times = times.Where(time => time >= 0).Take(1).ToArray();
+                    var last = Ended.FindLastIndex(ended => ended.Clip == rule.Clip);
+                    if (last >= 0 && !(rule.Replay && times.Any(time => time >= last))) continue;
+
+                    Running.Add(rule.Clip);
+                }
+            }
+        }
+
+        private class ScpModel : Model
+        {
+            public Sequence<object> Sequence => (Sequence<object>)Subject;
+            public Dictionary<string, Clip<object>> Clips { get; } = new();
+            public bool Flag { get; set; }
+            public Level Outer { get; set; }
+            public Level Inner { get; set; }
+            public object Result { get; set; }
+            public bool Finished { get; set; }
+        }
+
+        private class ScpProject : CompactProject<ScpModel>
+        {
+            private readonly bool _continuous;
+
+            public ScpProject(bool continuous = false) : base(ExecutionMode.Inline) => _continuous = continuous;
+
+            public override IEnumerable<CompactLab<ScpModel>> CreateCompactLabs(ScpModel model)
+            {
+                if (model.ExecutionCount == 0)
+                {
+                    yield return Checked("Create", model => Create(model, null));
+                    yield break;
+                }
+
+                if (!_continuous && model.ExecutionCount > _fixedPath.Length) yield break;
+
+                foreach (var lab in Operations(model))
+                {
+                    if (_continuous || lab.Id == _fixedPath[model.ExecutionCount - 1]) yield return lab;
+                }
+            }
+
+            private static IEnumerable<CompactLab<ScpModel>> Operations(ScpModel model)
+            {
+                yield return Checked("Restart", state => Create(state, null));
+                if (model.Finished) yield break;
+
+                yield return Checked("Update", state => Assert.That(state.Sequence.Update(1, out _), Is.True));
+                yield return Checked("Check", state => state.Sequence.Check());
+                yield return Checked("Restore", state => Create(state, state.Sequence.Export()));
+                yield return Checked("Finish", Finish);
+
+                yield return Checked("Toggle", state =>
+                {
+                    state.Flag = !state.Flag;
+                    state.Outer.Open(_outerRules, state.Flag);
+                    state.Sequence.Check();
+                });
+
+                var clips = model.Outer.Running.Where(clip => clip != "n");
+                if (model.Outer.Running.Contains("n")) clips = clips.Concat(model.Inner.Running);
+
+                foreach (var clip in clips.OrderBy(clip => clip).ToArray())
+                {
+                    if (clip == "a" || clip == "j")
+                    {
+                        yield return Checked($"End {clip} win", state => End(state, clip, "win"));
+                        var bad = clip == "a" ? "fail" : "lose";
+                        yield return Checked($"End {clip} {bad}", state => End(state, clip, bad));
+                    }
+                    else yield return Checked($"End {clip}", state => End(state, clip, null));
+                }
+            }
+
+            private static CompactLab<ScpModel> Checked(string id, Action<ScpModel> actor) =>
+                new(id, actor: actor, asserter: AssertState);
+
+            private static void Create(ScpModel model, SequenceState state)
+            {
+                model.Clips.Clear();
+
+                var i = Clip("i");
+                var j = Clip("j");
+                var inner = new Sequence()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(i)
+                    .AddAfter(i, j)
+                    .AddExit(new CTC(j));
+
+                var (a, b, c, d) = (Clip("a"), Clip("b"), Clip("c"), Clip("d"));
+                var (r, e) = (Clip("r"), Clip("e"));
+                var n = Watch(new SequenceClip("n", inner) { Id = "n" });
+
+                model.Subject = new Sequence()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(a)
+                    .AddAfter(a, b)
+                    .Add(new PlayCondition(new CTC(a).WithPayload("fail")).SetReplay(), r)
+                    .Add(new PlayCondition(r).SetReplay(), a)
+                    .Add(new PlayCondition(new CTC(a).WithPayload("win"), new CTC(b)), c)
+                    .Add(new PlayCondition(b, c).SetCheckType(CheckType.Any).SetReplay(), d)
+                    .Add(new PlayCondition(a).SetPredicate(() => model.Flag), e)
+                    .AddAfter(c, n)
+                    .Add(new PlayCondition(new CTC(n).WithPayload("lose")).SetReplay(), n)
+                    .AddExit(new PlayCondition(new CTC(d), new CTC(n).WithPayload("end")));
+
+                if (state == null)
+                {
+                    model.Outer = new Level();
+                    model.Inner = new Level();
+                    model.Outer.Open(_outerRules, model.Flag);
+                    model.Finished = false;
+                }
+
+                Assert.That(model.Sequence.Start(state), Is.True);
+
+                Clip<object> Clip(string id) => Watch(new Clip(id) { Id = id });
+                Clip<object> Watch(Clip<object> clip) => model.Clips[clip.Id] = clip;
+            }
+
+            // An end inside 'n' may end 'n' as well, which the outer sequence learns with the update after it.
+            private static void End(ScpModel model, string clip, object payload)
+            {
+                var level = model.Outer.Running.Contains(clip) ? model.Outer : model.Inner;
+                model.Clips[clip].Stop(payload);
+                Assert.That(model.Sequence.Update(1, out _), Is.True);
+                Assert.That(model.Sequence.Update(1, out _), Is.True);
+
+                level.Running.Remove(clip);
+                level.Ended.Add((clip, payload));
+
+                if (level == model.Inner) level.Open(_innerRules, model.Flag);
+
+                if (clip == "j")
+                {
+                    model.Outer.Running.Remove("n");
+                    model.Outer.Ended.Add(("n", payload));
+                    model.Inner = new Level();
+                }
+
+                // Every run of 'n' starts from the beginning.
+                var nested = model.Outer.Running.Contains("n");
+                model.Outer.Open(_outerRules, model.Flag);
+                if (!nested && model.Outer.Running.Contains("n")) model.Inner.Open(_innerRules, model.Flag);
+            }
+
+            private static void Finish(ScpModel model)
+            {
+                bool? succeeded = null;
+                model.Sequence.Stopped += success => succeeded = success;
+                model.Sequence.Stop();
+
+                Assert.That(succeeded, Is.False);
+                Assert.Throws<InvalidOperationException>(() => model.Sequence.Export());
+                model.Finished = true;
+                model.Outer = new Level();
+                model.Inner = new Level();
+            }
+
+            private static void AssertState(ScpModel model)
+            {
+                var running = model.Clips.Values.Where(clip => clip.IsPlaying).Select(clip => clip.Id);
+                Assert.That(running, Is.EquivalentTo(model.Outer.Running.Concat(model.Inner.Running)));
+                if (model.Finished) return;
+
+                var state = model.Sequence.Export();
+                AssertLevel(state, model.Outer);
+                var nested = state.RunningClips.SingleOrDefault(clip => clip.ClipId == "n");
+                if (nested != null) AssertLevel((SequenceState)nested.State, model.Inner);
+            }
+
+            private static void AssertLevel(SequenceState state, Level level)
+            {
+                var tokens = state.Tokens.Select(token => (token.ClipId, token.Payload)).ToArray();
+                Assert.That(tokens, Is.EqualTo(level.Ended));
+                Assert.That(state.RunningClips.Select(clip => clip.ClipId), Is.EquivalentTo(level.Running));
+            }
+        }
+
+
+        // Content --------------------
+        [Test]
+        public async Task FixedPathReplaysNestsAndRestores()
+        {
+            var result = await new ScpProject().Execute(_fixedPath.Length + 1);
+            Assert.That(result.AllSucceed(out var cancelled), Is.True, result.GetReport().ToJson());
+            Assert.That(cancelled, Is.False);
+            Assert.That(result.GetLastNode().Model.ExecutionCount, Is.EqualTo(_fixedPath.Length + 1));
+        }
+
+        [Category("RandomContinuous")]
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public Task RandomContinuousPlay(int seed) =>
+            RandomContinuousTest.RunAsync(new ScpProject(continuous: true), seed);
+    }
+}

@@ -95,3 +95,7 @@ Linear Creator의 직접 사례 17개·고정 경로 1개·seed 0·1·2 연속 �
 ## 2026-12-26 ObjectPool·USM 컨텍스트 검증
 
 ObjectPool의 대여·반납과 USM 컨텍스트의 재사용에 고정 경로 2개와 랜덤 연속 경로 6개를 더했다. 두 대상의 seed 0·1·2가 모두 깊이 100/100에 도달했으며, 세 seed의 합계는 ObjectPool 2,403.281 ms, USM 컨텍스트 6,953.668 ms이다. 전체 .NET Release 4,099개도 모두 통과했다. 사례별 집계와 한계는 [ObjectPool 결과](../02-Core/01-O.3-Objects/ObjectPool/docs/03.%20Results.md)와 [USM 결과](../03-Services/StateMachines/Usm/docs/03.%20Results.md)에 있다.
+
+## 2026-12-28 Scp 검증
+
+다시 하기와 시퀀스 중첩, 상태의 내보내기와 복원에 고정 경로 1개와 랜덤 연속 경로 3개를 더했다. seed 0·1·2가 모두 깊이 100/100에 도달했으며 합계는 4,866.572 ms이다. 전체 .NET Release 4,642개도 모두 통과했다. 사례별 집계와 한계는 [Scp 결과](../03-Services/StateMachines/Scp/docs/03.%20Results.md)에 있다.

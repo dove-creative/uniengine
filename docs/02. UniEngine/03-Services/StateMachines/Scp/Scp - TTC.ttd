@@ -1,0 +1,1581 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 11,
+  "summary": "조건이 맞는 클립을 차례로 여는 재생기의 구성",
+  "detail": "- 여는 조건의 내용과 저장 파일의 형식은 도메인 코드의 책임",
+  "pages": [
+    {
+      "id": "38eb6c5e20",
+      "name": "Scp",
+      "nodes": [
+        {
+          "id": "f992631835",
+          "type": "text",
+          "text": "Nested Sequence",
+          "x": 40,
+          "y": 40,
+          "width": 130,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "42b660e0b0",
+          "type": "box",
+          "x": 40,
+          "y": 80,
+          "width": 430,
+          "height": 110,
+          "columns": [120, 310],
+          "rows": [20, 20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Clip<TBlackboard>",
+              "bold": true,
+              "fontSize": 12,
+              "dashed": true
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Sequence Clip",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Sequence 하나를 감싸 바깥 Sequence의 클립으로 만드는 클립",
+          "detail": "- 바깥에서는 다른 클립과 똑같이 취급\n- 안쪽은 자기 토큰과 Blackboard를 따로 가지므로 Id도 안쪽에서만 겹치지 않으면 됨\n- 여러 겹으로 중첩 가능",
+          "children": [
+            {
+              "id": "f77e1c4281",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Sequence",
+              "x": 50,
+              "y": 130,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽에서 실행할 Sequence",
+              "detail": "- 다시 열리면 처음부터 새로 실행"
+            },
+            {
+              "id": "4aa9a9e3cd",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Start",
+              "x": 170,
+              "y": 130,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽 Sequence를 시작",
+              "detail": "- 상태를 받으면 안쪽도 그 상태에서 시작"
+            },
+            {
+              "id": "4431e0be73",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Update",
+              "x": 270,
+              "y": 130,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽 Sequence를 갱신",
+              "detail": "- 안쪽이 끝나면 안쪽의 `Result`를 Payload로 자기 토큰을 남김\n- 안쪽이 실패하면 바깥도 실패로 정지, 클립 하나가 실패할 때와 같은 기준"
+            },
+            {
+              "id": "f2432dac77",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Stop",
+              "x": 370,
+              "y": 130,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽 Sequence를 정지"
+            },
+            {
+              "id": "89a4734caf",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Check",
+              "x": 170,
+              "y": 160,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽 Sequence에도 다시 검사를 요청"
+            },
+            {
+              "id": "27a309d9db",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Export",
+              "x": 270,
+              "y": 160,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "안쪽 Sequence의 상태를 내보냄",
+              "detail": "- 바깥의 Running Clip State에 담김"
+            }
+          ]
+        },
+        {
+          "id": "05fcf13260",
+          "type": "text",
+          "text": "Sequence",
+          "x": 40,
+          "y": 230,
+          "width": 80,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "d815106cfc",
+          "type": "box",
+          "x": 40,
+          "y": 270,
+          "width": 540,
+          "height": 150,
+          "columns": [230, 310],
+          "rows": [20, 130],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Sequence<TBlackboard>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "클립을 조건에 따라 열고 갱신하는 재생기",
+          "detail": "- 실행 중에는 등록을 바꿀 수 없음\n- 시작과 갱신, 상태 내보내기는 도메인 코드가 호출",
+          "children": [
+            {
+              "id": "fae3b08862",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Blackboard",
+              "x": 50,
+              "y": 300,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "한 번의 실행 동안 모든 클립이 함께 쓰는 데이터",
+              "detail": "- 시작할 때마다 새로 생성, 상태를 받으면 그 안의 것을 사용"
+            },
+            {
+              "id": "47164771da",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Tokens",
+              "x": 160,
+              "y": 300,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이번 실행에서 클립이 남긴 토큰",
+              "detail": "- 들어온 순서대로 보관, 이 순서가 다시 하기의 기준\n- 토큰이 있는 클립이 곧 마친 클립, 따로 적는 기록 없음"
+            },
+            {
+              "id": "891f3ff377",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Initiators",
+              "x": 50,
+              "y": 330,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "조건 없이 여는 클립",
+              "detail": "- 조건이 비어 있는 것으로 보고 `Check`가 함께 엶\n- 복원할 때 이미 마친 것은 건너뛰고, 나중에 추가된 것은 엶"
+            },
+            {
+              "id": "61aeaf3eba",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Followers",
+              "x": 160,
+              "y": 330,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Play Condition이 맞으면 여는 클립"
+            },
+            {
+              "id": "5dfd487db2",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Running Clips",
+              "x": 50,
+              "y": 360,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 클립",
+              "detail": "- 시작할 때 받은 토큰도 함께 기억, 복원할 때 다시 전달"
+            },
+            {
+              "id": "a11a573207",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Exits",
+              "x": 160,
+              "y": 360,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "맞으면 Sequence를 끝내는 Play Condition",
+              "detail": "- 맞은 토큰의 Payload가 `Result`\n- 토큰이 여럿이면 처음 적은 조건의 것\n- 없으면 `Idle Policy`로만 끝남"
+            },
+            {
+              "id": "ebf1e594fa",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Idle Policy",
+              "x": 50,
+              "y": 390,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 클립이 없을 때의 처리 방법"
+            },
+            {
+              "id": "1e4c1a3366",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Result",
+              "x": 160,
+              "y": 390,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Sequence가 끝나며 돌려주는 결과",
+              "detail": "- `Exits`로 끝났을 때만 값이 있음\n- Sequence Clip이 바깥에 Payload로 전달"
+            },
+            {
+              "id": "4651e06afa",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Add",
+              "x": 280,
+              "y": 300,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "클립을 조건과 함께 등록",
+              "detail": "- 조건 없음, CTC 하나, Play Condition, 앞 클립 중 하나를 지정\n- 같은 클립을 여러 조건으로 등록 가능\n- 다른 클립과 Id가 겹치면 거부"
+            },
+            {
+              "id": "bdf66463bc",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Add Exit",
+              "x": 380,
+              "y": 300,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "끝내는 조건을 등록"
+            },
+            {
+              "id": "32ad616a90",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Start",
+              "x": 280,
+              "y": 330,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "빈 상태나 내보냈던 상태에서 시작",
+              "detail": "- 순서: 토큰을 되돌림, 실행 중이던 클립을 다시 시작, `Check`\n- 등록에서 사라진 Id는 건너뛰고 로그로 알림"
+            },
+            {
+              "id": "ad9d480dad",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Update",
+              "x": 380,
+              "y": 330,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 클립을 갱신하고, 끝난 클립의 토큰을 거둘 때마다 `Check`",
+              "detail": "- `Exits`가 맞았거나 `Idle Policy`가 끝내기로 정했으면 다음 호출에서 성공으로 끝남"
+            },
+            {
+              "id": "d20510708a",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Stop",
+              "x": 480,
+              "y": 330,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 클립을 정지하고 토큰을 비움",
+              "detail": "- 저장하려면 그 전에 `Export`"
+            },
+            {
+              "id": "adf2994db9",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Check",
+              "x": 280,
+              "y": 360,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "쌓인 토큰으로 모든 조건을 다시 검사",
+              "detail": "- 부르는 때: 시작과 복원 직후, 토큰이 들어올 때, 도메인 코드가 요청할 때\n- 어느 때나 같은 규칙\n- 실행 중인 클립에도 전달하므로 안쪽 Sequence도 다시 검사\n- `Update` 도중에 요청하면 그 `Update`의 끝에서 한 번 검사"
+            },
+            {
+              "id": "e5ba4391a3",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Export",
+              "x": 380,
+              "y": 360,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "지금 상태를 Sequence State로 내보냄",
+              "detail": "- `Update` 사이에 호출\n- 실행 중이 아니면 거부, 빈 상태로 덮어쓰는 일을 방지\n- 토큰을 남겼거나 실행 중인 클립에 Id가 없으면 거부"
+            }
+          ]
+        },
+        {
+          "id": "f7eae723a2",
+          "type": "box",
+          "x": 40,
+          "y": 470,
+          "width": 120,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Idle Policy",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Complete\nWait",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "실행 중인 클립이 없을 때 Sequence를 끝낼지 정하는 값",
+          "detail": "- Complete: 끝냄, 기본값\n- Wait: 끝내지 않고 다음 `Check`를 기다림, 바깥의 조건이 나중에 채워지는 Sequence에 사용"
+        },
+        {
+          "id": "f9380b38f4",
+          "type": "box",
+          "x": 270,
+          "y": 470,
+          "width": 690,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Check",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "쌓인 토큰으로 클립을 열지 정하는 순서",
+          "detail": "- 끝내는 조건을 먼저 보고, 나머지는 등록한 조건마다 반복",
+          "children": [
+            {
+              "id": "d4a2960ad9",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Match Exits",
+              "x": 280,
+              "y": 500,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "끝내는 조건부터 확인",
+              "detail": "- 맞으면 `Result`를 정하고 실행 중인 클립을 정지, 다른 클립은 열지 않음"
+            },
+            {
+              "id": "8a6fe07a17",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Skip Running",
+              "x": 410,
+              "y": 500,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 클립을 제외"
+            },
+            {
+              "id": "5c3fa880c7",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Match Condition",
+              "x": 550,
+              "y": 500,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Play Condition의 `Can Play`로 토큰과 바깥의 조건을 확인"
+            },
+            {
+              "id": "243310e322",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Check Replay",
+              "x": 700,
+              "y": 500,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이미 마친 클립을 다시 열어도 되는지 확인",
+              "detail": "- 마친 적이 없으면 통과\n- `Replay`로 지정하지 않았으면 제외\n- 맞은 토큰이 모두 클립 자신의 마지막 토큰보다 먼저 들어온 것이면 제외\n- 자신의 토큰이 조건이면 그 토큰도 새것으로 인정"
+            },
+            {
+              "id": "c111c58f67",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Start Clip",
+              "x": 840,
+              "y": 500,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "맞은 토큰을 넘겨 클립을 시작"
+            }
+          ]
+        },
+        {
+          "id": "bad36d987e",
+          "type": "text",
+          "text": "Condition & State",
+          "x": 40,
+          "y": 580,
+          "width": 140,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "5468660662",
+          "type": "box",
+          "x": 40,
+          "y": 620,
+          "width": 560,
+          "height": 60,
+          "columns": [450, 110],
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Play Condition",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "클립을 여는 조건",
+          "children": [
+            {
+              "id": "85bbe6363a",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Check Type",
+              "x": 50,
+              "y": 650,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Conditions를 묶는 방법"
+            },
+            {
+              "id": "1179018854",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Conditions",
+              "x": 160,
+              "y": 650,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "맞아야 하는 토큰의 조건"
+            },
+            {
+              "id": "460cbebeaa",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Predicate",
+              "x": 270,
+              "y": 650,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰 밖의 조건을 확인하는 대리자",
+              "detail": "- 내용은 도메인 코드가 작성\n- Check Type과 관계없이 항상 맞아야 함\n- 확인하는 값이 바뀌면 도메인 코드가 `Check`를 요청"
+            },
+            {
+              "id": "90de621231",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Replay",
+              "x": 380,
+              "y": 650,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "마친 클립을 이 조건으로 다시 열 수 있는지 여부",
+              "detail": "- 기본은 다시 열지 않음\n- 조건마다 지정, 처음 여는 조건과 다시 여는 조건을 나눌 수 있음"
+            },
+            {
+              "id": "a43184bfff",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Can Play",
+              "x": 500,
+              "y": 650,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "조건이 맞는지 확인하고 맞은 토큰을 반환",
+              "detail": "- 나중에 들어온 토큰부터 맞춰 봄, 다시 했을 때 새 Payload를 전달\n- 방금 들어온 토큰이 아니라 쌓인 토큰 전체로 확인"
+            }
+          ]
+        },
+        {
+          "id": "78bd667367",
+          "type": "box",
+          "x": 40,
+          "y": 730,
+          "width": 110,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Check Type",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "All\nAny",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Conditions를 묶는 방법",
+          "detail": "- All: 조건마다 맞는 토큰이 있어야 함, 기본값\n- Any: 조건 순서대로 보고 처음 맞은 토큰 하나를 사용"
+        },
+        {
+          "id": "12d7705291",
+          "type": "box",
+          "x": 170,
+          "y": 730,
+          "width": 360,
+          "height": 90,
+          "columns": [250, 110],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "CTC",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "토큰 하나가 맞는지 정하는 조건",
+          "children": [
+            {
+              "id": "2fd0a65e9e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Target Clip",
+              "x": 180,
+              "y": 760,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰을 남긴 클립"
+            },
+            {
+              "id": "a245b5956f",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Payload",
+              "x": 300,
+              "y": 760,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰의 Payload와 비교할 값",
+              "detail": "- 비교 방법을 정할 수 있음"
+            },
+            {
+              "id": "91f597a0a5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Version",
+              "x": 180,
+              "y": 790,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰의 Version과 비교할 값"
+            },
+            {
+              "id": "6bf8a63c61",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Completed Only",
+              "x": 300,
+              "y": 790,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "완료한 토큰만 맞는지 여부"
+            },
+            {
+              "id": "528b4bde71",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Correspond",
+              "x": 430,
+              "y": 760,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰이 조건에 모두 맞는지 확인"
+            }
+          ]
+        },
+        {
+          "id": "20db33a966",
+          "type": "box",
+          "x": 640,
+          "y": 620,
+          "width": 420,
+          "height": 60,
+          "rows": [20, 40],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Sequence State",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "저장하고 되돌리는 데 쓰는 Sequence의 상태",
+          "detail": "- 파일의 형식과 저장하는 때는 도메인 코드의 책임",
+          "children": [
+            {
+              "id": "a1c0dfa255",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Running Clips",
+              "x": 650,
+              "y": 650,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "내보낼 때 실행 중이던 클립"
+            },
+            {
+              "id": "9a771896e3",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Tokens",
+              "x": 790,
+              "y": 650,
+              "width": 130,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "들어온 순서대로 적은 토큰"
+            },
+            {
+              "id": "ca03af045e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Blackboard",
+              "x": 930,
+              "y": 650,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이번 실행의 Blackboard",
+              "detail": "- 저장할 값으로 바꾸는 방법은 도메인 코드가 결정"
+            }
+          ]
+        },
+        {
+          "id": "fc4199b109",
+          "type": "box",
+          "x": 650,
+          "y": 730,
+          "width": 130,
+          "height": 120,
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Running Clip State",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "실행 중이던 클립 하나의 상태",
+          "children": [
+            {
+              "id": "e9c4b338b2",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Clip Id",
+              "x": 660,
+              "y": 760,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "클립의 Id"
+            },
+            {
+              "id": "b1caa2ff27",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Befores",
+              "x": 660,
+              "y": 790,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "시작할 때 받은 토큰의 순번"
+            },
+            {
+              "id": "e11a76e840",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "State",
+              "x": 660,
+              "y": 820,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "클립이 스스로 내보낸 상태",
+              "detail": "- 없으면 클립의 처음부터 다시 시작\n- Sequence Clip은 안쪽의 Sequence State"
+            }
+          ]
+        },
+        {
+          "id": "344a5765b9",
+          "type": "box",
+          "x": 790,
+          "y": 730,
+          "width": 130,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Token State",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "토큰 하나의 상태",
+          "children": [
+            {
+              "id": "ed829eaf38",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Clip Id",
+              "x": 800,
+              "y": 760,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰을 남긴 클립의 Id"
+            },
+            {
+              "id": "f90f753073",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Payload",
+              "x": 800,
+              "y": 790,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰의 Payload",
+              "detail": "- 저장할 Sequence에서는 저장할 수 있는 값만 사용"
+            }
+          ]
+        },
+        {
+          "id": "dd7e4569fd",
+          "type": "text",
+          "text": "Clip & Token",
+          "x": 40,
+          "y": 880,
+          "width": 110,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "8c3cf8dc17",
+          "type": "box",
+          "x": 40,
+          "y": 920,
+          "width": 430,
+          "height": 90,
+          "columns": [110, 320],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "IClip",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Sequence가 클립을 실행하는 데 쓰는 계약",
+          "children": [
+            {
+              "id": "e672500aff",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Is Playing",
+              "x": 50,
+              "y": 950,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인지 여부"
+            },
+            {
+              "id": "64e2c6e1d3",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Id",
+              "x": 50,
+              "y": 980,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Sequence 안에 하나뿐인 고유 번호",
+              "detail": "- 도메인 코드가 정하고, 저장한 뒤에는 바꾸지 않음\n- 저장하지 않는 Sequence에서는 비워 둘 수 있음\n- `Name`은 사람이 알아보는 이름, 겹쳐도 됨"
+            },
+            {
+              "id": "1bce1b78d2",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Start",
+              "x": 160,
+              "y": 950,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Blackboard와 조건에 맞은 토큰을 받아 시작",
+              "detail": "- 내보냈던 상태도 받을 수 있음"
+            },
+            {
+              "id": "3477109388",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Update",
+              "x": 260,
+              "y": 950,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "경과 시간을 받아 갱신"
+            },
+            {
+              "id": "3149cb93ed",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Stop",
+              "x": 360,
+              "y": 950,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Payload를 담은 토큰을 남기고 끝냄"
+            },
+            {
+              "id": "37ee744ed6",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Check",
+              "x": 160,
+              "y": 980,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "다시 검사하라는 요청을 받음",
+              "detail": "- 안쪽에 조건이 있는 클립만 사용"
+            },
+            {
+              "id": "45b39a41e7",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Export",
+              "x": 260,
+              "y": 980,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "복원할 때 받을 상태를 내보냄"
+            },
+            {
+              "id": "f1ee0147ac",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Try Get Token",
+              "x": 360,
+              "y": 980,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "남긴 토큰을 한 번만 내어줌"
+            }
+          ]
+        },
+        {
+          "id": "c7c7325bd6",
+          "type": "box",
+          "x": 510,
+          "y": 920,
+          "width": 340,
+          "height": 120,
+          "columns": [110, 230],
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Clip<TBlackboard>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "이벤트나 상속으로 내용을 채우는 기본 클립",
+          "children": [
+            {
+              "id": "f8925ae8bd",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Name",
+              "x": 520,
+              "y": 950,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "사람이 알아보는 이름"
+            },
+            {
+              "id": "e9bf144f67",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Blackboard",
+              "x": 520,
+              "y": 980,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중인 Sequence의 Blackboard"
+            },
+            {
+              "id": "d00a13fced",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Token",
+              "x": 520,
+              "y": 1010,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Sequence가 거두기 전의 토큰"
+            },
+            {
+              "id": "2c409eddfc",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Start",
+              "x": 630,
+              "y": 950,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "이전 실행에서 남은 토큰을 비우고 시작",
+              "detail": "- 정지했던 Sequence를 다시 시작할 때 첫 갱신에서 바로 끝나는 일을 방지\n- 상태를 다루지 않는 클립은 상태를 받아도 처음부터 시작"
+            },
+            {
+              "id": "dc3066dc9e",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Export",
+              "x": 740,
+              "y": 950,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "기본은 상태 없음",
+              "detail": "- 이어서 시작할 클립만 재정의"
+            },
+            {
+              "id": "15947da241",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "On Started",
+              "x": 630,
+              "y": 980,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "시작할 때 할 일을 등록"
+            },
+            {
+              "id": "98e9e26742",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "On Updated",
+              "x": 740,
+              "y": 980,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "갱신할 때 할 일을 등록"
+            },
+            {
+              "id": "2754747714",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "On Stopped",
+              "x": 630,
+              "y": 1010,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "끝날 때 할 일을 등록"
+            },
+            {
+              "id": "957f16c660",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Assign To",
+              "x": 740,
+              "y": 1010,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "만든 클립을 변수에 담음"
+            }
+          ]
+        },
+        {
+          "id": "8b870ca79a",
+          "type": "box",
+          "x": 890,
+          "y": 920,
+          "width": 140,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Delay<TBlackboard>",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "정한 시간이 지나면 끝나는 클립",
+          "children": [
+            {
+              "id": "8b89fe9417",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Delay",
+              "x": 900,
+              "y": 950,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "기다릴 시간"
+            },
+            {
+              "id": "047f7a12e5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Remaining Time",
+              "x": 900,
+              "y": 980,
+              "width": 120,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "남은 시간",
+              "detail": "- 시작할 때마다 다시 채움"
+            }
+          ]
+        },
+        {
+          "id": "446d6ece13",
+          "type": "box",
+          "x": 510,
+          "y": 1080,
+          "width": 230,
+          "height": 90,
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Clip Token",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "클립 하나가 끝났다는 기록",
+          "detail": "- 여러 조건이 같은 토큰을 함께 사용, 써도 없어지지 않음",
+          "children": [
+            {
+              "id": "55d70273ba",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Clip",
+              "x": 520,
+              "y": 1110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰을 남긴 클립"
+            },
+            {
+              "id": "c185273347",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Payload",
+              "x": 630,
+              "y": 1110,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "클립이 끝나며 남긴 결과"
+            },
+            {
+              "id": "751720c5a9",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Completed",
+              "x": 520,
+              "y": 1140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "완료했는지 여부",
+              "detail": "- Sequence가 거둔 토큰은 언제나 참"
+            },
+            {
+              "id": "11f3167a1e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Version",
+              "x": 630,
+              "y": 1140,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "토큰의 버전",
+              "detail": "- Sequence가 거둔 토큰은 언제나 비어 있음"
+            }
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "032e51ee0c",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 230],
+            [1060, 230]
+          ]
+        },
+        {
+          "id": "76cc09d2e5",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 580],
+            [1060, 580]
+          ]
+        },
+        {
+          "id": "60f5129d9d",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 880],
+            [1060, 880]
+          ]
+        },
+        {
+          "id": "acf01d3fa3",
+          "from": "ebf1e594fa",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "f7eae723a2",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [100, 410],
+            [100, 470]
+          ]
+        },
+        {
+          "id": "f031959d39",
+          "from": "adf2994db9",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "f9380b38f4",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 55,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [325, 380],
+            [325, 470]
+          ]
+        },
+        {
+          "id": "18659f5b6d",
+          "from": "d4a2960ad9",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "8a6fe07a17",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [380, 510],
+            [410, 510]
+          ]
+        },
+        {
+          "id": "d5db5f5ece",
+          "from": "8a6fe07a17",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "5c3fa880c7",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [520, 510],
+            [550, 510]
+          ]
+        },
+        {
+          "id": "8587b3e1a6",
+          "from": "5c3fa880c7",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "243310e322",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [670, 510],
+            [700, 510]
+          ]
+        },
+        {
+          "id": "75cb8cc3bf",
+          "from": "243310e322",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "c111c58f67",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [810, 510],
+            [840, 510]
+          ]
+        },
+        {
+          "id": "32f51a0adc",
+          "from": "85bbe6363a",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "78bd667367",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 60,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [100, 670],
+            [100, 730]
+          ]
+        },
+        {
+          "id": "a8f883dff4",
+          "from": "1179018854",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "12d7705291",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 40,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [210, 670],
+            [210, 730]
+          ]
+        },
+        {
+          "id": "1c4954884b",
+          "from": "a1c0dfa255",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "fc4199b109",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [715, 670],
+            [715, 730]
+          ]
+        },
+        {
+          "id": "d556a8e9cb",
+          "from": "9a771896e3",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "344a5765b9",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [855, 670],
+            [855, 730]
+          ]
+        },
+        {
+          "id": "7368b8c965",
+          "from": "8c3cf8dc17",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "c7c7325bd6",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [470, 930],
+            [510, 930]
+          ]
+        },
+        {
+          "id": "f5dbffb5f5",
+          "from": "c7c7325bd6",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "8b870ca79a",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [850, 930],
+            [890, 930]
+          ]
+        },
+        {
+          "id": "c775df58c8",
+          "from": "446d6ece13",
+          "fromCell": [0, 0],
+          "fromSide": "top",
+          "fromPosition": 55,
+          "to": "d00a13fced",
+          "toCell": [0, 0],
+          "toSide": "bottom",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "dashed": true,
+          "points": [
+            [565, 1080],
+            [565, 1030]
+          ]
+        }
+      ]
+    }
+  ]
+}

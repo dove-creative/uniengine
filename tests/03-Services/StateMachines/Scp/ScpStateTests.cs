@@ -1,0 +1,369 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using BlackThunder.UniEngine.Infrastructure;
+using BlackThunder.UniEngine.StateMachines.Scp;
+
+namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
+{
+    [Category("Scp")]
+    [NonParallelizable]
+    public class ScpStateTests
+    {
+        private class Notes
+        {
+            public string Name;
+        }
+
+        // A clip that goes on where it was.
+        private class Walk : Clip<Notes>
+        {
+            public int Steps { get; private set; }
+
+            public Walk(string id) : base(id) => Id = id;
+
+            protected override void OnStart(IEnumerable<ClipToken> befores) => Steps = 0;
+            protected override void OnRestore(IEnumerable<ClipToken> befores, object state) => Steps = (int)state;
+            protected override void OnUpdate(float deltaTime) => Steps++;
+            protected override object OnExport() => Steps;
+        }
+
+        // The chapters of a story. The fight is a sequence of its own.
+        private class Story
+        {
+            public Sequence<Notes> Sequence { get; }
+            public Sequence<Notes> Inner { get; }
+            public List<string> Started { get; } = new();
+            public List<object> Befores { get; } = new();
+            public Dictionary<string, Clip<Notes>> Clips { get; } = new();
+
+            public Story(bool withNewChapter = false)
+            {
+                var intro = Create("intro");
+                var talk = Create("talk");
+                var hit = Create("hit");
+                Inner = new Sequence<Notes>()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(talk)
+                    .AddAfter(talk, hit)
+                    .AddExit(new CTC(hit));
+
+                var fight = Watch(new SequenceClip<Notes, Notes>("fight", Inner) { Id = "fight" });
+                var good = Create("good");
+                var bad = Create("bad");
+                Sequence = new Sequence<Notes>()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(intro)
+                    .Add(new CTC(intro).WithPayload("go"), fight)
+                    .Add(new CTC(fight).WithPayload("win"), good)
+                    .Add(new CTC(fight).WithPayload("lose"), bad);
+
+                if (withNewChapter) Sequence.AddAfter(good, Create("chapter 2")).Add(Create("side story"));
+            }
+
+            private Clip<Notes> Create(string id) => Watch(new Clip<Notes>(id) { Id = id });
+            private Clip<Notes> Watch(Clip<Notes> clip)
+            {
+                Clips.Add(clip.Id, clip);
+
+                return clip.OnStarted((_, befores) =>
+                {
+                    Started.Add(clip.Id);
+                    Befores.AddRange(befores.Select(before => before.Payload));
+                });
+            }
+
+            public void End(string id, object payload = null)
+            {
+                Assert.That(Clips[id].IsPlaying, Is.True, id);
+                Clips[id].Stop(payload);
+                Assert.That(Sequence.Update(1, out _), Is.True);
+            }
+        }
+
+
+        // Content --------------------
+        // Nesting
+        [Test]
+        public void SequenceClip_EndsWithTheResultOfItsSequence()
+        {
+            var story = new Story();
+            story.Sequence.Start();
+            story.End("intro", "go");
+            story.End("talk");
+            story.End("hit", "win");
+            Assert.That(story.Clips["good"].IsPlaying, Is.False);
+
+            story.Sequence.Update(1);
+            Assert.That(story.Clips["fight"].IsPlaying, Is.False);
+            Assert.That(story.Clips["good"].IsPlaying, Is.True);
+            Assert.That(story.Started, Has.No.Member("bad"));
+        }
+
+        [Test]
+        public void SequenceClip_PlaysItsSequenceFromTheBeginningWhenReplayed()
+        {
+            var started = new List<string>();
+            var hit = new Clip("hit").OnStarted((_, _) => started.Add("hit"));
+            var after = new Clip("after").OnStarted((_, _) => started.Add("after"));
+            var fight = new SequenceClip(new Sequence().Add(hit).AddAfter(hit, after).AddExit(new CTC(after)));
+            var sequence = new Sequence()
+                .Add(fight)
+                .Add(new PlayCondition(new CTC(fight).WithPayload("lose")).SetReplay(), fight);
+
+            sequence.Start();
+
+            for (int i = 0; i < 2; i++)
+            {
+                hit.Stop();
+                sequence.Update(1);
+                after.Stop(i == 0 ? "lose" : "win");
+                sequence.Update(1);
+                Assert.That(sequence.Update(1, out _), Is.True);
+            }
+
+            Assert.That(started, Is.EqualTo(new[] { "hit", "after", "hit", "after" }));
+            Assert.That(sequence.Update(1, out var succeeded), Is.False);
+            Assert.That(succeeded, Is.True);
+        }
+
+        [Test]
+        public void SequenceClip_PassesOnACheckAndAStop()
+        {
+            var open = false;
+            var inside = new Clip("inside");
+            var inner = new Sequence()
+                .SetIdlePolicy(IdlePolicy.Wait)
+                .Add(new PlayCondition().SetPredicate(() => open), inside);
+
+            var sequence = new Sequence().Add(new SequenceClip(inner));
+            sequence.Start();
+
+            open = true;
+            sequence.Check();
+            Assert.That(inside.IsPlaying, Is.True);
+
+            sequence.Stop();
+            Assert.That(inside.IsPlaying, Is.False);
+        }
+
+        [Test]
+        public void SequenceClip_StoppedFromOutsideEndsWithThatPayload()
+        {
+            var inside = new Clip("inside");
+            var skipped = new SequenceClip(new Sequence().Add(inside));
+            object payload = null;
+            var next = new Clip("next").OnStarted((_, befores) => payload = befores.Single().Payload);
+            var sequence = new Sequence().Add(skipped).AddAfter(skipped, next);
+
+            sequence.Start();
+            skipped.Stop("skip");
+            Assert.That(sequence.Update(1, out _), Is.True);
+
+            Assert.That(inside.IsPlaying, Is.False);
+            Assert.That(payload, Is.EqualTo("skip"));
+        }
+
+        [Test]
+        public void SequenceClip_FailureStopsTheOuterSequence([Values("start", "update", "check")] string step)
+        {
+            var reported = new List<Exception>();
+            ExceptionHandler.SetHandler(reported.Add);
+            var failure = new ApplicationException("inside");
+            var asked = 0;
+
+            var broken = new Clip("broken")
+                .OnStarted((_, _) => { if (step == "start") throw failure; })
+                .OnUpdated((_, _) => { if (step == "update") throw failure; });
+
+            var inner = new Sequence()
+                .Add(broken)
+                .Add(new PlayCondition().SetPredicate(() => asked++ > 0 && step == "check" ? throw failure : false),
+                    new Clip("never"));
+
+            var other = new Clip("other");
+            bool? completed = null;
+            var sequence = new Sequence(stopped: success => completed = success)
+                .Add(other)
+                .Add(new SequenceClip(inner));
+
+            sequence.Start();
+            if (step == "check") sequence.Check();
+            if (step != "start") sequence.Update(1);
+
+            Assert.That(reported[0], Is.SameAs(failure));
+            Assert.That(reported, Has.Count.EqualTo(2));
+            Assert.That(completed, Is.False);
+            Assert.That(other.IsPlaying, Is.False);
+            Assert.That(broken.IsPlaying, Is.False);
+        }
+
+        // Export and restore
+        [Test]
+        public void State_GoesOnInsideTheInnerSequence()
+        {
+            var story = new Story();
+            story.Sequence.Start();
+            story.Sequence.Blackboard.Name = "Rabbit";
+            story.End("intro", "go");
+            story.End("talk", "hello");
+            var state = story.Sequence.Export();
+
+            Assert.That(state.Tokens.Select(token => token.ClipId), Is.EqualTo(new[] { "intro" }));
+            Assert.That(state.RunningClips.Select(clip => clip.ClipId), Is.EqualTo(new[] { "fight" }));
+            var inner = (SequenceState)state.RunningClips[0].State;
+            Assert.That(inner.Tokens.Select(token => token.ClipId), Is.EqualTo(new[] { "talk" }));
+            Assert.That(inner.RunningClips.Select(clip => clip.ClipId), Is.EqualTo(new[] { "hit" }));
+
+            var restored = new Story();
+            Assert.That(restored.Sequence.Start(state), Is.True);
+            Assert.That(restored.Sequence.Blackboard.Name, Is.EqualTo("Rabbit"));
+            Assert.That(restored.Started, Is.EqualTo(new[] { "hit", "fight" }));
+            Assert.That(restored.Befores, Is.EqualTo(new[] { "hello", "go" }));
+
+            restored.End("hit", "lose");
+            restored.Sequence.Update(1);
+            Assert.That(restored.Started, Is.EqualTo(new[] { "hit", "fight", "bad" }));
+        }
+
+        [Test]
+        public void State_OpensClipsThatWereAddedLater()
+        {
+            var story = new Story();
+            story.Sequence.Start();
+            story.End("intro", "go");
+            story.End("talk");
+            story.End("hit", "win");
+            story.Sequence.Update(1);
+            story.End("good");
+
+            var restored = new Story(withNewChapter: true);
+            restored.Sequence.Start(story.Sequence.Export());
+
+            Assert.That(restored.Started, Is.EquivalentTo(new[] { "side story", "chapter 2" }));
+        }
+
+        [Test]
+        public void State_LeavesOutClipsThatAreGone()
+        {
+            var state = new SequenceState
+            {
+                Tokens =
+                {
+                    new TokenState { ClipId = "gone" },
+                    new TokenState { ClipId = "intro", Payload = "go" },
+                },
+
+                RunningClips =
+                {
+                    new RunningClipState { ClipId = "gone too", Befores = { 0 } },
+                    new RunningClipState { ClipId = "bad", Befores = { 0, 1 } },
+                },
+            };
+
+            var story = new Story();
+            var output = Console.Out;
+            using var log = new StringWriter();
+            Console.SetOut(log);
+
+            try
+            {
+                Assert.That(story.Sequence.Start(state), Is.True);
+            }
+            finally
+            {
+                Console.SetOut(output);
+            }
+
+            Assert.That(story.Started, Is.EqualTo(new[] { "bad", "talk", "fight" }));
+            Assert.That(story.Befores, Is.EqualTo(new[] { "go", "go" }));
+            Assert.That(log.ToString(), Does.Contain("'gone'").And.Contain("'gone too'"));
+        }
+
+        [Test]
+        public void State_IsHandedToClipsThatKeepOne()
+        {
+            var walk = new Walk("walk");
+            var sequence = new Sequence<Notes>().Add(walk);
+            sequence.Start();
+            for (int i = 0; i < 3; i++) sequence.Update(1);
+            var state = sequence.Export();
+
+            var again = new Walk("walk");
+            new Sequence<Notes>().Add(again).Start(state);
+            Assert.That(again.Steps, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Export_CountsAClipStoppedFromOutsideAsEnded()
+        {
+            var story = new Story();
+            story.Sequence.Start();
+            story.Clips["intro"].Stop("go");
+            var state = story.Sequence.Export();
+
+            Assert.That(state.RunningClips, Is.Empty);
+            Assert.That(state.Tokens.Single().Payload, Is.EqualTo("go"));
+
+            Assert.That(story.Sequence.Update(1, out _), Is.True);
+            Assert.That(story.Clips["fight"].IsPlaying, Is.True);
+        }
+
+        [Test]
+        public void Export_DoesNotEndASequenceWhoseLastClipWasStoppedFromOutside()
+        {
+            var first = new Clip("first") { Id = "first" };
+            var next = new Clip("next") { Id = "next" };
+            var sequence = new Sequence().Add(first).AddAfter(first, next);
+
+            sequence.Start();
+            first.Stop();
+            sequence.Export();
+
+            Assert.That(sequence.Update(1, out _), Is.True);
+            Assert.That(next.IsPlaying, Is.True);
+        }
+
+        [Test]
+        public void Export_IsRefusedWhenInactiveFromAClipOrWithoutIds()
+        {
+            var sequence = new Sequence();
+            Exception inside = null;
+
+            var clip = new Clip("clip").OnUpdated((_, _) =>
+                inside = Assert.Throws<InvalidOperationException>(() => sequence.Export()));
+
+            sequence.Add(clip);
+            Assert.Throws<InvalidOperationException>(() => sequence.Export());
+
+            sequence.Update(1);
+            Assert.That(inside, Is.Not.Null);
+            Assert.Throws<InvalidOperationException>(() => sequence.Export());
+            Assert.That(clip.IsPlaying, Is.True);
+        }
+
+        [Test]
+        public void Start_RefusesAStateWithAnotherBlackboard()
+        {
+            var story = new Story();
+            Assert.Throws<ArgumentException>(() => story.Sequence.Start(new SequenceState { Blackboard = "text" }));
+            Assert.That(story.Sequence.Start(), Is.True);
+        }
+
+        [Test]
+        public void Add_RefusesAnIdOfAnotherClip()
+        {
+            var clip = new Clip("first") { Id = "id" };
+            var sequence = new Sequence().Add(clip).Add(new PlayCondition(clip).SetReplay(), clip);
+
+            Assert.Throws<ArgumentException>(() => sequence.Add(new Clip("second") { Id = "id" }));
+            Assert.DoesNotThrow(() => sequence.Add(new Clip("third")).Add(new Clip("fourth")));
+        }
+
+        // Support
+        [SetUp, TearDown]
+        public void Reset() => ExceptionHandler.SetHandler(null);
+    }
+}

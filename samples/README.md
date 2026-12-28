@@ -74,9 +74,13 @@ samples/
 │  │  └─ README.md
 │  └─ ...
 └─ 03-Services/
-   ├─ StateMachines/Usm/
-   │  ├─ UsmSample.cs
-   │  └─ README.md
+   ├─ StateMachines/
+   │  ├─ Usm/
+   │  │  ├─ UsmSample.cs
+   │  │  └─ README.md
+   │  └─ Scp/
+   │     ├─ ScpSample.cs
+   │     └─ README.md
    ├─ CameraSystem/
    │  ├─ UniEngine.CameraSystem.Sample.csproj
    │  ├─ MapDemoScene.cs
@@ -100,7 +104,7 @@ samples/
       └─ README.md
 ```
 
-Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource와 IReusable을 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic의 시각화 예시를 제공한다.
+Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니펫에서 IEnumerationSource와 IReusable을 구현하여 함께 보여 준다. Infrastructure 계층은 스니펫과 함께 SpatialSystem·SelectionSystem의 시각화 예시를, Services 계층은 StateMachines.Usm·StateMachines.Scp의 콘솔 예시와 CameraSystem·GeoSystem·MEP·LineCraft·UniTraffic의 시각화 예시를 제공한다.
 
 ## 실행 예시
 
@@ -115,6 +119,7 @@ Core의 Interfaces 모듈은 별도 폴더를 두지 않고, Core Objects 스니
 | lifecycle-hub | [LifecycleHub](02-Core/03-E.1-LifecycleHub/README.md) | 폐기 완료 알림과 연결 해제 |
 | event-hub | [EventHub](02-Core/03-E.2-EventHub/README.md) | 갱신·조건 갱신·수면·폐기 알림 |
 | usm | [StateMachines.Usm](03-Services/StateMachines/Usm/README.md) | FSM·BT·Direct 전이, 자식 우선 종료, 여러 부모가 함께 쓰는 노드, LoopType·Reframe·Parallel |
+| scp | [StateMachines.Scp](03-Services/StateMachines/Scp/README.md) | 클립의 종료 결과에 따른 분기와 합류, All·Any 조건, Blackboard, 다시 하기와 저장이 있는 진행, 정지와 예외 |
 | all | - | 모든 콘솔 실행 예시를 순서대로 실행한다. |
 | help | - | 명령 목록을 출력한다. |
 | exit | - | 대화형 프롬프트를 종료한다. |

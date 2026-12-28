@@ -15,6 +15,7 @@ namespace BlackThunder.UniEngine.Samples
             new("lifecycle-hub", "Notifies connected listeners when an object is disposed.", LifecycleHubSample.Run),
             new("event-hub", "Connects listeners to updates, sleep, and disposal.", EventHubSample.Run),
             new("usm", "Combines state transitions, behavior trees, replays, and parallel children.", UsmSample.Run),
+            new("scp", "Plays clips after the results of earlier clips, with branches and joins.", ScpSample.Run),
             new("all", "Runs every sample in order.", RunAll)
         };
 
