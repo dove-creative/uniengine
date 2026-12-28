@@ -30,7 +30,7 @@ Selection System은 공간에서 찾은 선택 대상을 독립적인 선택 집
 | ISelector | Layers·Masks와 일반 선택 결과 제공 |
 | IRaySelector | 광선 결과의 최근접 선택과 SelectNext 재선택 |
 | `IRaySelector<P>`·IRaySelector2D·3D | 위치 타입에 맞는 Hit와 공간을 사용하는 Ray 계약 |
-| RectangularSelector2D | 월드 사각형과 겹치는 2D 대상의 일괄 선택 |
+| RectangularSelector2D | 월드 사각형과 겹치거나 그 안에 모두 들어온 2D 대상의 일괄 선택 |
 | Selector·RaySelector | 필터·결과 정리와 Ray 순환 상태를 구현하는 확장 기반 |
 | `SharedRaySelector<P>` | 공간이 소유한 `SpatialQuery<P>`의 최근 결과에서 선택기별 필터·거리순 재선택·Hit 관리 |
 | Unity Selector 세 종류 | 주입된 카메라와 Unity 공간을 이용해 화면 위치로 검색. RaySelector2DUnity·RaySelector3DUnity는 ScreenPosition으로, RectangularSelector3DUnity는 Start·End로 지정 |
@@ -107,17 +107,18 @@ Unity Selector는 주입된 공간에 연결된 유효하고 활성인 Collider�
 
 Unity Selector의 화면 좌표는 픽셀 좌표이며 왼쪽 아래가 원점이다. 카메라의 pixelRect와 near·far 범위를 사용한다. 3D는 화면 위치에서 시작한 광선과 교차한 대상을, 2D는 화면 위치가 가리키는 Z = 0 평면의 점을 포함한 대상을 찾는다.
 
-사각형은 Start·End의 입력 방향과 관계없이 같은 영역을 나타낸다. 대상이 영역과 일부라도 겹치면 포함하며 다른 객체에 가려진 대상도 함께 반환한다. 영역의 좌표와 판정 방법은 차원마다 다르다.
+사각형은 Start·End의 입력 방향과 관계없이 같은 영역을 나타낸다. 대상이 영역과 일부라도 겹치면 포함하며 다른 객체에 가려진 대상도 함께 반환한다. RectangularSelector2D의 IsEnclosing을 켜면 형상 전체가 영역 안에 있는 대상만 포함하고, 경계에 닿은 대상은 뺀다. 영역의 좌표와 판정 방법은 차원마다 다르다.
 
 | 구분 | RectangularSelector2D | RectangularSelector3DUnity |
 | --- | --- | --- |
-| Start·End | X·Y축에 나란한 월드 사각형의 모서리 | 화면 사각형의 모서리 |
+| Start·End | 월드 사각형의 마주 보는 모서리 | 화면 사각형의 모서리 |
+| 변의 방향 | X·Y축에서 Rotation만큼 돌린 방향. 기본값은 0 | 화면의 가로와 세로 |
 | 판정 | 실제 형상 | 카메라 깊이 범위에서 잘라 화면에 투영한 월드 축 정렬 바운드 |
 | 사용하는 곳 | 모든 2D 공간 | Unity Agency에 연결한 3D 공간 |
 
 화면에서 드래그한 사각형은 2D에서 월드 사각형 하나에 대응한다. 3D에서는 카메라에서 뻗어 나가는 입체 영역이 되어 모서리 두 점으로 나타낼 수 없으므로, 카메라를 아는 Unity 선택기가 화면에서 판정한다. 이때 정확한 메시 외곽·픽셀 가시성 검사는 하지 않으므로 바운드의 빈 부분과 겹쳐도 선택될 수 있다.
 
-기울거나 회전한 시야에서는 화면의 사각형이 X·Y축에 나란한 월드 사각형이 되지 않는다. 이런 시야는 2D의 범위가 아니므로 3D 공간을 사용한다. 한 방향으로만 드래그하여 넓이가 없는 2D 사각형은 매우 얇은 영역으로 다루어 닿은 대상을 찾는다.
+회전한 시야에서는 Rotation에 시야의 각도를 넣어 사각형을 화면과 나란하게 한다. 네 모서리의 위치는 Corners에서 읽는다. 기울어진 시야에서는 화면의 사각형이 평면에서 사각형이 되지 않는다. 이때 2D는 평면 위의 사각형으로 고르며, 화면의 사각형으로 골라야 하면 3D 공간을 사용한다. 한 방향으로만 드래그하여 넓이가 없는 2D 사각형은 매우 얇은 영역으로 다루어 닿은 대상을 찾는다.
 
 CollisionSpace의 Physical 범위에 속한 경계 Collider는 Ray·사각형 검색과 직접 선택에서 제외한다. 경계 뒤의 일반 Collider는 기존 필터와 깊이 조건에 따라 선택할 수 있다.
 
@@ -137,6 +138,6 @@ Changed는 상태 변경 후 Added·Removed·Selections의 읽기 전용 스냅�
 
 ## 상세 문서
 
-- [사용법](Usage.md): Collider 선택, 선택 방식, Ray 재선택과 Unity 검색
+- [사용법](Usage.md): Collider 선택, 선택 방식과 Ray 재선택
 - [계층 기준](../../../01.%20Concepts/02.%20Hierarchy.md): Infrastructure와 의존 방향
 - [설계 다이어그램](Selection%20System%20-%20TTC.ttd)

@@ -13,7 +13,7 @@ UniEngine을 Unity에서 사용할 때 본체와 Unity 어댑터를 전달하고
 | 구성 | 위치 | 전달 방식 |
 | --- | --- | --- |
 | 본체 | src | UniEngine.dll과 XML 문서, 의존 DLL. NuGet 패키지 BlackThunder.UniEngine에는 README·LICENSE·docs와 예제 소스도 함께 들어 있다. |
-| Unity 어댑터 | unity | UPM 소스 패키지 com.blackthunder.uniengine.unity |
+| Unity 어댑터 | unity | UPM 소스 패키지 com.blackthunder.uniengine.unity. Unity 전용 문서도 함께 들어 있다. |
 
 어댑터를 DLL이 아닌 소스로 전달하는 이유는 Unity 버전 분기가 컴파일 시점에 결정되기 때문이다. .NET에서 빌드한 DLL에는 Unity 심볼이 없어 어댑터를 포함할 수 없고, 특정 Unity 버전으로 빌드하면 그 버전의 분기로 고정된다. 소스 패키지는 소비 프로젝트의 Unity가 자신의 버전으로 컴파일한다.
 
@@ -53,7 +53,9 @@ Entities 어셈블리는 선택이다. 어댑터 패키지는 com.unity.entities
 
 본체 소스는 src, 어댑터 소스는 unity에서 관리한다. src에는 Unity의 .meta와 패키지 파일을 두지 않는다.
 
-unity 폴더는 모든 파일과 폴더의 .meta를 저장소에 커밋한다. 씬과 프리팹은 .meta의 GUID로 MonoBehaviour 스크립트를 찾으므로 GUID를 바꾸지 않는다. Git URL로 받은 패키지는 변경할 수 없는 경로이므로 Unity가 .meta를 만들지 않는다. 파일을 추가할 때는 .meta를 함께 커밋한다.
+unity 폴더는 Documentation~을 뺀 모든 파일과 폴더의 .meta를 저장소에 커밋한다. 씬과 프리팹은 .meta의 GUID로 MonoBehaviour 스크립트를 찾으므로 GUID를 바꾸지 않는다. Git URL로 받은 패키지는 변경할 수 없는 경로이므로 Unity가 .meta를 만들지 않는다. 파일을 추가할 때는 .meta를 함께 커밋한다. Documentation~은 Unity가 가져오지 않는 폴더이므로 .meta를 두지 않는다.
+
+Unity 전용 문서는 unity/Documentation~에, 본체의 규칙을 설명하면서 Unity도 다루는 문서는 docs에 둔다. 두 패키지는 따로 전달되므로 한쪽 문서에서 다른 쪽 패키지로 링크하지 않고, 필요하면 이름으로만 가리킨다.
 
 본체의 공개 API를 바꾸면 어댑터를 함께 고치고 두 패키지의 버전을 함께 올린다. 본체 변경은 NuGet 패키지를 새로 만들어 소비 프로젝트에 반영한다. file 경로로 연결한 어댑터 변경은 Unity의 새로 고침·재컴파일 후 반영된다.
 

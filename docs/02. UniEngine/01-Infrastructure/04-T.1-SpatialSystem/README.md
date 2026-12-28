@@ -63,7 +63,7 @@ Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코
 
 ## 구현 범위
 
-공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers), Simplex 연결 [02.2-SimplexWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.2-SimplexWrappers)는 본체에 둔다. Unity 연결은 [Unity 어댑터 패키지](../../../../unity/Runtime/SpatialSystem)에, Agency 인스펙터는 같은 패키지의 [Editor](../../../../unity/Editor)에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. Simplex 연결은 3D만 있으므로 나누지 않는다. 어댑터 패키지의 전달 방식과 어셈블리 경계는 [Unity 연동](../../Unity%20Development.md)을 따른다.
+공통 계층 [01-Common](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/01-Common)과 Rapier 연결 [02.1-RapierWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.1-RapierWrappers), Simplex 연결 [02.2-SimplexWrappers](../../../../src/01-Infrastructure/04-T.1-SpatialSystem/02.2-SimplexWrappers)는 본체에 둔다. Unity 연결은 Unity 어댑터 패키지의 Runtime/SpatialSystem에, Agency 인스펙터는 같은 패키지의 Editor에 둔다. 각 폴더 안에서 차원별 소스를 2D·3D로 나누고 공유 파일은 바로 아래에 둔다. Simplex 연결은 3D만 있으므로 나누지 않는다.
 
 ~~~text
 src/01-Infrastructure/04-T.1-SpatialSystem/
@@ -85,7 +85,7 @@ unity/Runtime/SpatialSystem/
 └─ UnityBindingUtility.cs
 ~~~
 
-기존 게임 씬의 객체를 자동 복제·이동·탐색하지 않는다. 공통 비트 필터 정책과 명시적인 Update는 월드마다 독립적이다. 엔진 고유 전역 설정과 제약은 [Engine Binding](04.%20Engine%20Binding.md)을 따른다. Rapier 네이티브 라이브러리의 출처와 빌드 구성은 [Rapier 패키지](../../../../packages/rapier/README.md)에 기록한다.
+기존 게임 씬의 객체를 자동 복제·이동·탐색하지 않는다. 공통 비트 필터 정책과 명시적인 Update는 월드마다 독립적이다. 엔진 고유 전역 설정과 제약은 [Engine Binding](04.%20Engine%20Binding.md)을 따르며, Unity 연결의 기준은 Unity 어댑터 패키지의 문서에 있다. Rapier 네이티브 라이브러리의 출처와 빌드 구성은 [Rapier 패키지](../../../../packages/rapier/README.md)에 기록한다.
 
 PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연결 API는 현재 소스에 두지 않는다. [Physical System](03.2.%20Physical%20System.md)에 후속 범위만 기록한다.
 
@@ -99,7 +99,7 @@ PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연�
 | [Rules](02.%20Rules.md) | 월드 조작의 경계·설정 적용·알림·수명·오류 처리의 규칙 |
 | [Collision System](03.1.%20Collision%20System.md) | 공통 형상 생성·질의·알림·수명의 구조 |
 | [Physical System](03.2.%20Physical%20System.md) | 후속 구현 범위 |
-| [Engine Binding](04.%20Engine%20Binding.md) | 대리자 구성과 Unity·Rapier·Simplex 연결 |
+| [Engine Binding](04.%20Engine%20Binding.md) | 엔진 연결의 공통 기준과 Rapier·Simplex 연결 |
 | [Usage](Usage.md) | 월드 설정, 핸들 등록·삭제, 질의의 사용 예시 |
 | [ISSUES](ISSUES.md) | 미해결 항목과 범위 변경 상태 |
 | [TODO](TODO.md) | 지금은 지원하지 않고 필요해지면 만들 기능 |

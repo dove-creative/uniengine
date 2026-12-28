@@ -15,9 +15,8 @@ Selection System은 선택 집합을 만들고, 선택기로 대상을 찾고, �
 
 2. 선택기
     - 2-1. 공유 질의
-    - 2-2. Unity 즉시 조회
-    - 2-3. 사각형
-    - 2-4. 필터
+    - 2-2. 사각형
+    - 2-3. 필터
 
 3. 선택 적용
     - 3-1. Hub로 선택
@@ -99,6 +98,8 @@ selection.Dispose();
 
 화면 좌표는 두 차원 모두 N.Vector2이며, Unity에서는 왼쪽 아래가 원점인 픽셀 좌표이다. 2D는 화면 위치가 가리키는 Z = 0 평면의 점으로 대상을 찾으며 객체의 Z 위치는 사용하지 않는다. 겹친 대상의 앞뒤는 핸들의 Z로 정한다.
 
+이름이 Unity로 끝나는 선택기와 UnityScreenProjection은 Unity 어댑터 패키지에 있으며, 자세한 사용법도 그 패키지의 문서에 있다.
+
 ### 2-1. 공유 질의
 
 공간의 질의를 하나 만들고 용도마다 선택기를 만들어 함께 전달한다. 질의는 월드 좌표만 받으므로 화면 위치는 앱이 바꾸어 기록한다.
@@ -155,32 +156,9 @@ void PointAt(N.Vector2 position)
 
 Unity를 사용하지 않으면 사용 중인 카메라의 변환으로 같은 값을 구해 기록한다.
 
-### 2-2. Unity 즉시 조회
+### 2-2. 사각형
 
-```csharp
-using BlackThunder.UniEngine.SelectionSystem.Unity;
-
-var ray = new RaySelector3DUnity(space, camera);
-ray.ScreenPosition = new N.Vector2(pointerX, pointerY);
-var found = ray.Select();
-```
-
-공유 질의를 만들거나 QueryManager를 갱신하지 않아도 된다. found에는 가장 가까운 대상 하나가 들어 있으며, 대상이 없으면 비어 있다. space는 선택기를 만들기 전에 Unity Agency에 연결해 둔다.
-
-### 2-3. 사각형
-
-3D에서는 화면에서 드래그한 두 모서리를 지정한다.
-
-```csharp
-var rectangle = new RectangularSelector3DUnity(space, camera);
-rectangle.Start = new N.Vector2(dragStartX, dragStartY);
-rectangle.End = new N.Vector2(pointerX, pointerY);
-var inside = rectangle.Select();
-```
-
-Start와 End의 순서는 결과에 영향을 주지 않는다. 대상의 바운드를 화면에 투영하여 사각형과 일부라도 겹치면 포함하며, 다른 객체에 가려진 대상도 함께 반환한다. 드래그하는 동안에는 inside로 선택될 대상을 미리 표시할 수 있다.
-
-2D에서는 월드의 두 모서리를 지정한다. 카메라와 엔진에 관계없이 같은 선택기를 사용한다.
+RectangularSelector2D에 월드의 두 모서리를 지정한다. 카메라와 엔진에 관계없이 같은 선택기를 사용한다.
 
 ```csharp
 var area = new RectangularSelector2D(space2D);
@@ -189,7 +167,9 @@ area.End = new N.Vector2(4f, 3f);
 var covered = area.Select();
 ```
 
-바운드가 아니라 실제 형상이 사각형과 겹치는 대상을 찾는다. 화면에서 드래그한 영역으로 찾으려면 Pointer처럼 변환한 점을 기록한다.
+Start와 End의 순서는 결과에 영향을 주지 않는다. 바운드가 아니라 실제 형상이 사각형과 겹치는 대상을 찾으며, 다른 객체에 가려진 대상도 함께 반환한다. 드래그하는 동안에는 covered로 선택될 대상을 미리 표시할 수 있다.
+
+일부만 걸친 대상을 빼려면 `area.IsEnclosing = true`로 바꾼다. 화면에서 드래그한 영역으로 찾으려면 Pointer처럼 변환한 점을 기록한다.
 
 ```csharp
 void DragTo(N.Vector2 position)
@@ -198,9 +178,9 @@ void DragTo(N.Vector2 position)
 }
 ```
 
-화면 밖에서는 변환 결과가 없으므로 마지막 위치를 유지한다. 드래그하는 동안 카메라가 움직여도 Start는 월드의 같은 자리에 남는다. 화면이 기울거나 회전하면 드래그한 영역이 X·Y축에 나란한 사각형이 되지 않으므로 3D 공간을 사용한다.
+화면 밖에서는 변환 결과가 없으므로 마지막 위치를 유지한다. 드래그하는 동안 카메라가 움직여도 Start는 월드의 같은 자리에 남는다. 카메라가 회전했으면 `area.Rotation`에 그 각도를 넣고, 사각형을 그릴 때는 `area.Corners`의 네 점을 잇는다. 카메라가 기울었을 때 화면의 사각형으로 고르려면 3D 공간을 사용한다.
 
-### 2-4. 필터
+### 2-3. 필터
 
 선택기의 Layers·Masks로 대상을 제한한다. 양쪽의 Layers와 상대 Masks가 모두 겹쳐야 선택된다.
 
@@ -255,7 +235,7 @@ void OnCycleClicked() => hub.Apply(click.SelectNext());
 
 ### 3-3. 클릭과 드래그 전환
 
-드래그하는 동안만 Hub의 선택기를 사각형 선택기로 바꾼다. 다음은 3D의 예이며, 2D에서는 position 대신 변환한 월드 점을 기록한다.
+드래그하는 동안만 Hub의 선택기를 사각형 선택기로 바꾼다. 다음은 3D의 예이며, rectangle은 화면의 두 모서리를 받는 RectangularSelector3DUnity이다. 2D에서는 area에 변환한 월드 점을 기록한다.
 
 ```csharp
 void OnDragStarted(N.Vector2 position)

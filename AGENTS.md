@@ -2,7 +2,7 @@
 
 ## 참조 문서
 
-- 프로젝트 문서는 `docs` 폴더에 존재한다. 작업 시작 전, 관련 문서가 존재하는지 확인하고, 존재할 경우 해당 내용을 숙지한 후 작업을 시작한다.
+- 프로젝트 문서는 `docs` 폴더에, Unity 전용 문서는 `unity/Documentation~` 폴더에 존재한다. 작업 시작 전, 관련 문서가 존재하는지 확인하고, 존재할 경우 해당 내용을 숙지한 후 작업을 시작한다.
 - 공통 컨벤션과 작업 지침은 `guidelines/blackthunder-conventions`에 존재한다. 해당 경로가 없거나 비어 있다면 서브모듈이 초기화되지 않았을 수 있으므로 사용자에게 알린다.
 - 코드 작업 시, 공통 규칙도 함께 수록된 해당 언어의 컨벤션을 기본 문서로 읽는다. 언어별 문서는 아래 개발 언어별 추가 확인을 따른다.
 - 언어별 문서가 없는 C 계열 언어는 `guidelines/blackthunder-conventions/conventions/02.1. dove CF Convention.md`를 기본 문서로 읽는다. 그 밖의 언어별 문서가 없는 언어나 언어 간 공통 기준은 `guidelines/blackthunder-conventions/conventions/02. dove Common Convention.md`를 참고한다.
@@ -14,7 +14,7 @@
 
 ## 패키지 관리
 
-- 본체(`src`)는 Unity에도 NuGet 패키지 BlackThunder.UniEngine의 DLL로 전달한다. UnityEngine을 참조하는 어댑터만 DLL 연동 원칙의 예외로 `unity`의 UPM 소스 패키지 com.blackthunder.uniengine.unity로 전달하며, 어댑터는 본체의 공개 API만 사용한다. `src`에는 Unity의 .meta나 패키지 파일을 두지 않는다. 세부 기준은 [Unity 연동](docs/02.%20UniEngine/Unity%20Development.md)을 따른다.
+- 본체(`src`)는 Unity에도 NuGet 패키지 BlackThunder.UniEngine의 DLL로 전달한다. UnityEngine을 참조하는 어댑터만 DLL 연동 원칙의 예외로 `unity`의 UPM 소스 패키지 com.blackthunder.uniengine.unity로 전달하며, 어댑터는 본체의 공개 API만 사용한다. `src`에는 Unity의 .meta나 패키지 파일을 두지 않는다. 두 패키지의 문서는 서로 링크하지 않는다. 세부 기준은 [Unity 연동](unity/Documentation~/Unity%20Development.md)을 따른다.
 - 자사 NuGet 패키지는 `packages/README.md`의 갱신 절차에 따라 관리한다.
 - 각 패키지는 현재 채택한 버전만 보관한다. 새 버전으로 참조를 갱신하고 검증을 마치면, 더 이상 참조하지 않는 이전 버전의 `.nupkg`를 삭제한다.
 

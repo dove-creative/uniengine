@@ -22,7 +22,7 @@ dotnet build src/UniEngine.csproj -c Release
 
 명령은 저장소 최상위에서 실행한다. NuGet 복원은 빌드할 때 자동으로 수행되며, 일반 의존성은 nuget.org에서 받는다. Blackbox System·UniTest와 Rapier 네이티브 라이브러리는 저장소의 packages 폴더에 포함된 배포본을 사용하므로 별도 개발 저장소가 필요하지 않다.
 
-본체 출력은 `.artifacts/UniEngine/bin/Release/netstandard2.1/UniEngine.dll`이다. DLL을 사용하는 프로젝트에는 필요한 의존성을 함께 전달하며, NuGet 패키지 ID는 BlackThunder.UniEngine이다. 패키지에는 DLL과 API 설명을 담은 XML 문서 파일, 이 README와 LICENSE.md, docs 폴더 전체, samples의 예제 소스가 저장소와 같은 경로로 들어 있다. 패키지의 예제는 읽기용이며 실행은 저장소에서 한다. Rapier 네이티브 라이브러리는 의존성인 BlackThunder.Rapier.Native 패키지로 함께 전달된다. Unity에서는 본체 DLL과 함께 unity 폴더의 [Unity 어댑터 패키지](docs/02.%20UniEngine/Unity%20Development.md)를 사용한다. 패키지 구성과 출처는 [패키지 안내](packages/README.md)를 참고한다.
+본체 출력은 `.artifacts/UniEngine/bin/Release/netstandard2.1/UniEngine.dll`이다. DLL을 사용하는 프로젝트에는 필요한 의존성을 함께 전달하며, NuGet 패키지 ID는 BlackThunder.UniEngine이다. 패키지에는 DLL과 API 설명을 담은 XML 문서 파일, 이 README와 LICENSE.md, docs 폴더 전체, samples의 예제 소스가 저장소와 같은 경로로 들어 있다. 패키지의 예제는 읽기용이며 실행은 저장소에서 한다. Rapier 네이티브 라이브러리는 의존성인 BlackThunder.Rapier.Native 패키지로 함께 전달된다. Unity에서는 본체 DLL과 함께 unity 폴더의 Unity 어댑터 패키지 com.blackthunder.uniengine.unity를 사용하며, 연결 방법은 그 패키지의 문서에 있다. 패키지 구성과 출처는 [패키지 안내](packages/README.md)를 참고한다.
 
 개발에 참여할 때는 공통 작업 지침 서브모듈을 초기화한다. 본체·예제·테스트를 빌드하는 데는 필요하지 않다.
 
