@@ -26,6 +26,9 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // Internal --------------------
         // Counterclockwise, without a gap.
         internal IReadOnlyList<Edge> Edges { get; }
+        // Where the edges start, on the grid that areas are united on.
+        internal GridPoint[] Way => _way ??= Edges.Select(edge => new GridPoint(edge.From)).ToArray();
+        private GridPoint[] _way;
 
         // Between two hinges of a segment, with their distances along it.
         internal readonly struct Edge

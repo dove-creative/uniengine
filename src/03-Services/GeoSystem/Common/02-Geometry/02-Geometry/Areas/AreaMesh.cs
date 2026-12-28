@@ -26,7 +26,7 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             var box = new GridBox(low, high);
             var ways = box.Cut(areas
                 .Where(area => area.Min.X < max.X && area.Min.Y < max.Y && area.Max.X > min.X && area.Max.Y > min.Y)
-                .Select(area => area.Edges.Select(edge => new GridPoint(edge.From)).ToArray()));
+                .Select(area => area.Way));
             var triangulator = new AreaTriangulator(new AreaArrangement(ways, box).FindBorder());
 
             // Far away from 0 several points of the grid have the same position.

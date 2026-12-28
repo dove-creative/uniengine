@@ -53,10 +53,10 @@ namespace BlackThunder.UniEngine.Mep
             return segment;
         }
 
-        private Face AddFace(Vertex[] vertices, int material)
+        private Face AddFace(Vertex[] vertices, int material, Vector2[] uvs = null)
         {
             var face = Add(vertices[0].Poly, new Face(vertices, material));
-            Connect(face, vertices, new Vector2[3]);
+            Connect(face, vertices, uvs ?? new Vector2[3]);
 
             return face;
         }
@@ -362,8 +362,11 @@ namespace BlackThunder.UniEngine.Mep
         {
             if (vertices == null) throw new ArgumentNullException(nameof(vertices));
             if (vertices.Count < 3) throw TooFewVertices(nameof(vertices));
-            foreach (var vertex in vertices) ValidatePart(vertex, nameof(vertices));
-            if (vertices.Distinct().Count() != vertices.Count)
+            for (int i = 0; i < vertices.Count; i++) ValidatePart(vertices[i], nameof(vertices));
+            // Most outlines are triangles.
+            if (vertices.Count == 3
+                ? vertices[0] == vertices[1] || vertices[1] == vertices[2] || vertices[2] == vertices[0]
+                : vertices.Distinct().Count() != vertices.Count)
                 throw new ArgumentException("An outline cannot use a Vertex twice.", nameof(vertices));
 
             for (int i = 0; i < vertices.Count; i++)

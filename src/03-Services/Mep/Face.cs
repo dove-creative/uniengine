@@ -52,8 +52,8 @@ namespace BlackThunder.UniEngine.Mep
         // Internal
         // The arrays are replaced and never written to, so they can be read while the Face is edited.
         internal Vertex[] VertexArray { get; set; }
-        internal Edge[] EdgeArray { get; set; } = new Edge[3];
-        internal Vector2[] UVArray { get; set; } = new Vector2[3];
+        internal Edge[] EdgeArray { get; set; }
+        internal Vector2[] UVArray { get; set; }
         internal override bool HasChanged => IsMarked || VertexArray.Any(vertex => vertex.IsMarked);
         private int _material;
 

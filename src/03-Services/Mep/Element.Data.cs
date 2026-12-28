@@ -43,15 +43,17 @@ namespace BlackThunder.UniEngine.Mep
                 && data.SegmentSizes != null && data.SegmentVertices != null && data.FaceVertices != null
                 && data.FaceUVs != null && data.Materials != null, "Every array is needed.");
             Require(data.EdgeVertices.Length == data.SmoothEdges.Length * 2, "The Edge arrays differ in length.");
-            Require(data.SegmentSizes.All(size => size >= 2)
+            Require(Array.TrueForAll(data.SegmentSizes, size => size >= 2)
                 && data.SegmentSizes.Sum(size => (long)size) == data.SegmentVertices.Length,
                 "The Segment arrays differ in length.");
             Require(data.FaceVertices.Length == data.Materials.Length * 3
                 && data.FaceUVs.Length == data.FaceVertices.Length, "The Face arrays differ in length.");
-            Require(data.Materials.All(material => material >= 0), "A material is negative.");
-            Require(data.EdgeVertices.Concat(data.SegmentVertices).Concat(data.FaceVertices)
-                .All(index => index >= 0 && index < data.Positions.Length), "A Vertex does not exist.");
-            Require(data.Positions.All(UniMath.IsFinite) && data.FaceUVs.All(UniMath.IsFinite),
+            Require(Array.TrueForAll(data.Materials, material => material >= 0), "A material is negative.");
+            Predicate<int> isThere = index => index >= 0 && index < data.Positions.Length;
+            Require(Array.TrueForAll(data.EdgeVertices, isThere) && Array.TrueForAll(data.SegmentVertices, isThere)
+                && Array.TrueForAll(data.FaceVertices, isThere), "A Vertex does not exist.");
+            Require(Array.TrueForAll(data.Positions, position => UniMath.IsFinite(position))
+                && Array.TrueForAll(data.FaceUVs, uv => UniMath.IsFinite(uv)),
                 "Every position and UV must be finite.");
 
             var vertices = CreateVertices(data);
@@ -66,16 +68,19 @@ namespace BlackThunder.UniEngine.Mep
 
             for (int i = 0; i < data.Materials.Length; i++)
             {
-                var corners = data.FaceVertices.Skip(i * 3).Take(3).Select(index => vertices[index]).ToArray();
+                var corners = new Vertex[3];
+                var uvs = new Vector2[3];
+                for (int corner = 0; corner < 3; corner++)
+                    (corners[corner], uvs[corner]) = (
+                        vertices[data.FaceVertices[i * 3 + corner]], data.FaceUVs[i * 3 + corner]);
 
                 try { ValidateOutline(corners); }
                 catch (Exception exception) { throw Invalid(exception.Message); }
-                AddFace(corners, data.Materials[i]).UVArray = data.FaceUVs.Skip(i * 3).Take(3).ToArray();
+                AddFace(corners, data.Materials[i], uvs);
             }
 
-            var edges = _polys.SelectMany(poly => poly.Edges).ToArray();
-            Require(edges.Length == data.SmoothEdges.Length && !edges.Any(edge => edge.IsUnused),
-                "The Edges do not match the Faces.");
+            Require(_polys.Sum(poly => poly.Edges.Count) == data.SmoothEdges.Length
+                && !_polys.Any(poly => poly.Edges.Any(edge => edge.IsUnused)), "The Edges do not match the Faces.");
             var start = 0;
 
             foreach (var size in data.SegmentSizes)

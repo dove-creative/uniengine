@@ -33,6 +33,9 @@ namespace BlackThunder.UniTraffic
         private readonly Dictionary<int, int> _numbers = new();
         private readonly Dictionary<(int From, int To, int Side), int> _cuts = new();
         private readonly HashSet<(int From, int To)> _joined = new();
+        // What is left of a triangle, before a cut and after it.
+        private List<int> _rest = new();
+        private List<int> _cut = new();
 
 
         // Content --------------------
@@ -47,23 +50,31 @@ namespace BlackThunder.UniTraffic
 
         public void Add(RoadFace face, float height)
         {
+            if (IsOutside(face.Min, face.Max)) return;
             Start(face.Points);
 
-            foreach (var (a, b, c) in face.Triangles)
+            for (int triangle = 0; triangle < face.Triangles.Count; triangle++)
             {
+                var (a, b, c) = face.Triangles[triangle];
                 var (low, high) = (
                     Vector2.Min(Get(a), Vector2.Min(Get(b), Get(c))), Vector2.Max(Get(a), Vector2.Max(Get(b), Get(c))));
-                if (low.X >= _max.X || low.Y >= _max.Y || high.X <= _min.X || high.Y <= _min.Y) continue;
+                if (IsOutside(low, high)) continue;
 
-                var corners = new List<int> { a, b, c };
-                if (low.X < _min.X) corners = Cut(corners, 0);
-                if (high.X > _max.X) corners = Cut(corners, 1);
-                if (low.Y < _min.Y) corners = Cut(corners, 2);
-                if (high.Y > _max.Y) corners = Cut(corners, 3);
-                for (int i = 2; i < corners.Count; i++)
-                    AddTriangle((int)face.Material, height, corners[0], corners[i - 1], corners[i]);
+                _rest.Clear();
+                _rest.Add(a);
+                _rest.Add(b);
+                _rest.Add(c);
+                if (low.X < _min.X) Cut(0);
+                if (high.X > _max.X) Cut(1);
+                if (low.Y < _min.Y) Cut(2);
+                if (high.Y > _max.Y) Cut(3);
+                for (int i = 2; i < _rest.Count; i++)
+                    AddTriangle((int)face.Material, height, _rest[0], _rest[i - 1], _rest[i]);
             }
         }
+
+        private bool IsOutside(Vector2 low, Vector2 high) =>
+            low.X >= _max.X || low.Y >= _max.Y || high.X <= _min.X || high.Y <= _min.Y;
 
         private void Start(IEnumerable<DesignPoint> points)
         {
@@ -98,20 +109,20 @@ namespace BlackThunder.UniTraffic
         private Vector2 Get(int point) => _points[point].Position;
 
         // Cuts --------------------
-        // What is left on the inner side of one border.
-        private List<int> Cut(List<int> corners, int side)
+        // Leaves what lies on the inner side of one border.
+        private void Cut(int side)
         {
-            var rest = new List<int>();
+            _cut.Clear();
 
-            for (int i = 0; i < corners.Count; i++)
+            for (int i = 0; i < _rest.Count; i++)
             {
-                var (from, to) = (corners[i], corners[(i + 1) % corners.Count]);
+                var (from, to) = (_rest[i], _rest[(i + 1) % _rest.Count]);
                 var (start, end) = (GetDepth(from, side), GetDepth(to, side));
-                if (start >= 0f) rest.Add(from);
-                if (start > 0f && end < 0f || start < 0f && end > 0f) rest.Add(FindCut(from, to, side));
+                if (start >= 0f) _cut.Add(from);
+                if (start > 0f && end < 0f || start < 0f && end > 0f) _cut.Add(FindCut(from, to, side));
             }
 
-            return rest;
+            (_rest, _cut) = (_cut, _rest);
         }
 
         // How far a point lies inside.
@@ -168,15 +179,23 @@ namespace BlackThunder.UniTraffic
             // What lies on its back only comes from ways that bend too much, and other triangles lie there.
             if (one.Y * other.X - one.X * other.Y <= MinArea * 2f) return;
 
-            foreach (var point in new[] { a, b, c })
+            AddCorner(a);
+            AddCorner(b);
+            AddCorner(c);
+            _materials.Add(material);
+            AddEdge(a, b);
+            AddEdge(b, c);
+            AddEdge(c, a);
+
+            void AddCorner(int point)
             {
                 _corners.Add(GetNumber(point));
                 _uvs.Add(_points[point].Pattern);
             }
-            _materials.Add(material);
-            foreach (var (from, to) in new[] { (a, b), (b, c), (c, a) })
+
+            void AddEdge(int from, int to)
             {
-                if (!_joined.Add((Math.Min(from, to), Math.Max(from, to)))) continue;
+                if (!_joined.Add((Math.Min(from, to), Math.Max(from, to)))) return;
                 _edges.Add(GetNumber(from));
                 _edges.Add(GetNumber(to));
             }

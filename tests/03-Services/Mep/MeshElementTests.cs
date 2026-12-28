@@ -150,6 +150,8 @@ namespace BlackThunder.UniEngine.Tests
             AssertRejected<ArgumentException>(_element, () => _element.CreatePoly(Vector3.Zero, Vector3.One));
             AssertRejected<ArgumentException>(_element, () => _element.CreateFaces(b, a, loose, b));
             AssertRejected<ArgumentException>(_element, () => _element.CreateFace(b, a, foreign));
+            foreach (var (one, other, third) in new[] { (loose, loose, a), (a, loose, loose), (loose, a, loose) })
+                AssertRejected<ArgumentException>(_element, () => _element.CreateFace(one, other, third));
             AssertRejected<InvalidOperationException>(_element, () => _element.CreateFace(a, b, loose));
             AssertRejected<ArgumentOutOfRangeException>(
                 _element, () => _element.CreateVertex(new Vector3(float.NaN, 0f, 0f)));

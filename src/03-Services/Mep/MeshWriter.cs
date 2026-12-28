@@ -1,73 +1,123 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Numerics;
 
 namespace BlackThunder.UniEngine.Mep
 {
-    internal static class MeshWriter
+    // Writes one Poly after another into a buffer. What it keeps for one of them is used again for the next.
+    internal class MeshWriter
     {
+        // Internal --------------------
+        private readonly MeshBuffer _buffer;
+        private (int Material, List<int> Indices)? _last;
+
+        // Of the Poly
+        // Three for each Face, as soon as they are known.
+        private Vector3?[] _normals = Array.Empty<Vector3?>();
+        // The corner of each Vertex that was written last, or -1. Corners that look the same are written once.
+        private int[] _written = Array.Empty<int>();
+        // For each corner that was written, the one of the same Vertex before it.
+        private readonly List<int> _before = new();
+        private int _start;
+        private readonly List<Face> _fan = new();
+
+
+        // Content --------------------
+        private MeshWriter(MeshBuffer buffer) => _buffer = buffer;
+
         public static void Write(IReadOnlyList<Element> elements, MeshBuffer buffer)
         {
             if (buffer == null) throw new ArgumentNullException(nameof(buffer));
             foreach (var element in elements) element.ThrowIfDisposed();
 
-            // Corners that look the same are written once.
-            var written = new Dictionary<(Vertex, Vector3, Vector2), int>();
+            var writer = new MeshWriter(buffer);
+            foreach (var element in elements)
+                foreach (var poly in element.Polys) writer.Write(poly);
+        }
 
-            foreach (var face in elements.SelectMany(element => element.Polys).SelectMany(poly => poly.Faces))
+        private void Write(Poly poly)
+        {
+            var (vertices, faces) = (poly.Vertices.Count, poly.Faces.Count);
+            if (_normals.Length < faces * 3) _normals = new Vector3?[faces * 3];
+            else Array.Clear(_normals, 0, faces * 3);
+            if (_written.Length < vertices) _written = new int[vertices];
+            Array.Fill(_written, -1, 0, vertices);
+            _before.Clear();
+            _start = _buffer.Positions.Count;
+
+            for (int i = 0; i < faces; i++)
             {
-                if (!buffer.Indices.TryGetValue(face.Material, out var indices))
-                    buffer.Indices.Add(face.Material, indices = new List<int>());
-
-                for (int i = 0; i < 3; i++)
-                {
-                    var corner = (face.VertexArray[i], GetNormal(face, i), face.UVArray[i]);
-
-                    if (!written.TryGetValue(corner, out var index))
-                    {
-                        written.Add(corner, index = buffer.Positions.Count);
-                        buffer.Positions.Add(corner.Item1.Position);
-                        buffer.Normals.Add(corner.Item2);
-                        buffer.UVs.Add(corner.Item3);
-                    }
-
-                    indices.Add(index);
-                }
+                var face = poly.Faces[i];
+                var indices = GetIndices(face.Material);
+                for (int corner = 0; corner < 3; corner++) indices.Add(Write(face, corner));
             }
         }
 
-        // Goes around the Vertex in both ways until a sharp Edge, and blends the Faces on the way by their angle.
-        private static Vector3 GetNormal(Face face, int index)
+        private List<int> GetIndices(int material)
         {
-            var vertex = face.VertexArray[index];
-            var faces = new List<Face> { face };
+            if (_last is { } last && last.Material == material) return last.Indices;
+            if (!_buffer.Indices.TryGetValue(material, out var indices))
+                _buffer.Indices.Add(material, indices = new List<int>());
+            _last = (material, indices);
 
-            if (!AddUntilSharp(face.EdgeArray[index])) AddUntilSharp(face.EdgeArray[(index + 2) % 3]);
+            return indices;
+        }
 
-            // Every Face on the way has to get exactly the same sum, so the order cannot depend on where it began.
-            faces.Sort((a, b) => a.Index.CompareTo(b.Index));
+        private int Write(Face face, int corner)
+        {
+            var (vertex, normal, uv) = (face.VertexArray[corner], GetNormal(face, corner), face.UVArray[corner]);
+            for (int i = _written[vertex.Index]; i >= 0; i = _before[i - _start])
+                if (_buffer.Normals[i].Equals(normal) && _buffer.UVs[i].Equals(uv)) return i;
+
+            var index = _buffer.Positions.Count;
+            _before.Add(_written[vertex.Index]);
+            _written[vertex.Index] = index;
+            _buffer.Positions.Add(vertex.Position);
+            _buffer.Normals.Add(normal);
+            _buffer.UVs.Add(uv);
+
+            return index;
+        }
+
+        // Normals --------------------
+        // Goes around the Vertex in both ways until a sharp Edge, and blends the Faces on the way by their angle.
+        private Vector3 GetNormal(Face face, int corner)
+        {
+            if (_normals[face.Index * 3 + corner] is { } known) return known;
+
+            var vertex = face.VertexArray[corner];
+            _fan.Clear();
+            _fan.Add(face);
+            if (!AddUntilSharp(vertex, face.EdgeArray[corner]))
+                AddUntilSharp(vertex, face.EdgeArray[(corner + 2) % 3]);
+
+            // The sum depends on the order a little, and that cannot be the one in which the Faces are written.
+            _fan.Sort((a, b) => a.Index.CompareTo(b.Index));
             var sum = Vector3.Zero;
-            foreach (var each in faces) sum += GetWeight(each, vertex);
+            foreach (var each in _fan) sum += GetWeight(each, vertex);
+            if (!(sum.LengthSquared() > 1e-12f)) return face.Normal;
 
-            return sum.LengthSquared() > 1e-12f ? Vector3.Normalize(sum) : face.Normal;
+            // All of them have the same one.
+            var normal = Vector3.Normalize(sum);
+            foreach (var each in _fan) _normals[each.Index * 3 + each.IndexOf(vertex)] = normal;
+            return normal;
+        }
 
-            // True when the way around the Vertex was closed, so that going the other way would add everything twice.
-            bool AddUntilSharp(Edge edge)
+        // True when the way around the Vertex was closed, so that going the other way would add everything twice.
+        private bool AddUntilSharp(Vertex vertex, Edge edge)
+        {
+            var (first, current) = (_fan[0], _fan[0]);
+
+            while (edge.IsSmooth && !edge.IsBorder)
             {
-                var current = face;
+                current = edge.GetOther(current);
+                if (current == first) return true;
 
-                while (edge.IsSmooth && !edge.IsBorder)
-                {
-                    current = edge.GetOther(current);
-                    if (current == face) return true;
-
-                    faces.Add(current);
-                    edge = current.GetOtherEdge(vertex, edge);
-                }
-
-                return false;
+                _fan.Add(current);
+                edge = current.GetOtherEdge(vertex, edge);
             }
+
+            return false;
         }
 
         private static Vector3 GetWeight(Face face, Vertex vertex)

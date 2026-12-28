@@ -44,14 +44,14 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         private GridPoint[] Clip(GridPoint[] way)
         {
             var clipped = new List<GridPoint>();
+            var cuts = new List<(double Rate, GridPoint Point)>();
 
             for (int i = 0; i < way.Length; i++)
-                foreach (var point in FindCuts(way[i], way[(i + 1) % way.Length]).Prepend(way[i]))
-                {
-                    var pushed = new GridPoint(
-                        Math.Clamp(point.X, Low.X, High.X), Math.Clamp(point.Y, Low.Y, High.Y));
-                    if (clipped.Count == 0 || clipped[clipped.Count - 1] != pushed) clipped.Add(pushed);
-                }
+            {
+                Push(way[i]);
+                FindCuts(way[i], way[(i + 1) % way.Length], cuts);
+                foreach (var (_, point) in cuts) Push(point);
+            }
 
             // Along a side only the first and the last point count. A long way outside would have many others.
             for (int i = 0; i < clipped.Count && clipped.Count > 2;)
@@ -69,24 +69,44 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
             }
 
             return clipped.ToArray();
+
+            void Push(GridPoint point)
+            {
+                var pushed = new GridPoint(Math.Clamp(point.X, Low.X, High.X), Math.Clamp(point.Y, Low.Y, High.Y));
+                if (clipped.Count == 0 || clipped[clipped.Count - 1] != pushed) clipped.Add(pushed);
+            }
         }
 
-        // Where an edge crosses the lines of the four sides. Each place only depends on the edge and one line, so the
-        // next rectangle finds the same one, and so does another area on the other side of the edge.
-        private IEnumerable<GridPoint> FindCuts(GridPoint from, GridPoint to)
+        // Where an edge crosses the lines of the four sides, in its order. Each place only depends on the edge and one
+        // line, so the next rectangle finds the same one, and so does another area on the other side of the edge.
+        private void FindCuts(GridPoint from, GridPoint to, List<(double Rate, GridPoint Point)> cuts)
         {
+            cuts.Clear();
             var isForward = from.CompareTo(to) < 0;
             var (start, end) = isForward ? (from, to) : (to, from);
-            var cuts = new List<(double Rate, GridPoint Point)>();
+            CutAcross(Low.X);
+            CutAcross(High.X);
+            CutAlong(Low.Y);
+            CutAlong(High.Y);
 
-            foreach (var x in new[] { Low.X, High.X })
+            void CutAcross(long x)
+            {
                 if (TryGetRate(start.X, end.X, x, out var rate))
-                    cuts.Add((rate, new GridPoint(x, start.Y + (long)Math.Round((end.Y - start.Y) * rate))));
-            foreach (var y in new[] { Low.Y, High.Y })
-                if (TryGetRate(start.Y, end.Y, y, out var rate))
-                    cuts.Add((rate, new GridPoint(start.X + (long)Math.Round((end.X - start.X) * rate), y)));
+                    Add(rate, new GridPoint(x, start.Y + (long)Math.Round((end.Y - start.Y) * rate)));
+            }
 
-            return cuts.OrderBy(cut => isForward ? cut.Rate : -cut.Rate).Select(cut => cut.Point);
+            void CutAlong(long y)
+            {
+                if (TryGetRate(start.Y, end.Y, y, out var rate))
+                    Add(rate, new GridPoint(start.X + (long)Math.Round((end.X - start.X) * rate), y));
+            }
+
+            void Add(double rate, GridPoint point)
+            {
+                var place = cuts.Count;
+                while (place > 0 && (isForward ? cuts[place - 1].Rate > rate : cuts[place - 1].Rate < rate)) place--;
+                cuts.Insert(place, (rate, point));
+            }
 
             static bool TryGetRate(long start, long end, long line, out double rate)
             {

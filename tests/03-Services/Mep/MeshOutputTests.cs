@@ -136,6 +136,27 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(() => _element.WriteTo(null), Throws.ArgumentNullException);
         }
 
+        // Polys that are written one after another have nothing in common, also when they have as many parts.
+        [Test]
+        public void EachPolyHasItsOwnNormals()
+        {
+            var ways = new[] { Vector3.UnitX, Vector3.UnitY, Vector3.UnitZ };
+            foreach (var way in ways)
+            {
+                var (one, other) = (new Vector3(way.Y, way.Z, way.X), new Vector3(way.Z, way.X, way.Y));
+                _element.CreatePoly(way * 3f, way * 3f + one, way * 3f + one + other, way * 3f + other);
+            }
+            var buffer = Write();
+
+            Assert.That((_element.Polys.Count, buffer.Positions.Count), Is.EqualTo((3, 12)));
+            for (int i = 0; i < 12; i++)
+            {
+                var normal = _element.Polys[i / 4].Faces[0].Normal;
+                Assert.That(buffer.Normals[i], Is.EqualTo(normal));
+                Assert.That(Math.Abs(Vector3.Dot(normal, ways[i / 4])), Is.EqualTo(1f).Within(1e-5f));
+            }
+        }
+
         // A Face without an area has no direction, and may not spoil the ones beside it.
         [Test]
         public void AFlatFaceLeavesTheNormalsAlone()

@@ -75,31 +75,45 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // Counterclockwise around the ground, and clockwise around its holes.
         private static IEnumerable<GridPoint[]> FindRings(IReadOnlyList<(GridPoint From, GridPoint To)> edges)
         {
-            var next = edges.GroupBy(edge => edge.From)
-                .ToDictionary(group => group.Key, group => group.Select(edge => edge.To).ToList());
-
-            foreach (var (start, second) in edges)
+            // The first edge from each point, and after each edge the next one from the same point, or -1.
+            var first = new Dictionary<GridPoint, int>(edges.Count);
+            var next = new int[edges.Count];
+            for (int i = edges.Count - 1; i >= 0; i--)
             {
-                if (!next[start].Remove(second)) continue;
-                var ring = new List<GridPoint> { start };
-                var (last, place) = (start, second);
+                next[i] = first.TryGetValue(edges[i].From, out var other) ? other : -1;
+                first[edges[i].From] = i;
+            }
 
-                while (place != start)
+            var isGone = new bool[edges.Count];
+            var ring = new List<GridPoint>();
+            for (int start = 0; start < edges.Count; start++)
+            {
+                if (isGone[start]) continue;
+                ring.Clear();
+                for (int edge = start; edge >= 0; edge = FindNext(edge))
                 {
-                    ring.Add(place);
-                    // With several ways on, the first one clockwise from the way back has the same ground on its left.
-                    var ways = next[place];
-                    var way = ways[0];
-                    foreach (var other in ways)
-                        if (ComesBefore(place, last, other, way)) way = other;
-                    ways.Remove(way);
-                    (last, place) = (place, way);
+                    isGone[edge] = true;
+                    ring.Add(edges[edge].From);
+                    if (edges[edge].To == edges[start].From) break;
                 }
 
                 // Without what lies on the straight way between two others.
-                var bends = ring.Where((point, i) => GridPoint.Cross(
-                    ring[(i + ring.Count - 1) % ring.Count], point, ring[(i + 1) % ring.Count]) != 0).ToArray();
-                if (bends.Length > 2) yield return bends;
+                var bends = new List<GridPoint>(ring.Count);
+                for (int i = 0; i < ring.Count; i++)
+                    if (GridPoint.Cross(
+                        ring[(i + ring.Count - 1) % ring.Count], ring[i], ring[(i + 1) % ring.Count]) != 0)
+                        bends.Add(ring[i]);
+                if (bends.Count > 2) yield return bends.ToArray();
+            }
+
+            // With several ways on, the first one clockwise from the way back has the same ground on its left.
+            int FindNext(int edge)
+            {
+                var ((last, place), way) = (edges[edge], -1);
+                for (int other = first[place]; other >= 0; other = next[other])
+                    if (!isGone[other]
+                        && (way < 0 || ComesBefore(place, last, edges[other].To, edges[way].To))) way = other;
+                return way;
             }
         }
 

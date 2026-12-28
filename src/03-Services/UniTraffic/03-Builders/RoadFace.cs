@@ -13,6 +13,9 @@ namespace BlackThunder.UniTraffic
         public IReadOnlyList<DesignPoint> Points { get; }
         // The corners of each triangle, as numbers of the Points.
         public IReadOnlyList<(int A, int B, int C)> Triangles { get; }
+        // The smallest and the largest coordinates of the Points.
+        public Vector2 Min { get; }
+        public Vector2 Max { get; }
 
         // Internal
         // How far the corner of a bend may lie away, in widths of the line. The one of a sharper bend is cut off.
@@ -27,6 +30,9 @@ namespace BlackThunder.UniTraffic
         private RoadFace(RoadMaterial material, IReadOnlyList<DesignPoint> left, IReadOnlyList<DesignPoint> right)
         {
             (Material, Points) = (material, left.Concat(right).ToArray());
+            (Min, Max) = (new Vector2(float.PositiveInfinity), new Vector2(float.NegativeInfinity));
+            foreach (var point in Points)
+                (Min, Max) = (Vector2.Min(Min, point.Position), Vector2.Max(Max, point.Position));
             var triangles = new List<(int, int, int)>();
             var (one, other) = (0, 0);
 

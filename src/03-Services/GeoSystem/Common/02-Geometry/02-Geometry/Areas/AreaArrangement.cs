@@ -61,9 +61,17 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         }
 
         // Where an area comes back along its own way there is nothing.
-        private static List<Edge> Sort(Dictionary<(GridPoint, GridPoint), Edge> edges) => edges.Values
-            .Where(edge => edge.Counts.Any(count => count != 0))
-            .OrderBy(edge => edge.From).ThenBy(edge => edge.To).ToList();
+        private static List<Edge> Sort(Dictionary<(GridPoint, GridPoint), Edge> edges)
+        {
+            var sorted = new List<Edge>(edges.Count);
+            foreach (var edge in edges.Values)
+                if (Array.Exists(edge.Counts, count => count != 0)) sorted.Add(edge);
+            // No two of them have both points in common.
+            sorted.Sort((one, other) =>
+                one.From.CompareTo(other.From) is not 0 and var order ? order : one.To.CompareTo(other.To));
+
+            return sorted;
+        }
 
         // Division --------------------
         private bool Divide()
@@ -81,16 +89,20 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
 
             if (!areMeeting) return false;
             var isDivided = false;
-            var edges = new Dictionary<(GridPoint, GridPoint), Edge>();
+            var edges = new Dictionary<(GridPoint, GridPoint), Edge>(_edges.Count);
 
             foreach (var edge in _edges)
             {
-                var from = edge.From;
                 var cuts = ChooseCuts(edge);
                 isDivided |= cuts.Count > 0;
+                // Most of them stay as they are.
+                edge.Cuts = null;
+                if (cuts.Count == 0 && edges.TryAdd((edge.From, edge.To), edge)) continue;
 
-                foreach (var to in cuts.Append(edge.To))
+                var from = edge.From;
+                for (int i = 0; i <= cuts.Count; i++)
                 {
+                    var to = i < cuts.Count ? cuts[i] : edge.To;
                     // Points that have been rounded can lie the other way around.
                     if (Find(edges, from, to, out var sign) is { } part)
                         for (int area = 0; area < _count; area++) part.Counts[area] += sign * edge.Counts[area];
@@ -105,10 +117,10 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // In the order of the edge, and only those that leave nothing as long as the edge itself. Otherwise the two
         // diagonals of a rectangle that is one step wide would become each other without an end. What is left out is
         // found again in the next round.
-        private static List<GridPoint> ChooseCuts(Edge edge)
+        private static IReadOnlyList<GridPoint> ChooseCuts(Edge edge)
         {
+            if (edge.Cuts == null) return Array.Empty<GridPoint>();
             var chosen = new List<GridPoint>();
-            if (edge.Cuts == null) return chosen;
             var (last, length) = (edge.From, GridPoint.GetDistanceSquared(edge.From, edge.To));
 
             foreach (var cut in edge.Cuts.OrderBy(cut => GetWay(edge, cut)))
@@ -146,15 +158,14 @@ namespace BlackThunder.GeoSystem.Geometry.Planar
         // are the same would cross each other again and again. But what lies on the border stays as it is there.
         private bool CutAt(Edge edge, GridPoint point)
         {
-            var (sides, pointSides) = (_box.GetSides(edge.From) & _box.GetSides(edge.To), _box.GetSides(point));
-            if ((sides | pointSides) != 0 && (sides & pointSides) == 0) return false;
-
             var (x, y) = ((double)edge.To.X - edge.From.X, (double)edge.To.Y - edge.From.Y);
             var way = x * (point.X - edge.From.X) + y * (point.Y - edge.From.Y);
             var lengthSquared = x * x + y * y;
             if (way <= 0d || way >= lengthSquared) return false;
             var side = (double)GridPoint.Cross(edge.From, edge.To, point);
             if (side * side > lengthSquared) return false;
+            var (sides, pointSides) = (_box.GetSides(edge.From) & _box.GetSides(edge.To), _box.GetSides(point));
+            if ((sides | pointSides) != 0 && (sides & pointSides) == 0) return false;
 
             Cut(edge, point);
             return true;
