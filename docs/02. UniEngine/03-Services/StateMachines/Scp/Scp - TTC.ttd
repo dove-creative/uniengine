@@ -136,7 +136,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "안쪽 Sequence의 상태를 내보냄",
-              "detail": "- 바깥의 Running Clip State에 담김"
+              "detail": "- 바깥의 Clip State에 담김"
             }
           ]
         },
@@ -182,7 +182,7 @@
             }
           ],
           "summary": "클립을 조건에 따라 열고 갱신하는 재생기",
-          "detail": "- 실행 중에는 등록을 바꿀 수 없음\n- 시작과 갱신, 상태 내보내기는 도메인 코드가 호출",
+          "detail": "- 실행 중에는 등록을 바꿀 수 없음\n- 시작과 갱신, 상태 내보내기는 도메인 코드가 호출\n- `Id`는 저장한 상태가 어느 Sequence의 것인지 구별하는 고유 번호, 비워 둘 수 있음",
           "children": [
             {
               "id": "fae3b08862",
@@ -322,7 +322,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "빈 상태나 내보냈던 상태에서 시작",
-              "detail": "- 순서: 토큰을 되돌림, 실행 중이던 클립을 다시 시작, `Check`\n- 등록에서 사라진 Id는 건너뛰고 로그로 알림"
+              "detail": "- 순서: 토큰을 되돌림, 실행 중이던 클립을 다시 시작, `Check`\n- 등록에서 사라진 Id는 건너뛰고 로그로 알림\n- 다른 Id의 Sequence에서 내보낸 상태는 거부"
             },
             {
               "id": "ad9d480dad",
@@ -757,13 +757,26 @@
           "detail": "- JSON으로 쓰고 읽을 수 있음\n- 저장하는 때와 곳은 도메인 코드의 책임",
           "children": [
             {
+              "id": "5b0e7c91d4",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Sequence Id",
+              "x": 650,
+              "y": 650,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "내보낸 Sequence의 Id",
+              "detail": "- Id가 없는 Sequence에서는 비어 있음"
+            },
+            {
               "id": "a1c0dfa255",
               "type": "box",
               "cell": [1, 0],
               "text": "Running Clips",
-              "x": 650,
+              "x": 750,
               "y": 650,
-              "width": 130,
+              "width": 90,
               "height": 20,
               "fontSize": 12,
               "summary": "내보낼 때 실행 중이던 클립"
@@ -773,9 +786,9 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Tokens",
-              "x": 790,
+              "x": 850,
               "y": 650,
-              "width": 130,
+              "width": 90,
               "height": 20,
               "fontSize": 12,
               "summary": "들어온 순서대로 적은 토큰"
@@ -785,9 +798,9 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Blackboard",
-              "x": 930,
+              "x": 950,
               "y": 650,
-              "width": 120,
+              "width": 100,
               "height": 20,
               "fontSize": 12,
               "summary": "이번 실행의 Blackboard",
@@ -798,16 +811,16 @@
         {
           "id": "fc4199b109",
           "type": "box",
-          "x": 650,
+          "x": 750,
           "y": 730,
-          "width": 130,
+          "width": 90,
           "height": 120,
           "rows": [20, 100],
           "cells": [
             {
               "row": 0,
               "column": 0,
-              "text": "Running Clip State",
+              "text": "Clip State",
               "bold": true,
               "fontSize": 12
             },
@@ -825,9 +838,9 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Clip Id",
-              "x": 660,
+              "x": 760,
               "y": 760,
-              "width": 110,
+              "width": 70,
               "height": 20,
               "fontSize": 12,
               "summary": "클립의 Id"
@@ -837,21 +850,21 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Befores",
-              "x": 660,
+              "x": 760,
               "y": 790,
-              "width": 110,
+              "width": 70,
               "height": 20,
               "fontSize": 12,
-              "summary": "시작할 때 받은 토큰의 순번"
+              "summary": "시작할 때 받은 토큰의 Id"
             },
             {
               "id": "e11a76e840",
               "type": "box",
               "cell": [1, 0],
               "text": "State",
-              "x": 660,
+              "x": 760,
               "y": 820,
-              "width": 110,
+              "width": 70,
               "height": 20,
               "fontSize": 12,
               "summary": "클립이 스스로 내보낸 상태",
@@ -862,11 +875,11 @@
         {
           "id": "344a5765b9",
           "type": "box",
-          "x": 790,
+          "x": 850,
           "y": 730,
-          "width": 130,
-          "height": 90,
-          "rows": [20, 70],
+          "width": 90,
+          "height": 120,
+          "rows": [20, 100],
           "cells": [
             {
               "row": 0,
@@ -885,13 +898,26 @@
           "summary": "토큰 하나의 상태",
           "children": [
             {
+              "id": "8f3a62d0be",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Id",
+              "x": 860,
+              "y": 760,
+              "width": 70,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "Sequence가 토큰을 거두며 매긴 번호",
+              "detail": "- 1부터 매기고, 저장하고 이어 가도 그대로 유지\n- 토큰을 가리키는 데만 사용, 앞뒤는 적은 순서로 판단"
+            },
+            {
               "id": "ed829eaf38",
               "type": "box",
               "cell": [1, 0],
               "text": "Clip Id",
-              "x": 800,
-              "y": 760,
-              "width": 110,
+              "x": 860,
+              "y": 790,
+              "width": 70,
               "height": 20,
               "fontSize": 12,
               "summary": "토큰을 남긴 클립의 Id"
@@ -901,9 +927,9 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Result",
-              "x": 800,
-              "y": 790,
-              "width": 110,
+              "x": 860,
+              "y": 820,
+              "width": 70,
               "height": 20,
               "fontSize": 12,
               "summary": "토큰의 Result",
@@ -1505,8 +1531,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [715, 670],
-            [715, 730]
+            [795, 670],
+            [795, 730]
           ]
         },
         {
@@ -1521,8 +1547,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [855, 670],
-            [855, 730]
+            [895, 670],
+            [895, 730]
           ]
         },
         {

@@ -3,7 +3,7 @@
   "format": "twin-turbo-diagrams",
   "version": 11,
   "summary": "시퀀스의 구조와 진행을 적는 저장 스키마",
-  "detail": "- 상자는 JSON 객체 하나이다. 각 줄은 왼쪽부터 값의 이름, 설명, 형식이다. 형식에 `?`가 있으면 비워도 되는 값이다.\n- 제목이 파란 상자는 시퀀스의 구조를, 초록 상자는 실행 중인 시퀀스의 진행을 나타낸다. 둘은 서로 다른 파일에 적고 클립의 `Id`로 이어진다.\n- 구조 파일에는 `Sequences`, `Clips`, `Conditions` 목록이 있고, 각각 `Sequence`, `Clip`, `Play Condition`을 모두 담는다. 처음 실행할 시퀀스는 실행하는 쪽이 `Id`로 고른다.\n- 없는 `Id`를 가리키거나 시퀀스가 안쪽에서 다시 자신을 가리키면 읽을 때 오류로 알린다.\n- 점선 화살표는 `Id`나 번호로 가리키는 객체를, 실선은 그 값에 든 객체나 목록을 나타낸다.\n- 선 끝의 `1`과 `N`은 그쪽이 하나인지 여럿인지를 나타낸다.\n- 밑줄 친 `Id`는 객체를 구별하는 키이며, 같은 종류의 객체끼리 파일 전체에서 겹치지 않는다.\n- 흐름은 모두 `PlayCondition`에 적는다. 조건은 먼저 끝나야 하는 클립과 맞으면 여는 클립을 가리킨다.\n- `Predicate`와 `Action`은 AI가 읽고 도메인 코드로 옮기는 표기이며 Scp가 실행하지 않는다. 옮긴 코드는 조건과 클립의 `Id`로 연결하고, 연결한 코드가 없으면 시퀀스를 만들 때 오류로 알린다.\n- 이 표기에서 대상과 동작의 이름은 자유롭게 짓고 수치는 분명히 적는다. 기호로 적기 어려운 것은 자연어로 적는다.\n- 진행 파일에는 `Blackboard`와 `Sequence`가 있다. `Sequence`는 실행한 시퀀스의 `Sequence State` 하나이다. 어느 시퀀스의 진행인지는 적지 않으며, 이어 갈 때도 실행하는 쪽이 고른다.\n- `Blackboard`는 안쪽 시퀀스까지 모든 클립이 함께 쓰는 값이며 이름마다 적는다. 함께 쓰는 값이 없으면 적지 않는다.\n- `Blackboard`에는 문자열, 정수, 소수, 참거짓, null을 그대로 적는다. 예: `\"라이벌\": \"여우\"`, `\"진 횟수\": 2`\n- 소수는 `2.0`처럼 항상 소수점이나 지수를 적어 정수와 구별한다.\n- 객체는 `\"라이벌\": { \"Id\": \"fox\" }`처럼 그 객체의 `Id`로 적고, 읽을 때 도메인이 그 `Id`로 찾는다.\n- 가진 당근 수처럼 도메인이 이미 저장하는 값은 `Blackboard`에 담지 않는다. 없는 이름의 값을 읽으면 오류로 알린다.\n- 이어 갈 때는 토큰을 되돌리고 실행 중이던 클립을 다시 시작한 다음 모든 조건을 검사한다. 그래서 저장한 뒤에 추가한 클립도 조건이 맞으면 열린다.\n- 진행 파일에 적힌 클립이 시퀀스에 없으면 알리고 건너뛴다.",
+  "detail": "- 상자는 JSON 객체 하나이다. 각 줄은 왼쪽부터 값의 이름, 설명, 형식이다. 형식에 `?`가 있으면 비워도 되는 값이다. 이름 뒤의 `(FK)`는 다른 객체의 `Id`를 적는 값이라는 표시이며, 파일에 적는 이름에는 넣지 않는다.\n- 제목이 파란 상자는 시퀀스의 구조를, 초록 상자는 실행 중인 시퀀스의 진행을 나타낸다. 둘은 서로 다른 파일에 적는다. `Sequence State`는 `Sequence`를, `Clip State`는 `Clip`을 `Id`로 가리킨다.\n- 구조 파일에는 `Sequences`, `Clips`, `Conditions` 목록이 있고, 각각 `Sequence`, `Clip`, `Play Condition`을 모두 담는다. 처음 실행할 시퀀스는 실행하는 쪽이 `Id`로 고른다.\n- 없는 `Id`를 가리키거나 시퀀스가 안쪽에서 다시 자신을 가리키면 읽을 때 오류로 알린다.\n- 점선 화살표는 `Id`로 가리키는 객체를, 실선은 그 값에 든 객체나 목록을 나타낸다.\n- 선 끝의 `1`과 `N`은 그쪽이 하나인지 여럿인지를 나타낸다.\n- 밑줄 친 `Id`는 객체를 구별하는 키이며, 같은 종류의 객체끼리 파일 전체에서 겹치지 않는다. `Token State`의 `Id`만 예외이다.\n- 흐름은 모두 `PlayCondition`에 적는다. 조건은 먼저 끝나야 하는 클립과 맞으면 여는 클립을 가리킨다.\n- `Predicate`와 `Action`은 AI가 읽고 도메인 코드로 옮기는 표기이며 Scp가 실행하지 않는다. 옮긴 코드는 조건과 클립의 `Id`로 연결하고, 연결한 코드가 없으면 시퀀스를 만들 때 오류로 알린다.\n- 이 표기에서 대상과 동작의 이름은 자유롭게 짓고 수치는 분명히 적는다. 기호로 적기 어려운 것은 자연어로 적는다.\n- 진행 파일에는 `Blackboard`와 `Sequence`가 있다. `Sequence`는 실행한 시퀀스의 `Sequence State` 하나이다. 이어 갈 시퀀스는 실행하는 쪽이 `SequenceId`를 보고 고른다.\n- `Blackboard`는 안쪽 시퀀스까지 모든 클립이 함께 쓰는 값이며 이름마다 적는다. 함께 쓰는 값이 없으면 적지 않는다.\n- `Blackboard`에는 문자열, 정수, 소수, 참거짓, null을 그대로 적는다. 예: `\"라이벌\": \"여우\"`, `\"진 횟수\": 2`\n- 소수는 `2.0`처럼 항상 소수점이나 지수를 적어 정수와 구별한다.\n- 객체는 `\"라이벌\": { \"Id\": \"fox\" }`처럼 그 객체의 `Id`로 적고, 읽을 때 도메인이 그 `Id`로 찾는다.\n- 가진 당근 수처럼 도메인이 이미 저장하는 값은 `Blackboard`에 담지 않는다. 없는 이름의 값을 읽으면 오류로 알린다.\n- 이어 갈 때는 토큰을 되돌리고 실행 중이던 클립을 다시 시작한 다음 모든 조건을 검사한다. 그래서 저장한 뒤에 추가한 클립도 조건이 맞으면 열린다.\n- 진행 파일에 적힌 클립이 시퀀스에 없으면 알리고 건너뛴다.",
   "pages": [
     {
       "id": "scp-schema",
@@ -16,7 +16,7 @@
           "y": 100,
           "width": 390,
           "height": 150,
-          "columns": [90, 230, 70],
+          "columns": [100, 220, 70],
           "rows": [30, 30, 30, 30, 30],
           "cells": [
             {
@@ -76,7 +76,7 @@
             {
               "row": 3,
               "column": 0,
-              "text": "Conditions",
+              "text": "Conditions (FK)",
               "align": "left",
               "fontSize": 12
             },
@@ -98,7 +98,7 @@
             {
               "row": 4,
               "column": 0,
-              "text": "Exits",
+              "text": "Exits (FK)",
               "align": "left",
               "fontSize": 12
             },
@@ -119,7 +119,7 @@
             }
           ],
           "summary": "시퀀스 하나",
-          "detail": "- `IdlePolicy`는 열린 클립이 없을 때 끝내는 Complete와 기다리는 Wait 가운데 하나이며, 적지 않으면 Complete이다.\n- `Conditions`는 클립을 여는 조건이며, 적은 차례로 검사한다.\n- `Exits`는 시퀀스를 끝내는 조건이며 하나만 맞아도 끝난다. `Conditions`보다 먼저 검사하며, `Tokens`와 `Predicate` 가운데 하나는 있어야 한다."
+          "detail": "- `Id`는 한 번 정하면 바꾸지 않는다. 진행 상태도 이 `Id`로 시퀀스를 가리킨다.\n- `IdlePolicy`는 열린 클립이 없을 때 끝내는 Complete와 기다리는 Wait 가운데 하나이며, 적지 않으면 Complete이다.\n- `Conditions`는 클립을 여는 조건이며, 적은 차례로 검사한다.\n- `Exits`는 시퀀스를 끝내는 조건이며 하나만 맞아도 끝난다. `Conditions`보다 먼저 검사하며, `Tokens`와 `Predicate` 가운데 하나는 있어야 한다."
         },
         {
           "id": "condition",
@@ -166,7 +166,7 @@
             {
               "row": 2,
               "column": 0,
-              "text": "Open",
+              "text": "Open (FK)",
               "align": "left",
               "fontSize": 12
             },
@@ -396,7 +396,7 @@
           "y": 260,
           "width": 320,
           "height": 90,
-          "columns": [60, 200, 60],
+          "columns": [70, 190, 60],
           "rows": [30, 30, 30],
           "cells": [
             {
@@ -411,7 +411,7 @@
             {
               "row": 1,
               "column": 0,
-              "text": "Clip",
+              "text": "Clip (FK)",
               "align": "left",
               "fontSize": 12
             },
@@ -460,11 +460,11 @@
           "id": "sequence-state",
           "type": "box",
           "x": 40,
-          "y": 490,
+          "y": 480,
           "width": 390,
-          "height": 90,
-          "columns": [110, 200, 80],
-          "rows": [30, 30, 30],
+          "height": 120,
+          "columns": [120, 200, 70],
+          "rows": [30, 30, 30, 30],
           "cells": [
             {
               "row": 0,
@@ -478,21 +478,21 @@
             {
               "row": 1,
               "column": 0,
-              "text": "Tokens",
+              "text": "SequenceId (FK)",
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 1,
               "column": 1,
-              "text": "끝난 클립과 그 결과",
+              "text": "실행 중인 시퀀스",
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 1,
               "column": 2,
-              "text": "목록",
+              "text": "문자열?",
               "textColor": "#6b7280",
               "align": "left",
               "fontSize": 12
@@ -518,26 +518,48 @@
               "textColor": "#6b7280",
               "align": "left",
               "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 0,
+              "text": "Tokens",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 1,
+              "text": "끝난 클립과 그 결과",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 2,
+              "text": "목록",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
             }
           ],
           "summary": "실행 중인 시퀀스 하나의 진행",
-          "detail": "- `Tokens`는 토큰이 들어온 차례로 적는다. 이 차례로 `Replay` 조건이 클립을 다시 열지 정하므로 바꾸지 않는다.\n- `RunningClips`는 이어 갈 때 적은 차례로 다시 시작한다. 조건을 기다리는 중이면 비어 있다.\n- 끝났거나 멈춘 시퀀스는 적지 않는다."
+          "detail": "- `SequenceId`는 안쪽 시퀀스에도 적는다. 이어 갈 시퀀스의 `Id`와 다르면 오류로 알린다. 코드로 조립하며 `Id`를 정하지 않은 시퀀스는 적지 않는다.\n- `Tokens`는 토큰이 들어온 차례로 적는다. 이 차례로 `Replay` 조건이 클립을 다시 열지 정하므로 바꾸지 않는다.\n- `RunningClips`는 이어 갈 때 적은 차례로 다시 시작한다. 조건을 기다리는 중이면 비어 있다.\n- 끝났거나 멈춘 시퀀스는 적지 않는다."
         },
         {
-          "id": "running-clip-state",
+          "id": "clip-state",
           "type": "box",
-          "x": 520,
-          "y": 550,
-          "width": 380,
+          "x": 1000,
+          "y": 540,
+          "width": 320,
           "height": 120,
-          "columns": [90, 210, 80],
+          "columns": [90, 150, 80],
           "rows": [30, 30, 30, 30],
           "cells": [
             {
               "row": 0,
               "column": 0,
               "columnSpan": 3,
-              "text": "Running Clip State",
+              "text": "Clip State",
               "bold": true,
               "fontSize": 12,
               "fill": "#d5e8d4"
@@ -567,7 +589,7 @@
             {
               "row": 2,
               "column": 0,
-              "text": "Befores",
+              "text": "Befores (FK)",
               "align": "left",
               "fontSize": 12
             },
@@ -610,17 +632,17 @@
             }
           ],
           "summary": "실행 중인 클립 하나",
-          "detail": "- `Befores`는 같은 `Sequence State`의 `Tokens`에서 몇 번째인지를 0부터 센 번호이다. 받은 토큰이 없으면 적지 않는다.\n- `State`가 없으면 클립을 처음부터 다시 시작한다.\n- `Sequence`가 있는 클립의 `State`는 안쪽 시퀀스의 `Sequence State`이다. 안쪽의 `Tokens`는 바깥과 따로 가진다.\n- `Action`이 있는 클립의 `State`는 그 클립의 코드가 정한 값이며 `Blackboard`의 값처럼 적는다. 예: 걷던 거리\n- 그 값이 여럿이면 `State`에 `Values`를 두고 이름마다 적는다."
+          "detail": "- 끝난 클립은 적지 않는다. 그 기록은 `Token State`에 남는다.\n- `Befores`는 같은 `Sequence State`에 있는 `Token State`의 `Id`이다. 받은 토큰이 없으면 적지 않는다.\n- `State`가 없으면 클립을 처음부터 다시 시작한다.\n- `Sequence`가 있는 클립의 `State`는 안쪽 시퀀스의 `Sequence State`이다. 안쪽의 `Tokens`는 바깥과 따로 가진다.\n- `Action`이 있는 클립의 `State`는 그 클립의 코드가 정한 값이며 `Blackboard`의 값처럼 적는다. 예: 걷던 거리\n- 그 값이 여럿이면 `State`에 `Values`를 두고 이름마다 적는다."
         },
         {
           "id": "token-state",
           "type": "box",
           "x": 1000,
-          "y": 520,
+          "y": 730,
           "width": 320,
-          "height": 90,
+          "height": 120,
           "columns": [90, 160, 70],
-          "rows": [30, 30, 30],
+          "rows": [30, 30, 30, 30],
           "cells": [
             {
               "row": 0,
@@ -634,21 +656,22 @@
             {
               "row": 1,
               "column": 0,
-              "text": "ClipId (FK)",
+              "text": "Id",
+              "underline": true,
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 1,
               "column": 1,
-              "text": "끝난 클립",
+              "text": "들어온 차례로 매긴 번호",
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 1,
               "column": 2,
-              "text": "문자열",
+              "text": "번호",
               "textColor": "#6b7280",
               "align": "left",
               "fontSize": 12
@@ -656,19 +679,41 @@
             {
               "row": 2,
               "column": 0,
-              "text": "Result",
+              "text": "ClipId (FK)",
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 2,
               "column": 1,
-              "text": "클립이 낸 결과",
+              "text": "끝난 클립",
               "align": "left",
               "fontSize": 12
             },
             {
               "row": 2,
+              "column": 2,
+              "text": "문자열",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 0,
+              "text": "Result",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 1,
+              "text": "클립이 낸 결과",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
               "column": 2,
               "text": "문자열?",
               "textColor": "#6b7280",
@@ -677,7 +722,7 @@
             }
           ],
           "summary": "끝난 클립이 남긴 토큰 하나",
-          "detail": "- 같은 클립이 여러 번 끝났으면 토큰도 그만큼 있다.\n- `Result`는 `Token Condition`이 기다리는 `Result`와 비교하는 값이다. 결과 없이 끝났으면 적지 않는다.\n- `Id`가 없으며, `Befores`는 `Tokens`에서의 번호로 가리킨다."
+          "detail": "- `Id`는 토큰이 들어올 때 1부터 매기며, 저장하고 이어 가도 바꾸지 않는다. 같은 `Sequence State` 안에서만 겹치지 않으면 된다.\n- `Id`는 토큰을 가리키는 데만 쓴다. 토큰의 앞뒤는 `Tokens`에 적은 차례로 정한다.\n- 같은 클립이 여러 번 끝났으면 토큰도 그만큼 있다.\n- `Result`는 `Token Condition`이 기다리는 `Result`와 비교하는 값이다. 결과 없이 끝났으면 적지 않는다."
         }
       ],
       "lines": [
@@ -800,13 +845,11 @@
         {
           "id": "sequence-state-tokens",
           "from": "sequence-state",
-          "fromCell": [1, 2],
+          "fromCell": [3, 2],
           "fromSide": "right",
-          "fromPosition": 10,
           "to": "token-state",
           "toCell": [0, 0],
           "toSide": "left",
-          "toPosition": 10,
           "startLabel": "1",
           "endLabel": "N",
           "startMarker": "none",
@@ -814,8 +857,10 @@
           "summary": "시퀀스에 쌓인 토큰",
           "manualRoute": true,
           "points": [
-            [430, 530],
-            [1000, 530]
+            [430, 585],
+            [485, 585],
+            [485, 745],
+            [1000, 745]
           ]
         },
         {
@@ -823,7 +868,7 @@
           "from": "sequence-state",
           "fromCell": [2, 2],
           "fromSide": "right",
-          "to": "running-clip-state",
+          "to": "clip-state",
           "toCell": [0, 0],
           "toSide": "left",
           "startLabel": "1",
@@ -833,22 +878,20 @@
           "summary": "시퀀스에서 실행 중인 클립",
           "manualRoute": true,
           "points": [
-            [430, 565],
-            [520, 565]
+            [430, 555],
+            [1000, 555]
           ]
         },
         {
-          "id": "running-clip-befores",
-          "from": "running-clip-state",
+          "id": "clip-state-befores",
+          "from": "clip-state",
           "fromCell": [2, 2],
           "fromSide": "right",
           "to": "token-state",
-          "toCell": [0, 0],
-          "toSide": "left",
-          "toPosition": 20,
+          "toCell": [1, 2],
+          "toSide": "right",
           "startLabel": "N",
           "endLabel": "N",
-          "endLabelOffset": [0, 30],
           "startMarker": "none",
           "endMarker": "arrow",
           "markerSize": 50,
@@ -856,30 +899,10 @@
           "summary": "시작할 때 받은 토큰",
           "manualRoute": true,
           "points": [
-            [900, 625],
-            [980, 625],
-            [980, 540],
-            [1000, 540]
-          ]
-        },
-        {
-          "id": "running-clip-inner",
-          "from": "running-clip-state",
-          "fromCell": [3, 0],
-          "fromSide": "left",
-          "to": "sequence-state",
-          "toCell": [2, 1],
-          "toSide": "bottom",
-          "startLabel": "1",
-          "endLabel": "1",
-          "startMarker": "none",
-          "endMarker": "none",
-          "summary": "안쪽 시퀀스의 진행",
-          "manualRoute": true,
-          "points": [
-            [520, 655],
-            [250, 655],
-            [250, 580]
+            [1320, 615],
+            [1360, 615],
+            [1360, 775],
+            [1320, 775]
           ]
         }
       ]

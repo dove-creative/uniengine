@@ -223,7 +223,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             {
                 var i = Clip("i");
                 var j = Clip("j");
-                var inner = new Sequence()
+                var inner = new Sequence { Id = "inner" }
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(i)
                     .AddAfter(i, j)
@@ -233,7 +233,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 var (r, e) = (Clip("r"), Clip("e"));
                 var n = Watch(new SequenceClip("n", inner) { Id = "n" });
 
-                return new Sequence()
+                return new Sequence { Id = "outer" }
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(a)
                     .AddAfter(a, b)
@@ -298,19 +298,21 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 if (model.Finished) return;
 
                 var state = model.Sequence.Export();
-                AssertLevel(state, model.Outer);
+                AssertLevel(state, model.Outer, "outer");
                 Assert.That(state.Blackboard.TryGet("notes", out int notes), Is.EqualTo(model.Notes > 0));
                 Assert.That(notes, Is.EqualTo(model.Notes));
                 var nested = state.RunningClips.SingleOrDefault(clip => clip.ClipId == "n");
                 if (nested == null) return;
 
                 var inner = (SequenceState)nested.State;
-                AssertLevel(inner, model.Inner);
+                AssertLevel(inner, model.Inner, "inner");
                 Assert.That(inner.Blackboard, Is.SameAs(state.Blackboard));
             }
 
-            private static void AssertLevel(SequenceState state, Level level)
+            private static void AssertLevel(SequenceState state, Level level, string id)
             {
+                Assert.That(state.SequenceId, Is.EqualTo(id));
+                Assert.That(state.Tokens.Select(token => token.Id), Is.EqualTo(Enumerable.Range(1, level.Ended.Count)));
                 var tokens = state.Tokens.Select(token => (token.ClipId, token.Result)).ToArray();
                 Assert.That(tokens, Is.EqualTo(level.Ended));
                 Assert.That(state.RunningClips.Select(clip => clip.ClipId), Is.EquivalentTo(level.Running));

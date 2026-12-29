@@ -34,23 +34,25 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         [Preserve]
         private class StateData
         {
+            [Preserve] public string SequenceId { get; set; }
+            [Preserve, JsonRequired] public List<ClipData> RunningClips { get; set; }
             [Preserve, JsonRequired] public List<TokenData> Tokens { get; set; }
-            [Preserve, JsonRequired] public List<RunningClipData> RunningClips { get; set; }
+        }
+
+        [Preserve]
+        private class ClipData
+        {
+            [Preserve, JsonRequired] public string ClipId { get; set; }
+            [Preserve] public List<int> Befores { get; set; }
+            [Preserve] public JsonElement? State { get; set; }
         }
 
         [Preserve]
         private class TokenData
         {
+            [Preserve, JsonRequired] public int Id { get; set; }
             [Preserve, JsonRequired] public string ClipId { get; set; }
             [Preserve] public string Result { get; set; }
-        }
-
-        [Preserve]
-        private class RunningClipData
-        {
-            [Preserve, JsonRequired] public string ClipId { get; set; }
-            [Preserve] public List<int> Befores { get; set; }
-            [Preserve] public JsonElement? State { get; set; }
         }
 
         [Preserve]
@@ -95,8 +97,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
             StateData CreateData(SequenceState level) => new()
             {
-                Tokens = level.Tokens.Select(CreateTokenData).ToList(),
+                SequenceId = level.SequenceId,
                 RunningClips = level.RunningClips.Select(CreateClipData).ToList(),
+                Tokens = level.Tokens.Select(CreateTokenData).ToList(),
             };
 
             TokenData CreateTokenData(TokenState token)
@@ -106,17 +109,17 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                         $"The result of the clip '{token.ClipId}' is a {token.Result.GetType().Name}. Only strings can "
                         + "be written.");
 
-                return new TokenData { ClipId = token.ClipId, Result = (string)token.Result };
+                return new TokenData { Id = token.Id, ClipId = token.ClipId, Result = (string)token.Result };
             }
 
-            RunningClipData CreateClipData(RunningClipState clip) => new()
+            ClipData CreateClipData(ClipState clip) => new()
             {
                 ClipId = clip.ClipId,
                 Befores = clip.Befores.Count > 0 ? clip.Befores : null,
                 State = CreateClipState(clip),
             };
 
-            JsonElement? CreateClipState(RunningClipState clip)
+            JsonElement? CreateClipState(ClipState clip)
             {
                 var name = $"The state of the clip '{clip.ClipId}'";
                 return clip.State switch
@@ -171,37 +174,49 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 if (level?.Tokens == null || level.RunningClips == null)
                     throw new JsonException("The state of a sequence is missing, or its tokens or running clips are.");
 
-                var clips = level.RunningClips.Select(clip => CreateClip(clip, level.Tokens.Count)).ToList();
-                var ids = new HashSet<string>();
+                var tokens = level.Tokens.Select(CreateToken).ToList();
+                var tokenIds = new HashSet<int>();
+                foreach (var token in tokens)
+                {
+                    if (!tokenIds.Add(token.Id))
+                        throw new JsonException($"There are two tokens with the id {token.Id}.");
+                }
+
+                var clips = level.RunningClips.Select(clip => CreateClip(clip, tokenIds)).ToList();
+                var clipIds = new HashSet<string>();
                 foreach (var clip in clips)
                 {
-                    if (!ids.Add(clip.ClipId)) throw new JsonException($"The clip '{clip.ClipId}' is running twice.");
+                    if (!clipIds.Add(clip.ClipId))
+                        throw new JsonException($"The clip '{clip.ClipId}' is running twice.");
                 }
 
                 return new SequenceState
                 {
+                    SequenceId = level.SequenceId,
                     Blackboard = blackboard,
-                    Tokens = level.Tokens.Select(CreateToken).ToList(),
                     RunningClips = clips,
+                    Tokens = tokens,
                 };
             }
 
             TokenState CreateToken(TokenData token)
             {
                 if (string.IsNullOrEmpty(token?.ClipId)) throw new JsonException("A token has no clip.");
+                if (token.Id < 1)
+                    throw new JsonException($"The id of a token of the clip '{token.ClipId}' is not above 0.");
 
-                return new TokenState { ClipId = token.ClipId, Result = token.Result };
+                return new TokenState { Id = token.Id, ClipId = token.ClipId, Result = token.Result };
             }
 
-            RunningClipState CreateClip(RunningClipData clip, int tokenCount)
+            ClipState CreateClip(ClipData clip, HashSet<int> tokenIds)
             {
                 if (string.IsNullOrEmpty(clip?.ClipId)) throw new JsonException("A running clip has no id.");
 
                 var befores = clip.Befores ?? new List<int>();
-                if (befores.Exists(index => index < 0 || index >= tokenCount))
+                if (!befores.TrueForAll(tokenIds.Contains))
                     throw new JsonException($"The clip '{clip.ClipId}' was started with a token that is not there.");
 
-                return new RunningClipState
+                return new ClipState
                 {
                     ClipId = clip.ClipId,
                     Befores = befores,
@@ -221,7 +236,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     return state.Deserialize<BagData>(_options).Values
                         ?? throw new JsonException("It has no values.");
 
-                const string name = nameof(RunningClipData.State);
+                const string name = nameof(ClipData.State);
                 return JsonSerializer.Deserialize<PropertyBag>($"{{\"{name}\":{state.GetRawText()}}}", _options)[name];
 
                 bool Has(string property) =>

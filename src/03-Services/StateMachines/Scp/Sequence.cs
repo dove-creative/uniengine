@@ -29,6 +29,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     {
         // Front --------------------
         /// <summary>
+        /// Names the sequence in an exported state, so that another sequence does not go on from it. It may be empty,
+        /// and then nothing is compared.
+        /// </summary>
+        public string Id { get; init; }
+        /// <summary>
         /// The values that all clips share, also those of sequences inside clips. Null before the first start.
         /// </summary>
         public PropertyBag Blackboard { get; private set; }
@@ -43,8 +48,6 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         // Internal --------------------
         // Registration
-        /// <summary>That of the schema, to name the sequence in messages. Null if it was made by hand.</summary>
-        internal string Id { get; init; }
         private readonly List<Entry> _initiators = new();
         private readonly List<Entry> _followers = new();
         private readonly List<PlayCondition> _exits = new();
@@ -53,6 +56,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         // Run
         private readonly List<Running> _runnings = new();
         private readonly List<ClipToken> _tokens = new();
+        private int _lastTokenId;
 
         internal bool IsActive { get; private set; } = false;
         private bool _succeeded;
@@ -202,6 +206,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             _succeeded = false;
             _exited = false;
             _checkRequested = false;
+            _lastTokenId = 0;
             IsActive = true;
 
             _isBusy = true;
@@ -372,7 +377,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             if (!_runnings[index].Clip.TryGetToken(out var token)) return false;
 
             _runnings.RemoveAt(index);
-            _tokens.Add(token.With(null, true));
+            _tokens.Add(token.With(++_lastTokenId, null, true));
 
             return true;
         }
@@ -419,18 +424,24 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
             return new SequenceState
             {
+                SequenceId = Id,
                 Blackboard = Blackboard,
 
-                Tokens = _tokens
-                    .Select(token => new TokenState { ClipId = GetId(token.Clip), Result = token.Result })
-                    .ToList(),
-
                 RunningClips = _runnings
-                    .Select(running => new RunningClipState
+                    .Select(running => new ClipState
                     {
                         ClipId = GetId(running.Clip),
-                        Befores = running.Befores.Select(before => _tokens.IndexOf(before)).ToList(),
+                        Befores = running.Befores.Select(before => before.Id).ToList(),
                         State = running.Clip.Export(),
+                    })
+                    .ToList(),
+
+                Tokens = _tokens
+                    .Select(token => new TokenState
+                    {
+                        Id = token.Id,
+                        ClipId = GetId(token.Clip),
+                        Result = token.Result,
                     })
                     .ToList(),
             };
@@ -442,12 +453,25 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         private void Restore(SequenceState state)
         {
-            // The place of a token whose clip is gone stays empty, since running clips refer to tokens by their index.
-            var tokens = state.Tokens
-                .Select(token => TryFind(token.ClipId, out var clip) ? new ClipToken(clip, token.Result) : null)
-                .ToList();
+            if (!string.IsNullOrEmpty(Id) && !string.IsNullOrEmpty(state.SequenceId) && state.SequenceId != Id)
+                throw new ArgumentException(
+                    $"The state is that of the sequence '{state.SequenceId}', not of '{Id}'.", nameof(state));
 
-            _tokens.AddRange(tokens.Where(token => token != null));
+            // A token whose clip is gone stays here as null, since running clips may still refer to it.
+            var tokens = new Dictionary<int, ClipToken>();
+            foreach (var token in state.Tokens)
+            {
+                if (token.Id < 1)
+                    throw new ArgumentException(
+                        $"The id of a token of the clip '{token.ClipId}' is not above 0.", nameof(state));
+
+                var restored = TryFind(token.ClipId, out var clip) ? new ClipToken(clip, token.Result, token.Id) : null;
+                if (!tokens.TryAdd(token.Id, restored))
+                    throw new ArgumentException($"The state has two tokens with the id {token.Id}.", nameof(state));
+
+                if (restored != null) _tokens.Add(restored);
+                _lastTokenId = Math.Max(_lastTokenId, token.Id);
+            }
 
             foreach (var running in state.RunningClips)
             {
@@ -455,7 +479,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 if (!TryFind(running.ClipId, out var clip)) continue;
 
                 var befores = running.Befores
-                    .Select(index => tokens[index])
+                    .Select(id => tokens.TryGetValue(id, out var token) ? token : throw new ArgumentException(
+                        $"The clip '{running.ClipId}' was started with the token {id}, which is not in the state.",
+                        nameof(state)))
                     .Where(token => token != null)
                     .ToList();
 

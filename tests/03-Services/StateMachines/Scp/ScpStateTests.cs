@@ -298,14 +298,14 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             {
                 Tokens =
                 {
-                    new TokenState { ClipId = "gone" },
-                    new TokenState { ClipId = "intro", Result = "go" },
+                    new TokenState { Id = 7, ClipId = "gone" },
+                    new TokenState { Id = 3, ClipId = "intro", Result = "go" },
                 },
 
                 RunningClips =
                 {
-                    new RunningClipState { ClipId = "gone too", Befores = { 0 } },
-                    new RunningClipState { ClipId = "bad", Befores = { 0, 1 } },
+                    new ClipState { ClipId = "gone too", Befores = { 7 } },
+                    new ClipState { ClipId = "bad", Befores = { 7, 3 } },
                 },
             };
 
@@ -326,6 +326,101 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             Assert.That(story.Started, Is.EqualTo(new[] { "bad", "talk", "fight" }));
             Assert.That(story.Befores, Is.EqualTo(new[] { "go", "go" }));
             Assert.That(log.ToString(), Does.Contain("'gone'").And.Contain("'gone too'"));
+
+            // No id is given again, not even that of a token which is gone.
+            story.End("bad");
+            var next = story.Sequence.Export();
+            Assert.That(next.Tokens.Select(token => token.Id), Is.EqualTo(new[] { 3, 8 }));
+            Assert.That(next.RunningClips.Single().Befores, Is.EqualTo(new[] { 3 }));
+        }
+
+        [Test]
+        public void State_CountsTokensFromOneInEachRunAndSequence()
+        {
+            var story = new Story();
+            for (int run = 0; run < 2; run++)
+            {
+                story.Sequence.Start();
+                story.End("intro", "go");
+                story.End("talk");
+
+                var state = story.Sequence.Export();
+                Assert.That(state.Tokens.Single().Id, Is.EqualTo(1));
+                Assert.That(((SequenceState)state.RunningClips.Single().State).Tokens.Single().Id, Is.EqualTo(1));
+                story.Sequence.Stop();
+            }
+        }
+
+        // Without an id on one side there is nothing to compare.
+        [TestCase("story", "story", true)]
+        [TestCase("story", "other", false)]
+        [TestCase("story", null, true)]
+        [TestCase("story", "", true)]
+        [TestCase(null, "other", true)]
+        [TestCase("", "other", true)]
+        public void State_BelongsToTheSequenceWithItsId(string id, string stateId, bool fits)
+        {
+            var reported = new List<Exception>();
+            ExceptionHandler.SetHandler(reported.Add);
+
+            foreach (var nested in new[] { false, true })
+            {
+                reported.Clear();
+                var clip = new Clip("clip") { Id = "clip" };
+                var sequence = new Sequence { Id = id }.Add(clip);
+                var state = new SequenceState { SequenceId = stateId };
+
+                if (nested)
+                {
+                    sequence = new Sequence().Add(new SequenceClip(sequence) { Id = "outer" });
+                    state = new SequenceState { RunningClips = { new ClipState { ClipId = "outer", State = state } } };
+                }
+
+                Assert.That(sequence.Start(state), Is.EqualTo(fits));
+                Assert.That(clip.IsPlaying, Is.EqualTo(fits));
+                if (fits) Assert.That(reported, Is.Empty);
+                else Assert.That(reported[0].Message, Does.Contain($"'{stateId}'").And.Contain($"'{id}'"));
+            }
+        }
+
+        // What came first is told by the list, whatever the ids are.
+        [TestCase("first", "second", false)]
+        [TestCase("second", "first", true)]
+        public void State_OrdersTokensByTheListAndNotByTheirIds(string earlier, string later, bool replays)
+        {
+            var first = new Clip("first") { Id = "first" };
+            var second = new Clip("second") { Id = "second" };
+            var sequence = new Sequence()
+                .SetIdlePolicy(IdlePolicy.Wait)
+                .Add(first)
+                .Add(new PlayCondition(first).SetReplay(), second);
+
+            var tokens = new List<TokenState> { new() { Id = 5, ClipId = earlier }, new() { Id = 2, ClipId = later } };
+            Assert.That(sequence.Start(new SequenceState { Tokens = tokens }), Is.True);
+
+            Assert.That(second.IsPlaying, Is.EqualTo(replays));
+            Assert.That(sequence.Export().Tokens.Select(token => token.Id), Is.EqualTo(new[] { 5, 2 }));
+        }
+
+        [TestCase(1, "good", 1, "two tokens")]
+        [TestCase(1, "gone", 1, "two tokens")]
+        [TestCase(0, "good", 1, "not above 0")]
+        [TestCase(2, "good", 3, "'fight'")]
+        public void State_IsRefusedIfItsTokensContradict(int secondId, string secondClip, int before, string message)
+        {
+            var reported = new List<Exception>();
+            ExceptionHandler.SetHandler(reported.Add);
+
+            var story = new Story();
+            var state = new SequenceState
+            {
+                RunningClips = { new ClipState { ClipId = "fight", Befores = { before } } },
+                Tokens = { new() { Id = 1, ClipId = "intro" }, new() { Id = secondId, ClipId = secondClip } },
+            };
+
+            Assert.That(story.Sequence.Start(state), Is.False);
+            Assert.That(reported.Single().Message, Does.Contain(message));
+            Assert.That(story.Started, Is.Empty);
         }
 
         [Test]

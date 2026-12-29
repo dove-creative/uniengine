@@ -33,33 +33,37 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
     ""거리"": 2.0
   },
   ""Sequence"": {
-    ""Tokens"": [
-      {
-        ""ClipId"": ""intro"",
-        ""Result"": ""시작""
-      },
-      {
-        ""ClipId"": ""errand""
-      }
-    ],
+    ""SequenceId"": ""story"",
     ""RunningClips"": [
       {
         ""ClipId"": ""fight"",
         ""Befores"": [
-          0
+          4
         ],
         ""State"": {
-          ""Tokens"": [],
+          ""SequenceId"": ""arena"",
           ""RunningClips"": [
             {
               ""ClipId"": ""duel""
             }
-          ]
+          ],
+          ""Tokens"": []
         }
       },
       {
         ""ClipId"": ""walk"",
         ""State"": 3
+      }
+    ],
+    ""Tokens"": [
+      {
+        ""Id"": 4,
+        ""ClipId"": ""intro"",
+        ""Result"": ""시작""
+      },
+      {
+        ""Id"": 2,
+        ""ClipId"": ""errand""
       }
     ]
   }
@@ -73,26 +77,34 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
             var inner = new SequenceState
             {
+                SequenceId = "arena",
                 Blackboard = blackboard,
-                RunningClips = { new RunningClipState { ClipId = "duel" } },
+                RunningClips = { new ClipState { ClipId = "duel" } },
             };
 
             return new SequenceState
             {
+                SequenceId = "story",
                 Blackboard = blackboard,
-                Tokens = { new() { ClipId = "intro", Result = "시작" }, new() { ClipId = "errand" } },
 
                 RunningClips =
                 {
-                    new RunningClipState { ClipId = "fight", Befores = { 0 }, State = inner },
-                    new RunningClipState { ClipId = "walk", State = 3 },
+                    new ClipState { ClipId = "fight", Befores = { 4 }, State = inner },
+                    new ClipState { ClipId = "walk", State = 3 },
+                },
+
+                // The order of the list counts, not that of the ids.
+                Tokens =
+                {
+                    new TokenState { Id = 4, ClipId = "intro", Result = "시작" },
+                    new TokenState { Id = 2, ClipId = "errand" },
                 },
             };
         }
 
         private static SequenceState CreateWith(object clipState) => new()
         {
-            RunningClips = { new RunningClipState { ClipId = "clip", State = clipState } },
+            RunningClips = { new ClipState { ClipId = "clip", State = clipState } },
         };
 
         private static object Reload(object clipState, PropertyBagJsonConverter converter = null) =>
@@ -112,11 +124,14 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
             Assert.That(state.Blackboard.Get<int>("진 횟수"), Is.EqualTo(2));
             Assert.That(state.Blackboard.Get<float>("거리"), Is.EqualTo(2f));
+            Assert.That(state.SequenceId, Is.EqualTo("story"));
             Assert.That(state.Tokens.Select(token => token.Result), Is.EqualTo(new[] { "시작", null }));
-            Assert.That(state.RunningClips[0].Befores, Is.EqualTo(new[] { 0 }));
+            Assert.That(state.Tokens.Select(token => token.Id), Is.EqualTo(new[] { 4, 2 }));
+            Assert.That(state.RunningClips[0].Befores, Is.EqualTo(new[] { 4 }));
             Assert.That(state.RunningClips[1].Befores, Is.Empty);
 
             var inner = (SequenceState)state.RunningClips[0].State;
+            Assert.That(inner.SequenceId, Is.EqualTo("arena"));
             Assert.That(inner.Blackboard, Is.SameAs(state.Blackboard));
             Assert.That(inner.RunningClips.Single().ClipId, Is.EqualTo("duel"));
             Assert.That(inner.RunningClips.Single().State, Is.Null);
@@ -126,7 +141,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         public void Write_LeavesOutAnEmptyBlackboard()
         {
             var text = new SequenceState { Blackboard = new PropertyBag() }.Write();
-            Assert.That(text, Does.Not.Contain("Blackboard"));
+            Assert.That(text, Does.Not.Contain("Blackboard").And.Not.Contain("SequenceId"));
             Assert.That(new SequenceState().Write(), Is.EqualTo(text));
 
             Assert.That(SequenceState.Read(text).Blackboard.Count, Is.Zero);
@@ -285,11 +300,13 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [TestCase("\"ClipId\": \"duel\"", "\"ClipId\": \"\"", "running clip")]
         [TestCase("\"Result\": \"시작\"", "\"Result\": 1", "Result")]
         [TestCase("\"Result\": \"시작\"", "\"Results\": \"시작\"", "Results")]
-        [TestCase("          0\n", "          2\n", "'fight'")]
-        [TestCase("          0\n", "          -1\n", "'fight'")]
-        [TestCase("\"Tokens\": [],", "", "Tokens")]
-        [TestCase("\"Tokens\": [],", "\"Tokens\": null,", "tokens")]
-        [TestCase("\"Tokens\": [],", "\"Tokens\": [], \"Tokens\": [],", "Tokens")]
+        [TestCase("          4\n", "          1\n", "'fight'")]
+        [TestCase("\"Id\": 4,", "", "Id")]
+        [TestCase("\"Id\": 4,", "\"Id\": 2,", "two tokens with the id 2")]
+        [TestCase("\"Id\": 2,", "\"Id\": 0,", "'errand' is not above 0")]
+        [TestCase("],\n          \"Tokens\": []", "]", "Tokens")]
+        [TestCase("\"Tokens\": []", "\"Tokens\": null", "tokens")]
+        [TestCase("\"Tokens\": []", "\"Tokens\": [], \"Tokens\": []", "Tokens")]
         [TestCase("\"ClipId\": \"walk\"", "\"ClipId\": \"fight\"", "'fight' is running twice")]
         [TestCase("\"State\": 3", "\"State\": [3]", "'walk'")]
         [TestCase("\"State\": 3", "\"State\": 99999999999", "'walk'")]
@@ -300,7 +317,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [TestCase("\"State\": 3", "\"State\": { \"Values\": {}, \"Id\": \"1\" }", "Id")]
         [TestCase("\"Sequence\": {", "\"Sequences\": {", "Sequence")]
         [TestCase("\"Blackboard\": {", "\"Blackboards\": {", "Blackboards")]
-        [TestCase("          \"Tokens\": [],", "          \"Blackboard\": {}, \"Tokens\": [],", "Blackboard")]
+        [TestCase("\"SequenceId\": \"arena\",", "\"SequenceId\": \"arena\", \"Blackboard\": {},", "Blackboard")]
         public void Read_RefusesABrokenText(string from, string to, string message)
         {
             Assert.That(Story, Does.Contain(from));

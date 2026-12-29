@@ -15,11 +15,15 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class SequenceState
     {
         // Front
+        /// <summary>
+        /// The id of the sequence, or null if it has none. A sequence with another id does not go on from the state.
+        /// </summary>
+        public string SequenceId { get; set; }
         /// <summary>A sequence inside a clip has the same one as the sequence around it.</summary>
         public PropertyBag Blackboard { get; set; }
+        public List<ClipState> RunningClips { get; set; } = new();
         /// <summary>In the order of their arrival, which decides what may be replayed.</summary>
         public List<TokenState> Tokens { get; set; } = new();
-        public List<RunningClipState> RunningClips { get; set; } = new();
 
 
         // Content
@@ -45,21 +49,29 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             new SequenceStateFormat(converter).Write(this);
     }
 
-    public class TokenState
+    /// <summary>
+    /// A clip that is running. Those that have ended are left with their tokens only.
+    /// </summary>
+    public class ClipState
     {
         public string ClipId { get; set; }
-        public object Result { get; set; }
-    }
-
-    public class RunningClipState
-    {
-        public string ClipId { get; set; }
-        /// <summary>Indices of the tokens that the clip was started with.</summary>
+        /// <summary>The ids of the tokens that the clip was started with.</summary>
         public List<int> Befores { get; set; } = new();
         /// <summary>
         /// What the clip has exported itself. A sequence clip gives a <see cref="SequenceState"/>. Other clips give a
         /// value that a <see cref="PropertyBag"/> can be written with, or a whole bag, if the state is to be written.
         /// </summary>
         public object State { get; set; }
+    }
+
+    public class TokenState
+    {
+        /// <summary>
+        /// Counted from 1 as the tokens arrive, and kept when the sequence goes on. It is unique within the state of
+        /// one sequence, and only names the token. What came first is told by the place in the list.
+        /// </summary>
+        public int Id { get; set; }
+        public string ClipId { get; set; }
+        public object Result { get; set; }
     }
 }

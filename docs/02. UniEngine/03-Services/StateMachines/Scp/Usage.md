@@ -88,7 +88,7 @@ public static class Story
     {
         var enter = new Delay("enter", 0.25f) { Id = "enter" };
         var duel = new Clip("duel") { Id = "duel" }.OnUpdated((clip, _) => clip.Stop(fight()));
-        var arena = new Sequence()
+        var arena = new Sequence { Id = "arena" }
             .Add(enter)
             .AddAfter(enter, duel)
             .AddExit(new TokenCondition(duel));
@@ -103,7 +103,7 @@ public static class Story
         var ready = new PlayCondition(new TokenCondition(battle).WithResult("win"), new TokenCondition(errand))
             .SetPredicate(() => Carrots >= 3);
 
-        return new Sequence()
+        return new Sequence { Id = "story" }
             .SetIdlePolicy(IdlePolicy.Wait)
             .Add(intro)
             .AddAfter(intro, battle)
@@ -151,21 +151,25 @@ Blackboard는 클립들이 이름으로 값을 주고받는 곳이며 상태와 
 {
   "Blackboard": { "rival": "fox" },
   "Sequence": {
-    "Tokens": [{ "ClipId": "intro" }],
+    "SequenceId": "story",
     "RunningClips": [
       {
         "ClipId": "fight",
-        "Befores": [0],
+        "Befores": [1],
         "State": {
-          "Tokens": [{ "ClipId": "enter" }],
-          "RunningClips": [{ "ClipId": "duel", "Befores": [0] }]
+          "SequenceId": "arena",
+          "RunningClips": [{ "ClipId": "duel", "Befores": [1] }],
+          "Tokens": [{ "Id": 1, "ClipId": "enter" }]
         }
       },
-      { "ClipId": "errand", "Befores": [0] }
-    ]
+      { "ClipId": "errand", "Befores": [1] }
+    ],
+    "Tokens": [{ "Id": 1, "ClipId": "intro" }]
   }
 }
 ```
+
+SequenceId는 이 상태가 어느 시퀀스의 것인지 나타내며, 다른 Id의 시퀀스는 이 상태로 시작하지 않는다. Befores는 클립이 시작할 때 받은 토큰의 Id이다.
 
 'fox'라는 문자열 대신 여우 객체를 Blackboard에 두려면 객체와 id를 잇는 변환기를 Write와 Read에 함께 넘긴다. 파일에는 `{ "Id": "fox" }`로 적힌다.
 

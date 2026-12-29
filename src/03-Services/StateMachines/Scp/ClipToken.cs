@@ -9,15 +9,21 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         public object Result { get; }
         public object Version { get; private set; }
 
-        internal ClipToken(IClip clip, object result = null)
+        /// <summary>
+        /// Names the token in an exported state. The sequence counts from 1, and it is 0 until the token is collected.
+        /// </summary>
+        internal int Id { get; }
+
+        internal ClipToken(IClip clip, object result = null, int id = 0)
         {
             Clip = clip;
             Result = result;
+            Id = id;
             Completed = true;
         }
 
-        internal ClipToken With(object version, bool complete) =>
-            new ClipToken(Clip, Result)
+        internal ClipToken With(int id, object version, bool complete) =>
+            new ClipToken(Clip, Result, id)
             {
                 Version = version,
                 Completed = complete,
