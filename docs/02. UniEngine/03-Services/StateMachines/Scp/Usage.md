@@ -84,7 +84,7 @@ public static class Story
 {
     public static int Carrots { get; set; }
 
-    public static Sequence<object> Create(Func<string> fight)
+    public static Sequence Create(Func<string> fight)
     {
         var enter = new Delay("enter", 0.25f) { Id = "enter" };
         var duel = new Clip("duel") { Id = "duel" }.OnUpdated((clip, _) => clip.Stop(fight()));
@@ -135,15 +135,52 @@ story.Check();
 var story = Story.Create(() => "win");
 for (int i = 0; i < 2; i++) story.Update(0.25f);
 
-SequenceState state = story.Export();
+story.Blackboard.Set("rival", "fox");
+string json = story.Export().Write();
 
 var restored = Story.Create(() => "win");
-restored.Start(state);
+restored.Start(SequenceState.Read(json));
+Console.WriteLine(restored.Blackboard.Get<string>("rival"));
 ```
 
 내보낸 상태에는 intro의 토큰과 실행 중인 battle·errand가 있고, battle의 상태에는 다시 안쪽의 enter 토큰과 실행 중인 duel이 있다. 이어서 시작하면 duel과 errand는 처음부터 다시 실행된다. Create에 새 클립을 추가한 다음 버전에서도 이 상태로 시작할 수 있으며, 조건이 이미 맞는 새 클립은 바로 열린다.
 
-상태를 파일로 옮기는 코드는 도메인에 둔다. Result와 State는 object이므로 JSON으로 읽을 때 형식을 직접 되돌려야 한다. 예를 들어 System.Text.Json은 object 자리의 'win'을 문자열이 아닌 JsonElement로 읽어, 그대로 두면 `WithResult("win")`과 일치하지 않는다. State에는 battle처럼 SequenceClip인 경우 SequenceState가 들어 있다.
+Blackboard는 클립들이 이름으로 값을 주고받는 곳이며 상태와 함께 저장된다. battle의 안쪽 시퀀스도 같은 Blackboard를 쓰므로, json에는 Blackboard가 한 번만 적힌다.
+
+```json
+{
+  "Blackboards": [
+    { "Id": "1", "Values": { "rival": "fox" } }
+  ],
+  "Sequence": {
+    "Blackboard": "1",
+    "Tokens": [{ "ClipId": "intro" }],
+    "RunningClips": [
+      {
+        "ClipId": "fight",
+        "Befores": [0],
+        "State": {
+          "Blackboard": "1",
+          "Tokens": [{ "ClipId": "enter" }],
+          "RunningClips": [{ "ClipId": "duel", "Befores": [0] }]
+        }
+      },
+      { "ClipId": "errand", "Befores": [0] }
+    ]
+  }
+}
+```
+
+'fox'라는 문자열 대신 여우 객체를 Blackboard에 두려면 객체와 id를 잇는 변환기를 Write와 Read에 함께 넘긴다. 파일에는 `{ "Id": "fox" }`로 적힌다.
+
+```csharp
+var converter = new PropertyBagJsonConverter(
+    getId: value => characters.GetId(value),
+    find: id => characters.Find(id));
+
+string json = story.Export().Write(converter);
+SequenceState state = SequenceState.Read(json, converter);
+```
 
 ## 스키마로 조립하기
 
@@ -170,7 +207,7 @@ restored.Start(state);
 Action과 Predicate에 적은 일을 하는 코드를 Id로 연결하고, 실행할 시퀀스를 고른다.
 
 ```csharp
-public static Sequence<object> Create(string json, Func<bool> winsFight, Func<int> countCarrots) =>
+public static Sequence Create(string json, Func<bool> winsFight, Func<int> countCarrots) =>
     new SequenceBuilder(SequenceSchema.Read(json))
         .SetAction("fight", clip => clip.OnUpdated((self, _) => self.Stop(winsFight() ? "승리" : "패배")))
         .SetClip("feast", data => new Delay(data.Id, 0.25f) { Id = data.Id })

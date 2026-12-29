@@ -15,7 +15,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             "Observe", "Missing", "NullKey", "Clear", "AddValue", "Duplicate", "Mismatch", "Replace",
             "PairMismatch", "Observe", "AddNull", "Consume", "Consume", "AddValue", "Remove",
-            "AddNull", "Remove", "AddValue", "AddNull", "Clear", "Missing", "AddValue", "Observe"
+            "AddNull", "Remove", "AddValue", "AddNull", "Clear", "Missing", "AddValue", "Observe",
+            "Set", "Set", "Replace", "Set", "SetText", "Set", "Consume"
         };
 
         private class PropertyBagModel : Model
@@ -63,6 +64,8 @@ namespace BlackThunder.UniEngine.Tests
                 if (model.Expected.Count == 0) yield break;
 
                 yield return CheckedLab("Replace", Replace);
+                yield return CheckedLab("Set", state => Set(state, state.ExecutionCount + 2000));
+                yield return CheckedLab("SetText", state => Set(state, $"text-{state.ExecutionCount}"));
                 yield return CheckedLab("Duplicate", state =>
                 {
                     Assert.Throws<ArgumentException>(() => state.Properties.Add(state.Expected[0].Key, "duplicate"));
@@ -102,10 +105,21 @@ namespace BlackThunder.UniEngine.Tests
                 model.Expected[0] = new KeyValuePair<object, object>(key, value);
             }
 
+            private static void Set<T>(PropertyBagModel model, T value)
+            {
+                var key = model.Expected[0].Key;
+                model.Properties.Set(key, value);
+                model.Expected[0] = new KeyValuePair<object, object>(key, value);
+            }
+
             private static void Consume(PropertyBagModel model)
             {
                 var entry = model.Expected[0];
-                Assert.That(model.Properties.GetAndRemove<int?>(entry.Key), Is.EqualTo(entry.Value));
+                var value = entry.Value is string
+                    ? model.Properties.GetAndRemove<string>(entry.Key)
+                    : (object)model.Properties.GetAndRemove<int?>(entry.Key);
+
+                Assert.That(value, Is.EqualTo(entry.Value));
                 Assert.That(model.Properties.ContainsKey(entry.Key), Is.False);
                 model.Expected.RemoveAt(0);
             }
@@ -146,6 +160,13 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     Assert.That(property.ContainsKey(entry.Key), Is.True);
                     Assert.That(property.Get(entry.Key), Is.EqualTo(entry.Value));
+
+                    if (entry.Value is string)
+                    {
+                        Assert.That(property.Get<string>(entry.Key), Is.EqualTo(entry.Value));
+                        continue;
+                    }
+
                     Assert.That(property.TryGet(entry.Key, out int? value), Is.True);
                     Assert.That(value, Is.EqualTo(entry.Value));
                 }

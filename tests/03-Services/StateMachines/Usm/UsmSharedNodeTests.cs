@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 using NUnit.Framework;
@@ -74,7 +75,7 @@ namespace BlackThunder.UniEngine.Tests
 
             public LoggedSelector(Action initializing) => _initializing = initializing;
 
-            public override void Initialize(object owner, object blackboard, IEnumerable<INode> children)
+            public override void Initialize(object owner, PropertyBag blackboard, IEnumerable<INode> children)
             {
                 base.Initialize(owner, blackboard, children);
                 _initializing();
@@ -161,7 +162,7 @@ namespace BlackThunder.UniEngine.Tests
             });
 
             var owner = new object();
-            var blackboard = new object();
+            var blackboard = new PropertyBag();
             root.Initialize(owner, blackboard);
             Assert.That(order, Is.EqualTo(new[]
             {

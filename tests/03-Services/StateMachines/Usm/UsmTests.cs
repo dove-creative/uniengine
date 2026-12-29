@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using BlackThunder.UniEngine.StateMachines;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 using NUnit.Framework;
@@ -19,7 +20,7 @@ namespace BlackThunder.UniEngine.Tests
             public int Updates;
             public INode[] Children;
 
-            public void Initialize(object owner, object blackboard, IEnumerable<INode> children) =>
+            public void Initialize(object owner, PropertyBag blackboard, IEnumerable<INode> children) =>
                 Children = children.ToArray();
             public void Start(object input, IFrameContext context) => Starting?.Invoke();
             public OperationInfo Update(IFrameContext context) { Updates++; return new OperationInfo(DetailedOperationStatus.Running); }
@@ -59,13 +60,25 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<InvalidOperationException>(() => node.Update(new FrameContext()));
             Assert.Throws<InvalidOperationException>(() => node.CheckCondition(null));
             var owner = new object();
-            var blackboard = new object();
+            var blackboard = new PropertyBag();
             node.Initialize(owner, blackboard);
             Assert.That(parent.Owner, Is.SameAs(owner));
             Assert.That(child.Owner, Is.SameAs(owner));
             Assert.That(parent.Blackboard, Is.SameAs(blackboard));
             Assert.That(child.Blackboard, Is.SameAs(blackboard));
             Assert.Throws<InvalidOperationException>(() => node.Initialize());
+        }
+
+        [Test]
+        public void InitializationWithoutABlackboardSharesAnEmptyOne()
+        {
+            var parent = new UsmTestWork();
+            var child = new UsmTestWork();
+            new Node("root", parent, new Sequence(), new[] { new Node("child", child) }).Initialize();
+
+            Assert.That(parent.Blackboard, Is.Not.Null);
+            Assert.That(parent.Blackboard.Count, Is.Zero);
+            Assert.That(child.Blackboard, Is.SameAs(parent.Blackboard));
         }
 
         [Test]

@@ -3,7 +3,7 @@
   "format": "twin-turbo-diagrams",
   "version": 11,
   "summary": "조건이 맞는 클립을 차례로 여는 재생기의 구성",
-  "detail": "- 여는 조건의 내용과 저장 파일의 형식은 도메인 코드의 책임",
+  "detail": "- 여는 조건의 내용은 도메인 코드의 책임",
   "pages": [
     {
       "id": "38eb6c5e20",
@@ -33,7 +33,7 @@
               "row": 0,
               "column": 0,
               "columnSpan": 2,
-              "text": "Clip<TBlackboard>",
+              "text": "Clip",
               "bold": true,
               "fontSize": 12,
               "dashed": true
@@ -60,7 +60,7 @@
             }
           ],
           "summary": "Sequence 하나를 감싸 바깥 Sequence의 클립으로 만드는 클립",
-          "detail": "- 바깥에서는 다른 클립과 똑같이 취급\n- 안쪽은 자기 토큰과 Blackboard를 따로 가지므로 Id도 안쪽에서만 겹치지 않으면 됨\n- 여러 겹으로 중첩 가능",
+          "detail": "- 바깥에서는 다른 클립과 똑같이 취급\n- 안쪽은 자기 토큰을 따로 가지므로 Id도 안쪽에서만 겹치지 않으면 됨\n- Blackboard는 바깥의 것을 함께 사용, 따로 쓰도록 정할 수 있음\n- 여러 겹으로 중첩 가능",
           "children": [
             {
               "id": "f77e1c4281",
@@ -164,7 +164,7 @@
               "row": 0,
               "column": 0,
               "columnSpan": 2,
-              "text": "Sequence<TBlackboard>",
+              "text": "Sequence",
               "bold": true,
               "fontSize": 12
             },
@@ -195,7 +195,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "한 번의 실행 동안 모든 클립이 함께 쓰는 데이터",
-              "detail": "- 시작할 때마다 새로 생성, 상태를 받으면 그 안의 것을 사용"
+              "detail": "- 이름으로 값을 넣고 읽는 PropertyBag\n- 시작할 때마다 새로 생성, 상태나 호출한 쪽이 넘기면 그것을 사용"
             },
             {
               "id": "47164771da",
@@ -754,7 +754,7 @@
             }
           ],
           "summary": "저장하고 되돌리는 데 쓰는 Sequence의 상태",
-          "detail": "- 파일의 형식과 저장하는 때는 도메인 코드의 책임",
+          "detail": "- JSON으로 쓰고 읽을 수 있음\n- 저장하는 때와 곳은 도메인 코드의 책임",
           "children": [
             {
               "id": "a1c0dfa255",
@@ -791,7 +791,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "이번 실행의 Blackboard",
-              "detail": "- 저장할 값으로 바꾸는 방법은 도메인 코드가 결정"
+              "detail": "- 담긴 객체를 Id로 바꾸는 방법은 도메인 코드가 결정"
             }
           ]
         },
@@ -907,7 +907,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "토큰의 Result",
-              "detail": "- 저장할 Sequence에서는 저장할 수 있는 값만 사용"
+              "detail": "- 저장할 Sequence에서는 문자열만 사용"
             }
           ]
         },
@@ -1069,7 +1069,7 @@
               "row": 0,
               "column": 0,
               "columnSpan": 2,
-              "text": "Clip<TBlackboard>",
+              "text": "Clip",
               "bold": true,
               "fontSize": 12
             },
@@ -1212,7 +1212,7 @@
             {
               "row": 0,
               "column": 0,
-              "text": "Delay<TBlackboard>",
+              "text": "Delay",
               "bold": true,
               "fontSize": 12
             },

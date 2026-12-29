@@ -15,11 +15,11 @@
 | --- | --- |
 | 개요 | 도메인 객체의 외부 페이로드 저장소이다. |
 | 목적 | 외부 기능이 필요로 하는 데이터를 도메인 객체의 필드마다 추가하지 않고 보관할 수 있게 한다. |
-| 구현 | 키 기반 저장소와 이를 노출하는 계약을 분리한다. |
+| 구현 | 키 기반 저장소, 이를 노출하는 계약과 JSON으로 읽고 쓰는 변환기를 분리한다. |
 
 ## 구성과 역할
 
-PropertyBag은 값 등록·조회·제거를 맡고 IPropertySubject는 저장소를 제공하는 객체의 접점이다. 외부 기능은 자신의 키를 사용하여 데이터의 의미와 수명을 관리한다.
+PropertyBag은 값 등록·조회·제거를 맡고 IPropertySubject는 저장소를 제공하는 객체의 접점이다. 외부 기능은 자신의 키를 사용하여 데이터의 의미와 수명을 관리한다. 내용을 파일로 남겨야 하는 기능은 PropertyBagJsonConverter로 저장소 하나의 내용을 JSON 객체로 바꾼다.
 
 ## 대표 흐름
 
@@ -33,3 +33,4 @@ PropertyBag은 값 등록·조회·제거를 맡고 IPropertySubject는 저장�
 | --- | --- |
 | [PropertyBag](PropertyBag.md) | 도메인 객체의 필드를 늘리지 않고 외부 페이로드를 키별로 보관하는 저장 객체이다. |
 | [IPropertySubject](IPropertySubject.md) | 외부 페이로드 저장소를 가진 객체임을 나타내는 계약이다. |
+| [PropertyBagJsonConverter](PropertyBagJsonConverter.md) | 저장소의 내용을 JSON으로 쓰고 같은 형식의 값으로 되돌리는 변환기이다. |

@@ -193,7 +193,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         public void Check_FromAClipIsCarriedOutAtTheEndOfTheUpdate()
         {
             var open = false;
-            Sequence<object> sequence = null;
+            Sequence sequence = null;
             var later = Create("later");
             var seen = true;
 
@@ -287,10 +287,10 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         // Support
-        private Clip<object> Create(string name) => new Clip(name).OnStarted((_, _) => _started.Add(name));
+        private Clip Create(string name) => new Clip(name).OnStarted((_, _) => _started.Add(name));
 
         // Ends a clip and lets the sequence collect its token.
-        private static void End(Sequence<object> sequence, Clip<object> clip, object result = null)
+        private static void End(Sequence sequence, Clip clip, object result = null)
         {
             Assert.That(clip.IsPlaying, Is.True, clip.Name);
             clip.Stop(result);

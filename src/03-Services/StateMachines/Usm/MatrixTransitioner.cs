@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 
 namespace BlackThunder.UniEngine.StateMachines.Usm
@@ -15,7 +16,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             DecisionMatrix = matrix ?? throw new ArgumentNullException(nameof(matrix));
         }
 
-        public override void Initialize(object owner, object blackboard, IEnumerable<INode> children)
+        public override void Initialize(object owner, PropertyBag blackboard, IEnumerable<INode> children)
         {
             base.Initialize(owner, blackboard, children);
             DecisionMatrix.ValidateChildren(Children.Select(child => child.Id).ToArray());

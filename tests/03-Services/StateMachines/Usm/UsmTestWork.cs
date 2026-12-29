@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm;
 
 namespace BlackThunder.UniEngine.Tests
@@ -26,7 +27,7 @@ namespace BlackThunder.UniEngine.Tests
             Events = events ?? new List<string>();
         }
 
-        public override void Initialize(object owner, object blackboard)
+        public override void Initialize(object owner, PropertyBag blackboard)
         {
             base.Initialize(owner, blackboard);
             Initializing?.Invoke();

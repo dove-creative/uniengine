@@ -4,6 +4,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
 using System.Threading;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 using NUnit.Framework;
@@ -22,7 +23,7 @@ namespace BlackThunder.UniEngine.Tests
             public List<FrameContext> Contexts { get; } = new();
             public Action<FrameContext> Updating { get; set; }
 
-            public void Initialize(object owner, object blackboard, IEnumerable<INode> children) { }
+            public void Initialize(object owner, PropertyBag blackboard, IEnumerable<INode> children) { }
             public void Start(object input, IFrameContext context) { }
 
             public OperationInfo Update(IFrameContext context)

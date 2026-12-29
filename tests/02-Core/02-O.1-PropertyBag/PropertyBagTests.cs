@@ -106,6 +106,110 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(property.Count, Is.EqualTo(1));
         }
 
+        [Test]
+        public void SetInsertsAndReplacesValuesOfAnyType()
+        {
+            var property = new PropertyBag();
+            property.Set("key", 1);
+            Assert.That(property.Get<int>("key"), Is.EqualTo(1));
+            property.Set("key", 2);
+            Assert.That(property.Get<int>("key"), Is.EqualTo(2));
+
+            property.Set("key", 2.5f);
+            Assert.That(property.Get<float>("key"), Is.EqualTo(2.5f));
+            Assert.Throws<InvalidCastException>(() => property.Get<int>("key"));
+
+            var payload = new Payload();
+            property.Set("key", payload);
+            Assert.That(property.Get<Payload>("key"), Is.SameAs(payload));
+            property.Set<Payload>("key", null);
+            Assert.That(property.Get<Payload>("key"), Is.Null);
+            Assert.That(property.Count, Is.EqualTo(1));
+        }
+
+        // However a value comes in, it is the same value to everybody who reads it.
+        [TestCase("Constructor")]
+        [TestCase("Add")]
+        [TestCase("Indexer")]
+        [TestCase("Set")]
+        [TestCase("SetAgain")]
+        [TestCase("SetAfterIndexer")]
+        [TestCase("IndexerAfterSet")]
+        public void ValueTypesReadTheSameHoweverTheyCameIn(string route)
+        {
+            var property = route == "Constructor" ? new PropertyBag("key", 7) : new PropertyBag();
+            if (route == "Add") Assert.That(property.Add("key", 7), Is.EqualTo(7));
+            if (route == "SetAgain") property.Set("key", 6);
+            if (route == "SetAfterIndexer") property["key"] = 6;
+            if (route == "IndexerAfterSet") property.Set("key", 6);
+            if (route.StartsWith("Set", StringComparison.Ordinal)) property.Set("key", 7);
+            if (route.StartsWith("Indexer", StringComparison.Ordinal)) property["key"] = 7;
+
+            Assert.That(property.Get<int>("key"), Is.EqualTo(7));
+            Assert.That(property.Get<int?>("key"), Is.EqualTo(7));
+            Assert.That(property.Get<object>("key"), Is.EqualTo(7));
+            Assert.That(property.Get<IComparable>("key"), Is.EqualTo(7));
+            Assert.That(property.Get("key"), Is.EqualTo(7));
+            Assert.That(property["key"], Is.EqualTo(7));
+            Assert.Throws<InvalidCastException>(() => property.Get<long>("key"));
+            Assert.Throws<InvalidCastException>(() => property.Get<string>("key"));
+            Assert.That(property.ToString(), Does.Contain("key: 7"));
+
+            var pair = new KeyValuePair<object, object>("key", 7);
+            ICollection<KeyValuePair<object, object>> collection = property;
+            Assert.That(collection.Single(), Is.EqualTo(pair));
+            Assert.That(collection.Contains(pair), Is.True);
+            Assert.That(((IDictionary<object, object>)property).Values, Is.EqualTo(new object[] { 7 }));
+            Assert.That(collection.Remove(pair), Is.True);
+            Assert.That(property.Count, Is.Zero);
+        }
+
+        [Test]
+        public void SetKeepsNullableValues()
+        {
+            var property = new PropertyBag();
+            property.Set<int?>("key", null);
+            Assert.That(property.Get<int?>("key"), Is.Null);
+            Assert.That(property.Get("key"), Is.Null);
+            Assert.That(property.Get<string>("key"), Is.Null);
+            Assert.Throws<InvalidCastException>(() => property.Get<int>("key"));
+
+            property.Set<int?>("key", 3);
+            Assert.That(property.Get<int?>("key"), Is.EqualTo(3));
+            Assert.That(property.Get<int>("key"), Is.EqualTo(3));
+        }
+
+        // A struct can be worked on through an interface, for which it has to stay the same object.
+        [TestCase("Add")]
+        [TestCase("Indexer")]
+        public void AddedStructsStayTheSameObject(string route)
+        {
+            var property = new PropertyBag();
+            if (route == "Add") property.Add("steps", new List<int> { 1, 2, 3 }.GetEnumerator());
+            else property["steps"] = new List<int> { 1, 2, 3 }.GetEnumerator();
+
+            var count = 0;
+            while (count < 10 && property.Get<IEnumerator<int>>("steps").MoveNext()) count++;
+            Assert.That(count, Is.EqualTo(3));
+            Assert.That(property.Get("steps"), Is.SameAs(property.Get("steps")));
+        }
+
+        [Test]
+        public void SetLeavesValuesAloneThatWereReadOrGivenBefore()
+        {
+            object shared = 1;
+            var property = new PropertyBag();
+            property["first"] = shared;
+            property["second"] = shared;
+            property.Set("first", 2);
+            Assert.That(property.Get<int>("second"), Is.EqualTo(1));
+            Assert.That(shared, Is.EqualTo(1));
+
+            var read = property.Get("first");
+            property.Set("first", 3);
+            Assert.That(read, Is.EqualTo(2));
+        }
+
         // Retrieval and failures
         [Test]
         public void TypedReadsAcceptAssignableTypesAndNullableValues()
@@ -176,6 +280,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("SelfKey")]
         [TestCase("IndexerGet")]
         [TestCase("IndexerSet")]
+        [TestCase("Set")]
         [TestCase("Get")]
         [TestCase("TypedGet")]
         [TestCase("TryGet")]
@@ -194,6 +299,7 @@ namespace BlackThunder.UniEngine.Tests
                 "SelfKey" => () => property.Add<object>(null),
                 "IndexerGet" => () => _ = property[null],
                 "IndexerSet" => () => property[null] = 1,
+                "Set" => () => property.Set(null, 1),
                 "Get" => () => property.Get(null),
                 "TypedGet" => () => property.Get<int>(null),
                 "TryGet" => () => property.TryGet(null, out object _),
@@ -293,6 +399,30 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(dictionary.Remove("first"), Is.False);
             Assert.That(keys, Is.EquivalentTo(new object[] { "second" }));
             Assert.That(values, Is.EquivalentTo(new object[] { null }));
+        }
+
+        [Test]
+        public void TheViewOfValuesIsReadOnlyAndComplete()
+        {
+            var property = new PropertyBag();
+            property.Set("first", 1);
+            property.Set("second", "two");
+            var values = ((IDictionary<object, object>)property).Values;
+
+            Assert.That(values.Count, Is.EqualTo(2));
+            Assert.That(values.IsReadOnly, Is.True);
+            Assert.That(values.Contains(1), Is.True);
+            Assert.That(values.Contains(2), Is.False);
+
+            var copy = new object[3];
+            values.CopyTo(copy, 1);
+            Assert.That(copy, Is.EquivalentTo(new object[] { null, 1, "two" }));
+            Assert.That(values.ToArray(), Is.EquivalentTo(new object[] { 1, "two" }));
+
+            Assert.Throws<NotSupportedException>(() => values.Add(3));
+            Assert.Throws<NotSupportedException>(() => values.Remove(1));
+            Assert.Throws<NotSupportedException>(() => values.Clear());
+            Assert.That(property.Count, Is.EqualTo(2));
         }
 
         [TestCase(null)]

@@ -128,7 +128,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         {
             var starts = 0;
             var clip = new Clip().OnStarted((_, _) => starts++).OnUpdated((self, _) => self.Stop());
-            Sequence<object> sequence = null;
+            Sequence sequence = null;
             sequence = new Sequence(stopped: _ => sequence.Start()).Add(clip);
 
             for (int i = 0; i < 4; i++) sequence.Update(1);
@@ -138,7 +138,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [Test]
         public void Sequence_RefusesAnUpdateFromItsClips()
         {
-            Sequence<object> sequence = null;
+            Sequence sequence = null;
             var clip = new Clip().OnUpdated((_, _) => sequence.Update(1));
             sequence = new Sequence().Add(clip);
 

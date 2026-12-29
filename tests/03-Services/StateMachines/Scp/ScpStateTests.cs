@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.Infrastructure;
 using BlackThunder.UniEngine.StateMachines.Scp;
 
@@ -12,13 +13,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
     [NonParallelizable]
     public class ScpStateTests
     {
-        private class Notes
-        {
-            public string Name;
-        }
-
         // A clip that goes on where it was.
-        private class Walk : Clip<Notes>
+        private class Walk : Clip
         {
             public int Steps { get; private set; }
 
@@ -33,27 +29,27 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         // The chapters of a story. The fight is a sequence of its own.
         private class Story
         {
-            public Sequence<Notes> Sequence { get; }
-            public Sequence<Notes> Inner { get; }
+            public Sequence Sequence { get; }
+            public Sequence Inner { get; }
             public List<string> Started { get; } = new();
             public List<object> Befores { get; } = new();
-            public Dictionary<string, Clip<Notes>> Clips { get; } = new();
+            public Dictionary<string, Clip> Clips { get; } = new();
 
             public Story(bool withNewChapter = false)
             {
                 var intro = Create("intro");
                 var talk = Create("talk");
                 var hit = Create("hit");
-                Inner = new Sequence<Notes>()
+                Inner = new Sequence()
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(talk)
                     .AddAfter(talk, hit)
                     .AddExit(new TokenCondition(hit));
 
-                var fight = Watch(new SequenceClip<Notes, Notes>("fight", Inner) { Id = "fight" });
+                var fight = Watch(new SequenceClip("fight", Inner) { Id = "fight" });
                 var good = Create("good");
                 var bad = Create("bad");
-                Sequence = new Sequence<Notes>()
+                Sequence = new Sequence()
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(intro)
                     .Add(new TokenCondition(intro).WithResult("go"), fight)
@@ -63,8 +59,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 if (withNewChapter) Sequence.AddAfter(good, Create("chapter 2")).Add(Create("side story"));
             }
 
-            private Clip<Notes> Create(string id) => Watch(new Clip<Notes>(id) { Id = id });
-            private Clip<Notes> Watch(Clip<Notes> clip)
+            private Clip Create(string id) => Watch(new Clip(id) { Id = id });
+            private Clip Watch(Clip clip)
             {
                 Clips.Add(clip.Id, clip);
 
@@ -207,7 +203,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         {
             var story = new Story();
             story.Sequence.Start();
-            story.Sequence.Blackboard.Name = "Rabbit";
+            story.Sequence.Blackboard.Set("name", "Rabbit");
             story.End("intro", "go");
             story.End("talk", "hello");
             var state = story.Sequence.Export();
@@ -220,7 +216,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
             var restored = new Story();
             Assert.That(restored.Sequence.Start(state), Is.True);
-            Assert.That(restored.Sequence.Blackboard.Name, Is.EqualTo("Rabbit"));
+            Assert.That(restored.Sequence.Blackboard.Get<string>("name"), Is.EqualTo("Rabbit"));
+            Assert.That(restored.Inner.Blackboard, Is.SameAs(restored.Sequence.Blackboard));
             Assert.That(restored.Started, Is.EqualTo(new[] { "hit", "fight" }));
             Assert.That(restored.Befores, Is.EqualTo(new[] { "hello", "go" }));
 
@@ -287,13 +284,13 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         public void State_IsHandedToClipsThatKeepOne()
         {
             var walk = new Walk("walk");
-            var sequence = new Sequence<Notes>().Add(walk);
+            var sequence = new Sequence().Add(walk);
             sequence.Start();
             for (int i = 0; i < 3; i++) sequence.Update(1);
             var state = sequence.Export();
 
             var again = new Walk("walk");
-            new Sequence<Notes>().Add(again).Start(state);
+            new Sequence().Add(again).Start(state);
             Assert.That(again.Steps, Is.EqualTo(3));
         }
 
@@ -345,14 +342,63 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             Assert.That(clip.IsPlaying, Is.True);
         }
 
+        // Blackboards
         [Test]
-        public void Start_RefusesAStateWithAnotherBlackboard()
+        public void Blackboard_IsTheSameForAllClipsOfARunAndNewForTheNext()
         {
-            var story = new Story();
-            Assert.Throws<ArgumentException>(() => story.Sequence.Start(new SequenceState { Blackboard = "text" }));
-            Assert.That(story.Sequence.Start(), Is.True);
+            var seen = new List<PropertyBag>();
+            var first = new Clip("first").OnStarted((clip, _) => seen.Add(clip.Blackboard));
+            var inside = new Clip("inside").OnStarted((clip, _) => seen.Add(clip.Blackboard));
+            var sequence = new Sequence();
+            sequence.Add(first).AddAfter(first, new SequenceClip(new Sequence().Add(inside)));
+            Assert.That(sequence.Blackboard, Is.Null);
+
+            sequence.Start();
+            first.Stop();
+            sequence.Update(1);
+            Assert.That(seen, Has.Count.EqualTo(2));
+            Assert.That(seen, Is.All.SameAs(sequence.Blackboard));
+
+            sequence.Stop();
+            sequence.Start();
+            Assert.That(seen[2], Is.SameAs(sequence.Blackboard).And.Not.SameAs(seen[0]));
         }
 
+        [Test]
+        public void Blackboard_CanBeGivenAtTheStart()
+        {
+            var given = new PropertyBag("name", "Rabbit");
+            var sequence = new Sequence().Add(new Clip("clip") { Id = "clip" });
+            Assert.That(sequence.Start(blackboard: given), Is.True);
+            Assert.That(sequence.Blackboard, Is.SameAs(given));
+
+            // What a state brings along goes before what is given.
+            var state = sequence.Export();
+            var other = new Sequence().Add(new Clip("clip") { Id = "clip" });
+            other.Start(state, new PropertyBag());
+            Assert.That(other.Blackboard, Is.SameAs(given));
+        }
+
+        [Test]
+        public void Blackboard_OfAnInnerSequenceCanBeItsOwn()
+        {
+            var inner = new Sequence().Add(new Clip("inside") { Id = "inside" });
+            var own = new SequenceClip(inner) { Id = "own", SharesBlackboard = false };
+            var sequence = new Sequence().Add(own);
+            sequence.Start();
+
+            Assert.That(inner.Blackboard, Is.Not.Null.And.Not.SameAs(sequence.Blackboard));
+            Assert.That(own.Blackboard, Is.SameAs(sequence.Blackboard));
+
+            var state = sequence.Export();
+            Assert.That(((SequenceState)state.RunningClips[0].State).Blackboard, Is.SameAs(inner.Blackboard));
+        }
+
+        [Test]
+        public void Blackboard_IsNeededByAClip() =>
+            Assert.Throws<ArgumentNullException>(() => new Clip().Start(null, new ClipToken[0]));
+
+        // Registration
         [Test]
         public void Add_RefusesAnIdOfAnotherClip()
         {

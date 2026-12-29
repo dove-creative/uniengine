@@ -1,3 +1,4 @@
+using BlackThunder.UniEngine.Core;
 using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.StateMachines.Scp
@@ -11,10 +12,10 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         string Id { get; }
         bool IsPlaying { get; }
 
-        /// <param name="blackboard">The data that all clips of the sequence share during one run.</param>
+        /// <param name="blackboard">The values that all clips of the sequence share.</param>
         /// <param name="befores">The tokens that met the condition of the clip.</param>
         /// <param name="state">What 'Export' gave in an earlier run, or null to start from the beginning.</param>
-        void Start(object blackboard, IEnumerable<ClipToken> befores, object state = null);
+        void Start(PropertyBag blackboard, IEnumerable<ClipToken> befores, object state = null);
         void Update(float deltaTime);
         /// <summary>Asks a clip with conditions of its own to check them again.</summary>
         void Check();

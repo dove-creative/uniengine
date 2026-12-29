@@ -7,18 +7,20 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// Plays a whole sequence as one clip of another sequence, and ends with its result.
     /// </summary>
     /// <remarks>
-    /// The inner sequence has a blackboard and tokens of its own, so the ids of its clips have to be unique only among
-    /// themselves.
+    /// The inner sequence has tokens of its own, so the ids of its clips have to be unique only among themselves.
     /// </remarks>
-    public class SequenceClip<TBlackboard, TInner> : Clip<TBlackboard>
-        where TBlackboard : class
-        where TInner : class, new()
+    public class SequenceClip : Clip
     {
-        public Sequence<TInner> Sequence { get; }
+        public Sequence Sequence { get; }
+        /// <summary>
+        /// Whether the inner sequence uses the blackboard of the outer one. Otherwise it gets a new one for each run,
+        /// which keeps clips apart that play the same kind of sequence at the same time.
+        /// </summary>
+        public bool SharesBlackboard { get; init; } = true;
 
 
-        public SequenceClip(Sequence<TInner> sequence) : this("Sequence", sequence) { }
-        public SequenceClip(string name, Sequence<TInner> sequence) : base(name) =>
+        public SequenceClip(Sequence sequence) : this("Sequence", sequence) { }
+        public SequenceClip(string name, Sequence sequence) : base(name) =>
             Sequence = sequence ?? throw new ArgumentNullException(nameof(sequence));
 
         protected override void OnStart(IEnumerable<ClipToken> _) => StartSequence(null);
@@ -28,7 +30,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         private void StartSequence(SequenceState state)
         {
-            if (!Sequence.Start(state)) ThrowFailure();
+            if (!Sequence.Start(state, SharesBlackboard ? Blackboard : null)) ThrowFailure();
         }
 
         protected override void OnUpdate(float deltaTime)
@@ -47,11 +49,5 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         private void ThrowFailure() =>
             throw new InvalidOperationException($"The sequence of the clip '{Name}' failed.");
-    }
-
-    public class SequenceClip : SequenceClip<object, object>
-    {
-        public SequenceClip(Sequence<object> sequence) : base(sequence) { }
-        public SequenceClip(string name, Sequence<object> sequence) : base(name, sequence) { }
     }
 }

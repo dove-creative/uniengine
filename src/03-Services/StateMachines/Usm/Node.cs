@@ -88,7 +88,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             Children = Array.AsReadOnly(_children);
         }
 
-        public void Initialize(object owner = null, object blackboard = null)
+        public void Initialize(object owner = null, PropertyBag blackboard = null)
         {
             if (_root != null || Interlocked.CompareExchange(ref _initialization, 1, 0) != 0)
                 throw new InvalidOperationException("Initialize the root exactly once.");
@@ -109,6 +109,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                     foreach (var child in node._children) child._parents.Add(node);
                 }
 
+                blackboard ??= new PropertyBag();
                 foreach (var node in nodes)
                 {
                     node.Work.Initialize(owner, blackboard);

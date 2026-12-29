@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.StateMachines.Scp
 {
-    public class Delay<TBlackboard> : Clip<TBlackboard> where TBlackboard : class
+    public class Delay : Clip
     {
         private float _delay;
         private float _remainingTime;
@@ -25,11 +25,5 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             if (_remainingTime <= 0)
                 Stop();
         }
-    }
-
-    public class Delay : Delay<object>
-    {
-        public Delay(float delay) : base(delay) { }
-        public Delay(string name, float delay) : base(name, delay) { }
     }
 }

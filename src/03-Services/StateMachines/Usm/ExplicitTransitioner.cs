@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.StateMachines.Usm.Core;
 
 namespace BlackThunder.UniEngine.StateMachines.Usm
@@ -11,7 +12,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         private Dictionary<string, INode> _children;
 
 
-        public override void Initialize(object owner, object blackboard, IEnumerable<INode> children)
+        public override void Initialize(object owner, PropertyBag blackboard, IEnumerable<INode> children)
         {
             base.Initialize(owner, blackboard, children);
             _children = Children.ToDictionary(child => child.Id, StringComparer.Ordinal);

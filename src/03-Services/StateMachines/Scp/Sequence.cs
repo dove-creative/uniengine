@@ -1,3 +1,4 @@
+using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.Infrastructure;
 using System;
 using System.Collections.Generic;
@@ -24,10 +25,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// it. A clip that has ended starts again only by a condition with 'Replay', and only with a token that is not
     /// older than its own last one.
     /// </remarks>
-    public class Sequence<TBlackboard> where TBlackboard : class, new()
+    public class Sequence
     {
         // Front --------------------
-        public TBlackboard Blackboard { get; private set; }
+        /// <summary>The values that all clips share, null before the first start.</summary>
+        public PropertyBag Blackboard { get; private set; }
         /// <summary>
         /// The result of the token that met an exit, or null if the sequence has not ended by an exit.
         /// </summary>
@@ -81,7 +83,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             Stopped += stopped;
         }
 
-        public Sequence<TBlackboard> Add(IClip clip)
+        public Sequence Add(IClip clip)
         {
             Register(clip);
             _initiators.Add(new Entry(new PlayCondition(), clip));
@@ -89,7 +91,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             return this;
         }
 
-        public Sequence<TBlackboard> Add(TokenCondition condition, IClip clip)
+        public Sequence Add(TokenCondition condition, IClip clip)
         {
             if (condition == null)
                 Add(clip);
@@ -98,7 +100,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
             return this;
         }
-        public Sequence<TBlackboard> Add(PlayCondition condition, IClip clip)
+        public Sequence Add(PlayCondition condition, IClip clip)
         {
             if (condition == null)
             {
@@ -112,7 +114,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             return this;
         }
 
-        public Sequence<TBlackboard> AddAfter(IClip before, IClip clip)
+        public Sequence AddAfter(IClip before, IClip clip)
         {
             if (before == null)
                 Add(clip);
@@ -126,9 +128,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// Ends the sequence once the condition is met. The result of the token that met it, the first one if there
         /// are several, becomes the result.
         /// </summary>
-        public Sequence<TBlackboard> AddExit(TokenCondition condition) =>
+        public Sequence AddExit(TokenCondition condition) =>
             AddExit(new PlayCondition(condition ?? throw new ArgumentNullException(nameof(condition))));
-        public Sequence<TBlackboard> AddExit(PlayCondition condition)
+        public Sequence AddExit(PlayCondition condition)
         {
             if (condition == null)
                 throw new ArgumentNullException(nameof(condition));
@@ -139,7 +141,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             return this;
         }
 
-        public Sequence<TBlackboard> SetIdlePolicy(IdlePolicy idlePolicy)
+        public Sequence SetIdlePolicy(IdlePolicy idlePolicy)
         {
             ThrowIfActive();
             IdlePolicy = idlePolicy;
@@ -173,7 +175,10 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// What 'Export' gave in an earlier run, or null to start from the beginning. The clips that were running are
         /// started again, and clips that have been added since then start if their conditions are met.
         /// </param>
-        public bool Start(SequenceState state = null)
+        /// <param name="blackboard">
+        /// The values that the clips share, or null for an empty blackboard. That of the state goes before it.
+        /// </param>
+        public bool Start(SequenceState state = null, PropertyBag blackboard = null)
         {
             if (IsActive || _isBusy)
             {
@@ -183,11 +188,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 return false;
             }
 
-            if (state?.Blackboard != null && !(state.Blackboard is TBlackboard))
-                throw new ArgumentException(
-                    $"The blackboard of the state must be type of {typeof(TBlackboard).Name}.", nameof(state));
-
-            Blackboard = (TBlackboard)state?.Blackboard ?? new();
+            Blackboard = state?.Blackboard ?? blackboard ?? new();
             Result = null;
 
             _succeeded = false;
@@ -462,12 +463,5 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 return false;
             }
         }
-    }
-
-    public class Sequence : Sequence<object>
-    {
-        public Sequence() { }
-        public Sequence(Action started = null, Action<bool> stopped = null)
-            : base(started, stopped) { }
     }
 }

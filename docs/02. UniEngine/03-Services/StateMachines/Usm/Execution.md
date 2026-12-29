@@ -25,7 +25,7 @@ Work를 확장할 때 CheckCondition은 주어진 입력으로 실행 가능 여
 
 ## 입력과 결과
 
-Blackboard는 트리를 초기화할 때 전달한 공유 객체이다. 반면 Payload는 호출자가 이번 호출에 넘긴 입력에서 시작해 작업을 거치며 바뀐다. OperationInfo는 상세 상태와 Result를 함께 담는 불변 값이다. `TryGetResult<T>`는 Result가 T에 해당하면 값을 반환하고 null이거나 형식이 다르면 false를 반환한다.
+Blackboard는 트리를 초기화할 때 정해져 모든 노드가 함께 쓰는 PropertyBag이다. 갱신마다 바뀌는 숫자나 참거짓은 할당이 없는 Set으로 넣는다. 반면 Payload는 호출자가 이번 호출에 넘긴 입력에서 시작해 작업을 거치며 바뀐다. OperationInfo는 상세 상태와 Result를 함께 담는 불변 값이다. `TryGetResult<T>`는 Result가 T에 해당하면 값을 반환하고 null이거나 형식이 다르면 false를 반환한다.
 
 | OperationStatus | DetailedOperationStatus | 판단 기준 |
 | --- | --- | --- |

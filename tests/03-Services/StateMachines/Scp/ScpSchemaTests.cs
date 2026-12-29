@@ -139,9 +139,9 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         {
             public int Carrots;
             public List<string> Started { get; } = new();
-            public Dictionary<string, Clip<object>> Clips { get; } = new();
-            public SequenceBuilder<object> Builder { get; }
-            public Sequence<object> Sequence { get; }
+            public Dictionary<string, Clip> Clips { get; } = new();
+            public SequenceBuilder Builder { get; }
+            public Sequence Sequence { get; }
 
             public Play(SequenceState state = null)
             {
@@ -248,7 +248,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [Test]
         public void Build_PlaysTheSameSequenceInTwoClipsApart()
         {
-            var made = new List<Clip<object>>();
+            var made = new List<Clip>();
             var schema = Create(new[] { new PlayConditionData { Id = "start", Open = new() { "x", "y" } } }, "inside");
             schema.Clips.Add(new() { Id = "x", Sequence = "inner" });
             schema.Clips.Add(new() { Id = "y", Sequence = "inner" });
@@ -297,7 +297,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [Test]
         public void Build_KeepsTheCheckType([Values] CheckType checkType)
         {
-            var clips = new Dictionary<string, Clip<object>>();
+            var clips = new Dictionary<string, Clip>();
             var schema = Create(
                 new[]
                 {
@@ -327,7 +327,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [Test]
         public void Build_KeepsEveryExitAndItsPredicate()
         {
-            var clips = new Dictionary<string, Clip<object>>();
+            var clips = new Dictionary<string, Clip>();
             var open = false;
             var schema = Create(
                 new[] { new PlayConditionData { Id = "start", Open = new() { "outer" } } }, "a", "b", "last");
@@ -590,7 +590,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 type.Namespace == typeof(SequenceSchema).Namespace
                 && type.GetProperties().Any(property => property.IsDefined(typeof(JsonRequiredAttribute))));
 
-            Assert.That(types.Count(), Is.EqualTo(5));
+            // Five of the schema and six of the state.
+            Assert.That(types.Count(), Is.EqualTo(11));
             foreach (var type in types)
             {
                 Assert.That(type.IsDefined(typeof(PreserveAttribute), false), type.Name);

@@ -29,13 +29,13 @@ all 명령에도 포함된다. 별도 인자는 받지 않는다.
 | --- | --- |
 | Branch + Join | unlock이 남긴 Result에 따라 문을 여는 흐름과 거절을 알리는 흐름 중 하나를 재생한다. 문을 여는 흐름은 open과 chime으로 갈라졌다가 둘 다 끝나면 enter로 모인다. |
 | CheckType | 같은 조건을 All과 Any로 재생하여 후속 클립이 시작하는 시점과 받는 토큰을 비교한다. |
-| Blackboard | 한 실행의 클립들이 Blackboard로 값을 모은다. 끝난 시퀀스를 다시 갱신하면 새 Blackboard로 처음부터 재생한다. |
-| Story | 싸움에 지면 다시 준비해서 또 싸우고, 두 번째 싸움 도중에 저장하여 새 시퀀스에서 이어 간다. 싸움과 심부름을 마친 뒤에는 당근이 모이기를 기다린다. |
+| Blackboard | 한 실행의 클립들이 Blackboard로 값을 모은다. 끝난 시퀀스를 다시 갱신하면 빈 Blackboard로 처음부터 재생한다. |
+| Story | 싸움에 지면 다시 준비해서 또 싸우고, 두 번째 싸움 도중의 상태를 JSON으로 쓰고 다시 읽어 새 시퀀스에서 이어 간다. 싸움과 심부름을 마친 뒤에는 당근이 모이기를 기다린다. |
 | Schema | JSON으로 적은 구조를 읽고 Id로 코드를 연결하여 시퀀스를 만든다. 코드가 빠졌을 때 Build가 알리는 내용도 출력한다. |
 | Stop | 재생 중에는 클립을 등록할 수 없다. 호스트가 정지하면 재생 중인 클립도 끝나고 후속 클립은 시작하지 않는다. |
 | Failure | 갱신 중 예외를 던진 클립이 있으면 시퀀스 전체를 정지하고 예외를 보고한다. |
 
-호스트의 갱신 간격은 0.25초로 고정한다. Trace는 이전 줄 뒤로 갱신이 끝날 때까지 일어난 시작과 종료를 한 줄로 출력하는 보조 객체이다. 클립은 두 방법으로 만든다. 간단한 클립은 OnStarted·OnUpdated·OnStopped에 동작을 등록하고, 이름과 값을 받는 Measure는 `Clip<TBlackboard>`를 상속한다. Story의 시퀀스는 [Scp 사용 예제](../../../../docs/02.%20UniEngine/03-Services/StateMachines/Scp/Usage.md)에 그래프로 그려져 있다.
+호스트의 갱신 간격은 0.25초로 고정한다. Trace는 이전 줄 뒤로 갱신이 끝날 때까지 일어난 시작과 종료를 한 줄로 출력하는 보조 객체이다. 클립은 두 방법으로 만든다. 간단한 클립은 OnStarted·OnUpdated·OnStopped에 동작을 등록하고, 이름과 값을 받는 Measure는 Clip을 상속한다. Story의 시퀀스는 [Scp 사용 예제](../../../../docs/02.%20UniEngine/03-Services/StateMachines/Scp/Usage.md)에 그래프로 그려져 있다.
 
 ## 출력
 

@@ -14,10 +14,10 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         // Internal --------------------
         private static readonly string[] _fixedPath =
         {
-            "Update", "Check", "End a fail", "End b", "End r", "End a fail", "Restore", "End r", "End a win",
-            "Toggle", "End c", "End d", "Restore", "Update", "End e", "Toggle", "Toggle", "End i", "End j lose",
-            "End i", "Restore", "End j lose", "End i", "End j win", "Restart", "End a win", "End b", "End c",
-            "Restore", "End i", "Restore", "End j win", "Update", "Finish", "Restart",
+            "Update", "Check", "Note", "End a fail", "End b", "End r", "End a fail", "Restore", "End r", "Reload",
+            "End a win", "Toggle", "End c", "End d", "Restore", "Update", "End e", "Toggle", "Toggle", "End i",
+            "End j lose", "End i", "Restore", "End j lose", "End i", "Note", "Reload", "End j win", "Restart",
+            "End a win", "End b", "End c", "Restore", "End i", "Restore", "End j win", "Update", "Finish", "Restart",
         };
 
         // The sequence of 'CreateByHand' once more. The results of 'j' have 'end', for which an exit waits in vain.
@@ -113,13 +113,14 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
         private class ScpModel : Model
         {
-            public Sequence<object> Sequence => (Sequence<object>)Subject;
-            public Dictionary<string, Clip<object>> Clips { get; } = new();
+            public Sequence Sequence => (Sequence)Subject;
+            public Dictionary<string, Clip> Clips { get; } = new();
             public bool Flag { get; set; }
             public Level Outer { get; set; }
             public Level Inner { get; set; }
             public object Result { get; set; }
             public bool Finished { get; set; }
+            public int Notes { get; set; }
         }
 
         private class ScpProject : CompactProject<ScpModel>
@@ -154,6 +155,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 yield return Checked("Update", state => Assert.That(state.Sequence.Update(1, out _), Is.True));
                 yield return Checked("Check", state => state.Sequence.Check());
                 yield return Checked("Restore", state => Create(state, state.Sequence.Export()));
+                yield return Checked("Reload", state => Create(state, Reload(state.Sequence.Export())));
+                yield return Checked("Note", Note);
                 yield return Checked("Finish", Finish);
 
                 yield return Checked("Toggle", state =>
@@ -181,6 +184,15 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             private static CompactLab<ScpModel> Checked(string id, Action<ScpModel> actor) =>
                 new(id, actor: actor, asserter: AssertState);
 
+            private static SequenceState Reload(SequenceState state) => SequenceState.Read(state.Write());
+
+            // Whichever sequence takes a note, both have it.
+            private static void Note(ScpModel model)
+            {
+                var clip = model.Clips.Values.FirstOrDefault(clip => clip.IsPlaying);
+                (clip?.Blackboard ?? model.Sequence.Blackboard).Set("notes", ++model.Notes);
+            }
+
             private void Create(ScpModel model, SequenceState state)
             {
                 model.Clips.Clear();
@@ -192,12 +204,13 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     model.Inner = new Level();
                     model.Outer.Open(_outerRules, model.Flag);
                     model.Finished = false;
+                    model.Notes = 0;
                 }
 
                 Assert.That(model.Sequence.Start(state), Is.True);
             }
 
-            private static Sequence<object> CreateFromSchema(ScpModel model)
+            private static Sequence CreateFromSchema(ScpModel model)
             {
                 var builder = new SequenceBuilder(_schema).SetPredicate("flagged", () => model.Flag);
                 foreach (var clip in _schema.Clips.Where(clip => clip.Action != null))
@@ -206,7 +219,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 return builder.Build("outer");
             }
 
-            private static Sequence<object> CreateByHand(ScpModel model)
+            private static Sequence CreateByHand(ScpModel model)
             {
                 var i = Clip("i");
                 var j = Clip("j");
@@ -233,8 +246,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     .Add(new PlayCondition(new TokenCondition(n).WithResult("lose")).SetReplay(), n)
                     .AddExit(new PlayCondition(new TokenCondition(d), new TokenCondition(n).WithResult("end")));
 
-                Clip<object> Clip(string id) => Watch(new Clip(id) { Id = id });
-                Clip<object> Watch(Clip<object> clip) => model.Clips[clip.Id] = clip;
+                Clip Clip(string id) => Watch(new Clip(id) { Id = id });
+                Clip Watch(Clip clip) => model.Clips[clip.Id] = clip;
             }
 
             // An end inside 'n' may end 'n' as well, which the outer sequence learns with the update after it.
@@ -286,8 +299,14 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
                 var state = model.Sequence.Export();
                 AssertLevel(state, model.Outer);
+                Assert.That(state.Blackboard.TryGet("notes", out int notes), Is.EqualTo(model.Notes > 0));
+                Assert.That(notes, Is.EqualTo(model.Notes));
                 var nested = state.RunningClips.SingleOrDefault(clip => clip.ClipId == "n");
-                if (nested != null) AssertLevel((SequenceState)nested.State, model.Inner);
+                if (nested == null) return;
+
+                var inner = (SequenceState)nested.State;
+                AssertLevel(inner, model.Inner);
+                Assert.That(inner.Blackboard, Is.SameAs(state.Blackboard));
             }
 
             private static void AssertLevel(SequenceState state, Level level)

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace BlackThunder.UniEngine.Core
@@ -19,11 +20,54 @@ namespace BlackThunder.UniEngine.Core
 
         // Property
         ICollection<object> IDictionary<object, object>.Keys => _properties.Keys;
-        ICollection<object> IDictionary<object, object>.Values => _properties.Values;
+        ICollection<object> IDictionary<object, object>.Values => new ValueCollection(this);
         bool ICollection<KeyValuePair<object, object>>.IsReadOnly { get; } = false;
 
         // Internal
+        // Values of value types that came in by 'Set' are in cells here.
         private readonly Dictionary<object, object> _properties = new();
+
+        // Keeps a value without boxing it, and takes the next one of the same type as well.
+        private abstract class Cell
+        {
+            public abstract object Boxed { get; }
+        }
+
+        private class Cell<T> : Cell
+        {
+            public T Value;
+
+            public override object Boxed => Value;
+
+
+            public Cell(T value) => Value = value;
+        }
+
+        private class ValueCollection : ICollection<object>
+        {
+            public int Count => _bag.Count;
+            public bool IsReadOnly => true;
+
+            private readonly PropertyBag _bag;
+
+
+            public ValueCollection(PropertyBag bag) => _bag = bag;
+
+            public bool Contains(object item) => this.Any(value => Equals(value, item));
+
+            public void CopyTo(object[] array, int arrayIndex) =>
+                _bag._properties.Values.Select(Unwrap).ToArray().CopyTo(array, arrayIndex);
+
+            public IEnumerator<object> GetEnumerator() => _bag._properties.Values.Select(Unwrap).GetEnumerator();
+            IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+            public void Add(object item) => throw CreateReadOnlyException();
+            public bool Remove(object item) => throw CreateReadOnlyException();
+            public void Clear() => throw CreateReadOnlyException();
+
+            private Exception CreateReadOnlyException() =>
+                new NotSupportedException("The values can only be changed through the PropertyBag.");
+        }
 
 
         // Content
@@ -44,6 +88,17 @@ namespace BlackThunder.UniEngine.Core
         void ICollection<KeyValuePair<object, object>>.Add(KeyValuePair<object, object> item) =>
             Add(item.Key, item.Value);
 
+        /// <summary>
+        /// Adds a value, or replaces the one with the same key. Replacing a value of a value type by another one of the
+        /// same type allocates no memory, which the indexer cannot do because it takes objects.
+        /// </summary>
+        public void Set<T>(object key, T property)
+        {
+            if (!typeof(T).IsValueType) _properties[key] = property;
+            else if (_properties.TryGetValue(key, out var stored) && stored is Cell<T> cell) cell.Value = property;
+            else _properties[key] = new Cell<T>(property);
+        }
+
         public T Get<T>(object key) => TryGet(key, out T value)
             ? value
             : throw new KeyNotFoundException(Ctx($"No properties were found for the key you entered. Key: {key}"));
@@ -53,12 +108,19 @@ namespace BlackThunder.UniEngine.Core
 
         public bool TryGet<T>(object key, out T value)
         {
-            if (!_properties.TryGetValue(key, out var targetValue))
+            if (!_properties.TryGetValue(key, out var stored))
             {
                 value = default;
                 return false;
             }
 
+            if (typeof(T).IsValueType && stored is Cell<T> cell)
+            {
+                value = cell.Value;
+                return true;
+            }
+
+            var targetValue = Unwrap(stored);
             if (targetValue == null && default(T) is null)
             {
                 value = default;
@@ -74,7 +136,13 @@ namespace BlackThunder.UniEngine.Core
             value = (T)targetValue;
             return true;
         }
-        public bool TryGet(object key, out object value) => _properties.TryGetValue(key, out value);
+        public bool TryGet(object key, out object value)
+        {
+            var isFound = _properties.TryGetValue(key, out var stored);
+            value = Unwrap(stored);
+
+            return isFound;
+        }
         bool IDictionary<object, object>.TryGetValue(object key, out object value) => TryGet(key, out value);
 
         public bool Remove(object key) =>
@@ -82,7 +150,7 @@ namespace BlackThunder.UniEngine.Core
         bool IDictionary<object, object>.Remove(object key) =>
             Remove(key);
         bool ICollection<KeyValuePair<object, object>>.Remove(KeyValuePair<object, object> item) =>
-            ((ICollection<KeyValuePair<object, object>>)_properties).Remove(item);
+            Contains(item) && _properties.Remove(item.Key);
 
         public T GetAndRemove<T>(object key)
         {
@@ -105,8 +173,9 @@ namespace BlackThunder.UniEngine.Core
 
         public bool ContainsKey(object key) =>
             _properties.ContainsKey(key);
-        bool ICollection<KeyValuePair<object, object>>.Contains(KeyValuePair<object, object> item) =>
-            _properties.TryGetValue(item.Key, out var value) && Equals(value, item.Value);
+        bool ICollection<KeyValuePair<object, object>>.Contains(KeyValuePair<object, object> item) => Contains(item);
+        private bool Contains(KeyValuePair<object, object> item) =>
+            TryGet(item.Key, out var value) && Equals(value, item.Value);
 
         public static implicit operator bool(PropertyBag p) => p?.HasValue ?? false;
         public override string ToString()
@@ -117,7 +186,7 @@ namespace BlackThunder.UniEngine.Core
             var i = 0;
             sb.AppendLine($"PropertyBag [{_properties.Count}]");
 
-            foreach (var property in _properties)
+            foreach (var property in GetProperties())
                 sb.AppendLine($"({i++}) {property.Key.ToString()}: {property.Value?.ToString() ?? "null"}");
 
             return sb.ToString();
@@ -135,16 +204,20 @@ namespace BlackThunder.UniEngine.Core
                 throw new ArgumentException(Ctx("The target array is not large enough to hold the items."));
 
             var i = arrayIndex;
-            foreach (var kvp in _properties)
+            foreach (var kvp in GetProperties())
             {
                 array[i++] = kvp;
             }
         }
 
         IEnumerator<KeyValuePair<object, object>> IEnumerable<KeyValuePair<object, object>>.GetEnumerator() =>
-            _properties.GetEnumerator();
+            GetProperties().GetEnumerator();
         IEnumerator IEnumerable.GetEnumerator() =>
-            _properties.GetEnumerator();
+            GetProperties().GetEnumerator();
+        private IEnumerable<KeyValuePair<object, object>> GetProperties() =>
+            _properties.Select(property => new KeyValuePair<object, object>(property.Key, Unwrap(property.Value)));
+
+        private static object Unwrap(object stored) => stored is Cell cell ? cell.Boxed : stored;
 
         private string Ctx(string message) => $"[{nameof(PropertyBag)}] {message}";
     }

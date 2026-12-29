@@ -103,3 +103,7 @@ ObjectPool의 대여·반납과 USM 컨텍스트의 재사용에 고정 경로 2
 ## 2026-12-29 Scp 스키마 검증
 
 스키마로 조립한 시퀀스에 코드로 조립한 것과 같은 고정 경로 1개와 랜덤 연속 경로 3개를 더했다. 두 조립의 seed 0·1·2가 모두 깊이 100/100에 도달했으며 합계는 5,299.972 ms이다. 전체 .NET Release 4,690개도 모두 통과했다. 사례별 집계와 한계는 [Scp 결과](../03-Services/StateMachines/Scp/docs/03.%20Results.md)에 있다.
+
+## 2026-12-29 PropertyBag과 Blackboard 검증
+
+PropertyBag의 연속 경로에 Set을, Scp의 연속 경로에 함께 쓰는 Blackboard와 진행 파일을 거친 복원을 더했다. 두 대상의 seed 0·1·2가 모두 깊이 100/100에 도달했으며 합계는 PropertyBag 6,364.261 ms, Scp 19,811.002 ms이다. 전체 .NET Release 4,808개도 모두 통과했다. 사례별 집계와 한계는 [PropertyBag 결과](../02-Core/02-O.1-PropertyBag/docs/03.%20Results.md)와 [Scp 결과](../03-Services/StateMachines/Scp/docs/03.%20Results.md)에 있다.

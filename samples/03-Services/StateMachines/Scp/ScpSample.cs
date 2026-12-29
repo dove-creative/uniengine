@@ -69,15 +69,15 @@ namespace BlackThunder.UniEngine.Samples
             Console.WriteLine("[Blackboard]");
             var width = new Measure("width", 3);
             var height = new Measure("height", 2);
-            var report = new Clip<Measurements>("report")
+            var report = new Clip("report")
                 .OnUpdated((clip, _) =>
                 {
-                    var values = clip.Blackboard.Values.Select(entry => $"{entry.Key}={entry.Value}");
+                    var values = clip.Blackboard.Select(entry => $"{entry.Key}={entry.Value}");
                     Console.WriteLine($"Report: {string.Join(", ", values)}");
                     clip.Stop();
                 });
 
-            var sequence = new Sequence<Measurements>()
+            var sequence = new Sequence()
                 .Add(width)
                 .AddAfter(width, height)
                 .AddAfter(height, report);
@@ -104,7 +104,9 @@ namespace BlackThunder.UniEngine.Samples
             var story = CreateStory(trace, new[] { "lose", "win" }, () => carrots);
             for (int i = 0; i < 5; i++) trace.Step(story);
 
-            var state = story.Export();
+            // This text could be kept in a file until the next day.
+            var text = story.Export().Write();
+            var state = SequenceState.Read(text);
             var arena = (SequenceState)state.RunningClips.Single(clip => clip.State != null).State;
             Console.WriteLine($"Saved: {Describe(state)}, inside fight: {Describe(arena)}");
 
@@ -127,7 +129,7 @@ namespace BlackThunder.UniEngine.Samples
         }
 
         // The graph of this sequence is drawn in 'Usage.md' of the documents of Scp.
-        private static Sequence<object> CreateStory(Trace trace, IEnumerable<string> results, Func<int> countCarrots)
+        private static Sequence CreateStory(Trace trace, IEnumerable<string> results, Func<int> countCarrots)
         {
             var nextResult = new Queue<string>(results);
             var enter = trace.Watch(new Delay("enter", 0.25f) { Id = "enter" });
@@ -245,12 +247,7 @@ namespace BlackThunder.UniEngine.Samples
         }
 
         // Clip definitions
-        private class Measurements
-        {
-            public Dictionary<string, int> Values { get; } = new();
-        }
-
-        private class Measure : Clip<Measurements>
+        private class Measure : Clip
         {
             private readonly int _value;
 
@@ -259,7 +256,7 @@ namespace BlackThunder.UniEngine.Samples
 
             protected override void OnUpdate(float deltaTime)
             {
-                Blackboard.Values.Add(Name, _value);
+                Blackboard.Set(Name, _value);
                 Stop();
             }
         }
@@ -276,21 +273,21 @@ namespace BlackThunder.UniEngine.Samples
 
 
             // Content
-            public Clip<TBlackboard> Watch<TBlackboard>(Clip<TBlackboard> clip) where TBlackboard : class =>
+            public Clip Watch(Clip clip) =>
                 clip
                     .OnStarted((self, befores) =>
                     {
-                        var names = string.Join(" + ", befores.Select(token => ((Clip<TBlackboard>)token.Clip).Name));
+                        var names = string.Join(" + ", befores.Select(token => ((Clip)token.Clip).Name));
                         _events.Add(names.Length > 0 ? $"{self.Name} started after {names}" : $"{self.Name} started");
                     })
                     .OnStopped(self => _events.Add($"{self.Name} stopped"));
 
-            public void Play(Sequence<object> sequence)
+            public void Play(Sequence sequence)
             {
                 while (Step(sequence)) { }
             }
 
-            public bool Step(Sequence<object> sequence)
+            public bool Step(Sequence sequence)
             {
                 var playing = sequence.Update(DeltaTime, out var succeeded);
                 var events = _events.Count > 0 ? string.Join(", ", _events) : "-";

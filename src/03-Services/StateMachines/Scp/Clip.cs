@@ -1,50 +1,51 @@
+using BlackThunder.UniEngine.Core;
 using System;
 using System.Collections.Generic;
 
 namespace BlackThunder.UniEngine.StateMachines.Scp
 {
-    public class Clip<TBlackboard> : IClip where TBlackboard : class
+    public class Clip : IClip
     {
         public string Id { get; init; }
         public string Name { get; init; } = "Clip";
         public bool IsPlaying { get; private set; } = false;
 
-        public event Action<Clip<TBlackboard>, IEnumerable<ClipToken>> Started;
-        public event Action<Clip<TBlackboard>, float> Updated;
-        public event Action<Clip<TBlackboard>> Stopped;
+        public event Action<Clip, IEnumerable<ClipToken>> Started;
+        public event Action<Clip, float> Updated;
+        public event Action<Clip> Stopped;
 
-        public TBlackboard Blackboard { get; private set; }
+        /// <summary>The values that all clips of the sequence share, once the clip has started.</summary>
+        public PropertyBag Blackboard { get; private set; }
         private ClipToken _token;
 
         public Clip() { }
         public Clip(string name) => Name = name;
 
-        public Clip<TBlackboard> OnStarted(Action<Clip<TBlackboard>, IEnumerable<ClipToken>> started)
+        public Clip OnStarted(Action<Clip, IEnumerable<ClipToken>> started)
         {
             Started += started;
             return this;
         }
-        public Clip<TBlackboard> OnUpdated(Action<Clip<TBlackboard>, float> updated)
+        public Clip OnUpdated(Action<Clip, float> updated)
         {
             Updated += updated;
             return this;
         }
-        public Clip<TBlackboard> OnStopped(Action<Clip<TBlackboard>> stopped)
+        public Clip OnStopped(Action<Clip> stopped)
         {
             Stopped += stopped;
             return this;
         }
-        public Clip<TBlackboard> AssignTo(out Clip<TBlackboard> self)
+        public Clip AssignTo(out Clip self)
         {
             self = this;
             return this;
         }
 
 
-        public void Start(object blackboard, IEnumerable<ClipToken> befores, object state = null)
+        public void Start(PropertyBag blackboard, IEnumerable<ClipToken> befores, object state = null)
         {
-            Blackboard = blackboard as TBlackboard ?? throw new ArgumentException(
-                $"{nameof(blackboard)} must be type of {typeof(TBlackboard).Name}");
+            Blackboard = blackboard ?? throw new ArgumentNullException(nameof(blackboard));
 
             // A token that nobody has collected in the last run would end this one at once.
             _token = null;
@@ -94,11 +95,5 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             _token = null;
             return true;
         }
-    }
-
-    public class Clip : Clip<object>
-    {
-        public Clip() { }
-        public Clip(string name) => Name = name;
     }
 }
