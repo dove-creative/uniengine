@@ -11,6 +11,9 @@
 *.user
 *.suo
 
+# Images attached to Codex prompts
+/.codex-attachments/
+
 # Obsidian local settings and workspace state
 .obsidian/
 
