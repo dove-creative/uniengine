@@ -43,6 +43,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         // Internal --------------------
         // Registration
+        /// <summary>That of the schema, to name the sequence in messages. Null if it was made by hand.</summary>
+        internal string Id { get; init; }
         private readonly List<Entry> _initiators = new();
         private readonly List<Entry> _followers = new();
         private readonly List<PlayCondition> _exits = new();

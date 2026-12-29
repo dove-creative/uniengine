@@ -246,22 +246,44 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void Build_PlaysTheSameSequenceInTwoClipsApart()
+        public void Build_PlaysTheSameSequenceInOneClipAfterAnother()
         {
-            var made = new List<Clip>();
-            var schema = Create(new[] { new PlayConditionData { Id = "start", Open = new() { "x", "y" } } }, "inside");
+            var starts = 0;
+            Clip inside = null;
+            var schema = Create(
+                new[]
+                {
+                    new PlayConditionData { Id = "start", Open = new() { "x" } },
+                    new PlayConditionData
+                    {
+                        Id = "then",
+                        Tokens = new() { new() { Clip = "x" } },
+                        Open = new() { "y" },
+                    },
+                },
+                "inside");
+
             schema.Clips.Add(new() { Id = "x", Sequence = "inner" });
             schema.Clips.Add(new() { Id = "y", Sequence = "inner" });
             schema.Conditions.Add(new() { Id = "startInner", Open = new() { "inside" } });
             schema.Sequences.Add(new() { Id = "inner", Conditions = new() { "startInner" } });
 
-            var sequence = new SequenceBuilder(schema).SetAction("inside", made.Add).Build("s");
-            sequence.Start();
-            Assert.That(made, Has.Count.EqualTo(2));
+            var sequence = new SequenceBuilder(schema)
+                .SetAction("inside", clip => inside = clip.OnStarted((_, _) => starts++))
+                .Build("s");
 
-            made[0].Stop();
-            for (int i = 0; i < 3; i++) sequence.Update(1);
-            Assert.That(made.Select(clip => clip.IsPlaying), Is.EqualTo(new[] { false, true }));
+            sequence.Start();
+            for (int i = 1; i <= 2; i++)
+            {
+                Assert.That(starts, Is.EqualTo(i));
+                Assert.That(inside.IsPlaying, Is.True);
+
+                inside.Stop();
+                for (int j = 0; j < 2; j++) Assert.That(sequence.Update(1, out _), Is.True);
+            }
+
+            Assert.That(sequence.Update(1, out var succeeded), Is.False);
+            Assert.That(succeeded, Is.True);
         }
 
         [Test]

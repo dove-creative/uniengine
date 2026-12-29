@@ -8,7 +8,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// </summary>
     /// <remarks>
     /// The inner sequence has tokens of its own, so the ids of its clips have to be unique only among themselves. The
-    /// blackboard is always that of the outer one.
+    /// blackboard is always that of the outer one. Several clips may have the same sequence, but only one of them can
+    /// play it at a time.
     /// </remarks>
     public class SequenceClip : Clip
     {
@@ -26,6 +27,13 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         private void StartSequence(SequenceState state)
         {
+            if (Sequence.IsActive)
+            {
+                var sequence = Sequence.Id == null ? "its sequence" : $"the sequence '{Sequence.Id}'";
+                throw new InvalidOperationException(
+                    $"The clip '{Name}' cannot play {sequence}, which is being played already.");
+            }
+
             if (!Sequence.StartWith(Blackboard, state)) ThrowFailure();
         }
 

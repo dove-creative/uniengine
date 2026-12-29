@@ -9,7 +9,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// and the code is joined to them by the ids of the clips and conditions.
     /// </summary>
     /// <remarks>
-    /// Every sequence that is made has clips of its own. The sequences inside its clips use the same blackboard.
+    /// Every sequence that is made has clips of its own. The sequences inside its clips use the same blackboard. Clips
+    /// inside it that name the same sequence share it, so that it cannot be played twice at the same time.
     /// </remarks>
     public class SequenceBuilder
     {
@@ -113,7 +114,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     $"The sequence '{sequenceId}' needs code for:\n- {string.Join("\n- ", missing)}");
             }
 
-            return Create(sequenceId);
+            return Create(sequenceId, new Dictionary<string, Sequence>());
         }
 
         private List<string> FindMissing(string sequenceId)
@@ -143,11 +144,15 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             }
         }
 
-        private Sequence Create(string sequenceId)
+        private Sequence Create(string sequenceId, Dictionary<string, Sequence> made)
         {
+            if (made.TryGetValue(sequenceId, out var existing)) return existing;
+
             var data = _sequences[sequenceId];
-            var sequence = new Sequence().SetIdlePolicy(data.IdlePolicy);
-            var clips = GetClips(data).ToDictionary(clip => clip.Id, CreateClip);
+            var sequence = new Sequence { Id = sequenceId }.SetIdlePolicy(data.IdlePolicy);
+            made.Add(sequenceId, sequence);
+
+            var clips = GetClips(data).ToDictionary(clip => clip.Id, clip => CreateClip(clip, made));
 
             foreach (var condition in GetConditions(data.Conditions))
             {
@@ -174,11 +179,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             }
         }
 
-        private IClip CreateClip(ClipData data)
+        private IClip CreateClip(ClipData data, Dictionary<string, Sequence> made)
         {
             if (data.Sequence != null)
             {
-                return new SequenceClip(data.Name ?? data.Id, Create(data.Sequence))
+                return new SequenceClip(data.Name ?? data.Id, Create(data.Sequence, made))
                 {
                     Id = data.Id,
                 };

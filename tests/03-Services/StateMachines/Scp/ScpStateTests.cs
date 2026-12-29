@@ -197,6 +197,54 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             Assert.That(broken.IsPlaying, Is.False);
         }
 
+        // However deep they are, two clips cannot play the same sequence at the same time.
+        [TestCase(false)]
+        [TestCase(true)]
+        public void SequenceClip_RefusesASequenceThatIsBeingPlayed(bool fromSchema)
+        {
+            var reported = new List<Exception>();
+            ExceptionHandler.SetHandler(reported.Add);
+            bool? completed = null;
+
+            var sequence = fromSchema ? CreateFromSchema() : CreateByHand();
+            sequence.Stopped += success => completed = success;
+            Assert.That(sequence.Start(), Is.False);
+
+            Assert.That(completed, Is.False);
+            Assert.That(reported[0].Message, Does.Contain("'second'").And.Contain("being played already"));
+            Assert.That(reported[0].Message, fromSchema ? Does.Contain("'scene'") : Does.Contain("its sequence"));
+
+            static Sequence CreateByHand()
+            {
+                var scene = new Sequence().Add(new Clip("inside"));
+                var middle = new Sequence().Add(new SequenceClip("second", scene));
+
+                return new Sequence().Add(new SequenceClip("first", scene)).Add(new SequenceClip("middle", middle));
+            }
+
+            static Sequence CreateFromSchema()
+            {
+                var schema = SequenceSchema.Read(@"{
+                    'Sequences': [
+                        { 'Id': 'story', 'Conditions': ['start'] },
+                        { 'Id': 'around', 'Conditions': ['startAround'] },
+                        { 'Id': 'scene', 'Conditions': ['startScene'] }
+                    ],
+                    'Conditions': [
+                        { 'Id': 'start', 'Open': ['first', 'middle'] },
+                        { 'Id': 'startAround', 'Open': ['second'] },
+                        { 'Id': 'startScene', 'Open': ['inside'] }
+                    ],
+                    'Clips': [
+                        { 'Id': 'first', 'Sequence': 'scene' }, { 'Id': 'middle', 'Sequence': 'around' },
+                        { 'Id': 'second', 'Sequence': 'scene' }, { 'Id': 'inside', 'Action': 'wait' }
+                    ]
+                }".Replace('\'', '"'));
+
+                return new SequenceBuilder(schema).SetAction("inside", _ => { }).Build("story");
+            }
+        }
+
         // Export and restore
         [Test]
         public void State_GoesOnInsideTheInnerSequence()

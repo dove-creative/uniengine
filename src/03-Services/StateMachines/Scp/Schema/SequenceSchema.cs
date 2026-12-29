@@ -133,7 +133,10 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// 'fight(player, fox) IF player wins THEN "win" ELSE "lose"'.
         /// </summary>
         [Preserve] public string Action { get; set; }
-        /// <summary>The id of the sequence that the clip plays. Every clip plays it for itself.</summary>
+        /// <summary>
+        /// The id of the sequence that the clip plays. Several clips may name the same one, but only one of them can
+        /// play it at a time.
+        /// </summary>
         [Preserve] public string Sequence { get; set; }
     }
 }
