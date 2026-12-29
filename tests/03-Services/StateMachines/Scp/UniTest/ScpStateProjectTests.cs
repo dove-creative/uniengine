@@ -20,11 +20,42 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             "Restore", "End i", "Restore", "End j win", "Update", "Finish", "Restart",
         };
 
+        // The sequence of 'CreateByHand' once more. The results of 'j' have 'end', for which an exit waits in vain.
+        private static readonly SequenceSchema _schema = SequenceSchema.Read(@"{
+            'Sequences': [
+                { 'Id': 'outer', 'IdlePolicy': 'Wait', 'Exits': ['never'], 'Conditions': [
+                    'start', 'afterA', 'failed', 'afterR', 'won', 'afterBOrC', 'flagged', 'afterC', 'lost'] },
+                { 'Id': 'inner', 'IdlePolicy': 'Wait', 'Conditions': ['startInner', 'afterI'], 'Exits': ['afterJ'] }
+            ],
+            'Conditions': [
+                { 'Id': 'start', 'Open': ['a'] },
+                { 'Id': 'afterA', 'Tokens': [{ 'Clip': 'a' }], 'Open': ['b'] },
+                { 'Id': 'failed', 'Tokens': [{ 'Clip': 'a', 'Result': 'fail' }], 'Replay': true, 'Open': ['r'] },
+                { 'Id': 'afterR', 'Tokens': [{ 'Clip': 'r' }], 'Replay': true, 'Open': ['a'] },
+                { 'Id': 'won', 'Tokens': [{ 'Clip': 'a', 'Result': 'win' }, { 'Clip': 'b' }], 'Open': ['c'] },
+                { 'Id': 'afterBOrC', 'Tokens': [{ 'Clip': 'b' }, { 'Clip': 'c' }], 'CheckType': 'Any',
+                    'Replay': true, 'Open': ['d'] },
+                { 'Id': 'flagged', 'Tokens': [{ 'Clip': 'a' }], 'Predicate': 'flag', 'Open': ['e'] },
+                { 'Id': 'afterC', 'Tokens': [{ 'Clip': 'c' }], 'Open': ['n'] },
+                { 'Id': 'lost', 'Tokens': [{ 'Clip': 'n', 'Result': 'lose' }], 'Replay': true, 'Open': ['n'] },
+                { 'Id': 'never', 'Tokens': [{ 'Clip': 'd' }, { 'Clip': 'n', 'Result': 'end' }] },
+                { 'Id': 'startInner', 'Open': ['i'] },
+                { 'Id': 'afterI', 'Tokens': [{ 'Clip': 'i' }], 'Open': ['j'] },
+                { 'Id': 'afterJ', 'Tokens': [{ 'Clip': 'j' }] }
+            ],
+            'Clips': [
+                { 'Id': 'a', 'Action': 'IF good THEN ~win~ ELSE ~fail~' }, { 'Id': 'b', 'Action': 'b' },
+                { 'Id': 'c', 'Action': 'c' }, { 'Id': 'd', 'Action': 'd' }, { 'Id': 'e', 'Action': 'e' },
+                { 'Id': 'r', 'Action': 'r' }, { 'Id': 'n', 'Sequence': 'inner' }, { 'Id': 'i', 'Action': 'i' },
+                { 'Id': 'j', 'Action': 'IF good THEN ~win~ ELSE ~lose~ OR ~end~' }
+            ]
+        }".Replace('\'', '"').Replace("~", "\\\""));
+
         // One condition of a clip, written down apart from the sequence. 'Any' needs one of the tokens, otherwise all.
         private class Rule
         {
             public string Clip;
-            public (string Clip, object Payload)[] Tokens = Array.Empty<(string, object)>();
+            public (string Clip, object Result)[] Tokens = Array.Empty<(string, object)>();
             public bool Any;
             public bool Replay;
             public bool AsksFlag;
@@ -53,7 +84,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         // What has ended is kept with the time of its end. The expected state follows from the rules alone.
         private class Level
         {
-            public List<(string Clip, object Payload)> Ended = new();
+            public List<(string Clip, object Result)> Ended = new();
             public HashSet<string> Running = new();
 
             public void Open(Rule[] rules, bool flag)
@@ -65,7 +96,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     var times = rule.Tokens
                         .Select(token => Ended.FindLastIndex(ended =>
                             ended.Clip == token.Clip
-                            && (token.Payload == null || Equals(token.Payload, ended.Payload))))
+                            && (token.Result == null || Equals(token.Result, ended.Result))))
                         .ToArray();
 
                     if (times.Length > 0 && (rule.Any ? times.All(time => time < 0) : times.Any(time => time < 0)))
@@ -94,8 +125,10 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         private class ScpProject : CompactProject<ScpModel>
         {
             private readonly bool _continuous;
+            private readonly bool _fromSchema;
 
-            public ScpProject(bool continuous = false) : base(ExecutionMode.Inline) => _continuous = continuous;
+            public ScpProject(bool fromSchema, bool continuous = false) : base(ExecutionMode.Inline) =>
+                (_fromSchema, _continuous) = (fromSchema, continuous);
 
             public override IEnumerable<CompactLab<ScpModel>> CreateCompactLabs(ScpModel model)
             {
@@ -113,7 +146,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 }
             }
 
-            private static IEnumerable<CompactLab<ScpModel>> Operations(ScpModel model)
+            private IEnumerable<CompactLab<ScpModel>> Operations(ScpModel model)
             {
                 yield return Checked("Restart", state => Create(state, null));
                 if (model.Finished) yield break;
@@ -148,34 +181,10 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             private static CompactLab<ScpModel> Checked(string id, Action<ScpModel> actor) =>
                 new(id, actor: actor, asserter: AssertState);
 
-            private static void Create(ScpModel model, SequenceState state)
+            private void Create(ScpModel model, SequenceState state)
             {
                 model.Clips.Clear();
-
-                var i = Clip("i");
-                var j = Clip("j");
-                var inner = new Sequence()
-                    .SetIdlePolicy(IdlePolicy.Wait)
-                    .Add(i)
-                    .AddAfter(i, j)
-                    .AddExit(new CTC(j));
-
-                var (a, b, c, d) = (Clip("a"), Clip("b"), Clip("c"), Clip("d"));
-                var (r, e) = (Clip("r"), Clip("e"));
-                var n = Watch(new SequenceClip("n", inner) { Id = "n" });
-
-                model.Subject = new Sequence()
-                    .SetIdlePolicy(IdlePolicy.Wait)
-                    .Add(a)
-                    .AddAfter(a, b)
-                    .Add(new PlayCondition(new CTC(a).WithPayload("fail")).SetReplay(), r)
-                    .Add(new PlayCondition(r).SetReplay(), a)
-                    .Add(new PlayCondition(new CTC(a).WithPayload("win"), new CTC(b)), c)
-                    .Add(new PlayCondition(b, c).SetCheckType(CheckType.Any).SetReplay(), d)
-                    .Add(new PlayCondition(a).SetPredicate(() => model.Flag), e)
-                    .AddAfter(c, n)
-                    .Add(new PlayCondition(new CTC(n).WithPayload("lose")).SetReplay(), n)
-                    .AddExit(new PlayCondition(new CTC(d), new CTC(n).WithPayload("end")));
+                model.Subject = _fromSchema ? CreateFromSchema(model) : CreateByHand(model);
 
                 if (state == null)
                 {
@@ -186,28 +195,65 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 }
 
                 Assert.That(model.Sequence.Start(state), Is.True);
+            }
+
+            private static Sequence<object> CreateFromSchema(ScpModel model)
+            {
+                var builder = new SequenceBuilder(_schema).SetPredicate("flagged", () => model.Flag);
+                foreach (var clip in _schema.Clips.Where(clip => clip.Action != null))
+                    builder.SetAction(clip.Id, self => model.Clips.Add(self.Id, self));
+
+                return builder.Build("outer");
+            }
+
+            private static Sequence<object> CreateByHand(ScpModel model)
+            {
+                var i = Clip("i");
+                var j = Clip("j");
+                var inner = new Sequence()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(i)
+                    .AddAfter(i, j)
+                    .AddExit(new TokenCondition(j));
+
+                var (a, b, c, d) = (Clip("a"), Clip("b"), Clip("c"), Clip("d"));
+                var (r, e) = (Clip("r"), Clip("e"));
+                var n = Watch(new SequenceClip("n", inner) { Id = "n" });
+
+                return new Sequence()
+                    .SetIdlePolicy(IdlePolicy.Wait)
+                    .Add(a)
+                    .AddAfter(a, b)
+                    .Add(new PlayCondition(new TokenCondition(a).WithResult("fail")).SetReplay(), r)
+                    .Add(new PlayCondition(r).SetReplay(), a)
+                    .Add(new PlayCondition(new TokenCondition(a).WithResult("win"), new TokenCondition(b)), c)
+                    .Add(new PlayCondition(b, c).SetCheckType(CheckType.Any).SetReplay(), d)
+                    .Add(new PlayCondition(a).SetPredicate(() => model.Flag), e)
+                    .AddAfter(c, n)
+                    .Add(new PlayCondition(new TokenCondition(n).WithResult("lose")).SetReplay(), n)
+                    .AddExit(new PlayCondition(new TokenCondition(d), new TokenCondition(n).WithResult("end")));
 
                 Clip<object> Clip(string id) => Watch(new Clip(id) { Id = id });
                 Clip<object> Watch(Clip<object> clip) => model.Clips[clip.Id] = clip;
             }
 
             // An end inside 'n' may end 'n' as well, which the outer sequence learns with the update after it.
-            private static void End(ScpModel model, string clip, object payload)
+            private static void End(ScpModel model, string clip, object result)
             {
                 var level = model.Outer.Running.Contains(clip) ? model.Outer : model.Inner;
-                model.Clips[clip].Stop(payload);
+                model.Clips[clip].Stop(result);
                 Assert.That(model.Sequence.Update(1, out _), Is.True);
                 Assert.That(model.Sequence.Update(1, out _), Is.True);
 
                 level.Running.Remove(clip);
-                level.Ended.Add((clip, payload));
+                level.Ended.Add((clip, result));
 
                 if (level == model.Inner) level.Open(_innerRules, model.Flag);
 
                 if (clip == "j")
                 {
                     model.Outer.Running.Remove("n");
-                    model.Outer.Ended.Add(("n", payload));
+                    model.Outer.Ended.Add(("n", result));
                     model.Inner = new Level();
                 }
 
@@ -233,7 +279,9 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             private static void AssertState(ScpModel model)
             {
                 var running = model.Clips.Values.Where(clip => clip.IsPlaying).Select(clip => clip.Id);
-                Assert.That(running, Is.EquivalentTo(model.Outer.Running.Concat(model.Inner.Running)));
+                // A builder does not hand out 'n'. The exported state below has it in any case.
+                var expected = model.Outer.Running.Concat(model.Inner.Running).Where(model.Clips.ContainsKey);
+                Assert.That(running, Is.EquivalentTo(expected));
                 if (model.Finished) return;
 
                 var state = model.Sequence.Export();
@@ -244,7 +292,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
             private static void AssertLevel(SequenceState state, Level level)
             {
-                var tokens = state.Tokens.Select(token => (token.ClipId, token.Payload)).ToArray();
+                var tokens = state.Tokens.Select(token => (token.ClipId, token.Result)).ToArray();
                 Assert.That(tokens, Is.EqualTo(level.Ended));
                 Assert.That(state.RunningClips.Select(clip => clip.ClipId), Is.EquivalentTo(level.Running));
             }
@@ -252,20 +300,24 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
 
         // Content --------------------
-        [Test]
-        public async Task FixedPathReplaysNestsAndRestores()
+        [TestCase(false)]
+        [TestCase(true)]
+        public async Task FixedPathReplaysNestsAndRestores(bool fromSchema)
         {
-            var result = await new ScpProject().Execute(_fixedPath.Length + 1);
+            var result = await new ScpProject(fromSchema).Execute(_fixedPath.Length + 1);
             Assert.That(result.AllSucceed(out var cancelled), Is.True, result.GetReport().ToJson());
             Assert.That(cancelled, Is.False);
             Assert.That(result.GetLastNode().Model.ExecutionCount, Is.EqualTo(_fixedPath.Length + 1));
         }
 
         [Category("RandomContinuous")]
-        [TestCase(0)]
-        [TestCase(1)]
-        [TestCase(2)]
-        public Task RandomContinuousPlay(int seed) =>
-            RandomContinuousTest.RunAsync(new ScpProject(continuous: true), seed);
+        [TestCase(0, false)]
+        [TestCase(1, false)]
+        [TestCase(2, false)]
+        [TestCase(0, true)]
+        [TestCase(1, true)]
+        [TestCase(2, true)]
+        public Task RandomContinuousPlay(int seed, bool fromSchema) =>
+            RandomContinuousTest.RunAsync(new ScpProject(fromSchema, continuous: true), seed);
     }
 }

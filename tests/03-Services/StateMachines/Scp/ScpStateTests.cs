@@ -48,7 +48,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(talk)
                     .AddAfter(talk, hit)
-                    .AddExit(new CTC(hit));
+                    .AddExit(new TokenCondition(hit));
 
                 var fight = Watch(new SequenceClip<Notes, Notes>("fight", Inner) { Id = "fight" });
                 var good = Create("good");
@@ -56,9 +56,9 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 Sequence = new Sequence<Notes>()
                     .SetIdlePolicy(IdlePolicy.Wait)
                     .Add(intro)
-                    .Add(new CTC(intro).WithPayload("go"), fight)
-                    .Add(new CTC(fight).WithPayload("win"), good)
-                    .Add(new CTC(fight).WithPayload("lose"), bad);
+                    .Add(new TokenCondition(intro).WithResult("go"), fight)
+                    .Add(new TokenCondition(fight).WithResult("win"), good)
+                    .Add(new TokenCondition(fight).WithResult("lose"), bad);
 
                 if (withNewChapter) Sequence.AddAfter(good, Create("chapter 2")).Add(Create("side story"));
             }
@@ -71,14 +71,14 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 return clip.OnStarted((_, befores) =>
                 {
                     Started.Add(clip.Id);
-                    Befores.AddRange(befores.Select(before => before.Payload));
+                    Befores.AddRange(befores.Select(before => before.Result));
                 });
             }
 
-            public void End(string id, object payload = null)
+            public void End(string id, object result = null)
             {
                 Assert.That(Clips[id].IsPlaying, Is.True, id);
-                Clips[id].Stop(payload);
+                Clips[id].Stop(result);
                 Assert.That(Sequence.Update(1, out _), Is.True);
             }
         }
@@ -108,10 +108,11 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             var started = new List<string>();
             var hit = new Clip("hit").OnStarted((_, _) => started.Add("hit"));
             var after = new Clip("after").OnStarted((_, _) => started.Add("after"));
-            var fight = new SequenceClip(new Sequence().Add(hit).AddAfter(hit, after).AddExit(new CTC(after)));
+            var fight = new SequenceClip(
+                new Sequence().Add(hit).AddAfter(hit, after).AddExit(new TokenCondition(after)));
             var sequence = new Sequence()
                 .Add(fight)
-                .Add(new PlayCondition(new CTC(fight).WithPayload("lose")).SetReplay(), fight);
+                .Add(new PlayCondition(new TokenCondition(fight).WithResult("lose")).SetReplay(), fight);
 
             sequence.Start();
 
@@ -150,12 +151,12 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void SequenceClip_StoppedFromOutsideEndsWithThatPayload()
+        public void SequenceClip_StoppedFromOutsideEndsWithThatResult()
         {
             var inside = new Clip("inside");
             var skipped = new SequenceClip(new Sequence().Add(inside));
-            object payload = null;
-            var next = new Clip("next").OnStarted((_, befores) => payload = befores.Single().Payload);
+            object result = null;
+            var next = new Clip("next").OnStarted((_, befores) => result = befores.Single().Result);
             var sequence = new Sequence().Add(skipped).AddAfter(skipped, next);
 
             sequence.Start();
@@ -163,7 +164,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             Assert.That(sequence.Update(1, out _), Is.True);
 
             Assert.That(inside.IsPlaying, Is.False);
-            Assert.That(payload, Is.EqualTo("skip"));
+            Assert.That(result, Is.EqualTo("skip"));
         }
 
         [Test]
@@ -253,7 +254,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 Tokens =
                 {
                     new TokenState { ClipId = "gone" },
-                    new TokenState { ClipId = "intro", Payload = "go" },
+                    new TokenState { ClipId = "intro", Result = "go" },
                 },
 
                 RunningClips =
@@ -305,7 +306,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             var state = story.Sequence.Export();
 
             Assert.That(state.RunningClips, Is.Empty);
-            Assert.That(state.Tokens.Single().Payload, Is.EqualTo("go"));
+            Assert.That(state.Tokens.Single().Result, Is.EqualTo("go"));
 
             Assert.That(story.Sequence.Update(1, out _), Is.True);
             Assert.That(story.Clips["fight"].IsPlaying, Is.True);

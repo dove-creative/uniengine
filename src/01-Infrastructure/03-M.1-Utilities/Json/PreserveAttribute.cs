@@ -1,6 +1,6 @@
 using System;
 
-namespace BlackThunder.UniEngine.DirectMapping
+namespace BlackThunder.UniEngine.Utilities.Json
 {
     /// <summary>
     /// Keeps what only the JSON serializer uses. Unity strips code that nobody seems to call from its builds, and goes

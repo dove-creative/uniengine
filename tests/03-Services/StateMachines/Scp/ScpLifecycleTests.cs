@@ -149,16 +149,16 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [Test]
         public void Sequence_CollectsAClipStoppedFromOutsideWithoutUpdatingIt()
         {
-            object payload = null;
+            object result = null;
             var first = new Clip().OnUpdated((clip, _) => clip.Stop("inside"));
-            var next = new Clip().OnStarted((_, befores) => payload = befores.Single().Payload);
+            var next = new Clip().OnStarted((_, befores) => result = befores.Single().Result);
             var sequence = new Sequence().Add(first).AddAfter(first, next);
 
             sequence.Start();
             first.Stop("outside");
             sequence.Update(1);
 
-            Assert.That(payload, Is.EqualTo("outside"));
+            Assert.That(result, Is.EqualTo("outside"));
         }
 
         [Test]

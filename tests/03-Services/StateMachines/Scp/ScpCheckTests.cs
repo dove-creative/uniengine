@@ -45,18 +45,18 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
 
             var sequence = new Sequence()
                 .Add(mission)
-                .Add(new PlayCondition(new CTC(mission).WithPayload("fail")).SetReplay(), retry)
+                .Add(new PlayCondition(new TokenCondition(mission).WithResult("fail")).SetReplay(), retry)
                 .Add(new PlayCondition(retry).SetReplay(), mission)
-                .Add(new CTC(mission).WithPayload("win"), ending);
+                .Add(new TokenCondition(mission).WithResult("win"), ending);
 
             sequence.Start();
 
-            foreach (var payload in new[] { "fail", "fail", "win" })
+            foreach (var result in new[] { "fail", "fail", "win" })
             {
-                End(sequence, mission, payload);
+                End(sequence, mission, result);
                 sequence.Check();
 
-                if (payload == "win") break;
+                if (result == "win") break;
                 End(sequence, retry);
                 sequence.Check();
             }
@@ -99,7 +99,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             var clip = Create("clip");
             var sequence = new Sequence()
                 .Add(clip)
-                .Add(new PlayCondition(new CTC(clip).WithPayload("again")).SetReplay(), clip);
+                .Add(new PlayCondition(new TokenCondition(clip).WithResult("again")).SetReplay(), clip);
 
             sequence.Start();
             End(sequence, clip, "again");
@@ -112,11 +112,11 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void Replay_PassesTheLatestPayload()
+        public void Replay_PassesTheLatestResult()
         {
-            var payloads = new List<object>();
+            var results = new List<object>();
             var talk = Create("talk");
-            var answer = new Clip("answer").OnStarted((_, befores) => payloads.Add(befores.Single().Payload));
+            var answer = new Clip("answer").OnStarted((_, befores) => results.Add(befores.Single().Result));
 
             var sequence = new Sequence()
                 .Add(talk)
@@ -128,7 +128,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
             End(sequence, answer);
             End(sequence, talk, 2);
 
-            Assert.That(payloads, Is.EqualTo(new object[] { 1, 2 }));
+            Assert.That(results, Is.EqualTo(new object[] { 1, 2 }));
         }
 
         // Predicate
@@ -238,7 +238,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void Exit_StopsTheRestAndGivesTheFirstPayload()
+        public void Exit_StopsTheRestAndGivesTheFirstResult()
         {
             object result = null;
             bool? completed = null;
@@ -277,7 +277,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         public void Exit_LeavesNoResultWhenTheSequenceIsStoppedFirst()
         {
             var clip = Create("clip");
-            var sequence = new Sequence().Add(clip).AddExit(new CTC(clip));
+            var sequence = new Sequence().Add(clip).AddExit(new TokenCondition(clip));
 
             sequence.Start();
             End(sequence, clip, "win");
@@ -290,10 +290,10 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         private Clip<object> Create(string name) => new Clip(name).OnStarted((_, _) => _started.Add(name));
 
         // Ends a clip and lets the sequence collect its token.
-        private static void End(Sequence<object> sequence, Clip<object> clip, object payload = null)
+        private static void End(Sequence<object> sequence, Clip<object> clip, object result = null)
         {
             Assert.That(clip.IsPlaying, Is.True, clip.Name);
-            clip.Stop(payload);
+            clip.Stop(result);
             Assert.That(sequence.Update(1, out _), Is.True);
         }
 

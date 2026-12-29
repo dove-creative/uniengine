@@ -32,7 +32,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     .AssignTo(out var clip1)
                 )
                 .Add(
-                    new CTC(clip1),
+                    new TokenCondition(clip1),
                     new Clip("Clip2")
                     .OnStarted((self, _) => Log.Write($"{self.Name} Started"))
                     .OnUpdated((self, _) =>
@@ -50,7 +50,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                     .AssignTo(out var clip2)
                 )
                 .Add(
-                    new CTC(clip1),
+                    new TokenCondition(clip1),
                     new Clip("Clip3")
                     .OnStarted((self, _) => Log.Write($"{self.Name} Started"))
                     .OnUpdated((self, _) =>

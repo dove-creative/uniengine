@@ -72,10 +72,10 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         public object Export() => OnExport();
         protected virtual object OnExport() => null;
 
-        public void Stop(object payload = null)
+        public void Stop(object result = null)
         {
             IsPlaying = false;
-            _token = new(this, payload);
+            _token = new(this, result);
 
             OnStop();
             Stopped?.Invoke(this);

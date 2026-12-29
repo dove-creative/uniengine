@@ -6,7 +6,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// What a sequence needs to go on later: the tokens of the clips that have ended, and the clips that are running.
     /// </summary>
     /// <remarks>
-    /// Payloads and the blackboard are the objects themselves. How they are written to a file and read again is up to
+    /// Results and the blackboard are the objects themselves. How they are written to a file and read again is up to
     /// the domain code.
     /// </remarks>
     public class SequenceState
@@ -20,7 +20,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class TokenState
     {
         public string ClipId { get; set; }
-        public object Payload { get; set; }
+        public object Result { get; set; }
     }
 
     public class RunningClipState

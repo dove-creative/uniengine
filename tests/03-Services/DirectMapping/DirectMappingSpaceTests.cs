@@ -6,6 +6,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Text.Json.Serialization;
 using BlackThunder.UniEngine.DirectMapping;
+using BlackThunder.UniEngine.Utilities.Json;
 using NUnit.Framework;
 
 namespace BlackThunder.UniEngine.Tests

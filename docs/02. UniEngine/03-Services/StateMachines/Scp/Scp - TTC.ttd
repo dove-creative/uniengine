@@ -99,7 +99,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "안쪽 Sequence를 갱신",
-              "detail": "- 안쪽이 끝나면 안쪽의 `Result`를 Payload로 자기 토큰을 남김\n- 안쪽이 실패하면 바깥도 실패로 정지, 클립 하나가 실패할 때와 같은 기준"
+              "detail": "- 안쪽이 끝나면 안쪽의 `Result`를 자기 토큰의 Result로 남김\n- 안쪽이 실패하면 바깥도 실패로 정지, 클립 하나가 실패할 때와 같은 기준"
             },
             {
               "id": "f2432dac77",
@@ -259,7 +259,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "맞으면 Sequence를 끝내는 Play Condition",
-              "detail": "- 맞은 토큰의 Payload가 `Result`\n- 토큰이 여럿이면 처음 적은 조건의 것\n- 없으면 `Idle Policy`로만 끝남"
+              "detail": "- 맞은 토큰의 Result가 Sequence의 `Result`\n- 토큰이 여럿이면 처음 적은 조건의 것\n- 없으면 `Idle Policy`로만 끝남"
             },
             {
               "id": "ebf1e594fa",
@@ -284,7 +284,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "Sequence가 끝나며 돌려주는 결과",
-              "detail": "- `Exits`로 끝났을 때만 값이 있음\n- Sequence Clip이 바깥에 Payload로 전달"
+              "detail": "- `Exits`로 끝났을 때만 값이 있음\n- Sequence Clip이 바깥에 자기 토큰의 Result로 전달"
             },
             {
               "id": "4651e06afa",
@@ -297,7 +297,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "클립을 조건과 함께 등록",
-              "detail": "- 조건 없음, CTC 하나, Play Condition, 앞 클립 중 하나를 지정\n- 같은 클립을 여러 조건으로 등록 가능\n- 다른 클립과 Id가 겹치면 거부"
+              "detail": "- 조건 없음, Token Condition 하나, Play Condition, 앞 클립 중 하나를 지정\n- 같은 클립을 여러 조건으로 등록 가능\n- 다른 클립과 Id가 겹치면 거부"
             },
             {
               "id": "bdf66463bc",
@@ -601,7 +601,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "조건이 맞는지 확인하고 맞은 토큰을 반환",
-              "detail": "- 나중에 들어온 토큰부터 맞춰 봄, 다시 했을 때 새 Payload를 전달\n- 방금 들어온 토큰이 아니라 쌓인 토큰 전체로 확인"
+              "detail": "- 나중에 들어온 토큰부터 맞춰 봄, 다시 했을 때 새 Result를 전달\n- 방금 들어온 토큰이 아니라 쌓인 토큰 전체로 확인"
             }
           ]
         },
@@ -648,7 +648,7 @@
               "row": 0,
               "column": 0,
               "columnSpan": 2,
-              "text": "CTC",
+              "text": "Token Condition",
               "bold": true,
               "fontSize": 12
             },
@@ -683,13 +683,13 @@
               "id": "a245b5956f",
               "type": "box",
               "cell": [1, 0],
-              "text": "Payload",
+              "text": "Result",
               "x": 300,
               "y": 760,
               "width": 110,
               "height": 20,
               "fontSize": 12,
-              "summary": "토큰의 Payload와 비교할 값",
+              "summary": "토큰의 Result와 비교할 값",
               "detail": "- 비교 방법을 정할 수 있음"
             },
             {
@@ -900,13 +900,13 @@
               "id": "f90f753073",
               "type": "box",
               "cell": [1, 0],
-              "text": "Payload",
+              "text": "Result",
               "x": 800,
               "y": 790,
               "width": 110,
               "height": 20,
               "fontSize": 12,
-              "summary": "토큰의 Payload",
+              "summary": "토큰의 Result",
               "detail": "- 저장할 Sequence에서는 저장할 수 있는 값만 사용"
             }
           ]
@@ -1014,7 +1014,7 @@
               "width": 100,
               "height": 20,
               "fontSize": 12,
-              "summary": "Payload를 담은 토큰을 남기고 끝냄"
+              "summary": "Result를 담은 토큰을 남기고 끝냄"
             },
             {
               "id": "37ee744ed6",
@@ -1294,7 +1294,7 @@
               "id": "c185273347",
               "type": "box",
               "cell": [1, 0],
-              "text": "Payload",
+              "text": "Result",
               "x": 630,
               "y": 1110,
               "width": 100,

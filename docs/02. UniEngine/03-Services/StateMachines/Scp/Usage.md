@@ -1,6 +1,6 @@
 # Scp 사용 예제
 
-클립의 종료 결과로 흐름을 나누고 모으는 예제이다. 앞의 두 절은 문을 여는 짧은 연출을, 뒤의 두 절은 다시 하기와 저장이 있는 긴 진행을 다룬다.
+클립의 종료 결과로 흐름을 나누고 모으는 예제이다. 앞의 두 절은 문을 여는 짧은 연출을, 그다음 두 절은 다시 하기와 저장이 있는 긴 진행을, 마지막 절은 구조를 코드 밖에 적는 방법을 다룬다.
 
 ## 목차
 
@@ -8,6 +8,7 @@
 - 시간 전달과 완료 확인
 - 다시 하기와 중첩
 - 저장하고 이어 가기
+- 스키마로 조립하기
 
 ## 클립과 조건 연결
 
@@ -33,10 +34,10 @@ var denied = new Clip("denied")
 
 var sequence = new Sequence()
     .Add(unlock)
-    .Add(new CTC(unlock).WithPayload("granted"), motion)
-    .Add(new CTC(unlock).WithPayload("granted"), chime)
+    .Add(new TokenCondition(unlock).WithResult("granted"), motion)
+    .Add(new TokenCondition(unlock).WithResult("granted"), chime)
     .Add(new PlayCondition(motion, chime), enter)
-    .Add(new CTC(unlock).WithPayload("denied"), denied);
+    .Add(new TokenCondition(unlock).WithResult("denied"), denied);
 ```
 
 unlock만 시작 클립이다. 같은 'granted' 토큰을 두 조건이 참조하므로 motion과 chime이 함께 시작된다. enter의 PlayCondition은 기본값 All을 사용하며, 두 클립의 토큰이 모두 모인 시점에 시작 콜백이 호출된다.
@@ -64,27 +65,15 @@ Console.WriteLine($"Completed = {succeeded}");
 | 4 | enter가 첫 갱신에서 끝난다. 이 호출은 true를 반환한다. |
 | 5 | 실행 중인 클립이 없어 false를 반환한다. 반복문을 빠져나오며 'Completed = True'를 출력한다. |
 
-accessGranted를 false로 바꿔 처음부터 실행하면 첫 호출에서 'Access denied'를 출력한다. 둘째 호출에서 denied가 끝나고 셋째 호출에서 시퀀스가 정상 완료된다. 여기서 succeeded는 시퀀스의 재생 완료를 뜻한다. 잠금 해제 성공 여부는 unlock의 Payload에 담긴 별개의 결과이다.
+accessGranted를 false로 바꿔 처음부터 실행하면 첫 호출에서 'Access denied'를 출력한다. 둘째 호출에서 denied가 끝나고 셋째 호출에서 시퀀스가 정상 완료된다. 여기서 succeeded는 시퀀스의 재생 완료를 뜻한다. 잠금 해제 성공 여부는 unlock의 토큰에 담긴 별개의 결과이다.
 
 ## 다시 하기와 중첩
 
-[Scp - Sample](Scp%20-%20Sample.ttd)은 아래 시퀀스를 그래프로 그린 것이다. 도입이 끝나면 싸움과 심부름을 함께 진행한다. 싸움에 지면 다시 준비해서 또 싸우고, 싸움에 이기고 심부름도 마친 데다 당근이 세 개 이상이면 잔치를 연다.
+도입이 끝나면 싸움과 심부름을 함께 진행한다. 싸움에 지면 다시 준비해서 또 싸우고, 싸움에 이기고 심부름도 마친 데다 당근이 세 개 이상이면 잔치를 연다.
 
-```mermaid
-flowchart LR
-    begin((" ")) --> intro
-    intro --> fight
-    intro --> errand
-    subgraph fight ["fight: SequenceClip"]
-        enter --> duel
-    end
-    fight -- "lose, Replay" --> retry
-    retry -- Replay --> fight
-    fight -- win --> ready{" "}
-    errand --> ready
-    ready -- "carrots >= 3" --> feast
-    feast --> finish(((" ")))
-```
+<img src="Images/Sample.svg" alt="Intro 뒤에 Fight와 Errand로 갈라지고, Fight에서 lose이면 Retry를 거쳐 다시 Fight로, win이면 Errand와 All에서 모여 Carrots &gt;= 3일 때 Feast로 이어지는 흐름과, Enter와 Duel을 지나 win이나 lose로 끝나는 Fight의 안쪽 흐름" width="960">
+
+원은 클립, 마름모는 조건에 따라 갈라지거나 모이는 곳이다. 주황색으로 채운 Fight는 SequenceClip이며, 그 안쪽 시퀀스를 아래에 따로 그렸다.
 
 ```csharp
 using System;
@@ -102,7 +91,7 @@ public static class Story
         var arena = new Sequence()
             .Add(enter)
             .AddAfter(enter, duel)
-            .AddExit(new CTC(duel));
+            .AddExit(new TokenCondition(duel));
 
         var intro = new Delay("intro", 0.25f) { Id = "intro" };
         var battle = new SequenceClip("fight", arena) { Id = "fight" };
@@ -110,8 +99,8 @@ public static class Story
         var errand = new Delay("errand", 0.5f) { Id = "errand" };
         var feast = new Delay("feast", 0.25f) { Id = "feast" };
 
-        var lost = new PlayCondition(new CTC(battle).WithPayload("lose")).SetReplay();
-        var ready = new PlayCondition(new CTC(battle).WithPayload("win"), new CTC(errand))
+        var lost = new PlayCondition(new TokenCondition(battle).WithResult("lose")).SetReplay();
+        var ready = new PlayCondition(new TokenCondition(battle).WithResult("win"), new TokenCondition(errand))
             .SetPredicate(() => Carrots >= 3);
 
         return new Sequence()
@@ -122,12 +111,12 @@ public static class Story
             .Add(lost, retry)
             .Add(new PlayCondition(retry).SetReplay(), battle)
             .Add(ready, feast)
-            .AddExit(new CTC(feast));
+            .AddExit(new TokenCondition(feast));
     }
 }
 ```
 
-- 안쪽의 arena는 duel이 끝나면 AddExit에 따라 끝난다. duel의 Payload인 'win'이나 'lose'가 arena의 Result가 되고, battle이 이를 자기 Payload로 남긴다.
+- 안쪽의 arena는 duel이 끝나면 AddExit에 따라 끝난다. duel의 Result인 'win'이나 'lose'가 arena의 Result가 되고, battle이 이를 자기 토큰의 Result로 남긴다.
 - battle에는 조건이 둘 있다. intro 뒤에 처음 여는 조건과, retry 뒤에 다시 여는 조건이다. 두 번째 조건과 retry의 조건에만 Replay를 지정한다.
 - 이기고 심부름을 마쳤는데 당근이 모자라면 실행 중인 클립이 없다. IdlePolicy가 Wait이므로 시퀀스는 끝나지 않고 기다린다.
 
@@ -154,4 +143,44 @@ restored.Start(state);
 
 내보낸 상태에는 intro의 토큰과 실행 중인 battle·errand가 있고, battle의 상태에는 다시 안쪽의 enter 토큰과 실행 중인 duel이 있다. 이어서 시작하면 duel과 errand는 처음부터 다시 실행된다. Create에 새 클립을 추가한 다음 버전에서도 이 상태로 시작할 수 있으며, 조건이 이미 맞는 새 클립은 바로 열린다.
 
-상태를 파일로 옮기는 코드는 도메인에 둔다. Payload와 State는 object이므로 JSON으로 읽을 때 형식을 직접 되돌려야 한다. 예를 들어 System.Text.Json은 object 자리의 'win'을 문자열이 아닌 JsonElement로 읽어, 그대로 두면 `WithPayload("win")`과 일치하지 않는다. State에는 battle처럼 SequenceClip인 경우 SequenceState가 들어 있다.
+상태를 파일로 옮기는 코드는 도메인에 둔다. Result와 State는 object이므로 JSON으로 읽을 때 형식을 직접 되돌려야 한다. 예를 들어 System.Text.Json은 object 자리의 'win'을 문자열이 아닌 JsonElement로 읽어, 그대로 두면 `WithResult("win")`과 일치하지 않는다. State에는 battle처럼 SequenceClip인 경우 SequenceState가 들어 있다.
+
+## 스키마로 조립하기
+
+싸움에 지면 다시 싸우고, 이기면 당근이 모이기를 기다렸다가 잔치를 여는 이야기를 스키마로 적는다.
+
+```json
+{
+  "Sequences": [
+    { "Id": "story", "IdlePolicy": "Wait", "Conditions": ["start", "lost", "ready"], "Exits": ["done"] }
+  ],
+  "Conditions": [
+    { "Id": "start", "Open": ["fight"] },
+    { "Id": "lost", "Open": ["fight"], "Tokens": [{ "Clip": "fight", "Result": "패배" }], "Replay": true },
+    { "Id": "ready", "Open": ["feast"], "Tokens": [{ "Clip": "fight", "Result": "승리" }], "Predicate": "당근 >= 3" },
+    { "Id": "done", "Tokens": [{ "Clip": "feast" }] }
+  ],
+  "Clips": [
+    { "Id": "fight", "Action": "싸움(플레이어, 여우) IF 플레이어가 이김 THEN \"승리\" ELSE \"패배\"" },
+    { "Id": "feast", "Action": "WAIT 0.25초" }
+  ]
+}
+```
+
+Action과 Predicate에 적은 일을 하는 코드를 Id로 연결하고, 실행할 시퀀스를 고른다.
+
+```csharp
+public static Sequence<object> Create(string json, Func<bool> winsFight, Func<int> countCarrots) =>
+    new SequenceBuilder(SequenceSchema.Read(json))
+        .SetAction("fight", clip => clip.OnUpdated((self, _) => self.Stop(winsFight() ? "승리" : "패배")))
+        .SetClip("feast", data => new Delay(data.Id, 0.25f) { Id = data.Id })
+        .SetPredicate("ready", () => countCarrots() >= 3)
+        .Build("story");
+```
+
+SetPredicate를 빠뜨리면 Build가 다음과 같이 알린다.
+
+```text
+The sequence 'story' needs code for:
+- the condition 'ready': 당근 >= 3
+```

@@ -15,6 +15,7 @@ namespace BlackThunder.UniEngine.Samples
             RunCheckTypes();
             RunBlackboard();
             RunStory();
+            RunSchema();
             RunStop();
             RunFailure();
         }
@@ -33,10 +34,10 @@ namespace BlackThunder.UniEngine.Samples
 
                 var sequence = new Sequence()
                     .Add(unlock)
-                    .Add(new CTC(unlock).WithPayload("granted"), open)
-                    .Add(new CTC(unlock).WithPayload("granted"), chime)
+                    .Add(new TokenCondition(unlock).WithResult("granted"), open)
+                    .Add(new TokenCondition(unlock).WithResult("granted"), chime)
                     .Add(new PlayCondition(open, chime), enter)
-                    .Add(new CTC(unlock).WithPayload("denied"), notice);
+                    .Add(new TokenCondition(unlock).WithResult("denied"), notice);
 
                 Console.WriteLine($"Answer: {answer}");
                 trace.Play(sequence);
@@ -125,7 +126,7 @@ namespace BlackThunder.UniEngine.Samples
             }
         }
 
-        // The graph of this sequence is drawn in 'Scp - Sample.ttd' beside the documents of Scp.
+        // The graph of this sequence is drawn in 'Usage.md' of the documents of Scp.
         private static Sequence<object> CreateStory(Trace trace, IEnumerable<string> results, Func<int> countCarrots)
         {
             var nextResult = new Queue<string>(results);
@@ -136,7 +137,7 @@ namespace BlackThunder.UniEngine.Samples
             var arena = new Sequence()
                 .Add(enter)
                 .AddAfter(enter, duel)
-                .AddExit(new CTC(duel));
+                .AddExit(new TokenCondition(duel));
 
             var intro = trace.Watch(new Delay("intro", 0.25f) { Id = "intro" });
             var fight = trace.Watch(new SequenceClip("fight", arena) { Id = "fight" });
@@ -144,8 +145,8 @@ namespace BlackThunder.UniEngine.Samples
             var errand = trace.Watch(new Delay("errand", 0.5f) { Id = "errand" });
             var feast = trace.Watch(new Delay("feast", 0.25f) { Id = "feast" });
 
-            var lost = new PlayCondition(new CTC(fight).WithPayload("lose")).SetReplay();
-            var ready = new PlayCondition(new CTC(fight).WithPayload("win"), new CTC(errand))
+            var lost = new PlayCondition(new TokenCondition(fight).WithResult("lose")).SetReplay();
+            var ready = new PlayCondition(new TokenCondition(fight).WithResult("win"), new TokenCondition(errand))
                 .SetPredicate(() => countCarrots() >= 3);
 
             return new Sequence()
@@ -156,7 +157,51 @@ namespace BlackThunder.UniEngine.Samples
                 .Add(lost, retry)
                 .Add(new PlayCondition(retry).SetReplay(), fight)
                 .Add(ready, feast)
-                .AddExit(new CTC(feast));
+                .AddExit(new TokenCondition(feast));
+        }
+
+        // The same kind of story, but what opens what is written in JSON. Only the actions and predicates are code.
+        private static void RunSchema()
+        {
+            Console.WriteLine("[Schema]");
+            const string json = @"{
+  ""Sequences"": [
+    { ""Id"": ""story"", ""Conditions"": [""start"", ""lost"", ""won""], ""Exits"": [""done""] }
+  ],
+  ""Conditions"": [
+    { ""Id"": ""start"", ""Open"": [""fight""] },
+    { ""Id"": ""lost"", ""Open"": [""fight""], ""Tokens"": [{ ""Clip"": ""fight"", ""Result"": ""lose"" }],
+      ""Replay"": true },
+    { ""Id"": ""won"", ""Open"": [""feast""], ""Tokens"": [{ ""Clip"": ""fight"", ""Result"": ""win"" }],
+      ""Predicate"": ""carrots >= 3"" },
+    { ""Id"": ""done"", ""Tokens"": [{ ""Clip"": ""feast"" }] }
+  ],
+  ""Clips"": [
+    { ""Id"": ""fight"", ""Action"": ""fight(player, fox) IF player wins THEN \""win\"" ELSE \""lose\"""" },
+    { ""Id"": ""feast"", ""Action"": ""WAIT 0.25s"" }
+  ]
+}";
+
+            var trace = new Trace();
+            var results = new Queue<string>(new[] { "lose", "win" });
+            var builder = new SequenceBuilder(SequenceSchema.Read(json))
+                .SetAction("fight", clip => trace.Watch(clip).OnUpdated((self, _) => self.Stop(results.Dequeue())));
+
+            try
+            {
+                builder.Build("story");
+            }
+            catch (InvalidOperationException error)
+            {
+                Console.WriteLine(error.Message);
+            }
+
+            var carrots = 3;
+            builder
+                .SetPredicate("won", () => carrots >= 3)
+                .SetClip("feast", data => trace.Watch(new Delay(data.Id, 0.25f) { Id = data.Id }));
+
+            trace.Play(builder.Build("story"));
         }
 
         private static void RunStop()

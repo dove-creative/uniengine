@@ -1,0 +1,579 @@
+{
+  "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
+  "format": "twin-turbo-diagrams",
+  "version": 11,
+  "summary": "시퀀스의 구조를 적는 저장 스키마",
+  "detail": "- 상자는 JSON 객체 하나이다. 각 줄은 왼쪽부터 값의 이름, 설명, 형식이다. 형식에 `?`가 있으면 비워도 되는 값이다.\n- 파일에는 `Sequences`, `Clips`, `Conditions` 목록이 있고, 각각 `Sequence`, `Clip`, `Play Condition`을 모두 담는다. 처음 실행할 시퀀스는 실행하는 쪽이 `Id`로 고른다.\n- 없는 `Id`를 가리키거나 시퀀스가 안쪽에서 다시 자신을 가리키면 읽을 때 오류로 알린다.\n- 점선 화살표는 `Id`로 가리키는 객체를, 실선은 그 값에 든 객체나 목록을 나타낸다.\n- 선 끝의 `1`과 `N`은 그쪽이 하나인지 여럿인지를 나타낸다. 선의 색은 가까운 선을 구별할 뿐 뜻이 없다.\n- 밑줄 친 `Id`는 객체를 구별하는 키이며, 같은 종류의 객체끼리 파일 전체에서 겹치지 않는다.\n- 흐름은 모두 `PlayCondition`에 적는다. 조건은 먼저 끝나야 하는 클립과 맞으면 여는 클립을 가리킨다.\n- `Predicate`와 `Action`은 AI가 읽고 도메인 코드로 옮기는 표기이며 Scp가 실행하지 않는다. 옮긴 코드는 조건과 클립의 `Id`로 연결하고, 연결한 코드가 없으면 시퀀스를 만들 때 오류로 알린다.\n- 이 표기에서 대상과 동작의 이름은 자유롭게 짓고 수치는 분명히 적는다. 기호로 적기 어려운 것은 자연어로 적는다.\n- 어디까지 진행했는지는 여기에 적지 않고 `SequenceState`에 따로 저장한다.",
+  "pages": [
+    {
+      "id": "scp-schema",
+      "name": "Scp Schema",
+      "nodes": [
+        {
+          "id": "sequence",
+          "type": "box",
+          "x": 40,
+          "y": 100,
+          "width": 390,
+          "height": 150,
+          "columns": [90, 230, 70],
+          "rows": [30, 30, 30, 30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 3,
+              "text": "Sequence",
+              "bold": true,
+              "fontSize": 12,
+              "fill": "#dae8fc"
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Id",
+              "underline": true,
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "text": "고유 이름",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 2,
+              "text": "문자열",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "text": "IdlePolicy",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "text": "열린 클립이 없을 때 끝낼지 기다릴지",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 0,
+              "text": "Conditions",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 1,
+              "text": "클립을 여는 조건",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 2,
+              "text": "Id 목록",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 0,
+              "text": "Exits",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 1,
+              "text": "시퀀스를 끝내는 조건",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 2,
+              "text": "Id 목록?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            }
+          ],
+          "summary": "시퀀스 하나",
+          "detail": "- `IdlePolicy`는 열린 클립이 없을 때 끝내는 Complete와 기다리는 Wait 가운데 하나이며, 적지 않으면 Complete이다.\n- `Conditions`는 클립을 여는 조건이며, 적은 차례로 검사한다.\n- `Exits`는 시퀀스를 끝내는 조건이며 하나만 맞아도 끝난다. `Conditions`보다 먼저 검사하며, `Tokens`와 `Predicate` 가운데 하나는 있어야 한다."
+        },
+        {
+          "id": "condition",
+          "type": "box",
+          "x": 540,
+          "y": 170,
+          "width": 380,
+          "height": 210,
+          "columns": [80, 230, 70],
+          "rows": [30, 30, 30, 30, 30, 30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 3,
+              "text": "Play Condition",
+              "bold": true,
+              "fontSize": 12,
+              "fill": "#dae8fc"
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Id",
+              "underline": true,
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "text": "고유 이름",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 2,
+              "text": "문자열",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "text": "Open",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "text": "맞으면 여는 클립",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 2,
+              "text": "Id 목록?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 0,
+              "text": "Tokens",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 1,
+              "text": "먼저 끝나야 하는 클립",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 2,
+              "text": "목록?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 0,
+              "text": "CheckType",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 1,
+              "text": "토큰이 모두 필요한지 하나면 되는지",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 5,
+              "column": 0,
+              "text": "Predicate",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 5,
+              "column": 1,
+              "text": "토큰이 아닌 조건",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 5,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 6,
+              "column": 0,
+              "text": "Replay",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 6,
+              "column": 1,
+              "text": "끝난 클립도 다시 열지",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 6,
+              "column": 2,
+              "text": "참거짓?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            }
+          ],
+          "summary": "클립을 열거나 시퀀스를 끝내는 조건 하나",
+          "detail": "- `Open`은 조건이 맞으면 여는 클립이며 적은 차례로 연다. `Exits`에 쓰는 조건에는 적지 않는다.\n- 한 클립을 여는 조건이 여럿이면 하나만 맞아도 연다. 한 클립은 한 시퀀스의 조건만 연다.\n- `CheckType`은 `Tokens`가 모두 필요한 All과 하나면 되는 Any 가운데 하나이며, 적지 않으면 All이다.\n- `Predicate`는 토큰이 아닌 조건이며, `CheckType`과 관계없이 함께 맞아야 한다. 예: `당근 >= 3 AND 멘탈 >= 10`\n- `Predicate`에는 `>`, `>=`, `=`, `<=`, `<`와 `AND`, `OR`, `NOT`을 쓴다.\n- `Replay`는 마친 클립을 다시 여는 조건에 적는다. 새 토큰이 올 때마다 열므로 `Tokens`가 있어야 한다. `Exits`에 쓰는 조건에는 적지 않는다.\n- `Tokens`와 `Predicate`가 모두 없는 조건은 시퀀스를 시작할 때 바로 맞는다. 시작 클립은 이 조건으로 연다."
+        },
+        {
+          "id": "clip",
+          "type": "box",
+          "x": 1000,
+          "y": 40,
+          "width": 320,
+          "height": 150,
+          "columns": [110, 150, 60],
+          "rows": [30, 30, 30, 30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 3,
+              "text": "Clip",
+              "bold": true,
+              "fontSize": 12,
+              "fill": "#dae8fc"
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Id",
+              "underline": true,
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "text": "고유 이름",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 2,
+              "text": "문자열",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "text": "Name",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "text": "사람이 알아보는 이름",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 0,
+              "text": "Action",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 1,
+              "text": "하는 일과 끝나는 결과",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 3,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 0,
+              "text": "Sequence (FK)",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 1,
+              "text": "안쪽에서 실행할 시퀀스",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 4,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            }
+          ],
+          "summary": "클립 하나",
+          "detail": "- `Id`는 한 번 정하면 바꾸지 않는다. 진행 상태도 이 `Id`로 클립을 가리킨다.\n- `Action`은 클립이 하는 일과 끝나는 결과이다. 예: `싸움(플레이어, 여우) IF 플레이어가 이김 THEN \"승리\" ELSE \"패배\"`\n- 하는 일은 `이름(대상, ...)`, 기다리는 시간은 `WAIT 0.25초`, 나뉘는 결과는 `IF ... THEN ... ELSE ...`로 적는다.\n- 결과는 따옴표로 감싼다. `Token Condition`의 `Result`는 이 가운데 하나여야 한다.\n- 다음에 무엇을 열지는 `Action`에 적지 않는다.\n- `Action`과 `Sequence` 가운데 하나만 적는다.\n- `Sequence`는 안쪽에서 실행할 시퀀스의 `Id`이다. 여러 클립이 같은 시퀀스를 가리키면 저마다 따로 실행한다.\n- 무엇이 자기를 열고 다음에 무엇이 이어지는지 알지 못한다."
+        },
+        {
+          "id": "token-condition",
+          "type": "box",
+          "x": 1000,
+          "y": 260,
+          "width": 320,
+          "height": 90,
+          "columns": [60, 200, 60],
+          "rows": [30, 30, 30],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 3,
+              "text": "Token Condition",
+              "bold": true,
+              "fontSize": 12,
+              "fill": "#dae8fc"
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Clip",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "text": "기다리는 클립",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 2,
+              "text": "문자열",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 0,
+              "text": "Result",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 1,
+              "text": "기다리는 결과, 비우면 무엇이든",
+              "align": "left",
+              "fontSize": 12
+            },
+            {
+              "row": 2,
+              "column": 2,
+              "text": "문자열?",
+              "textColor": "#6b7280",
+              "align": "left",
+              "fontSize": 12
+            }
+          ],
+          "summary": "기다리는 토큰 하나",
+          "detail": "- `Clip`은 이 조건을 쓰는 시퀀스에 있는 클립의 `Id`이다.\n- `Result`를 적지 않으면 그 클립이 어떤 결과로 끝나도 맞는다.\n- 적은 차례대로 여는 클립에 토큰을 전달한다.\n- 다른 곳에서 가리키지 않으므로 `Id`가 없다."
+        }
+      ],
+      "lines": [
+        {
+          "id": "sequence-conditions",
+          "from": "sequence",
+          "fromCell": [3, 2],
+          "fromSide": "right",
+          "fromPosition": 20,
+          "to": "condition",
+          "toCell": [1, 0],
+          "toSide": "left",
+          "toPosition": 10,
+          "startLabel": "1",
+          "endLabel": "N",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 50,
+          "dashed": true,
+          "summary": "클립을 여는 조건",
+          "manualRoute": true,
+          "points": [
+            [430, 210],
+            [540, 210]
+          ]
+        },
+        {
+          "id": "sequence-exits",
+          "from": "sequence",
+          "fromCell": [4, 2],
+          "fromSide": "right",
+          "to": "condition",
+          "toCell": [1, 0],
+          "toSide": "left",
+          "toPosition": 20,
+          "startLabel": "1",
+          "endLabel": "N",
+          "endLabelOffset": [0, 30],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 50,
+          "dashed": true,
+          "summary": "시퀀스를 끝내는 조건",
+          "manualRoute": true,
+          "points": [
+            [430, 235],
+            [490, 235],
+            [490, 220],
+            [540, 220]
+          ]
+        },
+        {
+          "id": "condition-open",
+          "from": "condition",
+          "fromCell": [2, 2],
+          "fromSide": "right",
+          "to": "clip",
+          "toCell": [1, 0],
+          "toSide": "left",
+          "startLabel": "N",
+          "endLabel": "N",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 50,
+          "dashed": true,
+          "color": "#2563eb",
+          "summary": "조건이 맞으면 여는 클립",
+          "manualRoute": true,
+          "points": [
+            [920, 245],
+            [950, 245],
+            [950, 85],
+            [1000, 85]
+          ]
+        },
+        {
+          "id": "condition-tokens",
+          "from": "condition",
+          "fromCell": [3, 2],
+          "fromSide": "right",
+          "to": "token-condition",
+          "toCell": [0, 0],
+          "toSide": "left",
+          "startLabel": "1",
+          "endLabel": "N",
+          "startMarker": "none",
+          "endMarker": "none",
+          "summary": "조건에 든 토큰",
+          "manualRoute": true,
+          "points": [
+            [920, 275],
+            [1000, 275]
+          ]
+        },
+        {
+          "id": "token-condition-clip",
+          "from": "token-condition",
+          "fromCell": [1, 2],
+          "fromSide": "right",
+          "to": "clip",
+          "toCell": [1, 2],
+          "toSide": "right",
+          "startLabel": "N",
+          "endLabel": "1",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 50,
+          "dashed": true,
+          "color": "#ea580c",
+          "summary": "끝나기를 기다리는 클립",
+          "manualRoute": true,
+          "points": [
+            [1320, 305],
+            [1360, 305],
+            [1360, 85],
+            [1320, 85]
+          ]
+        }
+      ]
+    }
+  ]
+}

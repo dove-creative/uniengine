@@ -11,6 +11,7 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 - 시퀀스의 갱신과 완료
 - 시퀀스 중첩
 - 상태 내보내기와 복원
+- 스키마로 조립하기
 - 후속 설계
 
 ## 소개
@@ -23,21 +24,23 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 
 계층표에서는 이러한 분기와 합류를 페트리넷형 상태 기계로 분류한다. 시퀀스는 한 실행 동안 종료 토큰을 축적하며 한 토큰을 여러 후속 조건에서 참조할 수 있다.
 
-구성 요소의 관계는 [Scp - TTC](Scp%20-%20TTC.ttd)에, 시퀀스 하나를 그래프로 그린 예는 [Scp - Sample](Scp%20-%20Sample.ttd)에 있다. 두 파일은 [Twin Turbo Diagrams](https://github.com/dove-creative/twin-turbo-diagrams)로 연다.
+구성 요소의 관계는 [Scp - TTC](Scp%20-%20TTC.ttd)에, 저장 스키마의 구성은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 두 파일은 [Twin Turbo Diagrams](https://github.com/dove-creative/twin-turbo-diagrams)로 연다.
 
 ## 클립과 공유 데이터
 
 | 구성 요소 | 책임과 데이터 |
 | --- | --- |
 | IClip | 시퀀스가 개별 클립을 시작·갱신·정지하고 종료 결과를 회수하는 계약이다. 조건을 다시 검사하라는 요청과 상태 내보내기도 이 계약으로 전달한다. |
-| `Clip<TBlackboard>` | IsPlaying과 해당 실행의 Blackboard를 보유한다. 시작할 때 선행 토큰, 갱신할 때 deltaTime을 받는다. 작업이 끝나면 Stop(payload)으로 종료 결과를 남긴다. |
-| ClipToken | 결과를 낸 Clip, 작업의 출력인 Payload, 완료 표시(Completed)와 버전(Version)을 담는다. |
+| `Clip<TBlackboard>` | IsPlaying과 해당 실행의 Blackboard를 보유한다. 시작할 때 선행 토큰, 갱신할 때 deltaTime을 받는다. 작업이 끝나면 Stop(result)로 종료 결과를 남긴다. |
+| ClipToken | 결과를 낸 Clip, 작업의 결과인 Result, 완료 표시(Completed)와 버전(Version)을 담는다. |
 | `Sequence<TBlackboard>` | 시작 클립, 후속 조건, 끝내는 조건, 실행 중인 클립과 이번 실행의 누적 토큰을 관리한다. Start마다 새 Blackboard를 생성해 그 실행의 모든 클립에 전달한다. |
 | Delay | 시작할 때 대기 시간을 다시 설정하고, 갱신마다 deltaTime을 빼서 남은 시간이 0 이하가 되면 끝나는 클립이다. |
 | SequenceClip | 시퀀스 하나를 감싸 다른 시퀀스의 클립으로 만든다. |
 | SequenceState | 실행 중인 시퀀스를 나중에 이어 가는 데 필요한 상태이다. |
+| SequenceSchema | 시퀀스의 구조를 코드 밖에 적은 데이터이다. |
+| `SequenceBuilder<TBlackboard>` | 스키마와 도메인 코드를 이어 시퀀스를 만든다. |
 
-같은 실행 내내 공유할 데이터는 Blackboard에, 특정 선행 작업의 판단 결과는 ClipToken.Payload에 둔다. 시작 클립은 빈 선행 토큰 목록을 받고, 후속 클립은 자신의 조건을 만족시킨 토큰을 받는다. `Clip<TBlackboard>`는 전달된 Blackboard가 지정한 참조 형식과 호환되어야 한다. 비제네릭 Clip·Sequence·Delay·SequenceClip은 object를 사용한다.
+같은 실행 내내 공유할 데이터는 Blackboard에, 특정 선행 작업의 판단 결과는 ClipToken.Result에 둔다. 시작 클립은 빈 선행 토큰 목록을 받고, 후속 클립은 자신의 조건을 만족시킨 토큰을 받는다. `Clip<TBlackboard>`는 전달된 Blackboard가 지정한 참조 형식과 호환되어야 한다. 비제네릭 Clip·Sequence·Delay·SequenceClip은 object를 사용한다.
 
 Name은 사람이 알아보는 이름이라 겹쳐도 된다. Id는 상태를 내보낼 때 클립을 가리키는 고유 번호이며, 도메인 코드가 정하고 저장한 뒤에는 바꾸지 않는다. 한 시퀀스에서 서로 다른 클립의 Id가 겹치면 등록을 거부하고, 상태를 내보내지 않는 시퀀스에서는 비워 둘 수 있다.
 
@@ -48,7 +51,7 @@ Name은 사람이 알아보는 이름이라 겹쳐도 된다. Id는 상태를 �
 | 표현 | 재생 조건 |
 | --- | --- |
 | AddAfter(before, next) | before에서 나온 토큰이 있으면 next를 시작한다. 같은 before에 후속 클립을 여러 개 등록하면 흐름이 갈라진다. |
-| CTC | 지정한 클립 인스턴스의 토큰과 일치한다. WithPayload·WithVersion·CompletedOnly로 일치 조건을 좁힌다. |
+| TokenCondition | 지정한 클립 인스턴스의 토큰과 일치한다. WithResult·WithVersion·CompletedOnly로 일치 조건을 좁힌다. |
 | PlayCondition과 CheckType.All | 등록한 조건마다 일치하는 누적 토큰이 하나씩 있어야 한다. 후속 클립에 조건 순서대로 일치 토큰을 전달한다. 기본 방식이다. |
 | PlayCondition과 CheckType.Any | 조건 순서대로 검사해 처음 일치한 토큰 하나를 후속 클립에 전달한다. |
 | PlayCondition의 Predicate | 토큰이 아닌 조건을 도메인 코드의 대리자로 확인한다. CheckType과 관계없이 항상 함께 맞아야 한다. |
@@ -77,7 +80,7 @@ Predicate가 확인하는 값은 시퀀스가 지켜보지 않는다. 값이 바
 
 | 끝나는 경우 | Result |
 | --- | --- |
-| AddExit으로 등록한 조건이 맞았다. 실행 중이던 클립은 정지한다. | 맞은 토큰의 Payload이다. 토큰이 여럿이면 처음 적은 조건의 것이다. |
+| AddExit으로 등록한 조건이 맞았다. 실행 중이던 클립은 정지한다. | 맞은 토큰의 Result이다. 토큰이 여럿이면 처음 적은 조건의 것이다. |
 | 실행 중인 클립이 없고 IdlePolicy가 기본값인 Complete이다. | null |
 
 IdlePolicy가 Wait이면 실행 중인 클립이 없어도 끝나지 않고 다음 Check를 기다린다. Predicate가 나중에 맞기를 기다리는 시퀀스에는 Wait을 지정한다. Complete에서는 기다리는 동안 시퀀스가 끝나 누적 토큰을 잃는다.
@@ -96,7 +99,7 @@ IdlePolicy가 Wait이면 실행 중인 클립이 없어도 끝나지 않고 다�
 
 SequenceClip은 바깥 시퀀스에서 다른 클립과 똑같이 취급된다. 안쪽 시퀀스는 자기 토큰과 Blackboard를 따로 가지며, Id도 안쪽에서만 겹치지 않으면 된다.
 
-- 안쪽이 정상으로 끝나면 안쪽의 Result를 Payload로 남긴다. 바깥은 이 Payload로 분기한다.
+- 안쪽이 정상으로 끝나면 안쪽 시퀀스의 Result를 자기 토큰의 Result로 남긴다. 바깥은 이 값으로 분기한다.
 - 다시 시작하면 안쪽도 처음부터 새로 실행한다.
 - 밖에서 정지하면 안쪽도 정지한다.
 - 안쪽이 실패하거나 안쪽만 따로 정지되면 바깥도 실패로 정지한다. 클립 하나가 실패할 때와 같은 기준이다.
@@ -108,7 +111,27 @@ Export는 활성 시퀀스의 상태를 SequenceState로 내보내고, Start에 
 - 실행 중이던 클립은 처음부터 다시 시작한다. 하던 곳부터 이어 갈 클립은 OnExport로 자기 상태를 내보내고 OnRestore로 돌려받는다. SequenceClip은 안쪽 시퀀스의 상태를 이렇게 전달한다.
 - 비활성 시퀀스는 내보내기를 거부하므로, 끝난 진행이 저장된 진행을 빈 상태로 덮어쓰지 않는다. 끝났거나 실행 중인 클립에 Id가 없을 때도 거부한다.
 - 시퀀스에 없는 Id는 건너뛰고 Log로 알린다.
-- 파일의 형식과 저장하는 때는 도메인 코드의 책임이다. Payload와 Blackboard는 객체 그대로 담기므로, 읽은 뒤에도 조건의 값과 같은지 비교할 수 있는 형식으로 되돌려야 한다.
+- 파일의 형식과 저장하는 때는 도메인 코드의 책임이다. 토큰의 Result와 Blackboard는 객체 그대로 담기므로, 읽은 뒤에도 조건의 값과 같은지 비교할 수 있는 형식으로 되돌려야 한다.
+
+## 스키마로 조립하기
+
+SequenceSchema는 어떤 조건이 어떤 클립을 여는지를 JSON으로 적은 것이다. Read로 읽고 Write로 쓰며, 값의 뜻은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 진행 상태는 담지 않는다. 진행은 SequenceState에 따로 저장하고, 같은 클립의 Id로 이어진다.
+
+클립이 하는 일(Action)과 토큰이 아닌 조건(Predicate)은 실행하는 코드가 아니라, 사람이나 AI가 읽고 도메인 코드로 옮기는 글이다. 옮긴 코드는 Id로 SequenceBuilder에 연결한다.
+
+| SequenceBuilder의 메서드 | 역할 |
+| --- | --- |
+| SetAction | 클립의 Id에 OnStarted·OnUpdated·OnStopped로 할 일을 등록한다. |
+| SetClip | Delay처럼 직접 만든 형식의 클립을 쓴다. 호출할 때마다 받은 Id로 새 클립을 만들어야 한다. |
+| SetPredicate | 조건의 Id에 대리자를 연결한다. |
+| Build | Id로 고른 시퀀스를 그 안쪽 시퀀스까지 만든다. 호출할 때마다 클립을 새로 만든다. |
+
+- Sequence를 적은 클립은 SequenceClip으로 만들어진다. 안쪽 시퀀스도 바깥과 같은 형식의 Blackboard를 쓰지만 객체는 따로 가진다.
+- 코드가 없는 Action과 Predicate가 있으면 Build가 InvalidOperationException으로 거부하며, 빠진 것의 Id와 글을 모두 알린다. 고른 시퀀스에 들지 않는 것은 묻지 않는다.
+- Read와 SequenceBuilder의 생성자는 스키마가 서로 맞는지 검사하고, 찾은 문제를 ArgumentException 하나로 알린다. 뒤의 검사는 앞의 검사를 통과한 다음에 하므로, 고친 뒤에 다른 문제가 나올 수 있다.
+- 기다리는 Result는 클립의 Action에 따옴표로 적은 결과 가운데 하나여야 한다. SequenceClip의 결과는 안쪽 시퀀스의 Exits에서 얻는다. 클립이 실행 중에 실제로 낸 결과가 Action에 적은 것인지는 검사하지 않는다.
+- Tokens가 없는 조건의 Replay, Tokens와 Predicate가 모두 없는 Exits의 조건은 뜻대로 동작할 수 없으므로 거부한다.
+- 어느 시퀀스도 쓰지 않는 조건이나 클립은 허용한다.
 
 ## 후속 설계
 

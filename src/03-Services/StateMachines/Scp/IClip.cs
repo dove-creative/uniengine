@@ -23,6 +23,6 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// </summary>
         object Export();
         bool TryGetToken(out ClipToken token);
-        void Stop(object payload = null);
+        void Stop(object result = null);
     }
 }

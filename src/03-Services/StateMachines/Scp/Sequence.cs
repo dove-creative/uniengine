@@ -29,7 +29,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         // Front --------------------
         public TBlackboard Blackboard { get; private set; }
         /// <summary>
-        /// The payload of the token that met an exit, or null if the sequence has not ended by an exit.
+        /// The result of the token that met an exit, or null if the sequence has not ended by an exit.
         /// </summary>
         public object Result { get; private set; }
         public IdlePolicy IdlePolicy { get; private set; } = IdlePolicy.Complete;
@@ -89,7 +89,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             return this;
         }
 
-        public Sequence<TBlackboard> Add(CTC condition, IClip clip)
+        public Sequence<TBlackboard> Add(TokenCondition condition, IClip clip)
         {
             if (condition == null)
                 Add(clip);
@@ -117,16 +117,16 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             if (before == null)
                 Add(clip);
             else
-                Add(new CTC(before), clip);
+                Add(new TokenCondition(before), clip);
 
             return this;
         }
 
         /// <summary>
-        /// Ends the sequence once the condition is met. The payload of the token that met it, the first one if there
+        /// Ends the sequence once the condition is met. The result of the token that met it, the first one if there
         /// are several, becomes the result.
         /// </summary>
-        public Sequence<TBlackboard> AddExit(CTC condition) =>
+        public Sequence<TBlackboard> AddExit(TokenCondition condition) =>
             AddExit(new PlayCondition(condition ?? throw new ArgumentNullException(nameof(condition))));
         public Sequence<TBlackboard> AddExit(PlayCondition condition)
         {
@@ -329,7 +329,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 if (!exit.CanPlay(_tokens, out var hits)) continue;
 
                 // The end is told by the next update, as when no clip is left.
-                Result = hits.Count > 0 ? hits[0].Payload : null;
+                Result = hits.Count > 0 ? hits[0].Result : null;
                 _exited = true;
                 StopClips();
 
@@ -413,7 +413,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 Blackboard = Blackboard,
 
                 Tokens = _tokens
-                    .Select(token => new TokenState { ClipId = GetId(token.Clip), Payload = token.Payload })
+                    .Select(token => new TokenState { ClipId = GetId(token.Clip), Result = token.Result })
                     .ToList(),
 
                 RunningClips = _runnings
@@ -435,7 +435,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         {
             // The place of a token whose clip is gone stays empty, since running clips refer to tokens by their index.
             var tokens = state.Tokens
-                .Select(token => TryFind(token.ClipId, out var clip) ? new ClipToken(clip, token.Payload) : null)
+                .Select(token => TryFind(token.ClipId, out var clip) ? new ClipToken(clip, token.Result) : null)
                 .ToList();
 
             _tokens.AddRange(tokens.Where(token => token != null));

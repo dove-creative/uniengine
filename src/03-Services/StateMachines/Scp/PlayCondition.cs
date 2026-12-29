@@ -13,7 +13,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class PlayCondition
     {
         // Front
-        public CTC[] Conditions { get; }
+        public TokenCondition[] Conditions { get; }
         public CheckType CheckType { get; private set; } = CheckType.All;
         /// <summary>A condition apart from the tokens, which always has to hold too. Null if there is none.</summary>
         public Func<bool> Predicate { get; private set; }
@@ -24,14 +24,14 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
 
         // Content
-        public PlayCondition() => Conditions = Array.Empty<CTC>();
+        public PlayCondition() => Conditions = Array.Empty<TokenCondition>();
         public PlayCondition(params IClip[] clips)
         {
             Conditions = clips
-                .Select(c => new CTC(c))
+                .Select(c => new TokenCondition(c))
                 .ToArray();
         }
-        public PlayCondition(params CTC[] conditions)
+        public PlayCondition(params TokenCondition[] conditions)
         {
             Conditions = conditions;
         }
@@ -56,7 +56,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         }
 
         /// <summary>
-        /// Looks for the latest token that meets each condition, so that a clip played again gets the new payload.
+        /// Looks for the latest token that meets each condition, so that a clip played again gets the new result.
         /// </summary>
         internal bool CanPlay(List<ClipToken> tokens, out IReadOnlyList<ClipToken> hits)
         {
