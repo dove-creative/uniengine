@@ -3,7 +3,7 @@
   "format": "twin-turbo-diagrams",
   "version": 11,
   "summary": "시퀀스의 구조와 진행을 적는 저장 스키마",
-  "detail": "- 상자는 JSON 객체 하나이다. 각 줄은 왼쪽부터 값의 이름, 설명, 형식이다. 형식에 `?`가 있으면 비워도 되는 값이다.\n- 제목이 파란 상자는 시퀀스의 구조를, 초록 상자는 실행 중인 시퀀스의 진행을 나타낸다. 둘은 서로 다른 파일에 적고 클립의 `Id`로 이어진다.\n- 구조 파일에는 `Sequences`, `Clips`, `Conditions` 목록이 있고, 각각 `Sequence`, `Clip`, `Play Condition`을 모두 담는다. 처음 실행할 시퀀스는 실행하는 쪽이 `Id`로 고른다.\n- 없는 `Id`를 가리키거나 시퀀스가 안쪽에서 다시 자신을 가리키면 읽을 때 오류로 알린다.\n- 점선 화살표는 `Id`나 번호로 가리키는 객체를, 실선은 그 값에 든 객체나 목록을 나타낸다.\n- 선 끝의 `1`과 `N`은 그쪽이 하나인지 여럿인지를 나타낸다.\n- 밑줄 친 `Id`는 객체를 구별하는 키이며, 같은 종류의 객체끼리 파일 전체에서 겹치지 않는다.\n- 흐름은 모두 `PlayCondition`에 적는다. 조건은 먼저 끝나야 하는 클립과 맞으면 여는 클립을 가리킨다.\n- `Predicate`와 `Action`은 AI가 읽고 도메인 코드로 옮기는 표기이며 Scp가 실행하지 않는다. 옮긴 코드는 조건과 클립의 `Id`로 연결하고, 연결한 코드가 없으면 시퀀스를 만들 때 오류로 알린다.\n- 이 표기에서 대상과 동작의 이름은 자유롭게 짓고 수치는 분명히 적는다. 기호로 적기 어려운 것은 자연어로 적는다.\n- 진행 파일에는 `Blackboards` 목록과 `Sequence`가 있다. `Blackboards`는 `Blackboard`를 모두 담고, `Sequence`는 실행한 시퀀스의 `Sequence State` 하나이다. 어느 시퀀스의 진행인지는 적지 않으며, 이어 갈 때도 실행하는 쪽이 고른다.\n- 이어 갈 때는 토큰을 되돌리고 실행 중이던 클립을 다시 시작한 다음 모든 조건을 검사한다. 그래서 저장한 뒤에 추가한 클립도 조건이 맞으면 열린다.\n- 진행 파일에 적힌 클립이 시퀀스에 없으면 알리고 건너뛴다.",
+  "detail": "- 상자는 JSON 객체 하나이다. 각 줄은 왼쪽부터 값의 이름, 설명, 형식이다. 형식에 `?`가 있으면 비워도 되는 값이다.\n- 제목이 파란 상자는 시퀀스의 구조를, 초록 상자는 실행 중인 시퀀스의 진행을 나타낸다. 둘은 서로 다른 파일에 적고 클립의 `Id`로 이어진다.\n- 구조 파일에는 `Sequences`, `Clips`, `Conditions` 목록이 있고, 각각 `Sequence`, `Clip`, `Play Condition`을 모두 담는다. 처음 실행할 시퀀스는 실행하는 쪽이 `Id`로 고른다.\n- 없는 `Id`를 가리키거나 시퀀스가 안쪽에서 다시 자신을 가리키면 읽을 때 오류로 알린다.\n- 점선 화살표는 `Id`나 번호로 가리키는 객체를, 실선은 그 값에 든 객체나 목록을 나타낸다.\n- 선 끝의 `1`과 `N`은 그쪽이 하나인지 여럿인지를 나타낸다.\n- 밑줄 친 `Id`는 객체를 구별하는 키이며, 같은 종류의 객체끼리 파일 전체에서 겹치지 않는다.\n- 흐름은 모두 `PlayCondition`에 적는다. 조건은 먼저 끝나야 하는 클립과 맞으면 여는 클립을 가리킨다.\n- `Predicate`와 `Action`은 AI가 읽고 도메인 코드로 옮기는 표기이며 Scp가 실행하지 않는다. 옮긴 코드는 조건과 클립의 `Id`로 연결하고, 연결한 코드가 없으면 시퀀스를 만들 때 오류로 알린다.\n- 이 표기에서 대상과 동작의 이름은 자유롭게 짓고 수치는 분명히 적는다. 기호로 적기 어려운 것은 자연어로 적는다.\n- 진행 파일에는 `Blackboard`와 `Sequence`가 있다. `Sequence`는 실행한 시퀀스의 `Sequence State` 하나이다. 어느 시퀀스의 진행인지는 적지 않으며, 이어 갈 때도 실행하는 쪽이 고른다.\n- `Blackboard`는 안쪽 시퀀스까지 모든 클립이 함께 쓰는 값이며 이름마다 적는다. 함께 쓰는 값이 없으면 적지 않는다.\n- `Blackboard`에는 문자열, 정수, 소수, 참거짓, null을 그대로 적는다. 예: `\"라이벌\": \"여우\"`, `\"진 횟수\": 2`\n- 소수는 `2.0`처럼 항상 소수점이나 지수를 적어 정수와 구별한다.\n- 객체는 `\"라이벌\": { \"Id\": \"fox\" }`처럼 그 객체의 `Id`로 적고, 읽을 때 도메인이 그 `Id`로 찾는다.\n- 가진 당근 수처럼 도메인이 이미 저장하는 값은 `Blackboard`에 담지 않는다. 없는 이름의 값을 읽으면 오류로 알린다.\n- 이어 갈 때는 토큰을 되돌리고 실행 중이던 클립을 다시 시작한 다음 모든 조건을 검사한다. 그래서 저장한 뒤에 추가한 클립도 조건이 맞으면 열린다.\n- 진행 파일에 적힌 클립이 시퀀스에 없으면 알리고 건너뛴다.",
   "pages": [
     {
       "id": "scp-schema",
@@ -460,11 +460,11 @@
           "id": "sequence-state",
           "type": "box",
           "x": 40,
-          "y": 500,
+          "y": 490,
           "width": 390,
-          "height": 120,
+          "height": 90,
           "columns": [110, 200, 80],
-          "rows": [30, 30, 30, 30],
+          "rows": [30, 30, 30],
           "cells": [
             {
               "row": 0,
@@ -478,41 +478,19 @@
             {
               "row": 1,
               "column": 0,
-              "text": "Blackboard (FK)",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 1,
-              "text": "클립이 함께 쓰는 값의 표",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 2,
-              "text": "문자열?",
-              "textColor": "#6b7280",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 0,
               "text": "Tokens",
               "align": "left",
               "fontSize": 12
             },
             {
-              "row": 2,
+              "row": 1,
               "column": 1,
               "text": "끝난 클립과 그 결과",
               "align": "left",
               "fontSize": 12
             },
             {
-              "row": 2,
+              "row": 1,
               "column": 2,
               "text": "목록",
               "textColor": "#6b7280",
@@ -520,21 +498,21 @@
               "fontSize": 12
             },
             {
-              "row": 3,
+              "row": 2,
               "column": 0,
               "text": "RunningClips",
               "align": "left",
               "fontSize": 12
             },
             {
-              "row": 3,
+              "row": 2,
               "column": 1,
               "text": "실행 중인 클립",
               "align": "left",
               "fontSize": 12
             },
             {
-              "row": 3,
+              "row": 2,
               "column": 2,
               "text": "목록",
               "textColor": "#6b7280",
@@ -543,81 +521,13 @@
             }
           ],
           "summary": "실행 중인 시퀀스 하나의 진행",
-          "detail": "- `Blackboard`는 이 시퀀스의 클립이 함께 쓰는 표의 `Id`이다. 함께 쓰는 값이 없으면 적지 않는다.\n- 안쪽 시퀀스는 따로 정하지 않으면 바깥과 같은 `Blackboard`를 가리킨다. 다른 `Id`를 가리키면 값을 따로 쓴다.\n- `Tokens`는 토큰이 들어온 차례로 적는다. 이 차례로 `Replay` 조건이 클립을 다시 열지 정하므로 바꾸지 않는다.\n- `RunningClips`는 이어 갈 때 적은 차례로 다시 시작한다. 조건을 기다리는 중이면 비어 있다.\n- 끝났거나 멈춘 시퀀스는 적지 않는다."
-        },
-        {
-          "id": "blackboard",
-          "type": "box",
-          "x": 540,
-          "y": 430,
-          "width": 380,
-          "height": 90,
-          "columns": [90, 210, 80],
-          "rows": [30, 30, 30],
-          "cells": [
-            {
-              "row": 0,
-              "column": 0,
-              "columnSpan": 3,
-              "text": "Blackboard",
-              "bold": true,
-              "fontSize": 12,
-              "fill": "#d5e8d4"
-            },
-            {
-              "row": 1,
-              "column": 0,
-              "text": "Id",
-              "underline": true,
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 1,
-              "text": "고유 이름",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 1,
-              "column": 2,
-              "text": "문자열",
-              "textColor": "#6b7280",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 0,
-              "text": "Values",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 1,
-              "text": "이름마다 적은 값",
-              "align": "left",
-              "fontSize": 12
-            },
-            {
-              "row": 2,
-              "column": 2,
-              "text": "이름: 값",
-              "textColor": "#6b7280",
-              "align": "left",
-              "fontSize": 12
-            }
-          ],
-          "summary": "시퀀스의 클립이 함께 쓰는 값의 표 하나",
-          "detail": "- `Id`는 쓸 때마다 새로 매기며 이 파일 안에서만 쓴다.\n- `Values`에는 문자열, 정수, 소수, 참거짓, null을 그대로 적는다. 예: `\"라이벌\": \"여우\"`, `\"진 횟수\": 2`\n- 소수는 `2.0`처럼 항상 소수점이나 지수를 적어 정수와 구별한다.\n- 객체는 `\"라이벌\": { \"Id\": \"fox\" }`처럼 그 객체의 `Id`로 적고, 읽을 때 도메인이 그 `Id`로 찾는다.\n- 가진 당근 수처럼 도메인이 이미 저장하는 값은 담지 않는다.\n- 표에 없는 이름의 값을 읽으면 오류로 알린다."
+          "detail": "- `Tokens`는 토큰이 들어온 차례로 적는다. 이 차례로 `Replay` 조건이 클립을 다시 열지 정하므로 바꾸지 않는다.\n- `RunningClips`는 이어 갈 때 적은 차례로 다시 시작한다. 조건을 기다리는 중이면 비어 있다.\n- 끝났거나 멈춘 시퀀스는 적지 않는다."
         },
         {
           "id": "running-clip-state",
           "type": "box",
           "x": 540,
-          "y": 590,
+          "y": 550,
           "width": 380,
           "height": 120,
           "columns": [90, 210, 80],
@@ -706,7 +616,7 @@
           "id": "token-state",
           "type": "box",
           "x": 1000,
-          "y": 560,
+          "y": 520,
           "width": 320,
           "height": 90,
           "columns": [90, 160, 70],
@@ -890,7 +800,7 @@
         {
           "id": "sequence-state-tokens",
           "from": "sequence-state",
-          "fromCell": [2, 2],
+          "fromCell": [1, 2],
           "fromSide": "right",
           "fromPosition": 10,
           "to": "token-state",
@@ -904,14 +814,14 @@
           "summary": "시퀀스에 쌓인 토큰",
           "manualRoute": true,
           "points": [
-            [430, 570],
-            [1000, 570]
+            [430, 530],
+            [1000, 530]
           ]
         },
         {
           "id": "sequence-state-running-clips",
           "from": "sequence-state",
-          "fromCell": [3, 2],
+          "fromCell": [2, 2],
           "fromSide": "right",
           "to": "running-clip-state",
           "toCell": [0, 0],
@@ -923,8 +833,8 @@
           "summary": "시퀀스에서 실행 중인 클립",
           "manualRoute": true,
           "points": [
-            [430, 605],
-            [540, 605]
+            [430, 565],
+            [540, 565]
           ]
         },
         {
@@ -946,10 +856,10 @@
           "summary": "시작할 때 받은 토큰",
           "manualRoute": true,
           "points": [
-            [920, 665],
-            [980, 665],
-            [980, 580],
-            [1000, 580]
+            [920, 625],
+            [980, 625],
+            [980, 540],
+            [1000, 540]
           ]
         },
         {
@@ -958,7 +868,7 @@
           "fromCell": [3, 0],
           "fromSide": "left",
           "to": "sequence-state",
-          "toCell": [3, 1],
+          "toCell": [2, 1],
           "toSide": "bottom",
           "startLabel": "1",
           "endLabel": "1",
@@ -967,32 +877,9 @@
           "summary": "안쪽 시퀀스의 진행",
           "manualRoute": true,
           "points": [
-            [540, 695],
-            [250, 695],
-            [250, 620]
-          ]
-        },
-        {
-          "id": "sequence-state-blackboard",
-          "from": "sequence-state",
-          "fromCell": [1, 2],
-          "fromSide": "right",
-          "to": "blackboard",
-          "toCell": [1, 0],
-          "toSide": "left",
-          "startLabel": "N",
-          "endLabel": "1",
-          "startMarker": "none",
-          "endMarker": "arrow",
-          "markerSize": 50,
-          "dashed": true,
-          "summary": "클립이 함께 쓰는 값",
-          "manualRoute": true,
-          "points": [
-            [430, 545],
-            [480, 545],
-            [480, 475],
-            [540, 475]
+            [540, 655],
+            [250, 655],
+            [250, 580]
           ]
         }
       ]

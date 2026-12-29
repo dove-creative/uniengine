@@ -2,7 +2,6 @@ using BlackThunder.UniEngine.Core;
 using BlackThunder.UniEngine.Utilities.Json;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text.Encodings.Web;
 using System.Text.Json;
@@ -11,8 +10,8 @@ using System.Text.Json.Serialization;
 namespace BlackThunder.UniEngine.StateMachines.Scp
 {
     /// <summary>
-    /// The JSON of a <see cref="SequenceState"/>. All blackboards stand in one list, and sequences refer to them by ids
-    /// that exist only in the text.
+    /// The JSON of a <see cref="SequenceState"/>. The blackboard stands beside the outermost sequence, and those inside
+    /// clips do not mention it.
     /// </summary>
     /// <remarks>
     /// The state of a running clip shows by its shape what it is: a sequence state has tokens, a whole bag has nothing
@@ -28,21 +27,13 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         [Preserve]
         private class FileData
         {
-            [Preserve, JsonRequired] public List<BlackboardData> Blackboards { get; set; } = new();
+            [Preserve] public JsonElement? Blackboard { get; set; }
             [Preserve, JsonRequired] public StateData Sequence { get; set; }
-        }
-
-        [Preserve]
-        private class BlackboardData
-        {
-            [Preserve, JsonRequired] public string Id { get; set; }
-            [Preserve, JsonRequired] public JsonElement Values { get; set; }
         }
 
         [Preserve]
         private class StateData
         {
-            [Preserve] public string Blackboard { get; set; }
             [Preserve, JsonRequired] public List<TokenData> Tokens { get; set; }
             [Preserve, JsonRequired] public List<RunningClipData> RunningClips { get; set; }
         }
@@ -90,31 +81,23 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// <exception cref="InvalidOperationException">A result or a value cannot be written.</exception>
         public string Write(SequenceState state)
         {
-            var file = new FileData();
-            var ids = new Dictionary<PropertyBag, string>();
-            file.Sequence = CreateData(state);
+            var file = new FileData
+            {
+                // An empty blackboard is left out, since a text without one gives an empty one as well.
+                Blackboard = state.Blackboard is { HasValue: true }
+                    ? Serialize("The blackboard", state.Blackboard)
+                    : (JsonElement?)null,
+
+                Sequence = CreateData(state),
+            };
 
             return JsonSerializer.Serialize(file, _options);
 
             StateData CreateData(SequenceState level) => new()
             {
-                Blackboard = GetId(level.Blackboard),
                 Tokens = level.Tokens.Select(CreateTokenData).ToList(),
                 RunningClips = level.RunningClips.Select(CreateClipData).ToList(),
             };
-
-            // An empty blackboard is left out, since a sequence without one gets an empty one as well.
-            string GetId(PropertyBag blackboard)
-            {
-                if (blackboard == null || !blackboard.HasValue) return null;
-                if (ids.TryGetValue(blackboard, out var id)) return id;
-
-                id = (ids.Count + 1).ToString(CultureInfo.InvariantCulture);
-                ids.Add(blackboard, id);
-                file.Blackboards.Add(new BlackboardData { Id = id, Values = Serialize("A blackboard", blackboard) });
-
-                return id;
-            }
 
             TokenData CreateTokenData(TokenState token)
             {
@@ -139,6 +122,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 return clip.State switch
                 {
                     null => (JsonElement?)null,
+                    SequenceState { Blackboard: { } own } when !ReferenceEquals(own, state.Blackboard) =>
+                        throw new InvalidOperationException(
+                            $"{name} has a blackboard of its own. Only that of the outermost sequence can be written."),
                     SequenceState inner => Serialize(name, CreateData(inner)),
                     PropertyBag bag => Serialize(name, new BagData { Values = bag }),
                     var value => Serialize(name, new PropertyBag(nameof(clip.State), value))
@@ -166,25 +152,14 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         {
             if (json == null) throw new ArgumentNullException(nameof(json));
 
-            var blackboards = new Dictionary<string, PropertyBag>();
+            var blackboard = new PropertyBag();
             try
             {
                 var file = JsonSerializer.Deserialize<FileData>(json, _options);
-                if (file?.Blackboards == null) throw new JsonException("The blackboards are missing.");
+                if (file?.Blackboard is JsonElement values)
+                    blackboard = Name("The blackboard", () => values.Deserialize<PropertyBag>(_options));
 
-                foreach (var blackboard in file.Blackboards)
-                {
-                    if (string.IsNullOrEmpty(blackboard?.Id)) throw new JsonException("A blackboard has no id.");
-
-                    var values = Name($"The blackboard '{blackboard.Id}'", () =>
-                        blackboard.Values.Deserialize<PropertyBag>(_options)
-                            ?? throw new JsonException("It has no values."));
-
-                    if (!blackboards.TryAdd(blackboard.Id, values))
-                        throw new JsonException($"The id '{blackboard.Id}' belongs to several blackboards.");
-                }
-
-                return CreateState(file.Sequence);
+                return CreateState(file?.Sequence);
             }
             catch (JsonException error)
             {
@@ -205,15 +180,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
                 return new SequenceState
                 {
-                    Blackboard = level.Blackboard == null ? null : FindBlackboard(level.Blackboard),
+                    Blackboard = blackboard,
                     Tokens = level.Tokens.Select(CreateToken).ToList(),
                     RunningClips = clips,
                 };
             }
-
-            PropertyBag FindBlackboard(string id) => blackboards.TryGetValue(id, out var blackboard)
-                ? blackboard
-                : throw new JsonException($"There is no blackboard with the id '{id}'.");
 
             TokenState CreateToken(TokenData token)
             {

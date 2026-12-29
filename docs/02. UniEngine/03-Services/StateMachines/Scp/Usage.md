@@ -145,22 +145,18 @@ Console.WriteLine(restored.Blackboard.Get<string>("rival"));
 
 내보낸 상태에는 intro의 토큰과 실행 중인 battle·errand가 있고, battle의 상태에는 다시 안쪽의 enter 토큰과 실행 중인 duel이 있다. 이어서 시작하면 duel과 errand는 처음부터 다시 실행된다. Create에 새 클립을 추가한 다음 버전에서도 이 상태로 시작할 수 있으며, 조건이 이미 맞는 새 클립은 바로 열린다.
 
-Blackboard는 클립들이 이름으로 값을 주고받는 곳이며 상태와 함께 저장된다. battle의 안쪽 시퀀스도 같은 Blackboard를 쓰므로, json에는 Blackboard가 한 번만 적힌다.
+Blackboard는 클립들이 이름으로 값을 주고받는 곳이며 상태와 함께 저장된다. battle의 안쪽 시퀀스도 같은 Blackboard를 쓰므로 json에는 한 번만 적힌다.
 
 ```json
 {
-  "Blackboards": [
-    { "Id": "1", "Values": { "rival": "fox" } }
-  ],
+  "Blackboard": { "rival": "fox" },
   "Sequence": {
-    "Blackboard": "1",
     "Tokens": [{ "ClipId": "intro" }],
     "RunningClips": [
       {
         "ClipId": "fight",
         "Befores": [0],
         "State": {
-          "Blackboard": "1",
           "Tokens": [{ "ClipId": "enter" }],
           "RunningClips": [{ "ClipId": "duel", "Befores": [0] }]
         }

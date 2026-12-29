@@ -35,13 +35,13 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 | ClipToken | 결과를 낸 Clip, 작업의 결과인 Result, 완료 표시(Completed)와 버전(Version)을 담는다. |
 | Sequence | 시작 클립, 후속 조건, 끝내는 조건, 실행 중인 클립과 이번 실행의 누적 토큰을 관리한다. 실행의 Blackboard를 정해 모든 클립에 전달한다. |
 | Delay | 시작할 때 대기 시간을 다시 설정하고, 갱신마다 deltaTime을 빼서 남은 시간이 0 이하가 되면 끝나는 클립이다. |
-| Blackboard | 한 실행의 클립들이 이름으로 값을 주고받는 PropertyBag이다. |
+| Blackboard | 한 실행의 클립들이 안쪽 시퀀스까지 함께 쓰며 이름으로 값을 주고받는 PropertyBag이다. |
 | SequenceClip | 시퀀스 하나를 감싸 다른 시퀀스의 클립으로 만든다. |
 | SequenceState | 실행 중인 시퀀스를 나중에 이어 가는 데 필요한 상태이다. |
 | SequenceSchema | 시퀀스의 구조를 코드 밖에 적은 데이터이다. |
 | SequenceBuilder | 스키마와 도메인 코드를 이어 시퀀스를 만든다. |
 
-같은 실행 내내 공유할 데이터는 Blackboard에, 특정 선행 작업의 판단 결과는 ClipToken.Result에 둔다. 시작 클립은 빈 선행 토큰 목록을 받고, 후속 클립은 자신의 조건을 만족시킨 토큰을 받는다. Blackboard에는 그 시퀀스의 클립끼리만 쓰는 값을 두고, 도메인 객체가 이미 가진 값은 옮겨 담지 않는다.
+같은 실행 내내 공유할 데이터는 Blackboard에, 특정 선행 작업의 판단 결과는 ClipToken.Result에 둔다. 시작 클립은 빈 선행 토큰 목록을 받고, 후속 클립은 자신의 조건을 만족시킨 토큰을 받는다. Blackboard에는 한 실행의 클립끼리만 쓰는 값을 두고, 도메인 객체가 이미 가진 값은 옮겨 담지 않는다.
 
 Name은 사람이 알아보는 이름이라 겹쳐도 된다. Id는 상태를 내보낼 때 클립을 가리키는 고유 번호이며, 도메인 코드가 정하고 저장한 뒤에는 바꾸지 않는다. 한 시퀀스에서 서로 다른 클립의 Id가 겹치면 등록을 거부하고, 상태를 내보내지 않는 시퀀스에서는 비워 둘 수 있다.
 
@@ -101,8 +101,8 @@ IdlePolicy가 Wait이면 실행 중인 클립이 없어도 끝나지 않고 다�
 SequenceClip은 바깥 시퀀스에서 다른 클립과 똑같이 취급된다. 안쪽 시퀀스는 자기 토큰을 따로 가지므로 Id도 안쪽에서만 겹치지 않으면 된다.
 
 - 안쪽이 정상으로 끝나면 안쪽 시퀀스의 Result를 자기 토큰의 Result로 남긴다. 바깥은 이 값으로 분기한다.
-- 안쪽은 바깥의 Blackboard를 함께 쓴다. 같은 시퀀스를 동시에 실행하는 클립들의 값이 섞이지 않게 하려면 SharesBlackboard를 false로 정하여 실행마다 빈 Blackboard를 따로 쓴다.
-- 다시 시작하면 안쪽도 처음부터 새로 실행한다. 함께 쓰는 Blackboard의 값은 그대로 남는다.
+- 안쪽은 언제나 바깥의 Blackboard를 함께 쓴다. 한 실행에서 같은 시퀀스를 동시에 여러 개 실행하면 같은 이름의 값을 서로 덮어쓰므로, 이름을 나누거나 값을 클립의 필드에 둔다.
+- 다시 시작하면 안쪽도 처음부터 새로 실행한다. Blackboard의 값은 그대로 남는다.
 - 밖에서 정지하면 안쪽도 정지한다.
 - 안쪽이 실패하거나 안쪽만 따로 정지되면 바깥도 실패로 정지한다. 클립 하나가 실패할 때와 같은 기준이다.
 
@@ -117,11 +117,11 @@ Export는 활성 시퀀스의 상태를 SequenceState로 내보내고, Start에 
 
 SequenceState의 Write는 상태를 JSON으로 쓰고 Read는 그것을 되돌린다. 언제 어디에 저장할지는 도메인 코드가 정한다.
 
-- 여러 시퀀스가 함께 쓰는 Blackboard는 한 번만 적고 Id로 가리킨다. 읽은 뒤에도 같은 객체를 함께 쓴다. 이 Id는 파일 안에서만 쓴다.
+- Blackboard는 맨 바깥 시퀀스의 것을 한 번만 적고, 비어 있으면 적지 않는다. 읽은 뒤에는 안쪽 시퀀스의 상태도 같은 객체를 가진다.
 - 값은 PropertyBagJsonConverter의 규칙으로 적는다. 문자열·int·float·참거짓·null이 아닌 값이 있으면 Id를 구하고 찾는 함수를 가진 변환기를 Write와 Read에 넘긴다. 이때 찾을 도메인 객체를 먼저 준비한 다음 읽는다.
 - 토큰의 Result는 문자열만 적을 수 있다.
 - 클립이 OnExport로 내보내는 상태는 Blackboard에 담을 수 있는 값 하나이거나, 값이 여럿이면 PropertyBag이다.
-- 적을 수 없는 것이 있으면 Write가 그 클립이나 값의 이름을 알리며 InvalidOperationException으로 거부한다. 형식이 깨졌거나 서로 맞지 않는 글은 Read가 ArgumentException으로 거부한다.
+- 적을 수 없는 것이 있으면 Write가 그 클립이나 값의 이름을 알리며 InvalidOperationException으로 거부한다. 안쪽 시퀀스의 상태가 다른 Blackboard를 가진 때도 거부한다. 형식이 깨졌거나 서로 맞지 않는 글은 Read가 ArgumentException으로 거부한다.
 
 ## 스키마로 조립하기
 

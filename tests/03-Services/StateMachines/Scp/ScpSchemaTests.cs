@@ -590,8 +590,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 type.Namespace == typeof(SequenceSchema).Namespace
                 && type.GetProperties().Any(property => property.IsDefined(typeof(JsonRequiredAttribute))));
 
-            // Five of the schema and six of the state.
-            Assert.That(types.Count(), Is.EqualTo(11));
+            // Five of the schema and five of the state.
+            Assert.That(types.Count(), Is.EqualTo(10));
             foreach (var type in types)
             {
                 Assert.That(type.IsDefined(typeof(PreserveAttribute), false), type.Name);

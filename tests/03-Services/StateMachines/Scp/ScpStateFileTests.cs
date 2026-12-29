@@ -27,18 +27,12 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         private static readonly string Story = @"{
-  ""Blackboards"": [
-    {
-      ""Id"": ""1"",
-      ""Values"": {
-        ""라이벌"": ""여우"",
-        ""진 횟수"": 2,
-        ""거리"": 2.0
-      }
-    }
-  ],
+  ""Blackboard"": {
+    ""라이벌"": ""여우"",
+    ""진 횟수"": 2,
+    ""거리"": 2.0
+  },
   ""Sequence"": {
-    ""Blackboard"": ""1"",
     ""Tokens"": [
       {
         ""ClipId"": ""intro"",
@@ -55,7 +49,6 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
           0
         ],
         ""State"": {
-          ""Blackboard"": ""1"",
           ""Tokens"": [],
           ""RunningClips"": [
             {
@@ -130,26 +123,13 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void Write_KeepsBlackboardsApartOnlyIfTheyAre()
-        {
-            var state = CreateStory();
-            var inner = (SequenceState)state.RunningClips[0].State;
-            inner.Blackboard = new PropertyBag("라이벌", "늑대");
-            state.RunningClips.Add(new RunningClipState { ClipId = "third", State = new SequenceState() });
-
-            var again = SequenceState.Read(state.Write());
-            Assert.That(again.Blackboard.Get<string>("라이벌"), Is.EqualTo("여우"));
-            var others = again.RunningClips.Select(clip => clip.State).OfType<SequenceState>().ToArray();
-            Assert.That(others[0].Blackboard.Get<string>("라이벌"), Is.EqualTo("늑대"));
-            Assert.That(others[1].Blackboard, Is.Null);
-        }
-
-        [Test]
         public void Write_LeavesOutAnEmptyBlackboard()
         {
             var text = new SequenceState { Blackboard = new PropertyBag() }.Write();
-            Assert.That(text, Does.Contain("\"Blackboards\": []").And.Not.Contain("\"Blackboard\":"));
-            Assert.That(SequenceState.Read(text).Blackboard, Is.Null);
+            Assert.That(text, Does.Not.Contain("Blackboard"));
+            Assert.That(new SequenceState().Write(), Is.EqualTo(text));
+
+            Assert.That(SequenceState.Read(text).Blackboard.Count, Is.Zero);
         }
 
         [Test]
@@ -245,24 +225,12 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         // Sharing does not get lost because there was nothing to share yet.
-        [TestCase(true)]
-        [TestCase(false)]
-        public void AnEmptyBlackboardIsSharedAgainOrNot(bool shares)
+        [Test]
+        public void AnEmptyBlackboardIsSharedAgain()
         {
-            var (first, _) = Create();
-            first.Start();
-            var (second, inner) = Create();
-            second.Start(SequenceState.Read(first.Export().Write()));
-
-            Assert.That(ReferenceEquals(second.Blackboard, inner.Blackboard), Is.EqualTo(shares));
-
-            (Sequence, Sequence) Create()
-            {
-                var inner = new Sequence().Add(new Clip("clip") { Id = "clip" });
-                var clip = new SequenceClip(inner) { Id = "inner", SharesBlackboard = shares };
-
-                return (new Sequence().Add(clip), inner);
-            }
+            var state = SequenceState.Read(CreateWith(new SequenceState()).Write());
+            var inner = (SequenceState)state.RunningClips.Single().State;
+            Assert.That(inner.Blackboard, Is.Not.Null.And.SameAs(state.Blackboard));
         }
 
         // Refusals
@@ -284,11 +252,34 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 Throws.InvalidOperationException.With.Message.Contains("'clip'").And.Message.Contains("'rival'"));
         }
 
-        [TestCase("\"Id\": \"1\",", "\"Id\": \"2\",", "'1'")]
-        [TestCase("\"Id\": \"1\",", "\"Id\": null,", "no id")]
-        [TestCase("\"Id\": \"1\",", "", "Id")]
+        // Only one blackboard is written, so the values of another one would be lost.
+        [Test]
+        public void Write_RefusesABlackboardOfAnInnerSequence()
+        {
+            var state = CreateStory();
+            var inner = (SequenceState)state.RunningClips[0].State;
+            var shared = inner.Blackboard;
+
+            foreach (var own in new[] { new PropertyBag("라이벌", "여우"), new PropertyBag() })
+            {
+                inner.Blackboard = own;
+                Assert.That(
+                    () => state.Write(),
+                    Throws.InvalidOperationException.With.Message.Contains("'fight'").And.Message.Contains("its own"));
+            }
+
+            inner.Blackboard = null;
+            Assert.That(state.Write(), Is.EqualTo(Story));
+
+            (inner.Blackboard, state.Blackboard) = (shared, null);
+            Assert.That(() => state.Write(), Throws.InvalidOperationException);
+
+            var deep = CreateWith(CreateWith(new SequenceState { Blackboard = shared }));
+            Assert.That(() => deep.Write(), Throws.InvalidOperationException.With.Message.Contains("its own"));
+        }
+
         [TestCase("\"진 횟수\": 2", "\"라이벌\": 2", "라이벌")]
-        [TestCase("\"진 횟수\": 2", "\"진 횟수\": [2]", "The blackboard '1' is broken. The value '진 횟수'")]
+        [TestCase("\"진 횟수\": 2", "\"진 횟수\": [2]", "The blackboard is broken. The value '진 횟수'")]
         [TestCase("\"진 횟수\": 2", "\"진 횟수\": { \"Id\": \"wolf\" }", "wolf")]
         [TestCase("\"ClipId\": \"intro\"", "\"ClipId\": null", "token")]
         [TestCase("\"ClipId\": \"duel\"", "\"ClipId\": \"\"", "running clip")]
@@ -308,7 +299,8 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         [TestCase("\"State\": 3", "\"State\": { \"Values\": null }", "values")]
         [TestCase("\"State\": 3", "\"State\": { \"Values\": {}, \"Id\": \"1\" }", "Id")]
         [TestCase("\"Sequence\": {", "\"Sequences\": {", "Sequence")]
-        [TestCase("\"Blackboards\": [", "\"Blackboards\": [ null,", "no id")]
+        [TestCase("\"Blackboard\": {", "\"Blackboards\": {", "Blackboards")]
+        [TestCase("          \"Tokens\": [],", "          \"Blackboard\": {}, \"Tokens\": [],", "Blackboard")]
         public void Read_RefusesABrokenText(string from, string to, string message)
         {
             Assert.That(Story, Does.Contain(from));
@@ -317,22 +309,15 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
                 Throws.TypeOf<ArgumentException>().With.Message.Contains(message));
         }
 
-        [Test]
-        public void Read_RefusesBlackboardsWithTheSameId()
+        [TestCase("3")]
+        [TestCase("[]")]
+        [TestCase("\"1\"")]
+        public void Read_RefusesABlackboardWithoutNames(string blackboard)
         {
-            var twice = Story.Replace("\"Blackboards\": [", "\"Blackboards\": [ { \"Id\": \"1\", \"Values\": {} },");
-            Assert.That(() => SequenceState.Read(twice), Throws.ArgumentException.With.Message.Contains("several"));
-        }
-
-        [Test]
-        public void Read_RefusesABlackboardWithoutValues()
-        {
-            const string json = @"{
-                ""Blackboards"": [{ ""Id"": ""1"", ""Values"": null }],
-                ""Sequence"": { ""Tokens"": [], ""RunningClips"": [] }
-            }";
-
-            Assert.That(() => SequenceState.Read(json), Throws.ArgumentException.With.Message.Contains("no values"));
+            var json = $"{{ \"Blackboard\": {blackboard}, \"Sequence\": {{ \"Tokens\": [], \"RunningClips\": [] }} }}";
+            Assert.That(
+                () => SequenceState.Read(json),
+                Throws.ArgumentException.With.Message.Contains("The blackboard is broken"));
         }
 
         [TestCase("")]

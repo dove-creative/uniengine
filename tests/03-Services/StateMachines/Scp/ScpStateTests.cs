@@ -380,18 +380,27 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
         }
 
         [Test]
-        public void Blackboard_OfAnInnerSequenceCanBeItsOwn()
+        public void Blackboard_OfTheOutermostSequenceIsThatOfAllInside()
         {
-            var inner = new Sequence().Add(new Clip("inside") { Id = "inside" });
-            var own = new SequenceClip(inner) { Id = "own", SharesBlackboard = false };
-            var sequence = new Sequence().Add(own);
-            sequence.Start();
+            var (first, _) = Create();
+            first.Start();
 
-            Assert.That(inner.Blackboard, Is.Not.Null.And.Not.SameAs(sequence.Blackboard));
-            Assert.That(own.Blackboard, Is.SameAs(sequence.Blackboard));
+            // The states inside still have the blackboard of the first sequence.
+            var state = first.Export();
+            state.Blackboard = new PropertyBag("name", "Rabbit");
 
-            var state = sequence.Export();
-            Assert.That(((SequenceState)state.RunningClips[0].State).Blackboard, Is.SameAs(inner.Blackboard));
+            var (second, insides) = Create();
+            Assert.That(second.Start(state), Is.True);
+            Assert.That(second.Blackboard, Is.SameAs(state.Blackboard));
+            Assert.That(insides.Select(inside => inside.Blackboard), Is.All.SameAs(second.Blackboard));
+
+            static (Sequence, Sequence[]) Create()
+            {
+                var deep = new Sequence().Add(new Clip("clip") { Id = "clip" });
+                var middle = new Sequence().Add(new SequenceClip(deep) { Id = "deep" });
+
+                return (new Sequence().Add(new SequenceClip(middle) { Id = "middle" }), new[] { middle, deep });
+            }
         }
 
         [Test]

@@ -7,16 +7,12 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     /// Plays a whole sequence as one clip of another sequence, and ends with its result.
     /// </summary>
     /// <remarks>
-    /// The inner sequence has tokens of its own, so the ids of its clips have to be unique only among themselves.
+    /// The inner sequence has tokens of its own, so the ids of its clips have to be unique only among themselves. The
+    /// blackboard is always that of the outer one.
     /// </remarks>
     public class SequenceClip : Clip
     {
         public Sequence Sequence { get; }
-        /// <summary>
-        /// Whether the inner sequence uses the blackboard of the outer one. Otherwise it gets a new one for each run,
-        /// which keeps clips apart that play the same kind of sequence at the same time.
-        /// </summary>
-        public bool SharesBlackboard { get; init; } = true;
 
 
         public SequenceClip(Sequence sequence) : this("Sequence", sequence) { }
@@ -30,7 +26,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         private void StartSequence(SequenceState state)
         {
-            if (!Sequence.Start(state, SharesBlackboard ? Blackboard : null)) ThrowFailure();
+            if (!Sequence.StartWith(Blackboard, state)) ThrowFailure();
         }
 
         protected override void OnUpdate(float deltaTime)

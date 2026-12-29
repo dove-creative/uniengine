@@ -28,7 +28,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class Sequence
     {
         // Front --------------------
-        /// <summary>The values that all clips share, null before the first start.</summary>
+        /// <summary>
+        /// The values that all clips share, also those of sequences inside clips. Null before the first start.
+        /// </summary>
         public PropertyBag Blackboard { get; private set; }
         /// <summary>
         /// The result of the token that met an exit, or null if the sequence has not ended by an exit.
@@ -178,7 +180,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// <param name="blackboard">
         /// The values that the clips share, or null for an empty blackboard. That of the state goes before it.
         /// </param>
-        public bool Start(SequenceState state = null, PropertyBag blackboard = null)
+        public bool Start(SequenceState state = null, PropertyBag blackboard = null) =>
+            StartWith(state?.Blackboard ?? blackboard ?? new(), state);
+
+        /// <summary>Starts with this blackboard in any case, whichever one the state has.</summary>
+        internal bool StartWith(PropertyBag blackboard, SequenceState state)
         {
             if (IsActive || _isBusy)
             {
@@ -188,7 +194,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 return false;
             }
 
-            Blackboard = state?.Blackboard ?? blackboard ?? new();
+            Blackboard = blackboard;
             Result = null;
 
             _succeeded = false;

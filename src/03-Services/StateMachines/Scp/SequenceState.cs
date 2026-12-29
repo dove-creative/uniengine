@@ -15,7 +15,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class SequenceState
     {
         // Front
-        /// <summary>A sequence inside a clip may have the same one as the sequence around it.</summary>
+        /// <summary>A sequence inside a clip has the same one as the sequence around it.</summary>
         public PropertyBag Blackboard { get; set; }
         /// <summary>In the order of their arrival, which decides what may be replayed.</summary>
         public List<TokenState> Tokens { get; set; } = new();
@@ -25,20 +25,21 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         // Content
         /// <param name="json">What 'Write' gave.</param>
         /// <param name="converter">
-        /// Reads the values of blackboards and the states of clips. Null if none of them was written by its id.
+        /// Reads the values of the blackboard and the states of clips. Null if none of them was written by its id.
         /// </param>
         /// <exception cref="ArgumentException">The text is not a state, or the state contradicts itself.</exception>
         public static SequenceState Read(string json, PropertyBagJsonConverter converter = null) =>
             new SequenceStateFormat(converter).Read(json);
 
         /// <summary>
-        /// Gives the state as JSON, in which sequences that share a blackboard refer to the same one.
+        /// Gives the state as JSON, which has the blackboard only once.
         /// </summary>
         /// <param name="converter">
-        /// Writes the values of blackboards and the states of clips. Null if none of them needs an id.
+        /// Writes the values of the blackboard and the states of clips. Null if none of them needs an id.
         /// </param>
         /// <exception cref="InvalidOperationException">
-        /// Something cannot be written: a result that is not a string, or a value that the converter refuses.
+        /// Something cannot be written: a result that is not a string, a value that the converter refuses, or a
+        /// sequence inside a clip whose blackboard is not that of the state.
         /// </exception>
         public string Write(PropertyBagJsonConverter converter = null) =>
             new SequenceStateFormat(converter).Write(this);
