@@ -254,4 +254,12 @@ DROP r1, p1
 
 점선과 빗금은 메시가 아니라 텍스처이다. 점선의 메시는 끊기지 않은 띠이며, 길이 6 m마다 되풀이되는 텍스처가 3 m를 칠하고 3 m를 비운다. 교차로의 유도선은 1 m씩 칠하고 비운다. UV가 Spine을 따라 잰 길이 그대로이므로 텍스처가 덮는 크기만 정하면 되고, 노면이 칸으로 나뉘어도 무늬는 칸 사이에서 이어진다.
 
-창·입력·그리기에는 [Avalonia](https://github.com/AvaloniaUI/Avalonia)의 `Avalonia.Desktop`·`Avalonia.Themes.Fluent` 12.1.6을 사용한다. 노면은 여기에 함께 들어 있는 [SkiaSharp](https://github.com/mono/SkiaSharp)로 그린다. 그래픽 카드를 쓸 수 없는 환경에서는 같은 그림을 CPU가 그리며, 그만큼 느리다. Avalonia와 SkiaSharp는 MIT 라이선스이다.
+이 샘플에 직접 쓰는 외부 패키지는 다음과 같다.
+
+| 패키지 | 버전 | 쓰임 | 라이선스 |
+| --- | --- | --- | --- |
+| [Avalonia.Desktop](https://github.com/AvaloniaUI/Avalonia) | 12.1.6 | 창·입력·그리기 | [MIT](https://github.com/AvaloniaUI/Avalonia/blob/cf8e564674700348947e93ab19105f27afe859a9/licence.md) |
+| [Avalonia.Themes.Fluent](https://github.com/AvaloniaUI/Avalonia) | 12.1.6 | 단추와 메뉴의 모양 | [MIT](https://github.com/AvaloniaUI/Avalonia/blob/cf8e564674700348947e93ab19105f27afe859a9/licence.md) |
+| [SkiaSharp](https://github.com/mono/SkiaSharp) | 3.119.4 | 노면 그리기. Avalonia와 함께 들어온다. | [MIT](https://github.com/mono/SkiaSharp/blob/main/LICENSE.md) |
+
+그래픽 카드를 쓸 수 없는 환경에서는 같은 그림을 CPU가 그리며, 그만큼 느리다.

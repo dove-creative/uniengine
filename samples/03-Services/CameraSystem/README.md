@@ -85,7 +85,14 @@ Camera System은 화면을 그리지 않으므로 각 Viewport가 시점을 그�
 | Camera System은 +Z, Aura3D는 −Z를 바라본다. | 위치의 Z와 두 회전각의 부호를 뒤집는다. |
 | Aura3D는 색을 화면에 쓰면서 밝게 보정한다. | 보정을 되돌린 색을 전달한다. |
 
-창·컨트롤·입력·2D 그리기에는 [Avalonia](https://github.com/AvaloniaUI/Avalonia) 12.1.6, 3D 그리기에는 [Aura3D](https://github.com/CeSun/Aura3D) 0.0.5를 사용한다. 둘 다 MIT 라이선스이다. Rapier 3D 네이티브 라이브러리는 저장소의 [packages/rapier](../../../packages/rapier/README.md)에서 출력 폴더로 복사한다.
+이 샘플에 직접 쓰는 외부 패키지는 다음과 같다.
+
+| 패키지 | 버전 | 쓰임 | 라이선스 |
+| --- | --- | --- | --- |
+| [Avalonia](https://github.com/AvaloniaUI/Avalonia) | 12.1.6 | 창·컨트롤·입력·2D 그리기 | [MIT](https://github.com/AvaloniaUI/Avalonia/blob/cf8e564674700348947e93ab19105f27afe859a9/licence.md) |
+| [Aura3D](https://github.com/CeSun/Aura3D) | 0.0.5 | 3D 그리기 | [MIT](https://github.com/CeSun/Aura3D/blob/5ad18e6fbce1b70fcfcd58cbb7f9d2eb5d2099fc/LICENSE) |
+
+Rapier 3D 네이티브 라이브러리는 저장소의 [packages/rapier](../../../packages/rapier/README.md)에서 출력 폴더로 복사한다.
 
 ## 출력
 
