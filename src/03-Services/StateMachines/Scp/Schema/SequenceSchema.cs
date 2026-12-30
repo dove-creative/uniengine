@@ -90,6 +90,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     [Preserve]
     public class PlayConditionData
     {
+        /// <summary>
+        /// Also names the condition in a <see cref="SequenceLog"/>, so it stays the same once one is saved.
+        /// </summary>
         [Preserve, JsonRequired] public string Id { get; set; }
         /// <summary>Ids of the clips that start when the condition is met. An exit opens none.</summary>
         [Preserve] public List<string> Open { get; set; }
@@ -124,7 +127,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class ClipData
     {
         /// <summary>
-        /// Also names the clip in a <see cref="SequenceState"/>, so it stays the same once one is saved.
+        /// Also names the clip in a <see cref="SequenceState"/> and a <see cref="SequenceLog"/>, so it stays the same
+        /// once one is saved.
         /// </summary>
         [Preserve, JsonRequired] public string Id { get; set; }
         [Preserve] public string Name { get; set; }

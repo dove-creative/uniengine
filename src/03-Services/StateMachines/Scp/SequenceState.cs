@@ -24,6 +24,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         public List<ClipState> RunningClips { get; set; } = new();
         /// <summary>In the order of their arrival, which decides what may be replayed.</summary>
         public List<TokenState> Tokens { get; set; } = new();
+        /// <summary>
+        /// How many events the sequence has told until the export, with those of the sequences inside its clips. A
+        /// <see cref="SequenceLog"/> belongs to the state up to this number. It is 0 for a sequence inside a clip.
+        /// </summary>
+        public int EventCount { get; set; }
 
 
         // Content

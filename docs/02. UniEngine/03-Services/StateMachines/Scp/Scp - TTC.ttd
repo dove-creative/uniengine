@@ -375,6 +375,19 @@
               "fontSize": 12,
               "summary": "지금 상태를 Sequence State로 내보냄",
               "detail": "- `Update` 사이에 호출\n- 실행 중이 아니면 거부, 빈 상태로 덮어쓰는 일을 방지\n- 토큰을 남겼거나 실행 중인 클립에 Id가 없으면 거부"
+            },
+            {
+              "id": "b7e2f0a914",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Occurred",
+              "x": 480,
+              "y": 360,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "일어난 일을 Sequence Event로 알리는 이벤트",
+              "detail": "- 안쪽 Sequence에서 일어난 일도 함께 알림\n- 듣는 쪽은 적기만 함, 클립을 실행하거나 정지하는 도중에 호출\n- 듣는 쪽에서 예외가 나도 Sequence는 계속 진행"
             }
           ]
         },
@@ -513,9 +526,9 @@
           "x": 40,
           "y": 620,
           "width": 560,
-          "height": 60,
+          "height": 90,
           "columns": [450, 110],
-          "rows": [20, 40],
+          "rows": [20, 70],
           "cells": [
             {
               "row": 0,
@@ -602,6 +615,19 @@
               "fontSize": 12,
               "summary": "조건이 맞는지 확인하고 맞은 토큰을 반환",
               "detail": "- 나중에 들어온 토큰부터 맞춰 봄, 다시 했을 때 새 Result를 전달\n- 방금 들어온 토큰이 아니라 쌓인 토큰 전체로 확인"
+            },
+            {
+              "id": "c4d81e6f27",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Id",
+              "x": 270,
+              "y": 680,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "기록에서 조건을 가리키는 고유 번호",
+              "detail": "- 비워 둘 수 있음\n- 기록한 뒤에는 바꾸지 않음"
             }
           ]
         },
@@ -736,8 +762,8 @@
           "x": 640,
           "y": 620,
           "width": 420,
-          "height": 60,
-          "rows": [20, 40],
+          "height": 90,
+          "rows": [20, 70],
           "cells": [
             {
               "row": 0,
@@ -805,6 +831,19 @@
               "fontSize": 12,
               "summary": "이번 실행의 Blackboard",
               "detail": "- 담긴 객체를 Id로 바꾸는 방법은 도메인 코드가 결정"
+            },
+            {
+              "id": "9f3a6b2cd8",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Event Count",
+              "x": 650,
+              "y": 680,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "내보낼 때까지 일어난 일의 수",
+              "detail": "- Sequence Log에서 이 상태까지의 기록을 가려내는 기준\n- 안쪽 Sequence의 상태에서는 0"
             }
           ]
         },
@@ -1003,7 +1042,7 @@
               "height": 20,
               "fontSize": 12,
               "summary": "Sequence 안에 하나뿐인 고유 번호",
-              "detail": "- 도메인 코드가 정하고, 저장한 뒤에는 바꾸지 않음\n- 저장하지 않는 Sequence에서는 비워 둘 수 있음\n- `Name`은 사람이 알아보는 이름, 겹쳐도 됨"
+              "detail": "- 도메인 코드가 정하고, 저장한 뒤에는 바꾸지 않음\n- 상태도 기록도 저장하지 않는 Sequence에서는 비워 둘 수 있음\n- `Name`은 사람이 알아보는 이름, 겹쳐도 됨"
             },
             {
               "id": "1bce1b78d2",
@@ -1355,6 +1394,252 @@
               "detail": "- Sequence가 거둔 토큰은 언제나 비어 있음"
             }
           ]
+        },
+        {
+          "id": "e08d5c71b3",
+          "type": "text",
+          "text": "Log",
+          "x": 40,
+          "y": 1210,
+          "width": 40,
+          "height": 28,
+          "bold": true
+        },
+        {
+          "id": "6ab94f20de",
+          "type": "box",
+          "x": 40,
+          "y": 1250,
+          "width": 340,
+          "height": 90,
+          "columns": [110, 230],
+          "rows": [20, 70],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Sequence Log",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "한 번의 실행에서 일어난 일의 기록",
+          "detail": "- Sequence가 이어 가는 데는 쓰지 않음\n- 처음부터 시작할 때마다 새 기록\n- 저장하는 때와 곳은 도메인 코드의 책임",
+          "children": [
+            {
+              "id": "0c57e9a3b6",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Events",
+              "x": 50,
+              "y": 1280,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "일어난 순서대로 적은 Sequence Event"
+            },
+            {
+              "id": "d2718f4e5a",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Read",
+              "x": 160,
+              "y": 1280,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "파일의 글을 읽음",
+              "detail": "- 쓰다가 끊긴 마지막 줄은 제외"
+            },
+            {
+              "id": "7be3c60d19",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Write",
+              "x": 270,
+              "y": 1280,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "파일에 적을 글로 바꿈"
+            },
+            {
+              "id": "f15a92b84c",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Cut After",
+              "x": 160,
+              "y": 1310,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "저장한 뒤에 일어난 일을 버림",
+              "detail": "- 상태에서 이어 가기 전에 `Event Count`로 호출"
+            }
+          ]
+        },
+        {
+          "id": "38c1d7e6f4",
+          "type": "box",
+          "x": 40,
+          "y": 1380,
+          "width": 340,
+          "height": 120,
+          "columns": [230, 110],
+          "rows": [20, 100],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "columnSpan": 2,
+              "text": "Sequence Event",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            },
+            {
+              "row": 1,
+              "column": 1,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "Sequence에서 일어난 일 하나",
+          "children": [
+            {
+              "id": "a6f04d8b92",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "No",
+              "x": 50,
+              "y": 1410,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "맨 바깥 Sequence가 1부터 매기는 번호",
+              "detail": "- 안쪽 Sequence에서 일어난 일도 함께 셈\n- 저장하고 이어 가도 이어서 매김"
+            },
+            {
+              "id": "5d9e2b17c0",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Kind",
+              "x": 160,
+              "y": 1410,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "일어난 일의 종류"
+            },
+            {
+              "id": "e37b80f5a1",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Sequence Id",
+              "x": 50,
+              "y": 1440,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "일이 일어난 Sequence의 Id"
+            },
+            {
+              "id": "1a84c6d3ef",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Clip Id",
+              "x": 160,
+              "y": 1440,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "열리거나 끝난 클립의 Id"
+            },
+            {
+              "id": "c90f5e2a7d",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Condition Id",
+              "x": 50,
+              "y": 1470,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "클립을 열거나 Sequence를 끝낸 조건의 Id"
+            },
+            {
+              "id": "82d6b1f94e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Result",
+              "x": 160,
+              "y": 1470,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "끝나며 남긴 결과"
+            },
+            {
+              "id": "4e0a7c95d3",
+              "type": "box",
+              "cell": [1, 1],
+              "text": "Write",
+              "x": 280,
+              "y": 1470,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "기록의 한 줄로 바꿈",
+              "detail": "- 파일 끝에 그대로 덧붙일 수 있음"
+            }
+          ]
+        },
+        {
+          "id": "bd42f8a067",
+          "type": "box",
+          "x": 420,
+          "y": 1380,
+          "width": 150,
+          "height": 100,
+          "rows": [20, 80],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Sequence Event Kind",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Opened\nEnded\nStopped\nExited",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "일어난 일의 종류",
+          "detail": "- Opened: 조건이 맞아 클립을 엶\n- Ended: 클립이 끝남\n- Stopped: 끝나기 전에 클립을 정지\n- Exited: Sequence가 끝남"
         }
       ],
       "lines": [
@@ -1599,6 +1884,50 @@
           "points": [
             [565, 1080],
             [565, 1030]
+          ]
+        },
+        {
+          "id": "27f6e0c8b5",
+          "startMarker": "none",
+          "endMarker": "none",
+          "markerSize": 65,
+          "points": [
+            [40, 1210],
+            [1060, 1210]
+          ]
+        },
+        {
+          "id": "91c3a5d7e2",
+          "from": "0c57e9a3b6",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "38c1d7e6f4",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 55,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [95, 1300],
+            [95, 1380]
+          ]
+        },
+        {
+          "id": "6f0b4e82da",
+          "from": "5d9e2b17c0",
+          "fromCell": [0, 0],
+          "fromSide": "right",
+          "to": "bd42f8a067",
+          "toCell": [1, 0],
+          "toSide": "left",
+          "toPosition": 20,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [260, 1420],
+            [420, 1420]
           ]
         }
       ]

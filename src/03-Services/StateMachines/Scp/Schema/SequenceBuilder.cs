@@ -172,7 +172,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     return token.Result != null ? created.WithResult(token.Result) : created;
                 });
 
-                return new PlayCondition(tokens.ToArray())
+                return new PlayCondition(tokens.ToArray()) { Id = condition.Id }
                     .SetCheckType(condition.CheckType)
                     .SetPredicate(condition.Predicate != null ? _predicates[condition.Id] : null)
                     .SetReplay(condition.Replay);

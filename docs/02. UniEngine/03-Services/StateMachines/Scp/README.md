@@ -11,6 +11,7 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 - 시퀀스의 갱신과 완료
 - 시퀀스 중첩
 - 상태 내보내기와 복원
+- 일어난 일의 기록
 - 스키마로 조립하기
 - 후속 설계
 
@@ -24,7 +25,7 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 
 계층표에서는 이러한 분기와 합류를 페트리넷형 상태 기계로 분류한다. 시퀀스는 한 실행 동안 종료 토큰을 축적하며 한 토큰을 여러 후속 조건에서 참조할 수 있다.
 
-구성 요소의 관계는 [Scp - TTC](Scp%20-%20TTC.ttd)에, 저장 스키마와 진행 파일의 구성은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 두 파일은 [Twin Turbo Diagrams](https://github.com/dove-creative/twin-turbo-diagrams)로 연다.
+구성 요소의 관계는 [Scp - TTC](Scp%20-%20TTC.ttd)에, 저장 스키마와 진행 파일, 기록 파일의 구성은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 두 파일은 [Twin Turbo Diagrams](https://github.com/dove-creative/twin-turbo-diagrams)로 연다.
 
 ## 클립과 공유 데이터
 
@@ -38,6 +39,8 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 | Blackboard | 한 실행의 클립들이 안쪽 시퀀스까지 함께 쓰며 이름으로 값을 주고받는 PropertyBag이다. |
 | SequenceClip | 시퀀스 하나를 감싸 다른 시퀀스의 클립으로 만든다. |
 | SequenceState | 실행 중인 시퀀스를 나중에 이어 가는 데 필요한 상태이다. 실행 중인 클립마다 ClipState를, 토큰마다 TokenState를 담는다. |
+| SequenceEvent | 시퀀스에서 일어난 일 하나이다. |
+| SequenceLog | 한 번의 실행에서 일어난 일을 시간순으로 적은 기록이다. |
 | SequenceSchema | 시퀀스의 구조를 코드 밖에 적은 데이터이다. |
 | SequenceBuilder | 스키마와 도메인 코드를 이어 시퀀스를 만든다. |
 
@@ -52,7 +55,7 @@ Scp(Sequence Clip Player)는 앞선 클립의 종료 결과를 조건으로 후�
 
 Blackboard는 안쪽 시퀀스까지 하나이므로, 서로 다른 뜻의 값을 같은 이름으로 두면 덮어쓴다.
 
-Name은 사람이 알아보는 이름이라 겹쳐도 된다. Id는 상태를 내보낼 때 클립을 가리키는 고유 번호이며, 도메인 코드가 정하고 저장한 뒤에는 바꾸지 않는다. 한 시퀀스에서 서로 다른 클립의 Id가 겹치면 등록을 거부하고, 상태를 내보내지 않는 시퀀스에서는 비워 둘 수 있다. 시퀀스의 Id도 저장한 뒤에는 바꾸지 않으며, 내보낸 상태가 어느 시퀀스의 것인지 구별하는 데 쓴다.
+Name은 사람이 알아보는 이름이라 겹쳐도 된다. Id는 내보낸 상태와 기록에서 클립을 가리키는 고유 번호이며, 도메인 코드가 정하고 저장한 뒤에는 바꾸지 않는다. 한 시퀀스에서 서로 다른 클립의 Id가 겹치면 등록을 거부하고, 상태도 기록도 저장하지 않는 시퀀스에서는 비워 둘 수 있다. 시퀀스의 Id도 저장한 뒤에는 바꾸지 않으며, 내보낸 상태가 어느 시퀀스의 것인지 구별하는 데 쓴다. PlayCondition의 Id는 기록에서 조건을 가리키는 데만 쓴다. 비워 둘 수 있고, 기록한 뒤에는 바꾸지 않는다.
 
 ## 토큰으로 분기하고 합류하기
 
@@ -135,11 +138,37 @@ SequenceState의 Write는 상태를 JSON으로 쓰고 Read는 그것을 되돌�
 - 클립이 OnExport로 내보내는 상태는 Blackboard에 담을 수 있는 값 하나이거나, 값이 여럿이면 PropertyBag이다.
 - 적을 수 없는 것이 있으면 Write가 그 클립이나 값의 이름을 알리며 InvalidOperationException으로 거부한다. 안쪽 시퀀스의 상태가 다른 Blackboard를 가진 때도 거부한다. 형식이 깨졌거나 서로 맞지 않는 글은 Read가 ArgumentException으로 거부한다.
 
+## 일어난 일의 기록
+
+상태는 지금 어디인지를 담으며, 안쪽 시퀀스가 끝나면 그 안에서 지나온 길은 남지 않는다. 지나온 길을 보여 주거나 되짚어 보려면 일어난 일을 따로 적는다. Sequence의 Occurred 이벤트는 일이 일어날 때마다 SequenceEvent를 하나씩 알리고, 안쪽 시퀀스에서 일어난 일도 바깥의 이벤트로 함께 알린다.
+
+| SequenceEventKind | 일어난 일 | 함께 적는 것 |
+| --- | --- | --- |
+| Opened | 조건이 맞아 클립을 열었다. 클립이 시작하기 직전에 알린다. | 클립, 조건 |
+| Ended | 클립이 끝났다. 시퀀스가 토큰을 회수할 때 알린다. | 클립, Result |
+| Stopped | 끝나기 전에 클립을 정지했다. 끝내는 조건이 맞았거나 시퀀스가 정지했을 때 일어나며, 클립을 정지하기 직전에 안쪽부터 알린다. | 클립 |
+| Exited | 시퀀스가 정상으로 끝났다. | 끝내는 조건, Result |
+
+- 열린 클립은 나중에 Ended나 Stopped 가운데 하나로 한 번 끝난다. 상태에서 이어 갈 때 다시 시작하는 클립은 새로 열린 것으로 알리지 않으며, 시퀀스에서 사라진 클립은 Stopped로 알린다.
+- 할 일이 없어 저절로 끝난 시퀀스의 Exited에는 조건이 없다. 정지하거나 실패한 시퀀스는 Exited를 알리지 않는다.
+- No는 맨 바깥 시퀀스가 1부터 매긴다. 처음부터 시작하면 다시 1부터 매기고, 상태에서 이어 가면 그 상태의 EventCount 다음부터 매긴다.
+- Occurred는 클립을 실행하거나 정지하는 도중에 호출되므로, 듣는 쪽은 적기만 한다. 듣는 쪽에서 예외가 나도 시퀀스는 계속 진행한다. 예외는 ExceptionHandler로 보고하고, 처리기가 없으면 Log에 오류로 남긴다.
+
+SequenceEvent의 Write는 기록의 한 줄을 JSON으로 쓰고, SequenceLog의 Read는 줄을 모두 읽는다. 언제 어디에 저장할지는 도메인 코드가 정한다. 다음 규칙을 지키면 기록과 진행이 어긋나지 않는다.
+
+1. 시퀀스를 처음부터 시작할 때마다 새 파일에 적는다. 안에서 시퀀스를 다시 실행하는 것은 같은 파일에 이어서 적는다.
+2. 파일에는 뒤에 더하기만 한다. 프로그램이 쓰다가 꺼져 끊긴 마지막 줄은 Read가 제외한다.
+3. 상태에서 이어 가기 전에 CutAfter에 그 상태의 EventCount를 넘겨, 저장한 뒤에 일어난 일을 버리고 파일을 다시 쓴다. 이어 간 시퀀스가 같은 No를 다시 쓰기 때문이다.
+4. 상태를 저장할 때 어느 기록 파일에 적고 있었는지도 함께 저장한다. 한 실행의 상태를 여러 개 남기면 상태마다 기록의 사본을 함께 둔다. 앞의 상태에서 이어 가며 잘라 낸 기록은 뒤의 상태와 맞지 않기 때문이다.
+5. 진행은 상태만으로 정한다. 기록이 없거나 읽을 수 없거나 군데군데 빠져 있어도 이어 간다.
+
+클립에 Id가 없거나 Result가 문자열이 아니면 Write가 InvalidOperationException으로 거부한다. 깨진 줄, 서로 맞지 않는 내용, 차례가 어긋난 No는 Read가 몇 번째 줄인지 알리며 ArgumentException으로 거부한다.
+
 ## 스키마로 조립하기
 
 SequenceSchema는 어떤 조건이 어떤 클립을 여는지를 JSON으로 적은 것이다. Read로 읽고 Write로 쓰며, 값의 뜻은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 진행 상태는 담지 않는다. 진행은 SequenceState에 따로 저장하고, 시퀀스와 클립의 Id로 이어진다.
 
-클립이 하는 일(Action)과 토큰이 아닌 조건(Predicate)은 실행하는 코드가 아니라, 사람이나 AI가 읽고 도메인 코드로 옮기는 글이다. 옮긴 코드는 Id로 SequenceBuilder에 연결한다.
+클립이 하는 일(Action)과 토큰이 아닌 조건(Predicate)은 실행하는 코드가 아니라, 사람이나 AI가 읽고 도메인 코드로 옮기는 글이다. 정해진 문법이 없으므로 기호, 슈도코드, 자연어 가운데 편한 것으로 적는다. Scp는 Action에서 큰따옴표로 감싼 결과만 읽는다. 옮긴 코드는 Id로 SequenceBuilder에 연결한다.
 
 | SequenceBuilder의 메서드 | 역할 |
 | --- | --- |
@@ -151,7 +180,7 @@ SequenceSchema는 어떤 조건이 어떤 클립을 여는지를 JSON으로 적�
 - Sequence를 적은 클립은 SequenceClip으로 만들어진다. 안쪽 시퀀스는 바깥의 Blackboard를 함께 쓴다.
 - 코드가 없는 Action과 Predicate가 있으면 Build가 InvalidOperationException으로 거부하며, 빠진 것의 Id와 글을 모두 알린다. 고른 시퀀스에 들지 않는 것은 묻지 않는다.
 - Read와 SequenceBuilder의 생성자는 스키마가 서로 맞는지 검사하고, 찾은 문제를 ArgumentException 하나로 알린다. 뒤의 검사는 앞의 검사를 통과한 다음에 하므로, 고친 뒤에 다른 문제가 나올 수 있다.
-- 기다리는 Result는 클립의 Action에 따옴표로 적은 결과 가운데 하나여야 한다. SequenceClip의 결과는 안쪽 시퀀스의 Exits에서 얻는다. 클립이 실행 중에 실제로 낸 결과가 Action에 적은 것인지는 검사하지 않는다.
+- 기다리는 Result는 클립의 Action에 큰따옴표로 적은 결과 가운데 하나여야 한다. 큰따옴표로 감싼 말은 모두 결과로 읽으므로 대사처럼 결과가 아닌 말에는 작은따옴표를 쓴다. SequenceClip의 결과는 안쪽 시퀀스의 Exits에서 얻는다. 클립이 실행 중에 실제로 낸 결과가 Action에 적은 것인지는 검사하지 않는다.
 - Tokens가 없는 조건의 Replay, Tokens와 Predicate가 모두 없는 Exits의 조건은 뜻대로 동작할 수 없으므로 거부한다.
 - 어느 시퀀스도 쓰지 않는 조건이나 클립은 허용한다.
 

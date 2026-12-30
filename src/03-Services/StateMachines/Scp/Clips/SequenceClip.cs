@@ -14,6 +14,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class SequenceClip : Clip
     {
         public Sequence Sequence { get; }
+        /// <summary>The sequence that plays the clip, set before each start.</summary>
+        internal Sequence Outer { private get; set; }
 
 
         public SequenceClip(Sequence sequence) : this("Sequence", sequence) { }
@@ -34,7 +36,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     $"The clip '{Name}' cannot play {sequence}, which is being played already.");
             }
 
-            if (!Sequence.StartWith(Blackboard, state)) ThrowFailure();
+            if (!Sequence.StartWith(Blackboard, state, Outer)) ThrowFailure();
         }
 
         protected override void OnUpdate(float deltaTime)

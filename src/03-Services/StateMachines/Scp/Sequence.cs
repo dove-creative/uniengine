@@ -3,6 +3,7 @@ using BlackThunder.UniEngine.Infrastructure;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.ExceptionServices;
 
 namespace BlackThunder.UniEngine.StateMachines.Scp
 {
@@ -45,6 +46,13 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
         public event Action Started;
         public event Action<bool> Stopped;
+        /// <summary>
+        /// Tells everything that happens here and in the sequences inside clips, for a <see cref="SequenceLog"/>. It is
+        /// only for writing it down: the sequence is just calling its clips, or is stopping them. A listener that
+        /// fails never stops the sequence. If no <see cref="ExceptionHandler"/> is set, its error goes to the log of
+        /// the program.
+        /// </summary>
+        public event Action<SequenceEvent> Occurred;
 
         // Internal --------------------
         // Registration
@@ -57,10 +65,20 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         private readonly List<Running> _runnings = new();
         private readonly List<ClipToken> _tokens = new();
         private int _lastTokenId;
+        // Counted and told by the outermost sequence only
+        private int _eventCount;
+        private readonly Queue<(Sequence Teller, SequenceEvent Event)> _untold = new();
+        private bool _isTelling;
+        // Set once it is told how all clips that were running have come to their end.
+        private bool _isClosed;
+        // The sequence with the clip that plays this one, or null
+        private Sequence _outer;
 
         internal bool IsActive { get; private set; } = false;
         private bool _succeeded;
         private bool _exited;
+        // The one that was met, or null
+        private PlayCondition _exit;
         // Set while clips are being called, which may call the sequence back.
         private bool _isBusy;
         private bool _checkRequested;
@@ -189,10 +207,14 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         public bool Start(SequenceState state = null, PropertyBag blackboard = null) =>
             StartWith(state?.Blackboard ?? blackboard ?? new(), state);
 
-        /// <summary>Starts with this blackboard in any case, whichever one the state has.</summary>
-        internal bool StartWith(PropertyBag blackboard, SequenceState state)
+        /// <summary>
+        /// Starts with this blackboard in any case, whichever one the state has. The outer sequence is the one with the
+        /// clip that plays this one, or null.
+        /// </summary>
+        internal bool StartWith(PropertyBag blackboard, SequenceState state, Sequence outer = null)
         {
-            if (IsActive || _isBusy)
+            // Between the last events of a run, nothing of the next one may stand.
+            if (IsActive || _isBusy || _isTelling)
             {
                 Log.Write(
                     "This sequence has already been started.", LogLevel.Warning);
@@ -207,6 +229,9 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             _exited = false;
             _checkRequested = false;
             _lastTokenId = 0;
+            _eventCount = 0;
+            (_exit, _outer) = (null, outer);
+            _isClosed = false;
             IsActive = true;
 
             _isBusy = true;
@@ -319,6 +344,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             if (!_succeeded) Result = null;
             _tokens.Clear();
             StopClips();
+            if (_succeeded) Tell(Id, SequenceEventKind.Exited, null, _exit, Result);
 
             Stopped?.SafeInvoke(_succeeded);
         }
@@ -345,6 +371,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 // The end is told by the next update, as when no clip is left.
                 Result = hits.Count > 0 ? hits[0].Result : null;
                 _exited = true;
+                _exit = exit;
                 StopClips();
 
                 return;
@@ -368,8 +395,18 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 return;
             }
 
+            // What an earlier run has left would look like the end of this one.
+            clip.TryGetToken(out _);
             _runnings.Add(new Running(clip, hits));
-            clip.Start(Blackboard, hits);
+            Tell(Id, SequenceEventKind.Opened, clip.Id, entry.Condition);
+            // Whoever hears of it may have stopped the sequence.
+            if (IsActive) StartClip(clip, hits);
+        }
+
+        private void StartClip(IClip clip, IReadOnlyList<ClipToken> befores, object state = null)
+        {
+            if (clip is SequenceClip inner) inner.Outer = this;
+            clip.Start(Blackboard, befores, state);
         }
 
         private bool TryCollect(int index)
@@ -378,18 +415,142 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
 
             _runnings.RemoveAt(index);
             _tokens.Add(token.With(++_lastTokenId, null, true));
+            Tell(Id, SequenceEventKind.Ended, token.Clip.Id, null, token.Result);
 
             return true;
         }
 
         private void StopClips()
         {
+            // All of it is told before the first clip is stopped, since that may stop or start any sequence.
+            CloseClips();
+            TellNoted();
+
             var runnings = _runnings.ToArray();
             _runnings.Clear();
+            ExceptionDispatchInfo failure = null;
 
             foreach (var running in runnings)
             {
-                if (running.Clip.IsPlaying) running.Clip.Stop();
+                try
+                {
+                    if (running.Clip.IsPlaying) running.Clip.Stop();
+                }
+                catch (Exception ex)
+                {
+                    // The other clips are stopped all the same.
+                    failure ??= ExceptionDispatchInfo.Capture(ex);
+                }
+            }
+
+            failure?.Throw();
+        }
+
+        /// <summary>Notes the end of all running clips, from the inside to the outside.</summary>
+        private void CloseClips()
+        {
+            if (_isClosed) return;
+            _isClosed = true;
+
+            foreach (var running in _runnings)
+            {
+                // It may have ended just before, without its token being collected.
+                if (!running.Clip.IsPlaying && running.Clip.TryGetToken(out var token))
+                {
+                    Note(Id, SequenceEventKind.Ended, running.Clip.Id, null, token.Result);
+                    continue;
+                }
+
+                if (running.Clip is SequenceClip { IsPlaying: true, Sequence: { IsActive: true } } inner)
+                    inner.Sequence.CloseClips();
+
+                Note(Id, SequenceEventKind.Stopped, running.Clip.Id);
+            }
+        }
+
+        private void Tell(
+            string sequenceId, SequenceEventKind kind, string clipId,
+            PlayCondition condition = null, object result = null)
+        {
+            Note(sequenceId, kind, clipId, condition, result);
+            TellNoted();
+        }
+
+        /// <summary>Gives the event the next number of the outermost sequence. 'TellNoted' tells it.</summary>
+        private void Note(
+            string sequenceId, SequenceEventKind kind, string clipId,
+            PlayCondition condition = null, object result = null)
+        {
+            var outermost = FindOutermost();
+            var occurred = new SequenceEvent
+            {
+                No = ++outermost._eventCount,
+                Kind = kind,
+                SequenceId = sequenceId,
+                ClipId = clipId,
+                ConditionId = condition?.Id,
+                Result = result,
+            };
+
+            outermost._untold.Enqueue((this, occurred));
+        }
+
+        /// <summary>Tells whoever listens to the sequences where it happened, or to those around them.</summary>
+        private void TellNoted()
+        {
+            var outermost = FindOutermost();
+
+            // An event that follows from a listener waits until all of them have heard of the last one.
+            if (outermost._isTelling) return;
+
+            outermost._isTelling = true;
+            while (outermost._untold.TryDequeue(out var next))
+                for (var each = next.Teller; each != null; each = each._outer) each.CallListeners(next.Event);
+            outermost._isTelling = false;
+        }
+
+        private Sequence FindOutermost()
+        {
+            var outermost = this;
+            while (outermost._outer != null) outermost = outermost._outer;
+
+            return outermost;
+        }
+
+        private void CallListeners(SequenceEvent occurred)
+        {
+            if (Occurred == null) return;
+
+            foreach (Action<SequenceEvent> listener in Occurred.GetInvocationList())
+            {
+                try
+                {
+                    listener(occurred);
+                }
+                catch (Exception ex)
+                {
+                    Report(ex);
+                }
+            }
+
+            // Without a handler the error is thrown again, but play does not depend on what is written down.
+            void Report(Exception error)
+            {
+                try
+                {
+                    ExceptionHandler.Report(error);
+                }
+                catch (Exception unhandled)
+                {
+                    try
+                    {
+                        Log.Write($"The event {occurred.No} could not be written down. {unhandled}", LogLevel.Error);
+                    }
+                    catch
+                    {
+                        // Nobody is left who could be told.
+                    }
+                }
             }
         }
 
@@ -407,7 +568,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// Gives a state from which 'Start' goes on. Every clip that has ended or is running needs an id.
         /// </summary>
         /// <exception cref="InvalidOperationException">
-        /// The sequence is not active, is just calling its clips, or a clip has no id.
+        /// The sequence is not active, is just calling its clips, was stopped meanwhile, or a clip has no id.
         /// </exception>
         public SequenceState Export()
         {
@@ -415,36 +576,51 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 throw new InvalidOperationException(
                     "A sequence can be exported only while it is active, and not from its own clips.");
 
-            // A clip that has been stopped from outside counts as ended. What follows it starts with the next update.
-            for (int i = 0; i < _runnings.Count;)
+            _isBusy = true;
+            try
             {
-                if (TryCollect(i)) _checkRequested = true;
-                else i++;
+                // A clip that was stopped from outside counts as ended. What follows it starts with the next update.
+                for (int i = 0; i < _runnings.Count;)
+                {
+                    if (TryCollect(i)) _checkRequested = true;
+                    else i++;
+                }
+
+                var state = new SequenceState
+                {
+                    SequenceId = Id,
+                    Blackboard = Blackboard,
+
+                    RunningClips = _runnings
+                        .Select(running => new ClipState
+                        {
+                            ClipId = GetId(running.Clip),
+                            Befores = running.Befores.Select(before => before.Id).ToList(),
+                            State = running.Clip.Export(),
+                        })
+                        .ToList(),
+
+                    Tokens = _tokens
+                        .Select(token => new TokenState
+                        {
+                            Id = token.Id,
+                            ClipId = GetId(token.Clip),
+                            Result = token.Result,
+                        })
+                        .ToList(),
+                };
+
+                // The sequences inside clips may have told something until now.
+                state.EventCount = _eventCount;
+
+                // An empty state must not take the place of the progress.
+                return IsActive ? state : throw new InvalidOperationException(
+                    "The sequence was stopped while it was being exported.");
             }
-
-            return new SequenceState
+            finally
             {
-                SequenceId = Id,
-                Blackboard = Blackboard,
-
-                RunningClips = _runnings
-                    .Select(running => new ClipState
-                    {
-                        ClipId = GetId(running.Clip),
-                        Befores = running.Befores.Select(before => before.Id).ToList(),
-                        State = running.Clip.Export(),
-                    })
-                    .ToList(),
-
-                Tokens = _tokens
-                    .Select(token => new TokenState
-                    {
-                        Id = token.Id,
-                        ClipId = GetId(token.Clip),
-                        Result = token.Result,
-                    })
-                    .ToList(),
-            };
+                _isBusy = false;
+            }
 
             string GetId(IClip clip) =>
                 !string.IsNullOrEmpty(clip.Id) ? clip.Id : throw new InvalidOperationException(
@@ -456,6 +632,10 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             if (!string.IsNullOrEmpty(Id) && !string.IsNullOrEmpty(state.SequenceId) && state.SequenceId != Id)
                 throw new ArgumentException(
                     $"The state is that of the sequence '{state.SequenceId}', not of '{Id}'.", nameof(state));
+
+            if (state.EventCount < 0)
+                throw new ArgumentException("The number of events in the state is below 0.", nameof(state));
+            _eventCount = state.EventCount;
 
             // A token whose clip is gone stays here as null, since running clips may still refer to it.
             var tokens = new Dictionary<int, ClipToken>();
@@ -476,7 +656,11 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             foreach (var running in state.RunningClips)
             {
                 if (!IsActive) return;
-                if (!TryFind(running.ClipId, out var clip)) continue;
+                if (!TryFind(running.ClipId, out var clip))
+                {
+                    TellStopped(state.SequenceId, running);
+                    continue;
+                }
 
                 var befores = running.Befores
                     .Select(id => tokens.TryGetValue(id, out var token) ? token : throw new ArgumentException(
@@ -485,8 +669,25 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     .Where(token => token != null)
                     .ToList();
 
+                // The clip goes on, but not with the sequence that it had.
+                if (clip is not SequenceClip) TellInnerStopped(running);
+
                 _runnings.Add(new Running(clip, befores));
-                clip.Start(Blackboard, befores, running.State);
+                StartClip(clip, befores, running.State);
+            }
+
+            // It was opened, but nothing is left that could end it.
+            void TellStopped(string sequenceId, ClipState running)
+            {
+                TellInnerStopped(running);
+                Tell(sequenceId, SequenceEventKind.Stopped, running.ClipId);
+            }
+
+            // A sequence that counted for itself, in a clip of the domain, has not told anything here.
+            void TellInnerStopped(ClipState running)
+            {
+                if (running.State is SequenceState { EventCount: 0 } inner)
+                    foreach (var each in inner.RunningClips) TellStopped(inner.SequenceId, each);
             }
 
             bool TryFind(string id, out IClip clip)

@@ -13,6 +13,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public class PlayCondition
     {
         // Front
+        /// <summary>Names the condition in a <see cref="SequenceLog"/>. It may be empty.</summary>
+        public string Id { get; init; }
         public TokenCondition[] Conditions { get; }
         public CheckType CheckType { get; private set; } = CheckType.All;
         /// <summary>A condition apart from the tokens, which always has to hold too. Null if there is none.</summary>

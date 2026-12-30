@@ -37,6 +37,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
             [Preserve] public string SequenceId { get; set; }
             [Preserve, JsonRequired] public List<ClipData> RunningClips { get; set; }
             [Preserve, JsonRequired] public List<TokenData> Tokens { get; set; }
+            [Preserve] public int EventCount { get; set; }
         }
 
         [Preserve]
@@ -100,6 +101,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 SequenceId = level.SequenceId,
                 RunningClips = level.RunningClips.Select(CreateClipData).ToList(),
                 Tokens = level.Tokens.Select(CreateTokenData).ToList(),
+                EventCount = level.EventCount,
             };
 
             TokenData CreateTokenData(TokenState token)
@@ -174,6 +176,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                 if (level?.Tokens == null || level.RunningClips == null)
                     throw new JsonException("The state of a sequence is missing, or its tokens or running clips are.");
 
+                if (level.EventCount < 0) throw new JsonException("The number of events is below 0.");
+
                 var tokens = level.Tokens.Select(CreateToken).ToList();
                 var tokenIds = new HashSet<int>();
                 foreach (var token in tokens)
@@ -196,6 +200,7 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
                     Blackboard = blackboard,
                     RunningClips = clips,
                     Tokens = tokens,
+                    EventCount = level.EventCount,
                 };
             }
 

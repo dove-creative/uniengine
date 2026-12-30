@@ -6,8 +6,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
     public interface IClip
     {
         /// <summary>
-        /// Names the clip in an exported state. It is unique within a sequence, and may be empty if the sequence is
-        /// never exported.
+        /// Names the clip in an exported state and in a log. It is unique within a sequence, and may be empty if
+        /// neither of them is written.
         /// </summary>
         string Id { get; }
         bool IsPlaying { get; }
