@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace BlackThunder.UniEngine.Sentences
 {
@@ -10,7 +11,10 @@ namespace BlackThunder.UniEngine.Sentences
         Keyword,
         Name,
         Number,
+        /// <summary>What stands in single quotes.</summary>
         Text,
+        /// <summary>What stands in double quotes.</summary>
+        Quote,
         Symbol,
         End,
     }
@@ -23,7 +27,7 @@ namespace BlackThunder.UniEngine.Sentences
         // Front
         public TokenKind Kind { get; }
         /// <summary>
-        /// What is written there. The value of a Text is without its quotes.
+        /// What is written there. The value of a Text or a Quote is without its quotes.
         /// </summary>
         public string Value { get; }
         /// <summary>
@@ -70,7 +74,8 @@ namespace BlackThunder.UniEngine.Sentences
 
             SentenceToken ReadToken()
             {
-                if (text[i] == '\'') return ReadText();
+                if (text[i] == '\'') return ReadQuoted(TokenKind.Text);
+                if (text[i] == '"') return ReadQuoted(TokenKind.Quote);
                 if (IsNumber(i) || (text[i] == '-' && IsNumber(i + 1)))
                     return ReadWhile(TokenKind.Number, each => char.IsDigit(each) || each == '.');
                 if (IsLetter(text[i])) return ReadWord();
@@ -80,13 +85,26 @@ namespace BlackThunder.UniEngine.Sentences
                 return Create(TokenKind.Symbol, symbol, symbol.Length);
             }
 
-            SentenceToken ReadText()
+            // Two single quotes inside a Text are one that belongs to it. A Quote has no such sign.
+            SentenceToken ReadQuoted(TokenKind kind)
             {
-                var end = text.IndexOfAny(new[] { '\'', '\n' }, i + 1);
-                if (end < 0 || text[end] == '\n')
-                    throw Create(TokenKind.Text, "", 0).Fail("The quote has no end on its line.");
+                var value = new StringBuilder();
+                var (mark, start) = (text[i], i + 1);
 
-                return Create(TokenKind.Text, text.Substring(i + 1, end - i - 1), end + 1 - i);
+                while (true)
+                {
+                    var end = text.IndexOfAny(new[] { mark, '\n' }, start);
+                    if (end < 0 || text[end] == '\n')
+                        throw Create(kind, "", 0).Fail("The quote has no end on its line.");
+
+                    value.Append(text, start, end - start);
+                    start = end + 1;
+                    if (kind != TokenKind.Text || start == text.Length || text[start] != mark)
+                        return Create(kind, value.ToString(), start - i);
+
+                    value.Append(mark);
+                    start++;
+                }
             }
 
             SentenceToken ReadWord()
@@ -155,6 +173,11 @@ namespace BlackThunder.UniEngine.Sentences
         /// </summary>
         public SentenceException Fail(string message) => _language.CreateException(message, Line, Column);
 
-        public override string ToString() => Kind == TokenKind.End ? "the end of the text" : $"'{Value}'";
+        public override string ToString() => Kind switch
+        {
+            TokenKind.End => "the end of the text",
+            TokenKind.Quote => $"\"{Value}\"",
+            _ => $"'{Value}'",
+        };
     }
 }

@@ -82,6 +82,19 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(tokens[3].Is("("), Is.True);
         }
 
+        [Test]
+        public void QuotesOfBothKindsAreRead()
+        {
+            var tokens = ListReader.Read("SAY '''a'' and \"b\"' \"it's -- \" '' 'c' 'd' \"\"").Tokens;
+
+            Assert.That(tokens.Select(token => (token.Kind, token.Value, token.Column)), Is.EqualTo(new[]
+            {
+                (TokenKind.Text, "'a' and \"b\"", 5), (TokenKind.Quote, "it's -- ", 21), (TokenKind.Text, "", 32),
+                (TokenKind.Text, "c", 35), (TokenKind.Text, "d", 39), (TokenKind.Quote, "", 43),
+            }));
+            Assert.That(tokens[1].ToString(), Is.EqualTo("\"it's -- \""));
+        }
+
         [TestCase("")]
         [TestCase(" \r\n -- nothing")]
         public void ATextCanBeEmpty(string text) => Assert.That(ListReader.Read(text).Tokens, Is.Empty);
@@ -106,6 +119,8 @@ namespace BlackThunder.UniEngine.Tests
         // The mark stands in front of the word that is wrong.
         [TestCase("^say it")]
         [TestCase("SAY it\n ^'and on")]
+        [TestCase("SAY ^'and on''")]
+        [TestCase("SAY it\n ^\"and on\n\"")]
         [TestCase("SAY ^$")]
         [TestCase("SAY ^-")]
         [TestCase("SAY ^SAID")]
