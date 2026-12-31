@@ -95,6 +95,80 @@ namespace BlackThunder.UniEngine.Tests
             CheckGround(editor);
         }
 
+        // One lane leaves from an inner one, and the vehicles of all lanes between it and its side can go there. The road
+        // itself stays as it is.
+        [Test]
+        public void ARampLeavesAnInnerLane([Values(30f, 45f, 60f, 90f)] float angle, [Values] bool isRight)
+        {
+            using var editor = CreateRoad();
+            var start = new Vector2(0f, isRight ? -1.5f : 1.5f);
+            editor.Run($"DEFINE point q ON {(isRight ? "a AT 0 FROM last SIDE 1.5" : "b AT 0 SIDE -1.5")}\n"
+                + $"DEFINE road d FROM q, {Write(start + GetPlace(isRight ? -angle : 180f - angle))} WITH out");
+
+            var (a, b, d) = (Find(editor, "a"), Find(editor, "b"), Find(editor, "d"));
+            var (from, to, lanes) = isRight ? (a, b, new[] { 2, 3 }) : (b, a, new[] { 0, 1 });
+            foreach (var lane in lanes) Assert.That(BrushHand.FindNext(from.Lanes[lane]),
+                Is.EquivalentTo(new[] { to.Lanes[lane], d.Lanes[0] }));
+            foreach (var lane in Enumerable.Range(0, 4).Except(lanes))
+                Assert.That(BrushHand.FindNext(to.Lanes[lane]), Is.EqualTo(new[] { from.Lanes[lane] }));
+            Assert.That((d.Lanes.Count, d.Lanes[0].Previous.Count), Is.EqualTo((1, 2)));
+            Assert.That(FindLines(editor),
+                Is.EqualTo(new[] { RoadMaterial.WhiteDashed, RoadMaterial.WhiteDashed, RoadMaterial.Yellow }));
+            CheckGround(editor);
+            CheckSentences(editor);
+            var before = Describe(editor);
+            editor.Run("DROP d");
+            Assert.That(editor.Junctions, Is.Empty);
+            editor.Undo();
+            Assert.That(Describe(editor), Is.EqualTo(before));
+        }
+
+        // Vehicles that come in there can take each of these lanes.
+        [Test]
+        public void ARampJoinsAnInnerLane([Values(40f, 90f)] float angle)
+        {
+            using var editor = CreateRoad();
+            editor.Run("DEFINE point q ON b AT 0 SIDE 1.5\n"
+                + $"DEFINE road d FROM q, {Write(new Vector2(0f, -1.5f) + GetPlace(180f + angle))} WITH into");
+
+            var (b, d) = (Find(editor, "b"), Find(editor, "d"));
+            Assert.That(BrushHand.FindNext(d.Lanes[0]), Is.EquivalentTo(new[] { b.Lanes[2], b.Lanes[3] }));
+            CheckGround(editor);
+        }
+
+        // On a road that only goes one way, the middle lane can leave on both sides, with the other lane there.
+        [Test]
+        public void TheSideDecidesWhichLanesLeave()
+        {
+            using var editor = CreateEditor("DEFINE template way AS (-3f, 0f, 3f) WIDTH 3 SHOULDER 1\n"
+                + "DEFINE road a FROM (-100, 0), (100, 0) WITH way\nDEFINE point c ON a AT 100\nSPLIT a AT c INTO a, b\n"
+                + "DEFINE point q ON a AT 0 FROM last SIDE 0\nDEFINE road d FROM q, (60, -60) WITH one");
+            var a = Find(editor, "a");
+            Check(1, 2);
+            editor.Run($"MOVE {editor.GetName(BrushHand.GetLine(Find(editor, "d")).To)} TO (60, 60)");
+            Check(0, 1);
+            editor.Undo();
+            Check(1, 2);
+
+            void Check(params int[] lanes)
+            {
+                Assert.That(Enumerable.Range(0, 3).Where(lane =>
+                    BrushHand.FindNext(a.Lanes[lane]).Contains(Find(editor, "d").Lanes[0])), Is.EqualTo(lanes));
+                CheckGround(editor);
+            }
+        }
+
+        // Where the road ends, the lane beside it is left for another branch.
+        [Test]
+        public void AnInnerLaneLeavesAloneAtAnEnd()
+        {
+            using var editor = CreateRoad(false);
+            editor.Run("DEFINE point q ON a AT 0 FROM last SIDE 1.5 DEFINE road d FROM q, (80, -40) WITH out");
+            var a = Find(editor, "a");
+            Assert.That((BrushHand.FindNext(a.Lanes[2]).Length, BrushHand.FindNext(a.Lanes[3]).Length),
+                Is.EqualTo((1, 0)));
+        }
+
         // Two lanes leave together. The line between them only begins behind the Junction, because it would lie on a
         // lane that goes on.
         [Test]
@@ -191,7 +265,7 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, -40)", "into", "has other lanes")]
         [TestCase("a AT 0 FROM last SIDE 4", "(80, -40)", "out", "has other lanes")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, -40)", "right", "has other lanes")]
-        [TestCase("a AT 0 FROM last SIDE 1.5", "(80, -40)", "out", "across other lanes")]
+        [TestCase("a AT 0 FROM last SIDE 1.5", "(80, 40)", "out", "across other lanes")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, 40)", "out", "across other lanes")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, -24)", "out", "less than 15 where")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(12, -12)", "out", "with its corners")]
@@ -455,9 +529,9 @@ namespace BlackThunder.UniEngine.Tests
             hand.Pick(road, 50f, road.Lanes[3]);
             Assert.That(brush.Creator.AnchorNode, Is.Null);
             Assert.That(brush.Next.Value.Template.Lanes.Count, Is.EqualTo(1));
-            // An inner lane cannot leave, and the pick stays.
+            // No lane can leave across those that come the other way, and the pick stays.
             hand.Pick(road, 50f, road.Lanes[2]);
-            Assert.That(hand.Click(90f, -50f), Is.False);
+            Assert.That(hand.Click(90f, 50f), Is.False);
             Assert.That(brush.Lanes, Is.Not.Null);
             brush.Creator.Cancel();
             Assert.That((brush.Lanes, brush.Creator.IsCreating, brush.Next.HasValue),

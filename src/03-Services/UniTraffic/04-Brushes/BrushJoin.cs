@@ -151,7 +151,8 @@ namespace BlackThunder.UniTraffic
         // Around the point, two ways cross each other when each of them has one of its ends between both ends of the
         // other. Ways that begin in the same lane only part. The lanes of a road go on side by side, so its outermost
         // ones stand for all of them, and only those on the same side of two roads are compared. The inner lanes of a
-        // branch may lead over an outer one that also goes on ahead.
+        // branch may lead over an outer one that also goes on ahead. Where the outer ones do not belong to the branch,
+        // they lead into it as well.
         private static bool HasCrossing(IReadOnlyList<BrushArm> arms, IReadOnlyList<int> sources)
         {
             var places = Sort(arms).SelectMany(arm => arms[arm].Tracks.OrderByDescending(track => track.Side)
@@ -170,7 +171,9 @@ namespace BlackThunder.UniTraffic
             void Add(int source, int next)
             {
                 var own = sources[next] < 0 ? GetSides(source)
-                    : arms[source].FindPairs(arms[next]).Select(pair => pair.Own.Side).ToArray();
+                    : arms[next].FindPairs(arms[source]).Concat(roads.Length == 2
+                        ? arms[next].FindOuterPairs(arms[source]) : Array.Empty<(BrushArm.Track, BrushArm.Track)>())
+                        .Select(pair => pair.Item2.Side).ToArray();
                 var others = GetSides(next);
                 ways.Add((GetPlace(source, own.Min()), GetPlace(next, others.Max()), source == roads[0]));
                 ways.Add((GetPlace(source, own.Max()), GetPlace(next, others.Min()), source != roads[0]));

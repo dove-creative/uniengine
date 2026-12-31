@@ -594,8 +594,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // Drawing
             Click(scene, -20f, -1.5f);
-            Require(!Click(scene, 20f, -30f) && scene.Picked != null
-                && scene.Text.EndsWith("-- 안 됨: r1의 30 m에서 차선 1개로 (20, -30)"), "an inner lane cannot leave");
+            Require(!Click(scene, 20f, 30f) && scene.Picked != null
+                && scene.Text.EndsWith("-- 안 됨: r1의 30 m에서 차선 1개로 (20, 30)"), "no lane leaves across the others");
+            Require(Click(scene, 20f, -30f) && scene.Avenues[^1].Lanes.Single().Previous.Count == 2,
+                "an inner lane leaves together with the one beside it");
+            scene.Undo();
             scene.Stop();
             Click(scene, -20f, -4.5f);
             scene.Point(new Vector2(20f, -30f), null);
@@ -999,7 +1002,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(Click(scene, -20f, 0f) && scene.Selected.SequenceEqual(roads[2..]), "or takes it away");
             scene.SelectType = SelectType.Clean;
             scene.Point(new Vector2(0f, 0f), scene.Nodes[1]);
-            Require(scene.Handle == TdlHandle.Ground && scene.PointedRoad == null, "a point is only ground");
+            Require(scene.Handle == TdlHandle.Ground && scene.PointedRoad == null, "a point is no road");
             Require(Click(scene, -20f, 20f) && scene.Selected.Count == 0 && !Click(scene, -20f, 20f)
                 && scene.Text == text, "a click beside the roads lets go of them");
 
@@ -1078,6 +1081,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Stop();
             while (scene.Undo()) { }
             Require(scene.IsEmpty, "all of it is undone");
+            VerifyCorners();
+            VerifyBulldozing();
 
             void Begin(float x, float y)
             {
@@ -1092,6 +1097,80 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 scene.PullTo(new Vector2(endX, endY));
                 return scene.Area != null && !scene.EndPull();
             }
+        }
+
+        // The corner between two roads is selected and deleted without them.
+        private static void VerifyCorners()
+        {
+            using var scene = CreateCorner();
+            var (text, roads) = (scene.Text, scene.Avenues.ToArray());
+            scene.Line = null;
+            var corner = scene.Junctions.Single();
+            // All of its pavement counts, and not only its point.
+            foreach (var place in new[] { new Vector2(0f, 0f), new Vector2(-3f, 1f) })
+            {
+                scene.Point(place, null);
+                Require(scene.PointedJunction == corner && scene.PointedRoad == null && scene.CanDraw,
+                    $"the corner is there at {place}");
+            }
+            Require(Click(scene, 0f, 0f) && scene.SelectedJunctions.SequenceEqual(new[] { corner })
+                && scene.Selected.Count == 0 && scene.GetGround(corner).Count > 0 && scene.Text == text,
+                "a click selects a corner");
+            scene.SelectType = SelectType.Additional;
+            Require(Click(scene, -20f, 0f) && scene.Selected.Count == 1 && scene.SelectedJunctions.Count == 1,
+                "together with a road");
+            scene.SelectType = SelectType.Subtractive;
+            Require(Click(scene, 0f, 0f) && scene.Selected.Count == 1 && scene.SelectedJunctions.Count == 0,
+                "or takes it away");
+            scene.SelectType = SelectType.Clean;
+            Require(Click(scene, 0f, 0f) && scene.Selected.Count == 0, "or selects it instead of the road");
+            Require(scene.EraseSelected() && scene.Text == text + "\nSINGLE DROP p2  -- p4, p5" && !scene.Junctions.Any()
+                && scene.Avenues.SequenceEqual(roads), $"only the corner is deleted: {scene.Text}");
+            CheckGround(scene, "roads without their corner");
+            scene.Undo();
+            Require(scene.Junctions.Any() && scene.SelectedJunctions.Count == 0, "it comes back");
+        }
+
+        // One click after another deletes, and nothing has to be selected before.
+        private static void VerifyBulldozing()
+        {
+            using var scene = CreateCorner();
+            var text = scene.Text;
+            var changes = 0;
+            scene.LineChanged += () => changes++;
+            scene.IsBulldozing = true;
+            Require(scene.IsBulldozing && scene.IsDeleting && scene.IsSelecting && scene.Line == null && changes == 1,
+                "the bulldozer is on");
+            scene.Point(new Vector2(-20f, 2f), null);
+            Require(scene.Marked == scene.Avenues[0] && scene.MarkedRoads.Count == 1, "it shows what goes");
+            Require(Click(scene, 0f, 0f) && scene.Text == text + "\nSINGLE DROP p2  -- p4, p5" && scene.IsBulldozing,
+                $"a click deletes the corner: {scene.Text}");
+            Require(Click(scene, -20f, 2f) && scene.Avenues.Count == 1 && Click(scene, 1f, 20f)
+                && scene.Avenues.Count == 0 && !Click(scene, 1f, 20f), "and then one road after the other");
+            for (int i = 0; i < 3; i++) scene.Undo();
+            Require(scene.Text == text && scene.Avenues.Count == 2 && scene.IsBulldozing, "each click is undone");
+
+            scene.IsBulldozing = false;
+            Require(!scene.IsDeleting && scene.Line == SpineType.Straight && changes == 2, "the line comes back");
+            scene.Line = null;
+            Click(scene, -20f, 0f);
+            scene.IsBulldozing = true;
+            Require(scene.Selected.Count == 0, "nothing else goes with a click");
+            scene.Line = SpineType.Quadratic;
+            Require(!scene.IsBulldozing && !scene.IsDeleting && scene.Line == SpineType.Quadratic, "a line ends it");
+            // A road that was begun ends as well.
+            Click(scene, -20f, 20f);
+            scene.IsBulldozing = true;
+            Require(scene.Text == text && !scene.IsDrawing, "nothing is left of a road that was begun");
+            scene.IsBulldozing = false;
+            Require(scene.Line == SpineType.Quadratic, "the same line comes back");
+        }
+
+        private static DraftScene CreateCorner()
+        {
+            var scene = new DraftScene();
+            scene.Run("DEFINE road r1 FROM (-40, 0), (0, 0) WITH now DEFINE road r2 FROM p2, (0, 30) WITH now");
+            return scene;
         }
 
         // Everything that is done on the ground is a text, and running all of it again makes the same roads.

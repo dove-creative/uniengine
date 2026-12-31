@@ -15,7 +15,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 {
     // The kinds of roads at the bottom of a draft. On the left is that of the next road, as it will look and below that
     // as boxes that can be edited. In the middle are those that were saved, and at the end of them which roads a
-    // rectangle selects. On the right are the lines that a road can follow.
+    // rectangle selects. On the right are the lines that a road can follow, and the bulldozer.
     internal class RoadTools : Grid
     {
         // Front --------------------
@@ -51,6 +51,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 "굽은 길(2차 베지어)을 긋습니다. 시작점, 휘는 점, 끝점을 차례로 누릅니다. 단축키는 2이고, 다시 누르면 꺼집니다."),
         };
         private readonly List<Button> _lineButtons = new();
+        // Seen from the side: the track, the cab and the blade.
+        private readonly Button _bulldoze = CreatePictureButton(
+            "M 5,21 H 16 M 4,16 H 17 V 11 H 12 V 5 H 5 V 16 M 17,14 H 21 M 22,8 C 20,13 20,17 24,21", "불도저  B");
         // A rectangle with a road in it. It is on when only such roads are selected, and none that it just touches. It
         // means nothing while a road can be drawn.
         private readonly Button _enclose = CreatePictureButton("M 2,2 H 24 V 24 H 2 Z M 8,18 L 18,8", "안쪽만");
@@ -60,6 +63,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private static readonly IBrush _groundBrush = new SolidColorBrush(Color.Parse("#5A5E62"));
         private static readonly IBrush _buttonBrush = new SolidColorBrush(Color.Parse("#63686D"));
         private static readonly IBrush _markBrush = new SolidColorBrush(Color.Parse("#6BEE8A"));
+        private static readonly IBrush _bulldozeBrush = new SolidColorBrush(Color.Parse("#FF6B57"));
 
 
         // Content --------------------
@@ -124,6 +128,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 _lineButtons.Add(button);
                 lines.Children.Add(button);
             }
+
+            _bulldoze.Click += (_, _) => Bulldoze();
+            Tell(_bulldoze, "누른 길이나 교차로를 바로 지웁니다. 끌면 사각형에 닿은 길을 모두 지웁니다. 단축키는 B이고, 다시 누르면 꺼집니다.");
+            lines.Children.Add(_bulldoze);
 
             var last = CreatePanel(lines);
             SetColumn(last, 2);
@@ -196,8 +204,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // The next road follows another line, also when it is begun already. The line that is on goes off again.
         public void Take(SpineType type) => _draft.Line = _draft.Line == type ? null : type;
 
+        public void Bulldoze() => _draft.IsBulldozing = !_draft.IsBulldozing;
+
         private void MarkLine()
         {
+            _bulldoze.BorderBrush = _draft.IsBulldozing ? _bulldozeBrush : Brushes.Transparent;
             for (int i = 0; i < _lines.Length; i++)
                 _lineButtons[i].BorderBrush = _lines[i].Type == _draft.Line ? _markBrush : Brushes.Transparent;
             _enclose.BorderBrush = _draft.IsEnclosing ? _markBrush : Brushes.Transparent;

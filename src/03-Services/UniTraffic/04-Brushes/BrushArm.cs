@@ -83,6 +83,22 @@ namespace BlackThunder.UniTraffic
                 .Take(1).Select(track => (own, track)));
         }
 
+        // For a road that branches off another one between both ends of it: the lanes of that one which lie between its
+        // own ones and the side to which it leads. They go on into the nearest lane of the branch as well, so that no
+        // vehicle has to change lanes before. Empty when one of them goes the other way, which cannot be crossed.
+        public IEnumerable<(Track Own, Track Other)> FindOuterPairs(BrushArm source)
+        {
+            var isRight = Vector2.Dot(Way, new Vector2(source.Way.Y, -source.Way.X)) > 0f;
+            var pairs = FindPairs(source).OrderBy(pair => isRight ? -pair.Other.Side : pair.Other.Side).ToArray();
+            if (pairs.Length == 0) return pairs;
+
+            var (own, last) = pairs[0];
+            var outer = source.Tracks
+                .Where(track => isRight ? track.Side > last.Side : track.Side < last.Side).ToArray();
+            return outer.Any(track => track.IsLeaving != last.IsLeaving)
+                ? Array.Empty<(Track, Track)>() : outer.Select(track => (own, track)).ToArray();
+        }
+
         // Whether vehicles that come from here can go on there.
         public bool LeadsTo(BrushArm other) =>
             Tracks.Any(track => !track.IsLeaving) && other.Tracks.Any(track => track.IsLeaving);

@@ -559,6 +559,132 @@ namespace BlackThunder.UniEngine.Tests
             point.IsLocked = false;
         }
 
+        // Junctions --------------------
+        // A corner, and a crossing of three roads.
+        private const string Corners = "DEFINE road a FROM (0, 0), (60, 0) WITH two DEFINE road b FROM p2, (60, 60) "
+            + "WITH two DEFINE road c FROM p3, (120, 60) WITH two DEFINE road d FROM p3, (60, 120) WITH two";
+        private string SelectedPoints => string.Join(" ", _hand.SelectedJunctions
+            .Select(junction => _editor.GetName(_editor.FindPoints(junction)[0])).OrderBy(name => name));
+
+        [Test]
+        public void AClickSelectsAJunction()
+        {
+            Begin(Corners);
+            var changes = new[]
+            {
+                ("p2", SelectType.Clean, TdlClick.Selected, "", "p2"),
+                ("p2", SelectType.Clean, TdlClick.None, "", "p2"),
+                ("p3", SelectType.Additional, TdlClick.Selected, "", "p2 p3"),
+                ("a", SelectType.Additional, TdlClick.Selected, "a", "p2 p3"),
+                ("p2", SelectType.Subtractive, TdlClick.Selected, "a", "p3"),
+                ("p2", SelectType.Subtractive, TdlClick.None, "a", "p3"),
+                ("p3", SelectType.Clean, TdlClick.Selected, "", "p3"),
+                ("a", SelectType.Clean, TdlClick.Selected, "a", ""),
+                ("p2", SelectType.Additional, TdlClick.Selected, "a", "p2"),
+                // The end of a road is only ground.
+                ("p1", SelectType.Clean, TdlClick.Selected, "", ""),
+            };
+            foreach (var (thing, type, click, roads, points) in changes)
+            {
+                if (thing == "a") PointRoad("a", 30f, 0f);
+                else PointAt(thing);
+                _hand.SelectType = type;
+                Assert.That(_hand.PointedJunction != null, Is.EqualTo(thing is "p2" or "p3"), thing);
+                Assert.That((_hand.CanClick, _hand.Click(), Selected, SelectedPoints), Is.EqualTo(
+                    (click != TdlClick.None, click, roads, points)), $"{thing}, {type}");
+            }
+            Assert.That(News, Is.Empty);
+        }
+
+        [Test]
+        public void ASelectedJunctionIsLetGoOf([Values("cancel", "mode", "ground", "rectangle", "drag")] string way)
+        {
+            Begin(Corners);
+            PointAt("p2");
+            _hand.Click();
+            if (way == "cancel") _hand.Cancel();
+            else if (way == "mode") _hand.Mode = TdlMode.Craft;
+            else if (way == "rectangle") Drag(10f, -10f, 20f, 10f);
+            else if (way == "drag") DragRoad("d", new Vector2(60f, 90f), new Vector2(5f, 0f));
+            else
+            {
+                Point(20f, 40f);
+                _hand.Click();
+            }
+            Assert.That(SelectedPoints, Is.Empty);
+        }
+
+        // It is another one after each change, but lies at the same point.
+        [Test]
+        public void ASelectedJunctionStaysWhenItsRoadsChange()
+        {
+            Begin(Corners);
+            PointAt("p2");
+            _hand.Click();
+            _editor.Run("MOVE p2 TO (70, 0)");
+            Assert.That(SelectedPoints, Is.EqualTo("p2"));
+            _editor.Run("SINGLE DROP p2");
+            Assert.That(SelectedPoints, Is.Empty);
+            _editor.Undo();
+            Assert.That((SelectedPoints, _editor.Junctions.Count), Is.EqualTo(("", 2)));
+        }
+
+        [Test]
+        public void AJunctionIsDeletedWithoutItsRoads([Values("click", "key")] string gesture)
+        {
+            Begin(Corners);
+            var before = Describe(_editor);
+            PointAt("p2");
+            if (gesture == "key") _hand.Click();
+            else
+            {
+                _hand.IsDeleting = true;
+                Assert.That((_hand.Marked, _hand.MarkedJunctions.Count, _hand.MarkedRoads.Count, _hand.CanClick),
+                    Is.EqualTo(((object)_hand.PointedJunction, 1, 0, true)));
+            }
+            Assert.That(gesture == "key" ? _hand.DropSelected() : _hand.Click(), Is.EqualTo(TdlClick.Dropped));
+            // The new ends of both roads are told behind it.
+            Assert.That(News.Single(), Is.EqualTo("SINGLE DROP p2  -- p6, p7"));
+            Assert.That((Write(_editor.Roads), _editor.Junctions.Count, SelectedPoints), Is.EqualTo(("a b c d", 1, "")));
+            CheckSentences(_editor);
+            _editor.Undo();
+            Assert.That(Describe(_editor), Is.EqualTo(before));
+        }
+
+        // All of it is one Undo. A Junction that has no roads left between which it would lie is gone anyway.
+        [Test]
+        public void SelectedJunctionsAndRoadsAreDeletedTogether([Values("road", "junction", "key")] string gesture)
+        {
+            foreach (var (road, text) in new[]
+            {
+                ("a", "DROP a, p1 SINGLE DROP p3  -- p6, p7, p8"), ("d", "DROP d, p5 SINGLE DROP p2, p3  -- p6, p7, p8, p9"),
+            })
+            {
+                Begin(Corners);
+                var before = Describe(_editor);
+                PointRoad(road, road == "a" ? 30f : 60f, road == "a" ? 0f : 90f);
+                _hand.Click();
+                _hand.SelectType = SelectType.Additional;
+                foreach (var point in new[] { "p2", "p3" })
+                {
+                    PointAt(point);
+                    _hand.Click();
+                }
+                if (gesture == "road") PointRoad(road, road == "a" ? 30f : 60f, road == "a" ? 0f : 90f);
+                _hand.IsDeleting = gesture != "key";
+                Assert.That((_hand.MarkedRoads.Count, _hand.MarkedJunctions.Count), Is.EqualTo(
+                    gesture == "key" ? (0, 0) : (1, 2)));
+                Assert.That(gesture == "key" ? _hand.DropSelected() : _hand.Click(), Is.EqualTo(TdlClick.Dropped),
+                    _hand.Refusal);
+                Assert.That(string.Join(" ", News), Is.EqualTo(text));
+                Assert.That((_editor.Roads.Count, _editor.Junctions.Count, SelectedPoints), Is.EqualTo((3, 0, "")));
+                CheckSentences(_editor);
+                _editor.Undo();
+                Assert.That(Describe(_editor), Is.EqualTo(before));
+                TearDown();
+            }
+        }
+
         // Letting go --------------------
         [Test]
         public void ACancelEndsTheRectangleFirst()

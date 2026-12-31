@@ -2,7 +2,7 @@ using BlackThunder.UniEngine.StateMachines.Usm;
 
 namespace BlackThunder.UniTraffic
 {
-    // Selects whole roads, and moves or deletes them together. None of them gets another shape here.
+    // Selects whole roads and Junctions, moves the roads together, and deletes all of them. No road gets another shape.
     internal class SelectionModeWork : ModeWork
     {
         public SelectionModeWork(DirectTransitioner jobs) : base(jobs) { }
@@ -16,7 +16,7 @@ namespace BlackThunder.UniTraffic
             TdlSignal.Press when Manipulator.IsDeleting =>
                 Manipulator.Jobs.HasFlag(TdlJobs.Delete) ? TdlJobs.SelectRoads : TdlJobs.None,
             TdlSignal.Press => Manipulator.HeldRoad != null ? TdlJobs.Move : TdlJobs.SelectRoads,
-            TdlSignal.Drop when Manipulator.Selected.Count > 0 => TdlJobs.Delete,
+            TdlSignal.Drop when Manipulator.Selected.Count + Manipulator.SelectedJunctions.Count > 0 => TdlJobs.Delete,
             _ => TdlJobs.None,
         };
     }

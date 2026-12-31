@@ -36,6 +36,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private readonly DraftScene _draft = new();
         private readonly TabStrip _menus = new() { ItemsSource = new[] { "보기", "만들기" }, SelectedIndex = 0 };
         private bool IsMaking => _menus.SelectedIndex == 1;
+        // A key that is held comes again and again, and would put the bulldozer away at once.
+        private bool _isBulldozeHeld;
 
         // View
         // In the order of RoadKind, and then of JunctionKind. The city comes last.
@@ -70,6 +72,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Both
         private readonly CheckBox _triangles = new() { Content = "삼각형 보기" };
         private readonly CheckBox _lanes = new() { Content = "차선 보기", IsChecked = true };
+        // Each menu keeps its own choice, in the order of the menus. Roads are made without the lanes at first.
+        private readonly bool[] _showsLanes = { true, false };
         private readonly CheckBox _regions = new() { Content = "격자 보기" };
 
 
@@ -89,6 +93,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _menus.SelectionChanged += (_, _) =>
             {
                 _viewport.ResetView();
+                _lanes.IsChecked = _viewport.ShowsLanes = _showsLanes[_menus.SelectedIndex];
                 ShowScene();
             };
             _tools = new RoadTools(_draft) { Margin = new Thickness(14d) };
@@ -116,6 +121,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // Another window hears it when they are let go.
             Deactivated += (_, _) =>
             {
+                _isBulldozeHeld = false;
                 _viewport.ReleaseKeys();
                 _viewport.Keep(KeyModifiers.None);
             };
@@ -123,7 +129,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _scenes.SelectionChanged += (_, _) => ShowScene();
             _shape.SelectionChanged += (_, _) => ShowScene();
             _triangles.Click += (_, _) => _viewport.ShowsTriangles = _triangles.IsChecked == true;
-            _lanes.Click += (_, _) => _viewport.ShowsLanes = _lanes.IsChecked == true;
+            _lanes.Click += (_, _) =>
+                _viewport.ShowsLanes = _showsLanes[_menus.SelectedIndex] = _lanes.IsChecked == true;
             _regions.Click += (_, _) => _viewport.ShowsRegions = _regions.IsChecked == true;
             _viewport.Changed += Update;
 
@@ -216,6 +223,13 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 return;
             }
 
+            if (IsMaking && e.Source is not TextBox && e.KeyModifiers == KeyModifiers.None && e.Key == Key.B)
+            {
+                if (!_isBulldozeHeld) _tools.Bulldoze();
+                _isBulldozeHeld = e.Handled = true;
+                return;
+            }
+
             if (IsMaking && e.Source is not TextBox && e.Key == Key.Delete)
             {
                 _draft.EraseSelected();
@@ -233,6 +247,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
         private void OnKeyUp(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.B) _isBulldozeHeld = false;
             _viewport.Release(e.Key);
             _viewport.Keep(e.KeyModifiers & ~GetModifier(e.Key));
         }
@@ -269,18 +284,22 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _undo.IsEnabled = _draft.CanUndo;
             _eraseAll.IsEnabled = !_draft.IsEmpty;
             _hint.Text = IsMaking
-                ? _draft.IsSelecting
-                    ? "고르기  ·  누르기, 땅에서 끌기: 길을 고릅니다(Shift 더하기, Alt 빼기).  길 끌기: 고른 길을 모두 옮깁니다(Shift 45°씩).\n"
-                        + "Ctrl+누르기·끌기, Delete: 지웁니다.  Esc: 선택을 풉니다.  1, 2: 직선, 곡선으로 긋습니다."
+                ? _draft.IsBulldozing
+                    ? "불도저  ·  누르기: 가리킨 길이나 교차로를 바로 지웁니다.  끌기: 사각형에 닿은 길을 모두 지웁니다.\n"
+                        + "Ctrl+Z: 되돌립니다.  B, Esc: 불도저를 끕니다.  1, 2: 직선, 곡선으로 긋습니다."
+                : _draft.IsSelecting
+                    ? "고르기  ·  누르기, 땅에서 끌기: 길과 교차로를 고릅니다(Shift 더하기, Alt 빼기).  길 끌기: 고른 길을 모두 옮깁니다(Shift 45°씩).\n"
+                        + "Ctrl+누르기·끌기, Delete: 지웁니다.  Esc: 선택을 풉니다.  1, 2: 직선, 곡선으로 긋습니다.  B: 불도저."
                     : "긋기  ·  누르기: 긋고, 차선에서 갈라지고, ＋로 차선을 더합니다.  끌기: 흰 점·빨간 선·휘는 점(◇)·가장자리를 옮깁니다.  "
                         + "Ctrl+누르기: 지웁니다.  Alt: 차선을 당겨 지우고, 빨간 선을 휘고, 앞의 길과 같은 종류로 긋습니다.  Shift: 45°씩.  "
-                        + "1, 2: 직선, 곡선. 다시 누르거나 Esc를 누르면 고르기로 갑니다."
+                        + "1, 2: 직선, 곡선. 다시 누르거나 Esc를 누르면 고르기로 갑니다.  B: 불도저."
                 : "빨간 선은 Avenue의 Spine이고, 화살표는 차선입니다. 흰 점은 Spine의 끝이며, 끌면 Spine이 돌고 도로와 "
                     + "교차로가 따라옵니다. 시점은 WASD로 옮기고, Alt와 휠 버튼으로 끌어 돌리고, 휠로 확대합니다.";
             var built = scene.Changed.Count(region => region.Element != null);
-            var selected = _draft.Selected.Count;
+            var (selected, junctions) = (_draft.Selected.Count, _draft.SelectedJunctions.Count);
             _status.Text = (IsMaking ? (_tools.Hint ?? DescribeDraft()) + "   " : "")
                 + (IsMaking && selected > 0 ? $"고른 길 {selected}개   " : "")
+                + (IsMaking && junctions > 0 ? $"고른 교차로 {junctions}개   " : "")
                 + $"Avenue {scene.Avenues.Count}개   차선 {scene.Lanes.Count}개   "
                 + $"격자 {scene.Builders.Builders.Count}칸 (방금 그린 칸 {built})   "
                 + $"삼각형 {scene.Mesh.Indices.Values.Sum(indices => indices.Count) / 3}개";
@@ -297,6 +316,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Without a rectangle, a drag, and a road that would be deleted.
         private string DescribeSelecting() => (_draft.PointedRoad, _draft.CanDraw) switch
         {
+            (null, _) when _draft.PointedJunction != null => _draft.SelectType switch
+            {
+                SelectType.Additional => "이 교차로를 고른 것에 더합니다.",
+                SelectType.Subtractive => "이 교차로를 고른 것에서 뺍니다.",
+                _ => "누르면 이 교차로를 고릅니다. 만나는 길은 그대로 있습니다.",
+            },
             (null, _) => _draft.Avenues.Count == 0 ? "길이 없습니다. 1이나 2를 눌러 길을 그으세요."
                 : "누르면 선택이 풀리고, 끌면 사각형으로 고릅니다.",
             (_, false) => "끌면 고른 길을 모두 옮깁니다.",
@@ -320,13 +345,14 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _ when _draft.Handle != TdlHandle.None && (_draft.IsDeleting || _draft.Marked != null) =>
                 (_draft.Marked, _draft.CanDraw) switch
                 {
-                    (Avenue, _) when _draft.MarkedRoads.Count > 1 => $"고른 길 {_draft.MarkedRoads.Count}개를 지웁니다.",
+                    (Avenue or Junction, _) when _draft.MarkedRoads.Count + _draft.MarkedJunctions.Count > 1 =>
+                        $"고른 길과 교차로 {_draft.MarkedRoads.Count + _draft.MarkedJunctions.Count}개를 지웁니다.",
                     (Lane, true) => _draft.IsClosing ? "이 차선을 없애고 바깥 차선을 당깁니다."
                         : "이 차선을 지우고 자리는 빗금으로 남깁니다.",
                     (Lane, false) => "이 차선은 지울 수 없습니다. 갈라진 길이 여기서 이어지거나, 갈 수 있는 차가 없어집니다.",
                     (Avenue, _) => "이 길을 지웁니다.",
                     (Junction, _) => "이 교차로만 지웁니다. 길은 여기 앞에서 끝납니다.",
-                    _ => "지울 차선이나 길, 교차로를 가리키세요.",
+                    _ => _draft.IsSelecting ? "지울 길이나 교차로를 가리키세요." : "지울 차선이나 길, 교차로를 가리키세요.",
                 },
             _ when _draft.IsPulling => _draft.CanChange ? "양쪽 갓길의 폭을 바꿉니다."
                 : "이 폭으로는 바꿀 수 없어 앞의 폭에 머뭅니다. 이웃한 길이 모퉁이보다 짧아집니다.",
@@ -348,7 +374,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 : "이쪽으로는 나갈 수 없습니다. 시작점과 너무 가깝거나, 다른 길과 30° 안쪽입니다.",
             _ when _draft.Picked is { } picked => _draft.CanDraw
                 ? $"차선 {picked.Lanes.Count}개로 {DescribeWay()}, 길이 {Length:0.0} m"
-                : "여기로는 갈라질 수 없습니다. 너무 짧거나, 본선과 15° 안쪽이거나, 다른 차선을 가로지릅니다.",
+                : "여기로는 갈라질 수 없습니다. 너무 짧거나, 본선과 15° 안쪽이거나, 중앙선을 넘습니다. 넘으려면 빨간 선에서 시작하세요.",
             (false, true) => !_draft.IsOnRoad ? "첫 점을 놓으세요."
                 : _draft.IsBending && _draft.Manipulator.Handle == TdlHandle.Spine
                     ? "누르면 같은 종류로 이어 긋고, 빨간 선을 끌면 길이 휩니다." : "누르면 여기서 이어 긋고, 끌면 옮깁니다.",
