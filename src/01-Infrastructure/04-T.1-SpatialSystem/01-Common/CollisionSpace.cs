@@ -110,6 +110,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             SpatialDispatch.Run(agency.Disconnect, errors);
             foreach (ColliderHandle<TPosition> handle in SnapshotHandles())
                 SpatialDispatch.Run(handle.DisconnectObject, errors);
+            DisconnectBodies(errors);
             SpatialDispatch.Complete(errors);
             SpatialDispatch.Invoke(_disconnected, () => IsValid, (handler, exception) =>
             {
@@ -174,6 +175,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         private void CreateReservedObjects()
         {
+            CreateReservedBodies();
             if (_reservedObjects.Count == 0) return;
 
             foreach (var handle in _reservedObjects.ToArray())
@@ -189,6 +191,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 catch (Exception exception) when (!SpatialDispatch.IsPropagating(exception)) { handle.Fail(exception); }
             }
         }
+
+        // A physical space keeps rigidbodies beside its colliders.
+        private protected virtual void CreateReservedBodies() { }
+        private protected virtual void ApplyBodySettings() { }
+        private protected virtual void DisconnectBodies(List<Exception> errors) { }
 
         private void CreateObject(ColliderHandle<TPosition> handle)
         {
@@ -254,6 +261,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 if (Agency != null) CreateReservedObjects();
                 var handles = SnapshotHandles();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.FreezeSettings();
+                ApplyBodySettings();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.ApplySettings();
                 _unfilteredObjects.Clear();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.Prepare();

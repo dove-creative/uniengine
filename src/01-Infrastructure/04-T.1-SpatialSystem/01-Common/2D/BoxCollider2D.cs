@@ -64,7 +64,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         internal IColliderObject2D Create(CollisionAgencyWorldBindings2D world)
         {
-            var created = world.CreateBox(TakePose(), _size.Take());
+            var created = AttachedRigidbody == null
+                ? world.CreateBox(TakePose(), _size.Take())
+                : AttachedRigidbody.RequireBindings().CreateBox(_size.Take());
             if (_offset.IsReserved && _offset.Reserved == Vector2.Zero) _offset.Clear();
             return created;
         }

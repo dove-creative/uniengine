@@ -172,36 +172,11 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return value;
         }
 
-        internal T ReadValue<T>(ColliderValue<T> value)
-        {
-            ThrowIfInvalid();
-            if (value.IsReserved) return value.Reserved;
-
-            var binding = value.Binding ?? throw NotConnected();
-            return ReadBinding(binding.Read);
-        }
-
-        internal void WriteValue<T>(ColliderValue<T> value, T next)
-        {
-            var binding = value.Binding;
-            if (binding == null)
-            {
-                value.Reserve(next);
-                return;
-            }
-
-            value.Clear();
-            WriteBinding(() => binding.Write(next));
-        }
-
         private T ReadConnected<T>(Func<ColliderBindings, T> read)
         {
             var bindings = _bindings ?? throw NotConnected();
             return ReadBinding(() => read(bindings));
         }
-
-        private static InvalidOperationException NotConnected() =>
-            new("The value follows a collider object that is not connected.");
 
         protected override bool CheckValidity()
         {

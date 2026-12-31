@@ -6,7 +6,8 @@ using R2 = BlackThunder.UniEngine.SpatialSystem.Rapier.Rapier2DNative;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 {
-    // One native collider without a parent body, with the values the adapter exposes and its relations.
+    // One native collider, fixed in its world or attached to a body, and its copy in the physical world if any,
+    // with the values the adapter exposes and its relations.
     internal sealed class RapierCollider2D
     {
         public enum Shape
@@ -21,9 +22,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public R2.ColliderHandle Native { get; private set; }
         public ColliderObject2DRapier ColliderObject { get; set; }
         public bool IsReleased { get; private set; }
-        public Transform2D Pose { get; private set; }
+        // The body that carries this collider; null when it stands alone.
+        public RapierBody2D Body { get; }
+        public Transform2D Pose => Body?.Pose ?? _pose;
         public bool Enabled { get; private set; } = true;
+        public bool Active => Enabled && (Body?.Enabled ?? true);
         public bool IsTrigger { get; private set; }
+        public float Friction { get; private set; } = RapierInterop.DefaultFriction;
         public Vector2 Size => _size;
         public Vector2 Offset => _offset;
         public float Radius => _radius;
@@ -37,12 +42,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         // Internal
         private Action _changed;
+        private Func<bool> _reshaping;
+        private Action _reshaped;
+        private R2.ColliderHandle? _physical;
+        // The engine keeps the contact points of touching colliders until they move relative to each other, even when
+        // a shape changes. Every shape here looks the same after half a turn, so a new shape gets one.
+        private bool _flipped;
+        private Transform2D _pose;
         private Vector2 _size;
         private Vector2 _offset;
         private float _radius;
         private CapsuleDirection2D _direction;
-        private Vector2 _position;
-        private float _angle;
 
 
         // Content
@@ -50,23 +60,50 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             CapsuleDirection2D direction = CapsuleDirection2D.Vertical)
         {
             Kind = kind;
-            Pose = pose;
+            _pose = pose;
             _size = size;
             _radius = radius;
             _direction = direction;
-            (_position, _angle) = Frame(pose, _offset);
         }
 
+        public RapierCollider2D(Shape kind, RapierBody2D body, Vector2 size = default, float radius = 0f,
+            CapsuleDirection2D direction = CapsuleDirection2D.Vertical)
+            : this(kind, default(Transform2D), size, radius, direction) => Body = body;
+
         // The native pose places the shape center; the domain pose stays the owner's pose.
-        public R2.Pose NativePose => new(_position, _angle);
+        public R2.Pose NativePose => Turned(0f);
+        public Vector2 NativePivot => _flipped ? _offset : -_offset;
+        private float NativeTurn => _flipped ? MathF.PI : 0f;
         // The native pose after turning around the domain pose by the angle in radians.
         public R2.Pose Turned(float angle)
         {
-            var turned = _angle + angle;
-            return new R2.Pose(Pose.Position + Rotate(_offset, turned), turned);
+            var pose = Pose;
+            var turned = Radians(pose.Rotation) + angle;
+            return new R2.Pose(pose.Position + Rotate(_offset, turned), turned + NativeTurn);
         }
 
-        public Vector2 ToWorld(Vector2 local) => _position + Rotate(local, _angle);
+        public Vector2 ToWorld(Vector2 local)
+        {
+            var frame = NativePose;
+            return frame.Translation.Common + Rotate(local, frame.Angle);
+        }
+
+        // Of the shape around its own center, for a density of one.
+        public R2.MassProperties MassProperties
+        {
+            get
+            {
+                var shape = CreateShape();
+
+                try
+                {
+                    var properties = R2.r2SharedShape_MassProperties(shape, 1f);
+                    R2.CheckLast();
+                    return properties;
+                }
+                finally { R2.r2FreeSharedShape(shape); }
+            }
+        }
 
         // Moves the surface outward by the growth, or inward by a negative one.
         public IntPtr CreateShape(float growth = 0f) => Kind switch
@@ -100,10 +137,44 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         public static float Radians(float degrees) => degrees * (MathF.PI / 180f);
 
-        public void Attach(R2.ColliderHandle native, Action changed)
+        // The second callback tells whether a new shape needs another half turn, and the last one follows it.
+        public void Attach(R2.ColliderHandle native, Action changed, Func<bool> reshaping, Action reshaped)
         {
             Native = native;
             _changed = changed;
+            _reshaping = reshaping;
+            _reshaped = reshaped;
+        }
+
+        // The copy never reports contacts, and its body has a mass of its own.
+        public void AttachPhysical(R2.ColliderHandle native)
+        {
+            var shape = CreateShape();
+            try { R2.Check(R2.r2Collider_SetShape(native, shape)); }
+            finally { R2.r2FreeSharedShape(shape); }
+
+            if (Body == null) R2.Check(R2.r2Collider_SetPosition(native, NativePose));
+            else R2.Check(R2.r2Collider_SetPositionWrtParent(native, new R2.Pose(_offset, 0f)));
+            R2.Check(R2.r2Collider_SetDensity(native, 0f));
+            R2.Check(R2.r2Collider_SetFriction(native, Friction));
+            R2.Check(R2.r2Collider_SetSensor(native, IsTrigger ? RapierInterop.True : RapierInterop.False));
+            R2.Check(R2.r2Collider_SetCollisionGroups(native, Groups));
+            R2.Check(R2.r2Collider_SetEnabled(native, Enabled ? RapierInterop.True : RapierInterop.False));
+            _physical = native;
+        }
+
+        public R2.ColliderHandle? DetachPhysical()
+        {
+            var native = _physical;
+            _physical = null;
+            return native;
+        }
+
+        // Writes a setting to both worlds.
+        private void Write(Func<R2.ColliderHandle, uint> write)
+        {
+            R2.Check(write(Native));
+            if (_physical.HasValue) R2.Check(write(_physical.Value));
         }
 
         public R2.ColliderHandle Release()
@@ -114,32 +185,54 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         public void SetPose(Transform2D value)
         {
-            var (position, angle) = Frame(value, _offset);
-            R2.Check(R2.r2Collider_SetPosition(Native, new R2.Pose(position, angle)));
-            Pose = value;
-            (_position, _angle) = (position, angle);
+            if (Body != null) throw new InvalidOperationException("The body moves its colliders.");
+            if (value == _pose) return;
+            var previous = _pose;
+            _pose = value;
+
+            try
+            {
+                var native = NativePose;
+                Write(handle => R2.r2Collider_SetPosition(handle, native));
+            }
+            catch
+            {
+                _pose = previous;
+                throw;
+            }
+
             _changed();
         }
 
         public void SetEnabled(bool value)
         {
-            R2.Check(R2.r2Collider_SetEnabled(Native, value ? RapierInterop.True : RapierInterop.False));
+            if (value == Enabled) return;
+            Write(handle => R2.r2Collider_SetEnabled(handle, value ? RapierInterop.True : RapierInterop.False));
             Enabled = value;
             _changed();
         }
 
         public void SetTrigger(bool value)
         {
-            R2.Check(R2.r2Collider_SetSensor(Native, value ? RapierInterop.True : RapierInterop.False));
+            if (value == IsTrigger) return;
+            Write(handle => R2.r2Collider_SetSensor(handle, value ? RapierInterop.True : RapierInterop.False));
             IsTrigger = value;
             _changed();
+        }
+
+        public void SetFriction(float value)
+        {
+            if (value == Friction) return;
+            if (_physical.HasValue) R2.Check(R2.r2Collider_SetFriction(_physical.Value, value));
+            Friction = value;
         }
 
         // Memberships carry Layers and the filter carries Masks; mode 0 requires both directions.
         public void SetFilter(uint layers, uint masks)
         {
+            if (layers == Groups.Memberships && masks == Groups.Filter) return;
             var groups = Filter(layers, masks);
-            R2.Check(R2.r2Collider_SetCollisionGroups(Native, groups));
+            Write(handle => R2.r2Collider_SetCollisionGroups(handle, groups));
             Groups = groups;
             _changed();
         }
@@ -147,10 +240,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private static R2.InteractionGroups Filter(uint layers, uint masks) =>
             new() { Memberships = layers, Filter = masks, TestMode = 0 };
 
-        public void SetSize(Vector2 value) => Reshape(() => _size = value);
-        public void SetOffset(Vector2 value) => Reshape(() => _offset = value);
-        public void SetRadius(float value) => Reshape(() => _radius = value);
-        public void SetDirection(CapsuleDirection2D value) => Reshape(() => _direction = value);
+        public void SetSize(Vector2 value) { if (value != _size) Reshape(() => _size = value); }
+        public void SetOffset(Vector2 value) { if (value != _offset) Reshape(() => _offset = value); }
+        public void SetRadius(float value) { if (value != _radius) Reshape(() => _radius = value); }
+        public void SetDirection(CapsuleDirection2D value)
+        {
+            if (value != _direction) Reshape(() => _direction = value);
+        }
 
         public void StartRelation(RapierCollider2D other, bool trigger, long id)
         {
@@ -172,7 +268,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         private void Reshape(Action change)
         {
-            var saved = (_size, _offset, _radius, _direction);
+            var saved = (_size, _offset, _radius, _direction, _flipped);
+            _flipped ^= _reshaping();
             change();
 
             try
@@ -181,17 +278,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
                 try
                 {
-                    var (position, angle) = Frame(Pose, _offset);
                     _changed();
                     R2.Check(R2.r2Collider_SetShape(Native, shape));
-                    R2.Check(R2.r2Collider_SetPosition(Native, new R2.Pose(position, angle)));
-                    (_position, _angle) = (position, angle);
+                    if (Body == null) R2.Check(R2.r2Collider_SetPosition(Native, NativePose));
+                    else R2.Check(R2.r2Collider_SetPositionWrtParent(Native, new R2.Pose(_offset, NativeTurn)));
+                    _reshaped();
                 }
                 finally { R2.r2FreeSharedShape(shape); }
             }
             catch
             {
-                (_size, _offset, _radius, _direction) = saved;
+                (_size, _offset, _radius, _direction, _flipped) = saved;
                 throw;
             }
         }
@@ -200,12 +297,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         {
             var (sin, cos) = (MathF.Sin(angle), MathF.Cos(angle));
             return new Vector2(value.X * cos - value.Y * sin, value.X * sin + value.Y * cos);
-        }
-
-        private static (Vector2 Position, float Angle) Frame(Transform2D pose, Vector2 offset)
-        {
-            var angle = Radians(pose.Rotation);
-            return (pose.Position + Rotate(offset, angle), angle);
         }
     }
 }

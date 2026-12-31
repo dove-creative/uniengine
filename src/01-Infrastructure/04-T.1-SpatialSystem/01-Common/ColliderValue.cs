@@ -8,7 +8,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         void Unbind();
     }
 
-    // A handle value that follows its collider object, or is reserved until the object applies it.
+    // A handle value that follows its collider or rigidbody object, or is reserved until the object applies it.
     internal sealed class ColliderValue<T> : IColliderValue
     {
         public SpatialProperty<T> Binding { get; set; }

@@ -36,37 +36,56 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Colliders
         public BoxCollider2D CreateBoxCollider(object subject, Vector2 size, Transform2D? pose = null,
-            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) =>
+            CreateBoxCollider(null, subject, size, pose, callbacks, layers, masks);
+
+        internal BoxCollider2D CreateBoxCollider(RigidbodyHandle2D body, object subject, Vector2 size,
+            Transform2D? pose, ColliderCallbacks<Vector2> callbacks, uint layers, uint masks)
         {
             SpatialValidation.Required(subject, nameof(subject));
             var actualPose = CreationPose(pose);
             SpatialValidation.Size(size, nameof(size));
             var handle = new BoxCollider2D(this, subject, callbacks, layers, masks);
+            handle.AttachedRigidbody = body;
             handle.Reserve(actualPose, size);
+            body?.Add(handle);
             return CreateCollider(handle, box => box.Create(Agency.Bindings.World));
         }
 
         public CircleCollider2D CreateCircleCollider(object subject, float radius, Transform2D? pose = null,
-            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) =>
+            CreateCircleCollider(null, subject, radius, pose, callbacks, layers, masks);
+
+        internal CircleCollider2D CreateCircleCollider(RigidbodyHandle2D body, object subject, float radius,
+            Transform2D? pose, ColliderCallbacks<Vector2> callbacks, uint layers, uint masks)
         {
             SpatialValidation.Required(subject, nameof(subject));
             var actualPose = CreationPose(pose);
             SpatialValidation.Nonnegative(radius, nameof(radius));
             var handle = new CircleCollider2D(this, subject, callbacks, layers, masks);
+            handle.AttachedRigidbody = body;
             handle.Reserve(actualPose, radius);
+            body?.Add(handle);
             return CreateCollider(handle, circle => circle.Create(Agency.Bindings.World));
         }
 
         public CapsuleCollider2D CreateCapsuleCollider(object subject, Vector2 size,
             CapsuleDirection2D direction = CapsuleDirection2D.Vertical, Transform2D? pose = null,
-            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue) =>
+            CreateCapsuleCollider(null, subject, size, direction, pose, callbacks, layers, masks);
+
+        internal CapsuleCollider2D CreateCapsuleCollider(RigidbodyHandle2D body, object subject, Vector2 size,
+            CapsuleDirection2D direction, Transform2D? pose,
+            ColliderCallbacks<Vector2> callbacks, uint layers, uint masks)
         {
             SpatialValidation.Required(subject, nameof(subject));
             var actualPose = CreationPose(pose);
             SpatialValidation.Size(size, nameof(size));
             SpatialValidation.EnumValue(direction, nameof(direction));
             var handle = new CapsuleCollider2D(this, subject, callbacks, layers, masks);
+            handle.AttachedRigidbody = body;
             handle.Reserve(actualPose, size, direction);
+            body?.Add(handle);
             return CreateCollider(handle, capsule => capsule.Create(Agency.Bindings.World));
         }
 
@@ -172,7 +191,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private CollisionMoveBindings2D RequireMoves() => Agency.Bindings.Moves
             ?? throw new NotSupportedException("The connected engine does not support move checks.");
 
-        private MoveResult2D Resolve(AgencyMoveHit2D? hit) =>
+        private protected MoveResult2D Resolve(AgencyMoveHit2D? hit) =>
             hit is AgencyMoveHit2D value && value.Fraction < 1f
                 ? new MoveResult2D(value.Fraction, FindCollider(value.Collider), value.Point, value.Normal)
                 : MoveResult2D.Free;

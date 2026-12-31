@@ -14,12 +14,14 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
     - 1-3. 월드 갱신
     - 1-4. 월드 범위
     - 1-5. 월드 해제
+    - 1-6. 2D 물리 월드
 
 2. 핸들 등록 및 삭제 방법
     - 2-1. 기본 형상 생성
     - 2-2. 연결 전에 만들기
     - 2-3. Snap
     - 2-4. 핸들 삭제
+    - 2-5. 강체
 
 3. 질의 방법
     - 3-1. 일회성 질의와 필터
@@ -79,7 +81,7 @@ Update는 바뀐 설정을 적용하고 엔진의 충돌 결과를 반영한 뒤
 
 | 진행 방식 | 기본으로 사용하는 월드 | Update의 동작 |
 | --- | --- | --- |
-| Manual | Rapier·Simplex 월드, Unity의 독립 월드 | Unity는 물리를 한 번 진행한다. Rapier와 Simplex는 시간을 진행하지 않고 충돌 판정만 갱신한다. |
+| Manual | Rapier·Simplex 월드, Unity의 독립 월드 | Unity와 Rapier의 2D 물리 월드는 물리를 한 번 진행한다. 그 밖의 Rapier와 Simplex는 시간을 진행하지 않고 충돌 판정만 갱신한다. |
 | External | Unity의 기존 물리 월드 | 물리를 진행하지 않고 외부에서 진행한 결과를 반영한다. |
 
 Rapier의 2D 공간에서는 `space.Refresh()`로 시간을 진행하지 않고 설정과 자세를 반영하고 콜백을 받을 수 있다.
@@ -123,6 +125,26 @@ space.Disconnected += RebuildWorld;
 ```
 
 RebuildWorld는 소비자 메서드이다. 끊긴 Space는 다시 연결할 수 없으므로 새 Agency와 새 Space를 만든다.
+
+### 1-6. 2D 물리 월드
+
+중력과 힘으로 움직이는 물체가 필요하면 CollisionSpace2D 대신 PhysicalSpace2D를 사용한다.
+
+```csharp
+using var agency = new PhysicalAgency2DRapier();
+using var space = new PhysicalSpace2D { Gravity = new Vector2(0f, -9.81f) };
+space.Connect(agency);
+
+const float step = 1f / 120f;
+elapsed += frameTime;
+while (elapsed >= step)
+{
+    space.Update(step);
+    elapsed -= step;
+}
+```
+
+Update는 받은 시간만큼 물리를 한 단계 진행한다. 결과가 프레임 속도에 따라 달라지지 않도록 예제처럼 일정한 간격으로 나누어 호출한다. elapsed와 frameTime은 앱이 관리하는 남은 시간과 이번 프레임의 시간이다.
 
 ## 2. 핸들 등록 및 삭제 방법
 
@@ -226,6 +248,23 @@ var callbacks = new ColliderCallbacks<Vector3>(
 ```
 
 Forget·Rebuild는 소비자 메서드이다. 진행 중이던 관계는 다음 Update에 Exit로 끝난다. 끊긴 핸들은 다시 연결할 수 없으므로 새로 만든다.
+
+### 2-5. 강체
+
+PhysicalSpace2D에서는 강체를 만들고 그 강체에 형상을 붙인다.
+
+```csharp
+var ball = space.CreateBody(subject, BodyType2D.Dynamic, new Transform2D(new Vector2(0f, 5f), 0f));
+ball.CreateCircleCollider(0.5f).Friction = 0.6f;
+ball.Mass = 2f;
+ball.AddForce(new Vector2(4f, 0f), ForceMode2D.Impulse); // 2 meters per second at once
+
+space.CreateBoxCollider("floor", new Vector2(20f, 1f));  // stands still without a body
+space.Update(step);
+var position = ball.Position;
+```
+
+힘에 따라 움직이는 물체는 Dynamic, 코드로 옮기는 물체는 Kinematic으로 만든다. 강체를 옮기면 붙은 형상도 함께 움직이므로 형상의 Pose는 바꾸지 않는다. 계속 미는 힘은 매 단계 AddForce를 호출하고, `ball.Dispose()`는 붙은 형상까지 함께 해제한다. 나머지 설정은 [Physical System](03.2.%20Physical%20System.md)을 따른다.
 
 ## 3. 질의 방법
 

@@ -1,6 +1,6 @@
 # Spatial System TODO
 
-지금은 지원하지 않고, 필요해지면 만들 기능의 목록이다. 미해결 문제는 [ISSUES](ISSUES.md)에, 후속 구현 범위는 [Physical System](03.2.%20Physical%20System.md)에 둔다.
+지금은 지원하지 않고, 필요해지면 만들 기능의 목록이다. 미해결 문제는 [ISSUES](ISSUES.md)에, 물리의 현재 범위는 [Physical System](03.2.%20Physical%20System.md)에 둔다.
 
 ## 목차
 

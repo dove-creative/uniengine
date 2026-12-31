@@ -10,6 +10,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
     {
         private const string Library = "rapier2d_ffi";
         private const int ColliderDescSize = 288;
+        private const int RigidBodyDescSize = 136;
 
 
         [StructLayout(LayoutKind.Sequential)]
@@ -53,6 +54,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Only the size is declared: descriptions come from native constructors and are passed back unchanged.
         [StructLayout(LayoutKind.Sequential, Size = ColliderDescSize)]
         public struct ColliderDesc { }
+
+        [StructLayout(LayoutKind.Sequential, Size = RigidBodyDescSize)]
+        public struct RigidBodyDesc { }
+
+        // The center of mass is in the local space of the body or shape.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct MassProperties
+        {
+            public Vector Center;
+            public float Mass, Inertia;
+        }
 
         [StructLayout(LayoutKind.Sequential)]
         public struct CollisionEvent
@@ -167,6 +179,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             var layout = r2PodLayout();
             if (layout.ColliderDesc != (UIntPtr)Marshal.SizeOf<ColliderDesc>())
                 throw RapierInterop.Failure("The collider description layout does not match the native library.");
+            if (layout.RigidBodyDesc != (UIntPtr)Marshal.SizeOf<RigidBodyDesc>())
+                throw RapierInterop.Failure("The rigidbody description layout does not match the native library.");
             if (layout.QueryOptions != (UIntPtr)Marshal.SizeOf<QueryOptions>())
                 throw RapierInterop.Failure("The query options layout does not match the native library.");
             return true;
@@ -304,5 +318,100 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern OptionalShapeCastHit r2TryCastShapeNonlinear(IntPtr world, in QueryOptions options,
             in NonlinearRigidMotion motion, IntPtr shape, float startTime, float endTime, uint stopAtPenetration);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern RigidBodyDesc r2DynamicRigidBodyDesc();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern RigidBodyHandle r2InsertRigidBody(IntPtr world, in RigidBodyDesc desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RemoveRigidBody(RigidBodyHandle handle, uint removeAttachedColliders);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern ColliderHandle r2InsertCollider(RigidBodyHandle parent, in ColliderDesc desc);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetPositionWrtParent(ColliderHandle handle, Pose value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetDensity(ColliderHandle handle, float value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetFriction(ColliderHandle handle, float value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern MassProperties r2SharedShape_MassProperties(IntPtr shape, float density);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetPosition(RigidBodyHandle handle, Pose value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern Pose r2RigidBody_Position(RigidBodyHandle handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetBodyType(RigidBodyHandle handle, uint value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetEnabled(RigidBodyHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetGravityScale(RigidBodyHandle handle, float value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetRotationsLocked(RigidBodyHandle handle, uint value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetCcdEnabled(RigidBodyHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetLinvel(RigidBodyHandle handle, Vector value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern Vector r2RigidBody_Linvel(RigidBodyHandle handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetAngvel(RigidBodyHandle handle, float value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern float r2RigidBody_Angvel(RigidBodyHandle handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_SetAdditionalMassProperties(RigidBodyHandle handle, MassProperties value,
+            uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_RecomputeMassPropertiesFromColliders(RigidBodyHandle handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_AddForce(RigidBodyHandle handle, Vector value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_ResetForces(RigidBodyHandle handle, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_ApplyImpulse(RigidBodyHandle handle, Vector value, uint wakeUp);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_WakeUp(RigidBodyHandle handle, uint strong);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2RigidBody_IsSleeping(RigidBodyHandle handle);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern Vector r2Gravity(IntPtr world);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2SetGravity(IntPtr world, Vector value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2SetTimeStep(IntPtr world, float value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2QuarantinedRigidBodies(IntPtr world, [Out] RigidBodyHandle[] buffer,
+            UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Step(IntPtr world, IntPtr hooks, IntPtr events);
     }
 }

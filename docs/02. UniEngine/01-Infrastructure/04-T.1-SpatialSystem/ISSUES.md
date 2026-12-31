@@ -30,11 +30,10 @@ Spatial System에서 아직 확인하지 못한 동작을 모은 문서이다. �
 
 ## 제외한 항목
 
-PhysicalSpace·공개 강체·강체 연결 API를 제거하여 다음 항목은 현재 범위에서 제외한다. PhysicalSpace를 다시 구현할 때 확인한다.
+Unity의 공개 강체를 제공하지 않으므로 다음 항목은 현재 범위에서 제외한다. Unity에 PhysicalSpace를 연결할 때 확인한다.
 
 | 항목 | 다시 확인할 내용 |
 | --- | --- |
-| SP-01 공간에 따른 알림 차이 | 강체 없는 Collider 사이의 알림을 두 공간에서 같게 보장할지 정한다. |
 | SP-02 강체 자세와 Collider 위치 | Rigidbody.position은 [다음 물리 단계 이후 Transform에 반영](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Rigidbody-position.html)되므로 생성·분리의 위치 기준을 정한다. |
 | SP-03 강체 해제와 비활성 Collider | 분리 대상을 attachedRigidbody로 고르면 비활성 Collider가 함께 파괴되는지 확인한다. |
 | SP-09 중력과 수면 | 매 Update의 힘 전달이 강체를 [깨어 있는 상태로 설정](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Rigidbody.AddForce.html)하여 수면을 막는지 확인한다. |

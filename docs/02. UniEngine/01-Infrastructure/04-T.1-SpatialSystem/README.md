@@ -1,6 +1,6 @@
 # Spatial System
 
-Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity·Rapier·Simplex 연결이다. Physical System의 PhysicalSpace는 후속 구현으로 남긴다.
+Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 공간 시스템의 기능을 일관된 방법으로 제공하는 Infrastructure의 공통 래퍼이다. 현재 구현 범위는 Collision System의 CollisionSpace 2D·3D와 Unity·Rapier·Simplex 연결, Physical System의 PhysicalSpace2D와 Rapier 연결이다.
 
 시스템의 정의·목적·제공 기능과 전체 흐름은 [Overview](01.%20Overview.md)에, 설정 변경·알림·수명의 공통 동작 규칙은 [Rules](02.%20Rules.md)에 정리한다. 지연 설정·관계 전환·오류 후 객체 제외는 소스에 반영하였다.
 
@@ -43,8 +43,9 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | `ICollisionSpace<P>` | 월드 범위·유효성의 읽기 계약. Agency가 연결한 Space를 보는 타입 |
 | `IColliderHandle<P>`·`CollisionView<P>` | Subject·Tags·Layers·Masks·Collisions·유효성의 비소유 읽기 계약 |
 | Unity 연결 | Collider Object와 원본 Collider 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
-| PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
-| Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의, 2D 이동 검사. 물리 진행은 하지 않음 |
+| PhysicalSpace2D·RigidbodyHandle2D | 중력과 강체, 물리 시간의 진행. 3D는 없음 |
+| IPhysicalAgency2D·IRigidbodyObject2D | 물리를 진행하는 엔진 연결의 계약 |
+| Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의, 2D 이동 검사. 물리는 PhysicalAgency2DRapier만 진행 |
 | Simplex 연결 | 점·선분·삼각형 Collider의 생성과 질의, 통과하는 삼각형의 접촉. 3D만 지원하고 공통 형상은 만들지 않음 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity, Rapier 연결은 그 아래 Rapier, Simplex 연결은 그 아래 Simplex이다. 공통 계약에는 엔진 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
@@ -60,7 +61,7 @@ P는 기본 구현에서 System.Numerics.Vector2 또는 Vector3이다. 공통 �
 5. 질의로 같은 월드의 Collider 핸들과 공통 값을 얻는다. 질의가 시간을 진행하지는 않는다.
 6. 각 객체는 만든 쪽이 Dispose한다. Space 해제는 소속 Handle 정리 후 Disposed를 통지하며 Agency는 해제하지 않는다. 연결 상대가 먼저 사라지면 남은 쪽은 Disconnected를 받는다.
 
-Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코드가 관리한다. 공개 Rigidbody API나 강체 연결 속성은 제공하지 않는다. 물리 객체와 게임 화면 객체의 자세를 연결하는 작업은 애플리케이션이 맡는다.
+Unity의 알림 발생 조건을 충족하는 내부 고정 강체는 연결 코드가 관리한다. Unity 연결은 강체를 공개하지 않으며, 공개 강체는 Rapier에 연결한 PhysicalSpace2D에서 사용한다. 물리 객체와 게임 화면 객체의 자세를 연결하는 작업은 애플리케이션이 맡는다.
 
 ## 구현 범위
 
@@ -88,7 +89,7 @@ unity/Runtime/SpatialSystem/
 
 기존 게임 씬의 객체를 자동 복제·이동·탐색하지 않는다. 공통 비트 필터 정책과 명시적인 Update는 월드마다 독립적이다. 엔진 고유 전역 설정과 제약은 [Engine Binding](04.%20Engine%20Binding.md)을 따르며, Unity 연결의 기준은 Unity 어댑터 패키지의 문서에 있다. Rapier 네이티브 라이브러리의 출처와 빌드 구성은 [Rapier 패키지](../../../../packages/rapier/README.md)에 기록한다.
 
-PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연결 API는 현재 소스에 두지 않는다. [Physical System](03.2.%20Physical%20System.md)에 후속 범위만 기록한다.
+2D의 강체·중력·힘·속도는 [Physical System](03.2.%20Physical%20System.md)에서 다룬다. 3D 물리와 Unity의 공개 강체는 현재 소스에 두지 않는다.
 
 아직 확인하지 못한 동작은 [이슈 기록](ISSUES.md)에 정리한다. 설계 기준의 문서화는 해당 동작의 구현이나 실행 검증 완료를 의미하지 않는다.
 
@@ -99,7 +100,7 @@ PhysicalSpace·공개 Rigidbody·중력·힘·속도와 Collider의 강체 연�
 | [Overview](01.%20Overview.md) | 시스템의 정체성·제공 기능·구조·대표 흐름 |
 | [Rules](02.%20Rules.md) | 월드 조작의 경계·설정 적용·알림·수명·오류 처리의 규칙 |
 | [Collision System](03.1.%20Collision%20System.md) | 공통 형상 생성·질의·알림·수명의 구조 |
-| [Physical System](03.2.%20Physical%20System.md) | 후속 구현 범위 |
+| [Physical System](03.2.%20Physical%20System.md) | 2D 강체·중력·힘과 물리 시간의 진행 |
 | [Engine Binding](04.%20Engine%20Binding.md) | 엔진 연결의 공통 기준과 Rapier·Simplex 연결 |
 | [Usage](Usage.md) | 월드 설정, 핸들 등록·삭제, 질의의 사용 예시 |
 | [ISSUES](ISSUES.md) | 미해결 항목과 범위 변경 상태 |

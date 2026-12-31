@@ -23,7 +23,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Content --------------------
         // Construction
         private CollisionMoveBindings2D CreateMoveBindings() => new(
-            () => Update(0f),
+            Refresh,
             (collider, translation, margin) => CastMove(Require(collider), translation, margin),
             (collider, degrees, margin) => CastRotate(Require(collider), degrees, margin),
             (collider, distance, filter) => OverlapCollider(Require(collider), distance));
@@ -99,7 +99,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             var motion = new R2.NonlinearRigidMotion
             {
                 Start = collider.NativePose,
-                LocalCenter = new R2.Vector(-collider.Offset),
+                LocalCenter = new R2.Vector(collider.NativePivot),
                 AngularVelocity = sign,
             };
             var shrunk = collider.CreateShape(-margin);
@@ -165,14 +165,22 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 hit.Normal1.Common);
         }
 
-        // Excludes the collider itself and triggers, and applies the filters of both sides.
-        private static R2.QueryOptions Blockers(RapierCollider2D collider)
+        // Excludes the collider itself and the others of its body.
+        private static R2.QueryOptions Others(RapierCollider2D collider)
         {
             var options = R2.DefaultQuery;
+            options.Filter.ExcludeCollider = collider.Native;
+            if (collider.Body != null) options.Filter.ExcludeRigidBody = collider.Body.Observed;
+            return options;
+        }
+
+        // Excludes triggers as well, and applies the filters of both sides.
+        private static R2.QueryOptions Blockers(RapierCollider2D collider)
+        {
+            var options = Others(collider);
             options.Filter.Flags = RapierInterop.ExcludeSensors;
             options.Filter.UseGroups = RapierInterop.True;
             options.Filter.Groups = collider.Groups;
-            options.Filter.ExcludeCollider = collider.Native;
             return options;
         }
 
@@ -180,8 +188,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private IReadOnlyList<IColliderObject<Vector2>> OverlapCollider(RapierCollider2D collider, float distance)
         {
             Detect();
-            var options = R2.DefaultQuery;
-            options.Filter.ExcludeCollider = collider.Native;
+            var options = Others(collider);
             var shape = collider.CreateShape(distance);
 
             try { return Convert(Intersect(collider.NativePose, shape, options)); }
@@ -201,6 +208,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
             R2.Check(R2.r2DetectCollisions(_world, IntPtr.Zero, _events));
             _changed = false;
+            _reshaped.Clear();
         }
     }
 }
