@@ -41,8 +41,11 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private AgencyMoveHit2D? CastMove(RapierCollider2D collider, Vector2 translation, float margin)
         {
             Detect();
-            var length = translation.Length();
-            var direction = translation / length;
+            // The squared length of a tiny move would vanish, so the move is scaled up before it is measured.
+            var scale = MathF.Max(MathF.Abs(translation.X), MathF.Abs(translation.Y));
+            var scaled = translation / scale;
+            var length = scale * scaled.Length();
+            var direction = Vector2.Normalize(scaled);
             margin = collider.Shrinkable(margin);
             var query = Blockers(collider);
             var options = new R2.ShapeCastOptions
@@ -84,11 +87,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         {
             Detect();
 
-            // Nothing new lies past a full turn.
             var total = MathF.Abs(RapierCollider2D.Radians(degrees));
+            // The smallest degrees vanish in radians and turn nothing.
+            if (total == 0f) return null;
+
             var sign = MathF.Sign(degrees);
             margin = collider.Shrinkable(margin);
             var query = Blockers(collider);
+            // Nothing new lies past a full turn.
             var end = MathF.Min(total + margin * LookAhead / collider.Reach, FullTurn);
             var motion = new R2.NonlinearRigidMotion
             {

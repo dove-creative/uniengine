@@ -97,6 +97,22 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(mover.Pose.Position.X, Is.EqualTo(4f).Within(1e-4f));
         }
 
+        // A speed that fades by a constant ratio every frame passes through all of these.
+        [TestCase(1e-6f), TestCase(1e-25f), TestCase(1e-40f), TestCase(float.Epsilon)]
+        public void FadingMovesAndTurnsAreChecked(float amount)
+        {
+            Box(5f, 0f, 1f, 10f);
+            var mover = Box(0f, 0f);
+            foreach (var x in new[] { 0f, 4f })
+            {
+                mover.Pose = Pose(x);
+                Assert.That(mover.CastMove(new Vector2(amount, 0f)).Fraction, Is.EqualTo(x == 0f ? 1f : 0f));
+                Assert.That(mover.CastMove(new Vector2(-amount, amount)).IsBlocked, Is.False);
+                Assert.DoesNotThrow(() => mover.CastRotate(amount));
+                Assert.DoesNotThrow(() => mover.CastRotate(-amount));
+            }
+        }
+
         [Test]
         public void MovesIntoATurnedSurfaceStopWithinTheMargin()
         {
