@@ -13,6 +13,7 @@
     - 회차 반복
 
 - 여러 자식을 진행하는 Parallel
+- 길을 따르는 전이
 
 ## ID로 선택하는 전이
 
@@ -87,3 +88,29 @@ Parallel은 각 갱신에서 미완료 자식을 등록 순서대로 동기 실�
 처음 실행하는 자식의 조건을 확인하고, 그 뒤에는 Self가 지정된 자식의 조건을 다시 확인한다. 조건 거부·Self 중단을 포함해 성공 이외의 자식 종료는 실패로 집계한다. LowerPriority·StopOnFailure·LoopType은 이 전이기의 정책에 포함되지 않는다.
 
 완료 기준에 도달하면 남은 활성 자식을 HaltedByParent로 정지한다. 매 갱신의 Result는 등록 순서대로 각 자식의 OperationInfo를 담은 읽기 전용 스냅샷이다. 예를 들어 자식이 셋인 AnySuccess에서 첫 자식이 Running을 반환하고 둘째가 바로 성공하면, 첫째는 정지하고 셋째는 시작할 차례가 오지 않는다. 결과 목록에는 순서대로 HaltedByParent, Success, NeverRun이 남는다. 다음 갱신은 이미 반환한 목록을 바꾸지 않는다.
+
+## 길을 따르는 전이
+
+FrameContext에 길이 있으면 전이기는 이번 갱신에서 자신의 규칙 대신 길의 맨 앞 자식을 고른다. 평소의 전이와 갈라지는 곳은 자식을 고를 때뿐이다. 다른 자식이 실행 중이면 Preempted로 정지하고, 고른 자식을 갱신하고, 그 결과를 자신의 규칙으로 다루는 과정은 같다.
+
+자식에 들어갈 때 조건을 볼지는 ConditionOption으로 정한다. 평소의 전이는 Default를 따르고, SetNext로 적은 단계는 따로 정하지 않으면 Skip이다.
+
+| ConditionOption | 조건을 보는 기준 |
+| --- | --- |
+| Default | 전이기의 원래 규칙을 따른다. Selector와 Sequence는 언제나 보고, MatrixTransitioner와 DirectTransitioner는 자식에 Self가 있을 때만 본다. |
+| Check | 언제나 본다. |
+| Skip | 보지 않는다. |
+
+보기로 한 조건이 거짓이면 남은 길을 버리고 평소의 규칙으로 고른다. 실행 중이던 자식은 멈추지 않는다. 조건은 그 자식이 받을 입력으로 검사한다.
+
+길로 고른 자식은 그 갱신에서 LowerPriority로 선점되지 않고 Self로 다시 검사받지도 않는다. 다음 갱신부터는 두 정책이 평소대로 적용된다.
+
+| 전이기 | 길로 들어간 뒤의 동작 |
+| --- | --- |
+| Selector | 그 자식이 실패하면 StopOnFailure에 따라 그다음 후보를 평가한다. |
+| Sequence | 그 자식이 성공하면 바로 다음 자식으로 이어 간다. |
+| MatrixTransitioner | 그 자식의 상태와 출력으로 결정표에서 다음 목적지를 찾는다. |
+| DirectTransitioner | 길보다 먼저 받은 SetNext 요청은 버리고, 길을 따르는 동안 새로 받은 요청은 다음 갱신에 적용한다. 조건이 거짓이어서 길을 버렸으면 기다리던 요청을 적용한다. |
+| Parallel | 길을 따르지 않는다. Parallel인 노드까지는 길로 들어갈 수 있지만 그 가지를 고를 수는 없다. |
+
+직접 만든 전이기는 기본적으로 길을 따르지 않으며, 그 전이기를 지나는 길은 실행 전에 거부된다. 길을 따르게 하려면 Transitioner를 상속하여 자식을 고르기 전에 TryTakePath를 호출하고, 고른 자식을 UpdateChild로 갱신하고, FollowsPath가 true를 반환하게 한다.

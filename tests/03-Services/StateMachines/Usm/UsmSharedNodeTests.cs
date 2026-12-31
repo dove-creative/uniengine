@@ -63,7 +63,7 @@ namespace BlackThunder.UniEngine.Tests
             public FrameContext Go(string id, object input = null)
             {
                 Flow.SetNext(id);
-                var frame = new FrameContext(input);
+                var frame = FrameContext.Rent(input);
                 Root.Update(frame);
                 return frame;
             }
@@ -130,7 +130,7 @@ namespace BlackThunder.UniEngine.Tests
                 if (a != null) FlowOfA.SetNext(a);
                 if (b != null) FlowOfB.SetNext(b);
                 Events.Clear();
-                var frame = new FrameContext();
+                var frame = FrameContext.Rent();
                 Root.Update(frame);
                 return frame;
             }
@@ -312,7 +312,7 @@ namespace BlackThunder.UniEngine.Tests
             Node Way(string id) => new(id, transitioner: new Sequence(), children: new[] { x });
             var root = UsmTests.Ready(new Node(
                 "root", transitioner: new Sequence(), children: new[] { Way("a"), Way("b"), x }));
-            var frame = new FrameContext("-");
+            using var frame = FrameContext.Rent("-");
             Assert.That(root.Update(frame).Result, Is.EqualTo("-xxx"));
             Assert.That(GetPaths(frame), Is.EqualTo(new[] { "root/a/x", "root/b/x", "root/x" }));
             Assert.That(frame.UpdateCount, Is.EqualTo(6));
@@ -394,14 +394,14 @@ namespace BlackThunder.UniEngine.Tests
 
             // The root stops a, and a stops x. The place of x in front of a changes nothing about that.
             events.Clear();
-            var stopping = new FrameContext();
+            using var stopping = FrameContext.Rent();
             root.Stop(stopping);
             Assert.That(events, Is.EqualTo(new[] { "x:stop:HaltedByParent", "a:stop:HaltedByParent" }));
             Assert.That(GetPaths(stopping), Is.EqualTo(new[] { "root/a/x" }));
 
             root.Update("calm");
             events.Clear();
-            var frame = new FrameContext("urgent");
+            using var frame = FrameContext.Rent("urgent");
             root.Update(frame);
             Assert.That(events, Is.EqualTo(new[]
             {
@@ -437,7 +437,7 @@ namespace BlackThunder.UniEngine.Tests
                 foreach (var step in new[] { "first", "second" })
                 {
                     steps.SetNext(step);
-                    var frame = new FrameContext();
+                    using var frame = FrameContext.Rent();
                     root.Update(frame);
                     Assert.That(GetPaths(frame).Last(), Is.EqualTo($"root/{way}/shared/{step}/leaf"));
                     Assert.That(work.Starts, Is.EqualTo(++runs));
@@ -586,7 +586,7 @@ namespace BlackThunder.UniEngine.Tests
             var machine = new Machine();
             machine.Go("create");
             Assert.That(machine.Construct.Update("host").Result, Is.EqualTo("host"));
-            Assert.That(machine.Construct.Update(new FrameContext("host")).IsRunning, Is.True);
+            Assert.That(machine.Construct.Update("host").IsRunning, Is.True);
             Assert.That(machine.Normal.Updates, Is.EqualTo(3));
             Assert.That(machine.ConstructWork.Starts, Is.EqualTo(1));
 
@@ -615,7 +615,7 @@ namespace BlackThunder.UniEngine.Tests
             var frame = machine.Go("create");
             var error = Assert.Throws<InvalidOperationException>(() => machine.Construct.Update());
             Assert.That(error.Message, Does.Contain("several parents"));
-            Assert.Throws<InvalidOperationException>(() => machine.Construct.Update(new FrameContext()));
+            Assert.Throws<InvalidOperationException>(() => machine.Construct.Update());
             Assert.That(machine.ConstructWork.Starts, Is.Zero);
             Assert.That(machine.Create.IsActive, Is.True);
 
@@ -652,8 +652,8 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ContextCanGoOnToAnotherTreeAndAnotherParent()
         {
-            var ofTrees = new FrameContext();
-            var ofParents = new FrameContext();
+            using var ofTrees = FrameContext.Rent();
+            using var ofParents = FrameContext.Rent();
             for (var i = 0; i < 2; i++)
             {
                 var flow = new DirectTransitioner();

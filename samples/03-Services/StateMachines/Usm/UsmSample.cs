@@ -17,6 +17,7 @@ namespace BlackThunder.UniEngine.Samples
             RunSelector();
             RunDirect();
             RunSharedNode();
+            RunInjection();
             RunLoopAndReframe();
             RunParallel();
         }
@@ -44,7 +45,7 @@ namespace BlackThunder.UniEngine.Samples
                 });
 
             root.Initialize();
-            var frame = new FrameContext("input");
+            using var frame = FrameContext.Rent("input");
             var result = root.Update(frame);
             Console.WriteLine($"Result: {result.DetailedOperationStatus}, payload: {result.Result}");
             Console.WriteLine($"Visited: {string.Join(" -> ", frame.Nexts.Select(next => next.Id))}");
@@ -128,7 +129,7 @@ namespace BlackThunder.UniEngine.Samples
             foreach (var way in new[] { "create", "extend", "extend" })
             {
                 ways.SetNext(way);
-                var frame = new FrameContext("input");
+                using var frame = FrameContext.Rent("input");
                 var result = root.Update(frame);
                 var steps = frame.Nexts.Last().Nexts.Select(step => step.Id);
                 Console.WriteLine(
@@ -142,6 +143,29 @@ namespace BlackThunder.UniEngine.Samples
                 children: new[] { new Node("prepare", new AppendWork(suffix)), place });
         }
 
+        private static void RunInjection()
+        {
+            Console.WriteLine("[Injection]");
+            var root = new Node("root", transitioner: new Selector(), children: new[]
+            {
+                new Node("rest"),
+                new Node("farm", transitioner: new Sequence(), children: new[]
+                {
+                    new Node("walk", new AppendWork("-walked")),
+                    new Node("harvest", new HarvestWork())
+                })
+            });
+
+            root.Initialize();
+            using var frame = FrameContext.Rent().SetNext("farm").SetNext("harvest", "field 3");
+            root.Update(frame);
+
+            // The harvest goes on, so the next path only tells it about another field.
+            frame.SetNext("farm").SetNext("harvest", "field 4");
+            root.Update(frame);
+            root.Stop();
+        }
+
         private static void RunLoopAndReframe()
         {
             Console.WriteLine("[LoopType + Reframe]");
@@ -152,7 +176,7 @@ namespace BlackThunder.UniEngine.Samples
                 children: new[] { new Node("step", step) });
 
             loop.Initialize();
-            var frame = new FrameContext();
+            using var frame = FrameContext.Rent();
             for (var tick = 1; tick <= 2; tick++)
             {
                 // The records are read every tick, so one context is cleared instead of making new ones.
@@ -175,7 +199,7 @@ namespace BlackThunder.UniEngine.Samples
             });
 
             replay.Initialize();
-            var replayFrame = new FrameContext("input", maxNodeUpdates: 8);
+            using var replayFrame = FrameContext.Rent("input", maxNodeUpdates: 8);
             var replayResult = replay.Update(replayFrame);
             Console.WriteLine(
                 $"Reframe: {replayResult.DetailedOperationStatus}, starts: {retry.Starts}, "
@@ -233,6 +257,14 @@ namespace BlackThunder.UniEngine.Samples
 
             public override OperationInfo Update(object input) =>
                 new OperationInfo(DetailedOperationStatus.Success, input + _suffix);
+        }
+
+        private class HarvestWork : Work
+        {
+            public override void Start(object input) => Console.WriteLine($"harvest started: {input}");
+            public override void Inject(object input, bool isActive) =>
+                Console.WriteLine($"harvest injected: {input}, already running: {isActive}");
+            public override void Stop(DetailedOperationStatus reason) => Console.WriteLine($"harvest stopped: {reason}");
         }
 
         private class CountingWork : Work

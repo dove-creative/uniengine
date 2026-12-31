@@ -1,7 +1,7 @@
 namespace BlackThunder.UniEngine.StateMachines.Usm
 {
     public enum ElementType { Node, Work, Transitioner }
-    public enum FrameType { Start, Update, Stop }
+    public enum FrameType { Start, Update, Stop, Inject }
     public enum ExecutionPhase { Entered, Exited }
 
     public readonly struct ExecutionReport

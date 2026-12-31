@@ -64,7 +64,7 @@ namespace BlackThunder.UniEngine.Tests
                         model.Current = -1;
                     }
 
-                    model.Root.Stop(new FrameContext());
+                    model.Root.Stop(FrameContext.Rent());
                 });
                 yield return Checked("Observe", model =>
                 {
@@ -138,7 +138,7 @@ namespace BlackThunder.UniEngine.Tests
                     }
                 }
 
-                var frame = new FrameContext(input);
+                using var frame = FrameContext.Rent(input);
 
                 if (input == "fault") Assert.Throws<ApplicationException>(() => model.Root.Update(frame));
                 else

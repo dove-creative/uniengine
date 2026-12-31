@@ -8,7 +8,6 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 {
     public abstract class ExplicitTransitioner : Transitioner
     {
-        protected INode Current { get; private set; }
         private Dictionary<string, INode> _children;
 
 
@@ -24,25 +23,12 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                 throw new InvalidOperationException($"Unknown child: {id}.");
         }
 
-        protected void Select(string id, FrameContext frame)
-        {
-            if (Current?.Id == id) return;
-            var previous = Current;
-            Current = null;
-            if (previous?.IsActive == true)
-                previous.Stop(frame.GetOrAddNext(previous.Id, previous.LastResult.Result), DetailedOperationStatus.Preempted);
+        protected override bool ChecksConditionOf(INode child) => (child.AbortPolicies & AbortPolicies.Self) != 0;
 
-            if (IsRunning && id != null) Current = _children[id];
-        }
+        protected void Select(string id, FrameContext frame) => Select(id == null ? null : _children[id], frame);
 
-        protected OperationInfo UpdateCurrent(FrameContext frame) =>
-            UpdateChild(Current, frame, (Current.AbortPolicies & AbortPolicies.Self) != 0);
-
-        public override void Stop(DetailedOperationStatus reason, IFrameContext context)
-        {
-            base.Stop(reason, context);
-            Current = null;
-        }
+        protected OperationInfo UpdateCurrent(FrameContext frame, bool checkCondition = true) =>
+            UpdateChild(Current, frame, checkCondition && ChecksConditionOf(Current));
     }
 }
 

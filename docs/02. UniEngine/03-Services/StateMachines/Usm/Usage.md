@@ -10,6 +10,7 @@
 - 실패한 후보에서 대체 행동으로 넘어가기
 - 외부 전환과 같은 프레임의 재실행
 - 두 흐름을 한 노드로 합치기
+- 중간부터 이어 가기
 - 병렬 결과 읽기
 
 ## 작업 정의
@@ -30,7 +31,7 @@ public class AppendWork : Work
 }
 ```
 
-이후 각 예제는 독립적인 트리이다. 실행 코드를 작성하는 파일 상단에는 다음 두 네임스페이스를 둔다. 두 번째는 FrameContext를 직접 만들 때 필요하다.
+이후 각 예제는 독립적인 트리이다. 실행 코드를 작성하는 파일 상단에는 다음 두 네임스페이스를 둔다. 두 번째는 FrameContext를 직접 빌릴 때 필요하다.
 
 ```csharp
 using BlackThunder.UniEngine.StateMachines.Usm;
@@ -50,7 +51,7 @@ var root = new Node(
     });
 
 root.Initialize();
-var frame = new FrameContext("input");
+using var frame = FrameContext.Rent("input");
 var result = root.Update(frame);
 ```
 
@@ -61,7 +62,7 @@ var result = root.Update(frame);
 | frame.Nexts | first, second 순서의 두 컨텍스트. 각 자식의 Reports에서 작업 수명을 확인할 수 있다. |
 | frame.UpdateCount | 루트 한 번과 자식 두 번을 합한 3이다. |
 
-위 예제는 방문 순서와 갱신 횟수를 읽으려고 FrameContext를 만들어 넘겼다. 결과만 필요하면 입력만 넘긴다. 이때는 노드가 컨텍스트를 빌려 쓰므로 매 갱신에 컨텍스트를 새로 만들지 않는다.
+위 예제는 방문 순서와 갱신 횟수를 읽으려고 FrameContext를 빌려 넘겼다. 다 읽은 컨텍스트는 Dispose로 돌려주며, using으로 선언하면 블록이 끝날 때 돌려준다. 결과만 필요하면 입력만 넘긴다. 이때는 노드가 컨텍스트를 빌리고 돌려준다.
 
 ```csharp
 var next = root.Update("input");
@@ -69,7 +70,7 @@ var next = root.Update("input");
 
 입력이 없으면 `root.Update()`처럼 인자를 생략한다. `root.Update(null)`은 컨텍스트로 null을 넘긴 호출이 되어 거부된다.
 
-기록을 매 갱신에 읽는 호스트는 컨텍스트 하나를 비워서 다시 쓴다.
+컨텍스트를 돌려주지 않고 다음 갱신에 이어 쓰려면 Reset으로 비운다.
 
 ```csharp
 frame.Reset();
@@ -153,7 +154,7 @@ root.Update();
 
 direct.SetNext("move");
 root.ReframeOption = ReframeOption.Update;
-var frame = new FrameContext();
+using var frame = FrameContext.Rent();
 var moving = root.Update(frame);
 
 direct.SetNext(null);
@@ -191,7 +192,7 @@ ways.SetNext("create");
 var created = root.Update("road");
 
 ways.SetNext("extend");
-var frame = new FrameContext("road");
+using var frame = FrameContext.Rent("road");
 var extended = root.Update(frame);
 ```
 
@@ -202,6 +203,56 @@ var extended = root.Update(frame);
 | frame.Nexts[0] | extend의 컨텍스트. 그 Nexts에 select와 place가 순서대로 남아 어느 흐름에서 실행했는지 알 수 있다. |
 
 place는 한 번에 한 흐름에서만 실행한다. 여러 갱신에 걸쳐 진행하는 배치라면, 배치 중에 흐름을 바꿀 때 place가 HaltedByParent로 멈추고 새 흐름이 place에 이르렀을 때 처음부터 다시 시작한다.
+
+## 중간부터 이어 가기
+
+밭에서 당근을 뽑던 토끼를 저장했다가 되살린다. 저장한 것은 하던 일과 밭의 이름뿐이므로, 트리를 처음부터 진행하지 않고 뽑기부터 시작한다. 다음 작업 형식을 정의한다.
+
+```csharp
+using BlackThunder.UniEngine.StateMachines.Usm;
+
+public class HarvestWork : Work
+{
+    public string Field { get; private set; }
+    public bool IsResumed { get; private set; }
+
+    public override void Start(object input) => (Field, IsResumed) = ((string)input, false);
+
+    // Goes on with the field that was saved, whether the work already runs or not.
+    public override void Inject(object input, bool isActive) => (Field, IsResumed) = ((string)input, true);
+}
+```
+
+```csharp
+var harvest = new HarvestWork();
+var root = new Node(
+    "root",
+    transitioner: new Selector(),
+    children: new[]
+    {
+        new Node("rest"),
+        new Node(
+            "farming",
+            transitioner: new Sequence(),
+            children: new[] { new Node("walk", new AppendWork("-walked")), new Node("harvest", harvest) })
+    });
+
+root.Initialize();
+using var frame = FrameContext.Rent()
+    .SetNext("farming")
+    .SetNext("harvest", "field 3");
+
+root.Update(frame);
+var next = root.Update();
+```
+
+| 조회 | 위 갱신에서 확인할 값 |
+| --- | --- |
+| harvest.Field, harvest.IsResumed | 'field 3', true. rest와 walk를 거치지 않고 harvest가 저장한 밭을 받았다. |
+| frame.Path | 비어 있다. 길은 갱신 한 번에만 쓴다. |
+| next | Running. 두 번째 갱신은 길이 없으므로 실행 중인 harvest를 평소처럼 이어 간다. |
+
+SetNext는 자식의 조건을 보지 않는다. 밭이 없어졌으면 들어가지 않게 하려면 CheckCondition을 재정의하고 `SetNext("harvest", "field 3", ConditionOption.Check)`로 적는다. 조건이 거짓이면 남은 길을 버리고, farming의 Sequence가 첫 자식부터 진행한다.
 
 ## 병렬 결과 읽기
 

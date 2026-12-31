@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.Tests
             public Node Reused { get; set; }
             public Node Rented { get; set; }
             public List<string>[] Events { get; } = { new(), new(), new() };
-            public FrameContext Frame { get; } = new();
+            public FrameContext Frame { get; } = FrameContext.Rent();
         }
 
         private class FrameProject : CompactProject<FrameModel>
@@ -78,7 +78,7 @@ namespace BlackThunder.UniEngine.Tests
                 });
                 yield return Checked("Stop", model =>
                 {
-                    var fresh = new FrameContext();
+                    using var fresh = FrameContext.Rent();
                     model.Frame.Reset();
                     model.Fresh.Stop(fresh);
                     model.Reused.Stop(model.Frame);
@@ -94,8 +94,8 @@ namespace BlackThunder.UniEngine.Tests
 
             private static void Create(FrameModel model)
             {
-                model.Subject = CreateTree(model.Events[0], root => root.Stop(new FrameContext()));
-                model.Reused = CreateTree(model.Events[1], root => root.Stop(new FrameContext()));
+                model.Subject = CreateTree(model.Events[0], root => root.Stop());
+                model.Reused = CreateTree(model.Events[1], root => root.Stop());
                 model.Rented = CreateTree(model.Events[2], root => root.Stop());
             }
 
@@ -142,7 +142,7 @@ namespace BlackThunder.UniEngine.Tests
 
             private static void Update(FrameModel model, string input)
             {
-                var fresh = new FrameContext(input);
+                using var fresh = FrameContext.Rent(input);
                 model.Frame.Reset();
                 model.Frame.Payload = input;
 

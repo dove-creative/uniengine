@@ -68,7 +68,7 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     if (model.Active) model.ParentStops++;
                     model.Active = false;
-                    model.Root.Stop(new FrameContext());
+                    model.Root.Stop();
                 });
                 yield return Checked("Observe", model =>
                 {
@@ -120,7 +120,7 @@ namespace BlackThunder.UniEngine.Tests
                 if (input != "fault" && input != "reject") model.SelectorCalls += iterations;
                 if (input == "fault") model.ParentStops++;
                 if (replay) model.Root.ReframeOption = ReframeOption.Update;
-                var frame = new FrameContext(input);
+                using var frame = FrameContext.Rent(input);
 
                 if (input == "fault")
                     Assert.Throws<ApplicationException>(() => model.Root.Update(frame));

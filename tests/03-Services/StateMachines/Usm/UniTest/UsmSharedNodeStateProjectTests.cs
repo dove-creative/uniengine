@@ -233,8 +233,8 @@ namespace BlackThunder.UniEngine.Tests
                 string input,
                 Func<Machine, FrameContext, OperationInfo> call)
             {
-                var frame = new FrameContext(input);
-                var expectedFrame = new FrameContext(input);
+                using var frame = FrameContext.Rent(input);
+                using var expectedFrame = FrameContext.Rent(input);
                 var result = Run(() => call(model.Shared, frame));
                 Assert.That(result, Is.EqualTo(Run(() => call(model.Separate, expectedFrame))));
 

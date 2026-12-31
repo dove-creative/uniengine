@@ -6,6 +6,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 {
     public class DirectTransitioner : ExplicitTransitioner
     {
+        public override bool FollowsPath => true;
         private bool _hasNext;
         private string _next;
 
@@ -29,7 +30,14 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             var frame = FrameContext.Require(context);
             if (!IsRunning) return Running(frame);
 
-            if (_hasNext)
+            var hadNext = _hasNext;
+            _hasNext = false;
+            var onPath = TryTakePath(frame);
+            if (!IsRunning) return Running(frame);
+
+            // A path replaces the requests made before it, but not those that its transition has caused.
+            if (!onPath) _hasNext |= hadNext;
+            if (!onPath && _hasNext)
             {
                 var next = _next;
                 _hasNext = false;
@@ -39,7 +47,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             }
 
             if (Current == null) return Running(frame);
-            var result = UpdateCurrent(frame);
+            var result = UpdateCurrent(frame, !onPath);
             // Requests made by a child apply at the next transitioner update.
             return !IsRunning || _hasNext ? Running(frame) : result;
         }

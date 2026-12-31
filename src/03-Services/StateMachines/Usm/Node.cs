@@ -39,10 +39,6 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         }
 
         // Internal
-        // Calls that overlap on a thread rent one context each, so few are ever kept.
-        private const int MaxKeptFrames = 8;
-        // A pool does not support concurrent access, and trees may be updated on different threads.
-        [ThreadStatic] private static ObjectPool<FrameContext> _frames;
         private static readonly ConditionalWeakTable<object, Node> _owners = new();
         private readonly Node[] _children;
         private readonly List<Node> _parents = new();
@@ -57,8 +53,6 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         private bool _transitionerActive;
         private ReframeOption _reframe;
         private long _reframeVersion;
-        private static ObjectPool<FrameContext> Frames =>
-            _frames ??= new ObjectPool<FrameContext>(() => new FrameContext(), MaxKeptFrames);
 
         private class IdentityComparer : IEqualityComparer<object>
         {
@@ -189,16 +183,17 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             if (payload is IFrameContext)
                 throw new ArgumentException("Pass a context as an IFrameContext, not as a payload.", nameof(payload));
 
-            var frame = Frames.Rent();
-            frame.Payload = payload;
-
-            try { return Update(frame); }
-            finally { Frames.Return(frame); }
+            using var frame = FrameContext.Rent(payload);
+            return Update(frame);
         }
 
         /// <summary>
         /// Updates the node with a context of the caller, which keeps the records of the call.
+        /// If the context has a path, the update enters the children of the path and uses it up.
         /// </summary>
+        /// <exception cref="InvalidOperationException">
+        /// The path leads to an unknown child or past a transitioner that cannot follow it. Nothing has run then.
+        /// </exception>
         public OperationInfo Update(IFrameContext context)
         {
             RequireInitialized();
@@ -210,6 +205,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                     throw new InvalidOperationException("A child cannot run while an ancestor is inactive.");
             }
 
+            RequirePath(frame);
             if (_stopping || _root._stopping || Interlocked.CompareExchange(ref _updating, 1, 0) != 0)
                 throw new InvalidOperationException("Node updates cannot overlap or run during stopping.");
 
@@ -254,6 +250,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             }
             finally
             {
+                // What the update has not reached would lead the next one astray.
+                frame.DropPath();
                 frame.Exit();
                 if (_cancelled) _reframe = ReframeOption.None;
                 Volatile.Write(ref _updating, 0);
@@ -268,7 +266,16 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
             IsActive = true;
             LastResult = new OperationInfo(DetailedOperationStatus.Running, frame.Payload);
 
-            if (!_workActive)
+            if (frame.TakeInjection())
+            {
+                var wasActive = _workActive;
+                _workActive = true;
+                frame.Report(ElementType.Work, FrameType.Inject, ExecutionPhase.Entered);
+                Work.Inject(frame.Payload, wasActive);
+                frame.Report(ElementType.Work, FrameType.Inject, ExecutionPhase.Exited);
+                if (!IsActive) return;
+            }
+            else if (!_workActive)
             {
                 _workActive = true;
                 frame.Report(ElementType.Work, FrameType.Start, ExecutionPhase.Entered);
@@ -331,10 +338,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         /// </summary>
         public void Stop(DetailedOperationStatus reason = DetailedOperationStatus.HaltedByExternal)
         {
-            var frame = Frames.Rent();
-
-            try { Stop(frame, reason); }
-            finally { Frames.Return(frame); }
+            using var frame = FrameContext.Rent();
+            Stop(frame, reason);
         }
 
         /// <summary>
@@ -421,6 +426,26 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         {
             if (_root?._initialization != 2)
                 throw new InvalidOperationException("The tree has not been initialized successfully.");
+        }
+
+        private void RequirePath(FrameContext frame)
+        {
+            var node = this;
+            for (var i = 0; i < frame.Path.Count; i++)
+            {
+                var id = frame.Path[i].Id;
+                Node next = null;
+                foreach (var child in node._children)
+                {
+                    if (child.Id == id) next = child;
+                }
+
+                if (next == null) throw new InvalidOperationException($"Unknown child on the path: {id}.");
+                if (node.Transitioner is not Transitioner { FollowsPath: true })
+                    throw new InvalidOperationException($"The transitioner of {node.Id} cannot follow a path.");
+
+                node = next;
+            }
         }
 
         // Finds the parent that a run with this context belongs to. Null for the root.

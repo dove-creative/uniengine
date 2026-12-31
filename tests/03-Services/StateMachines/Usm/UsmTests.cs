@@ -57,7 +57,7 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     new Node("child", work: child)
                 });
-            Assert.Throws<InvalidOperationException>(() => node.Update(new FrameContext()));
+            Assert.Throws<InvalidOperationException>(() => node.Update());
             Assert.Throws<InvalidOperationException>(() => node.CheckCondition(null));
             var owner = new object();
             var blackboard = new PropertyBag();
@@ -89,7 +89,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.Throws<ApplicationException>(() => root.Initialize());
             work.Initializing = null;
             Assert.Throws<InvalidOperationException>(() => root.Initialize());
-            Assert.Throws<InvalidOperationException>(() => root.Update(new FrameContext()));
+            Assert.Throws<InvalidOperationException>(() => root.Update());
             Assert.That(work.Starts, Is.Zero);
         }
 
@@ -98,7 +98,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var node = Ready(new Node("leaf"));
             var payload = new object();
-            var frame = new FrameContext(payload);
+            using var frame = FrameContext.Rent(payload);
             Assert.That(node.Update(frame).DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.Running));
             Assert.That(frame.Payload, Is.SameAs(payload));
             Assert.That(frame.Id, Is.EqualTo("leaf"));
@@ -111,15 +111,15 @@ namespace BlackThunder.UniEngine.Tests
         {
             var work = new UsmTestWork();
             var node = Ready(new Node("leaf", work: work));
-            node.Update(new FrameContext());
-            node.Update(new FrameContext());
+            node.Update();
+            node.Update();
             Assert.That(work.Starts, Is.EqualTo(1));
             work.Result = _ => new OperationInfo(DetailedOperationStatus.Success);
-            Assert.That(node.Update(new FrameContext()).DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.Success));
-            node.Stop(new FrameContext());
+            Assert.That(node.Update().DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.Success));
+            node.Stop();
             Assert.That(work.Stops, Is.EqualTo(1));
             Assert.That(node.IsActive, Is.False);
-            node.Update(new FrameContext());
+            node.Update();
             Assert.That(work.Starts, Is.EqualTo(2));
             Assert.That(work.Stops, Is.EqualTo(2));
         }
@@ -137,9 +137,9 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     new Node("child", work: child)
                 }));
-            root.Update(new FrameContext());
+            root.Update();
             parent.Result = _ => new OperationInfo(DetailedOperationStatus.Success);
-            root.Update(new FrameContext());
+            root.Update();
             Assert.That(child.Updates, Is.EqualTo(1));
             Assert.That(child.Stops, Is.EqualTo(1));
             Assert.That(child.StopReason, Is.EqualTo(DetailedOperationStatus.HaltedByParent));
@@ -164,10 +164,10 @@ namespace BlackThunder.UniEngine.Tests
                             new Node("leaf", work: new UsmTestWork("leaf", events))
                         })
                 }));
-            root.Update(new FrameContext());
+            root.Update();
             events.Clear();
-            root.Stop(new FrameContext());
-            root.Stop(new FrameContext());
+            root.Stop();
+            root.Stop();
             Assert.That(events, Is.EqualTo(new[]
             {
                 "leaf:stop:HaltedByParent", "child:stop:HaltedByParent", "root:stop:HaltedByExternal"
@@ -181,10 +181,10 @@ namespace BlackThunder.UniEngine.Tests
             var work = new UsmTestWork();
             var transitioner = new ProbeTransitioner();
             var node = Ready(new Node("node", work: work, transitioner: transitioner));
-            Action stop = () => node.Stop(new FrameContext());
+            Action stop = () => node.Stop();
             if (stopOnStart) work.Starting = stop;
             else work.Updating = stop;
-            Assert.That(node.Update(new FrameContext()).DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
+            Assert.That(node.Update().DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
             Assert.That(work.Updates, Is.EqualTo(stopOnStart ? 0 : 1));
             Assert.That(work.Stops, Is.EqualTo(1));
             Assert.That(transitioner.Updates, Is.Zero);
@@ -195,8 +195,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             var transitioner = new ProbeTransitioner();
             var node = Ready(new Node("node", transitioner: transitioner));
-            transitioner.Starting = () => node.Stop(new FrameContext());
-            Assert.That(node.Update(new FrameContext()).DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
+            transitioner.Starting = () => node.Stop();
+            Assert.That(node.Update().DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
             Assert.That(transitioner.Updates, Is.Zero);
         }
 
@@ -213,8 +213,8 @@ namespace BlackThunder.UniEngine.Tests
                     new Node("child", work: child),
                     new Node("fallback", work: fallback)
                 }));
-            child.Updating = () => root.Stop(new FrameContext());
-            Assert.That(root.Update(new FrameContext()).DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
+            child.Updating = () => root.Stop();
+            Assert.That(root.Update().DetailedOperationStatus, Is.EqualTo(DetailedOperationStatus.HaltedByExternal));
             Assert.That(fallback.Starts, Is.Zero);
             Assert.That(child.Stops, Is.EqualTo(1));
         }
@@ -224,12 +224,12 @@ namespace BlackThunder.UniEngine.Tests
         {
             var work = new UsmTestWork();
             var node = Ready(new Node("node", work: work));
-            work.Updating = () => node.Update(new FrameContext());
-            Assert.Throws<InvalidOperationException>(() => node.Update(new FrameContext()));
+            work.Updating = () => node.Update();
+            Assert.Throws<InvalidOperationException>(() => node.Update());
             Assert.That(node.IsActive, Is.False);
             Assert.That(work.StopReason, Is.EqualTo(DetailedOperationStatus.Failure));
             work.Updating = null;
-            Assert.DoesNotThrow(() => node.Update(new FrameContext()));
+            Assert.DoesNotThrow(() => node.Update());
         }
 
         [Test]
@@ -248,12 +248,12 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     new Node("child", work: child)
                 }));
-            var error = Assert.Throws<AggregateException>(() => root.Update(new FrameContext()));
+            var error = Assert.Throws<AggregateException>(() => root.Update());
             Assert.That(error.Flatten().InnerExceptions, Is.EquivalentTo(new[] { runError, childError, parentError }));
             Assert.That(root.IsActive, Is.False);
             Assert.That(child.Stops, Is.EqualTo(1));
             Assert.That(parent.Stops, Is.EqualTo(1));
-            Assert.DoesNotThrow(() => root.Stop(new FrameContext()));
+            Assert.DoesNotThrow(() => root.Stop());
         }
 
         [Test]
@@ -263,8 +263,8 @@ namespace BlackThunder.UniEngine.Tests
             var error = new ApplicationException("transitioner stop");
             var transitioner = new ProbeTransitioner { Stopping = () => throw error };
             var root = Ready(new Node("root", work: work, transitioner: transitioner));
-            root.Update(new FrameContext());
-            Assert.That(Assert.Throws<ApplicationException>(() => root.Stop(new FrameContext())), Is.SameAs(error));
+            root.Update();
+            Assert.That(Assert.Throws<ApplicationException>(() => root.Stop()), Is.SameAs(error));
             Assert.That(work.Stops, Is.EqualTo(1));
             Assert.That(root.IsActive, Is.False);
         }
@@ -275,11 +275,11 @@ namespace BlackThunder.UniEngine.Tests
             var transitioner = new ProbeTransitioner();
             var root = Ready(new Node("root", transitioner: transitioner, children: new[] { new Node("child") }));
             Assert.Throws<InvalidOperationException>(() => transitioner.Children[0].Initialize());
-            root.Update(new FrameContext());
-            Assert.Throws<ArgumentException>(() => root.Stop(new FrameContext(), DetailedOperationStatus.Running));
+            root.Update();
+            Assert.Throws<ArgumentException>(() => root.Stop(DetailedOperationStatus.Running));
             Assert.That(root.IsActive, Is.True);
             Assert.Throws<ArgumentNullException>(() => root.Update(null));
-            Assert.Throws<ArgumentOutOfRangeException>(() => new FrameContext(maxNodeUpdates: 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => FrameContext.Rent(maxNodeUpdates: 0));
         }
 
         [Test]
@@ -289,12 +289,12 @@ namespace BlackThunder.UniEngine.Tests
             var child = new UsmTestWork();
             var root = Ready(new Node("root", transitioner: transitioner, children: new[] { new Node("child", work: child) }));
             var childNode = transitioner.Children[0];
-            Assert.Throws<InvalidOperationException>(() => childNode.Update(new FrameContext()));
-            root.Update(new FrameContext());
-            childNode.Update(new FrameContext());
+            Assert.Throws<InvalidOperationException>(() => childNode.Update(FrameContext.Rent()));
+            root.Update();
+            childNode.Update(FrameContext.Rent());
             child.Stopping = () =>
-                Assert.Throws<InvalidOperationException>(() => childNode.Update(new FrameContext()));
-            root.Stop(new FrameContext());
+                Assert.Throws<InvalidOperationException>(() => childNode.Update(FrameContext.Rent()));
+            root.Stop();
             Assert.That(childNode.IsActive, Is.False);
             Assert.That(child.Starts, Is.EqualTo(1));
         }
@@ -327,14 +327,14 @@ namespace BlackThunder.UniEngine.Tests
                                 })
                         })
                 }));
-            root.Update(new FrameContext());
+            root.Update();
             var branch = rootTransition.Children[0];
-            branch.Update(new FrameContext());
-            foreach (var child in branchTransition.Children) child.Update(new FrameContext());
+            branch.Update(FrameContext.Rent());
+            foreach (var child in branchTransition.Children) child.Update(FrameContext.Rent());
             var leaf = laterTransition.Children[0];
-            leaf.Update(new FrameContext());
-            firstWork.Stopping = () => Assert.Throws<InvalidOperationException>(() => leaf.Update(new FrameContext()));
-            branch.Stop(new FrameContext());
+            leaf.Update(FrameContext.Rent());
+            firstWork.Stopping = () => Assert.Throws<InvalidOperationException>(() => leaf.Update(FrameContext.Rent()));
+            branch.Stop(FrameContext.Rent());
             Assert.That(root.IsActive, Is.True);
             Assert.That(leaf.IsActive, Is.False);
             Assert.That(leafWork.Updates, Is.EqualTo(1));

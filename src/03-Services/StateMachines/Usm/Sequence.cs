@@ -4,6 +4,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 {
     public class Sequence : EvaluationTransitioner
     {
+        public override bool FollowsPath => true;
         private int _nextIndex;
 
 
@@ -19,15 +20,17 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         {
             var frame = FrameContext.Require(context);
             if (!IsRunning) return Running(frame);
+            var onPath = TryTakePath(frame);
+            if (!IsRunning) return Running(frame);
             var checkCondition = Current != null;
 
             if (Current != null)
             {
                 var previous = Current;
-                TryPreempt(frame);
+                if (!onPath) TryPreempt(frame);
                 if (!IsRunning) return Running(frame);
                 _nextIndex = CurrentIndex;
-                checkCondition = Current == previous;
+                checkCondition = !onPath && Current == previous;
             }
 
             while (_nextIndex < Children.Count)
@@ -42,7 +45,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                         return FinishRound(false, frame.Payload);
                     }
 
-                    Select(_nextIndex, frame);
+                    Select(Children[_nextIndex], frame);
                     if (!IsRunning) return Running(frame);
                     checkCondition = false;
                 }

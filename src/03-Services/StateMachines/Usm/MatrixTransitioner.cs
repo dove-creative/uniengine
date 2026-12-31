@@ -8,6 +8,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
 {
     public class MatrixTransitioner : ExplicitTransitioner
     {
+        public override bool FollowsPath => true;
         public DecisionMatrix DecisionMatrix { get; }
 
 
@@ -25,6 +26,7 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         public override OperationInfo Update(IFrameContext context)
         {
             var frame = FrameContext.Require(context);
+            var onPath = TryTakePath(frame);
             while (IsRunning)
             {
                 if (Current == null)
@@ -36,7 +38,8 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
                 }
 
                 var current = Current;
-                var result = UpdateCurrent(frame);
+                var result = UpdateCurrent(frame, !onPath);
+                onPath = false;
                 if (!IsRunning) return Running(frame);
                 var hasNext = DecisionMatrix.GetNext(current.Id, result, out var next);
                 if (!IsRunning) return Running(frame);

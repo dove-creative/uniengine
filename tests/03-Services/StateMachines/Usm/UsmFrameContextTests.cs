@@ -65,7 +65,7 @@ namespace BlackThunder.UniEngine.Tests
                 new Node("b", new UsmTestWork { Result = Succeed, Output = input => input + "-b" })
             }));
 
-            var expected = Create().Update(new FrameContext("input"));
+            var expected = Create().Update("input");
             var result = Create().Update("input");
             Assert.That(result.DetailedOperationStatus, Is.EqualTo(expected.DetailedOperationStatus));
             Assert.That(result.Result, Is.EqualTo(expected.Result));
@@ -88,7 +88,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(context.Id, Is.EqualTo("root"));
                 Assert.That(context.Payload, Is.EqualTo("input"));
                 Assert.That(context.UpdateCount, Is.EqualTo(1));
-                Assert.That(context.MaxNodeUpdates, Is.EqualTo(new FrameContext().MaxNodeUpdates));
+                Assert.That(context.MaxNodeUpdates, Is.EqualTo(1024));
                 Assert.That(context.Reports, Is.Not.Empty);
                 context.GetOrAddNext("child", "child input");
             };
@@ -181,7 +181,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var probe = new ContextProbe();
             var root = UsmTests.Ready(new Node("root", transitioner: probe));
-            var frame = new FrameContext("mine");
+            using var frame = FrameContext.Rent("mine");
             root.Update(frame);
             var records = Describe(frame);
             Assert.That(probe.Contexts[0], Is.SameAs(frame));
@@ -200,11 +200,11 @@ namespace BlackThunder.UniEngine.Tests
         {
             var work = new UsmTestWork();
             var root = UsmTests.Ready(new Node("root", work));
-            object payload = new FrameContext("input");
+            object payload = FrameContext.Rent("input");
             Assert.Throws<ArgumentException>(() => root.Update(payload));
             Assert.That(root.IsActive, Is.False);
             Assert.That(work.Updates, Is.Zero);
-            Assert.That(root.Update(new FrameContext("input")).Result, Is.EqualTo("input"));
+            Assert.That(root.Update("input").Result, Is.EqualTo("input"));
         }
 
         // F7: Calls without a context follow the same rules as the others.
@@ -278,17 +278,90 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(contexts.SelectMany(set => set).Distinct().Count(), Is.EqualTo(contexts.Sum(set => set.Count)));
         }
 
+        // F16: A disposed context serves the next rental, cleared and with the limit that this rental asks for.
+        [Test]
+        public void DisposedContextIsLentAgain()
+        {
+            var root = UsmTests.Ready(new Node("root"));
+            var first = FrameContext.Rent("first", 3);
+            first.SetNext("child");
+            first.Dispose();
+            AssertEmpty(first);
+            Assert.That(first.Path, Is.Empty);
+
+            // A second disposal must not hand the context out twice.
+            first.Dispose();
+            using var second = FrameContext.Rent("second");
+            using var third = FrameContext.Rent();
+            Assert.That(second, Is.SameAs(first));
+            Assert.That(third, Is.Not.SameAs(second));
+            Assert.That(second.Payload, Is.EqualTo("second"));
+            Assert.That(second.MaxNodeUpdates, Is.EqualTo(1024));
+            Assert.That(root.Update(second).Result, Is.EqualTo("second"));
+        }
+
+        // F17: More contexts can be rented than are kept, and those left over are simply given up.
+        [Test]
+        public void ContextsBeyondTheKeptOnesAreGivenUp()
+        {
+            var frames = Enumerable.Range(0, 20).Select(i => FrameContext.Rent(i)).ToArray();
+            Assert.That(frames.Distinct().Count(), Is.EqualTo(frames.Length));
+            foreach (var frame in frames) Assert.DoesNotThrow(() => frame.Dispose());
+            foreach (var frame in frames) AssertEmpty(frame);
+
+            var again = Enumerable.Range(0, 20).Select(i => FrameContext.Rent(i)).ToArray();
+            Assert.That(again.Distinct().Count(), Is.EqualTo(again.Length));
+            Assert.That(again.Intersect(frames).Count(), Is.EqualTo(8));
+            foreach (var frame in again) frame.Dispose();
+        }
+
+        // F18: After its disposal a context may already belong to someone else, so nothing runs with it.
+        [Test]
+        public void DisposedContextIsRejected()
+        {
+            var work = new UsmTestWork();
+            var root = UsmTests.Ready(new Node("root", work));
+            var frame = FrameContext.Rent();
+            root.Update(frame);
+            frame.Dispose();
+            Assert.Throws<ObjectDisposedException>(() => root.Update(frame));
+            Assert.Throws<ObjectDisposedException>(() => root.Stop(frame));
+            Assert.Throws<ObjectDisposedException>(() => frame.SetNext("child"));
+            Assert.That(work.Updates, Is.EqualTo(1));
+            Assert.That(root.IsActive, Is.True);
+        }
+
+        // F19: The context of a child goes with its root, and a running node holds on to its context.
+        [Test]
+        public void ContextInUseOrOfAChildCannotBeDisposed()
+        {
+            var child = new UsmTestWork();
+            var children = new[] { new Node("child", child) };
+            var root = UsmTests.Ready(new Node("root", transitioner: new Sequence(), children: children));
+            using var frame = FrameContext.Rent("input");
+            child.Updating = () =>
+            {
+                Assert.Throws<InvalidOperationException>(() => frame.Dispose());
+                Assert.Throws<InvalidOperationException>(() => frame.Nexts[0].Dispose());
+            };
+
+            root.Update(frame);
+            Assert.That(child.Updates, Is.EqualTo(1));
+            Assert.Throws<InvalidOperationException>(() => frame.Nexts[0].Dispose());
+            Assert.That(frame.Payload, Is.EqualTo("input"));
+        }
+
         // Reset
         // F9: A reset context records the next call exactly as a new one does.
         [Test]
         public void ResetContextRecordsLikeANewOne()
         {
-            var reused = new FrameContext("first");
+            using var reused = FrameContext.Rent("first");
             var a = CreateMixedTree();
             var b = CreateMixedTree();
             foreach (var input in new[] { "run", "finish", "fail", "run", "fault", "finish", "run" })
             {
-                var fresh = new FrameContext(input);
+                using var fresh = FrameContext.Rent(input);
                 reused.Reset();
                 AssertEmpty(reused);
                 reused.Payload = input;
@@ -315,7 +388,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var work = new UsmTestWork();
             var root = UsmTests.Ready(new Node("root", work));
-            var frame = new FrameContext(maxNodeUpdates: 3);
+            using var frame = FrameContext.Rent(maxNodeUpdates: 3);
             work.Updating = () => root.ReframeOption = ReframeOption.Update;
             Assert.Throws<InvalidOperationException>(() => root.Update(frame));
             Assert.That(frame.UpdateCount, Is.EqualTo(3));
@@ -334,7 +407,7 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ResetReusesTheContextsOfTheChildren()
         {
-            var frame = new FrameContext();
+            using var frame = FrameContext.Rent();
             FrameContext[] Visit(params (string Id, int Children)[] visits)
             {
                 var contexts = new List<FrameContext>();
@@ -370,7 +443,7 @@ namespace BlackThunder.UniEngine.Tests
             var child = new UsmTestWork();
             var children = new[] { new Node("child", child) };
             var root = UsmTests.Ready(new Node("root", transitioner: new Sequence(), children: children));
-            var frame = new FrameContext("input");
+            using var frame = FrameContext.Rent("input");
             var checks = 0;
             Action check = () =>
             {
@@ -406,7 +479,7 @@ namespace BlackThunder.UniEngine.Tests
         {
             var children = new[] { new Node("child") };
             var root = UsmTests.Ready(new Node("root", transitioner: new Sequence(), children: children));
-            var frame = new FrameContext("input");
+            using var frame = FrameContext.Rent("input");
             root.Update(frame);
             var records = Describe(frame);
             Assert.Throws<InvalidOperationException>(() => frame.Nexts[0].Reset());
@@ -420,7 +493,7 @@ namespace BlackThunder.UniEngine.Tests
         public void RepeatedCallsAllocateNoManagedMemory(bool ownContext)
         {
             var isDone = false;
-            var frame = new FrameContext();
+            using var frame = FrameContext.Rent();
             var root = UsmTests.Ready(new Node("root", transitioner: new Selector(LoopType.Conditional), children: new[]
             {
                 new Node("skipped", new QuietWork(condition: () => false)),

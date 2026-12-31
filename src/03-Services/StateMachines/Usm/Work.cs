@@ -26,6 +26,15 @@ namespace BlackThunder.UniEngine.StateMachines.Usm
         public virtual bool CheckCondition(object input) => true;
         public virtual void Start(object input) => Started?.Invoke();
 
+        /// <summary>
+        /// Goes on in the middle of the work with what the input tells.
+        /// By default a work that is not running starts as usual, and a running one goes on unchanged.
+        /// </summary>
+        public virtual void Inject(object input, bool isActive)
+        {
+            if (!isActive) Start(input);
+        }
+
         public virtual OperationInfo Update(object input)
         {
             Updated?.Invoke();
