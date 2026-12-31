@@ -168,7 +168,7 @@ SequenceEvent의 Write는 기록의 한 줄을 JSON으로 쓰고, SequenceLog의
 
 SequenceSchema는 어떤 조건이 어떤 클립을 여는지를 JSON으로 적은 것이다. Read로 읽고 Write로 쓰며, 값의 뜻은 [Scp Schema - ERD](Scp%20Schema%20-%20ERD.ttd)에 있다. 진행 상태는 담지 않는다. 진행은 SequenceState에 따로 저장하고, 시퀀스와 클립의 Id로 이어진다.
 
-클립이 하는 일(Action)과 토큰이 아닌 조건(Predicate)은 실행하는 코드가 아니라, 사람이나 AI가 읽고 도메인 코드로 옮기는 글이다. 정해진 문법이 없으므로 기호, 슈도코드, 자연어 가운데 편한 것으로 적는다. Scp는 Action에서 큰따옴표로 감싼 결과만 읽는다. 옮긴 코드는 Id로 SequenceBuilder에 연결한다.
+클립이 하는 일(Action)과 토큰이 아닌 조건(Predicate)은 실행하는 코드가 아니라, 사람이나 AI가 읽고 도메인 코드로 옮기는 글이다. 정해진 문법이 없으므로 기호, 슈도코드, 자연어 가운데 편한 것으로 적는다. Scp는 Action에서 큰따옴표로 감싼 결과만 읽는다. 클립의 Name과 Description은 사람이 알아보는 이름과 설명이며, Scp는 읽지 않는다. 옮긴 코드는 Id로 SequenceBuilder에 연결한다.
 
 | SequenceBuilder의 메서드 | 역할 |
 | --- | --- |

@@ -132,6 +132,8 @@ namespace BlackThunder.UniEngine.StateMachines.Scp
         /// </summary>
         [Preserve, JsonRequired] public string Id { get; set; }
         [Preserve] public string Name { get; set; }
+        /// <summary>What the clip is about, for people only. It is never read by the Scp.</summary>
+        [Preserve] public string Description { get; set; }
         /// <summary>
         /// What the clip does and how it ends, for those who write its code. Its results stand in quotes, for example
         /// 'fight(player, fox) IF player wins THEN "win" ELSE "lose"'.

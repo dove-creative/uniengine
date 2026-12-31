@@ -113,6 +113,7 @@ namespace BlackThunder.UniEngine.Tests.StateMachines.Scp
     {
       ""Id"": ""intro"",
       ""Name"": ""도입"",
+      ""Description"": ""플레이어가 마을에 도착한다. \""끝\""은 결과가 아니다."",
       ""Action"": ""WAIT 0.25초""
     },
     {
