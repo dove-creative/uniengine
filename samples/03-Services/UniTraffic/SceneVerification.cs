@@ -89,9 +89,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             }
             else
             {
-                Require(GetArea(scene, material) > 1f, $"a hatching lies between the Avenues ({name})");
+                Require(GetArea(scene, material) > 1f, $"a hatching lies between the ways that part ({name})");
                 Require(scene.Avenues.Skip(1).All(branch => branch.Lanes.All(lane =>
-                    lane.Previous.Concat(lane.Next).Any(other => other.Avenue == scene.Road))),
+                    lane.Previous.Concat(lane.Next).Where(other => other.Junction != null)
+                        .SelectMany(other => other.Previous.Concat(other.Next)).Any(other => other.Avenue == scene.Road))),
                     $"every branch goes on from the road ({name})");
             }
 
@@ -185,9 +186,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Take(template);
             Require(scene.Mesh.Positions.Count == 0 && scene.Nodes.Count == 0, "a draft starts without a road");
 
-            // The last one would lie too near to the road before it, and the point is not put.
+            // The last one would lie on the road before it all the way, and the point is not put.
             Require(Click(scene, -40f, 0f) && Click(scene, -10f, 0f) && Click(scene, 18f, 20f)
-                && !Click(scene, -10f, 10f), $"a road does not turn back to the one before it ({name})");
+                && !Click(scene, -10f, 0f, scene.Nodes[1]), $"a road does not turn back to the one before it ({name})");
             Require(scene.Avenues.Count == 2 && scene.Nodes.Count == 3 && scene.IsDrawing,
                 $"a road lies between each point and the next one ({name})");
             Require(scene.Junctions.Single().Lanes.Count == template.Lanes.Count
@@ -205,9 +206,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(first.Position == new Vector2(-38f, -20f) && !scene.Junctions.Any(),
                 $"roads in one line need no Junction ({name})");
             CheckGround(scene, name);
-            Drag(scene, first, new Vector2(10f, 30f));
+            Drag(scene, first, new Vector2(-10.5f, 0f));
             Require(first.Position == new Vector2(-38f, -20f),
-                $"no point goes where two roads lie too near to each other ({name})");
+                $"no point goes where nothing would be left of a road ({name})");
             scene.EndTurn();
             Require(scene.Undo() && first.Position == new Vector2(-40f, 0f) && scene.Junctions.Count() == 1,
                 $"a road bends again when its way is undone ({name})");
@@ -604,16 +605,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             scene.Point(new Vector2(20f, -30f), null);
             Require(scene.CanDraw && scene.Start == new Vector2(-20f, -4.5f) && scene.Sides == (-2.5f, 2.5f),
                 "the next road is as wide as the lane");
-            Require(scene.Click() && scene.Avenues.Count == 3 && scene.Junctions.Single().Branches.Count == 1
+            Require(scene.Click() && scene.Avenues.Count == 2 && scene.Avenues[0] == road
+                && road.Openings.Single().Lanes.Count == 1 && scene.Junctions.Single().Branches.Count == 1
                 && scene.Template.Lanes.Count == 4, "a road branches off the lane");
             Require(Click(scene, 40f, -30f) && scene.Avenues[^1].Lanes.Count == 1, "it goes on with the same lane");
             scene.Stop();
             Require(scene.Marks.Single() == new Vector2(-20f, -4.5f), "the place where it branches off is marked");
             Require(scene.Mesh.Normals.All(normal => normal.Y > 0.99f), "a branch is seen from above");
 
-            // A new road starts at the point and not beside it.
-            scene.Point(new Vector2(-20f, -3f), null);
-            Require(scene.PointedLane == null && scene.End == new Vector2(-20f, 0f), "a Junction is at its point");
+            // The Junction only has one of the lanes, and the others can still be picked beside it.
+            scene.Point(new Vector2(-15f, -6f), null);
+            Require(scene.PointedLane == null && scene.End == new Vector2(-20f, -4.5f), "a Junction is at its point");
+            scene.Point(new Vector2(-15f, 1.5f), null);
+            Require(scene.PointedLane?.Lanes.Single() == road.Lanes[1], "another lane goes on beside it");
 
             // Moving
             scene.Stop();
@@ -624,11 +628,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             // Erasing
             scene.IsDeleting = true;
-            Require(Click(scene, -19f, -2f) && !scene.Junctions.Any(junction => junction.Branches.Count > 0)
-                && scene.Avenues.Count == 4 && scene.Marks.Count == 0 && scene.Undo(), "the branch comes off");
-            Require(Click(scene, -40f, 0.2f) && scene.Avenues.Count == 3 && scene.Marks.Count == 0
+            Require(Click(scene, -15f, -6f) && !scene.Junctions.Any(junction => junction.Branches.Count > 0)
+                && scene.Avenues.Count == 3 && scene.Marks.Count == 0 && scene.Undo(), "the branch comes off");
+            Require(Click(scene, -40f, 0.2f) && scene.Avenues.Count == 2 && scene.Marks.Count == 0
                 && scene.Undo() && scene.Marks.Count == 1, "the road goes, and the branch stays");
-            Require(Click(scene, 5f, -20f) && scene.Avenues.Count == 3 && scene.Marks.Count == 0,
+            Require(Click(scene, 5f, -20f) && scene.Avenues.Count == 2 && scene.Marks.Count == 0,
                 "the branch goes, and the point beside the road with it");
             Require(scene.Undo() && scene.Undo() && scene.Undo() && scene.Avenues.Single() == road,
                 "a branch is undone at once");
@@ -909,8 +913,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Require(draft.Bend == null && draft.Way.Count == 2 && Click(draft, 20f, 0f)
                 && draft.Text.EndsWith("DEFINE road r1 FROM p1, p2 WITH now"), "it gets straight again");
             draft.Line = SpineType.Quadratic;
-            Require(draft.AwaitsBend && !Click(draft, 0f, 1f) && draft.Text.EndsWith("로 휘기"),
-                "it does not lead back over the road");
+            Require(draft.AwaitsBend && !Click(draft, 20.5f, 0f) && draft.Text.EndsWith("로 휘기"),
+                "the bend is not where it starts");
             Require(Click(draft, 25f, 0f) && !Click(draft, 21f, 3f) && draft.Bend != null && !draft.CanDraw,
                 "the lanes cannot turn like that, and the bend stays");
         }

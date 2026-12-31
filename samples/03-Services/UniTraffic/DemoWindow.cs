@@ -357,7 +357,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _ when _draft.IsPulling => _draft.CanChange ? "양쪽 갓길의 폭을 바꿉니다."
                 : "이 폭으로는 바꿀 수 없어 앞의 폭에 머뭅니다. 이웃한 길이 모퉁이보다 짧아집니다.",
             _ when _draft.Bending != null => _draft.CanChange ? "길을 휩니다."
-                : "이렇게는 휠 수 없어 앞의 모양에 머뭅니다. 차선이 돌기에 너무 급하거나, 다른 길과 30° 안쪽이거나, 너무 짧아집니다.",
+                : "이렇게는 휠 수 없어 앞의 모양에 머뭅니다. 차선이 돌기에 너무 급하거나, 너무 짧아집니다.",
             _ when _draft.IsSelecting && _draft.Dragged == null => DescribeSelecting(),
             _ when _draft.PointedBend != null => "끌면 길이 휘는 자리가 바뀝니다.",
             _ when _draft.Dragged is { Roads: { Count: var count } } =>
@@ -371,10 +371,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             _ when _draft.PointedLane is { } pointed => _draft.Picked == null ? "이 차선을 고릅니다."
                 : _draft.Picked.Lanes.Contains(pointed.Lanes[0]) ? "바깥쪽 차선을 누르면 빠집니다." : "이 차선도 함께 고릅니다.",
             _ when _draft.AwaitsBend => _draft.CanDraw ? "길이 휘는 점을 누르세요. 길은 이쪽으로 나갑니다."
-                : "이쪽으로는 나갈 수 없습니다. 시작점과 너무 가깝거나, 다른 길과 30° 안쪽입니다.",
+                : "이쪽으로는 나갈 수 없습니다. 시작점과 너무 가깝거나, 중앙선을 넘습니다.",
             _ when _draft.Picked is { } picked => _draft.CanDraw
                 ? $"차선 {picked.Lanes.Count}개로 {DescribeWay()}, 길이 {Length:0.0} m"
-                : "여기로는 갈라질 수 없습니다. 너무 짧거나, 본선과 15° 안쪽이거나, 중앙선을 넘습니다. 넘으려면 빨간 선에서 시작하세요.",
+                : "여기로는 갈라질 수 없습니다. 너무 짧거나, 다른 갈림길과 너무 가깝거나, 중앙선을 넘습니다. 넘으려면 빨간 선에서 시작하세요.",
             (false, true) => !_draft.IsOnRoad ? "첫 점을 놓으세요."
                 : _draft.IsBending && _draft.Manipulator.Handle == TdlHandle.Spine
                     ? "누르면 같은 종류로 이어 긋고, 빨간 선을 끌면 길이 휩니다." : "누르면 여기서 이어 긋고, 끌면 옮깁니다.",
@@ -384,8 +384,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 + (_draft.KeepsSlope ? ", 45°씩" : "")
                 + (_draft.IsOnRoad ? ", 이 길에 잇습니다." : ""),
             _ => _draft.Bend != null
-                ? "길을 낼 수 없습니다. 차선이 돌기에 너무 급하거나, 너무 짧거나, 다른 길과 30° 안쪽입니다."
-                : "길을 낼 수 없습니다. 너무 짧거나, 다른 길과 30° 안쪽이거나, 이어질 차선이 없습니다.",
+                ? "길을 낼 수 없습니다. 차선이 돌기에 너무 급하거나, 너무 짧거나, 다른 길과 똑같이 겹칩니다."
+                : "길을 낼 수 없습니다. 너무 짧거나, 다른 길과 똑같이 겹치거나, 이어질 차선이 없습니다.",
         };
 
         // Of the next road.

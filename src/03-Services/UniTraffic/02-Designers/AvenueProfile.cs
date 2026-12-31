@@ -127,7 +127,9 @@ namespace BlackThunder.UniTraffic
                     .Select(hold => each.IsBack
                         ? (From: Length - hold.From - hold.Length, To: Length - hold.From)
                         : (From: hold.From, To: hold.From + hold.Length))).ToArray();
-            var points = stretch.Lanes.SelectMany(lane => lane.Places);
+            // Between both sides of an Opening nothing else might tell that there is one.
+            var points = stretch.Lanes.SelectMany(lane =>
+                lane.Places.Concat(lane.Gaps.Select(gap => (gap.From + gap.To) / 2f)));
             var stops = points.Concat(holds.SelectMany(hold => new[] { hold.From, hold.To }))
                 .Where(place => place > stretch.From && place < stretch.To)
                 .Append(stretch.From).Append(stretch.To).Distinct().OrderBy(place => place).ToArray();
@@ -159,6 +161,15 @@ namespace BlackThunder.UniTraffic
         }
 
         // Bands --------------------
+        // Where lanes start or end it is what lies on one side of the place.
+        public (IReadOnlyList<Band> Bands, float[] Sides) Look(float place, SpineSide side)
+        {
+            var index = Enumerable.Range(0, Stretches.Count).First(i => i == Stretches.Count - 1
+                || (side == SpineSide.End ? place <= Stretches[i].To + PlaceTolerance
+                    : place < Stretches[i].To - PlaceTolerance));
+            return Look(index, place);
+        }
+
         private (List<Band> Bands, float[] Sides) Look(int index, float place)
         {
             var lanes = Stretches[index].Lanes;
@@ -175,7 +186,8 @@ namespace BlackThunder.UniTraffic
 
                 foreach (var (band, from, to) in between) Add(band, from, to);
                 if (right is { } start)
-                    Add(new Band(BandKind.Lane, lanes[gap].Direction), start, start + lanes[gap].Width);
+                    Add(new Band(BandKind.Lane, lanes[gap].Direction, lanes[gap].IsOpen(place)), start,
+                        start + lanes[gap].Width);
             }
 
             // What closed outside of a hatching can be gone a little before it.

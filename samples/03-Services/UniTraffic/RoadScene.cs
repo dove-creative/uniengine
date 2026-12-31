@@ -25,8 +25,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         Wave,
     }
 
-    // A road with two lanes each way, which turns around either of its ends. Where lanes leave it, they go on in an
-    // Avenue of their own.
+    // A road with two lanes each way, which turns around either of its ends. Where lanes leave it, they go on through a
+    // Junction into an Avenue of their own.
     internal class RoadScene : DemoScene
     {
         // Front --------------------
@@ -38,9 +38,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public override IReadOnlyList<Node> Nodes { get; }
         // The first Avenue is A, and the other ones are B and C.
         public override IReadOnlyList<(char Group, Lane Lane)> Lanes => Avenues
-            .SelectMany((avenue, i) => avenue.Lanes.Select(lane => ((char)('A' + i), lane))).ToArray();
+            .SelectMany((avenue, i) => avenue.Lanes.Select(lane => ((char)('A' + i), lane)))
+            .Concat(_junction?.Lanes.Select(lane => ('C', lane)) ?? Array.Empty<(char, Lane)>()).ToArray();
 
         // Internal
+        // How far behind the place where lanes leave the road their own Avenue begins, on the way to the corner there
+        // and behind it.
+        private const float BranchReach = 6f;
+        // Where lanes leave the road or come to it.
+        private Junction _junction;
         // Everything that turns with the Spine, with its place before that.
         private readonly List<(Vector2 Place, Action<Vector2> Move)> _places = new();
         private readonly Vector2 _start;
@@ -100,18 +106,18 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             else if (Kind == RoadKind.Leaves)
             {
                 Road.RemoveLane(Road.Split(outer, length * 0.4f));
-                AddBranch(outer.End, true, 14f, outer);
+                AddBranches((Road.Open(SpineSide.End, outer).GetEnd(SpineSide.End), true, 14f, new[] { outer }));
             }
             else if (Kind == RoadKind.Forks)
             {
-                AddBranch(Road.Spine.AddNode((length, LaneWidth)), true, 14f, inner, outer);
-                AddBranch(Road.Spine.AddNode((length, -LaneWidth)), false, 14f, lefts);
+                var end = Road.GetEnd(SpineSide.End);
+                AddBranches((end, true, 14f, new[] { inner, outer }), (end, false, 14f, lefts));
             }
             else
             {
                 var rest = Road.Split(outer, length * 0.6f);
                 Road.RemoveLane(outer);
-                AddBranch(rest.Start, true, -14f, rest);
+                AddBranches((Road.Open(SpineSide.Start, rest).GetEnd(SpineSide.Start), true, -14f, new[] { rest }));
             }
         }
 
@@ -123,17 +129,37 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             for (int i = 1; i < nodes.Length; i++) Road.AddLane(nodes[i - 1], nodes[i], LaneWidth);
         }
 
-        // Another Avenue goes on with some lanes from a Node of the road. It turns away to one side, ahead of the Node,
-        // or behind it with a negative way.
-        private void AddBranch(Node node, bool isRight, float way, params Lane[] lanes)
+        // Other Avenues go on with some lanes from an end of them. Each one turns away to one side, ahead of the end, or
+        // behind it with a negative way.
+        private void AddBranches(params (AvenueEnd End, bool IsRight, float Way, Lane[] Lanes)[] branches)
         {
-            var forward = Road.Spine.GetDirection(Road.Spine.GetPlace(node).Along);
-            var outward = new Vector2(forward.Y, -forward.X) * (isRight ? 1f : -1f);
-            var (corner, far) = (
-                node.Position + forward * way, CreateNode(node.Position + forward * way * 1.9f + outward * 11f));
+            _junction = new Junction();
+            var ends = new List<AvenueEnd>();
+            foreach (var (end, isRight, way, lanes) in branches)
+            {
+                var nodes = lanes.Select(lane => end.Inbound.Contains(lane) ? lane.End : lane.Start).ToArray();
+                var middle = nodes.Aggregate(Vector2.Zero, (sum, node) => sum + node.Position) / nodes.Length;
+                var forward = Road.Spine.GetDirection(Road.Spine.GetPlace(nodes[0]).Along);
+                var outward = new Vector2(forward.Y, -forward.X) * (isRight ? 1f : -1f);
+                var (corner, far) = (middle + forward * way, middle + forward * way * 1.9f + outward * 11f);
+                var near = CreateNode(corner + Vector2.Normalize(far - corner) * BranchReach);
 
-            var branch = Add(new Avenue(way > 0f ? CreateLine(node, far, corner) : CreateLine(far, node, corner)));
-            foreach (var lane in lanes) branch.Continue(lane);
+                // It lies the same way around as the road.
+                var line = way > 0f ? CreateLine(near, CreateNode(far)) : CreateLine(CreateNode(far), near);
+                var branch = Add(new Avenue(line));
+                ends.Add(branch.GetEnd(way > 0f ? SpineSide.Start : SpineSide.End));
+                var sides = lanes.Select(lane => Road.Spine.GetPlace(lane.Start).Side).ToArray();
+                foreach (var (lane, side) in lanes.Zip(sides))
+                {
+                    var added = branch.AddLane(Road.GetDirection(lane), side - sides.Average(), LaneWidth);
+                    if (end.Inbound.Contains(lane)) _junction.AddLane(lane, added);
+                    else _junction.AddLane(added, lane);
+                }
+            }
+
+            // At the end of the road there is nothing else to go on into.
+            if (branches.Length > 1) _junction.Branches = ends;
+            Designs.Add(_junction);
         }
 
         // Lines --------------------

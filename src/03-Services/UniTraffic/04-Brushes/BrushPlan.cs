@@ -13,7 +13,9 @@ namespace BlackThunder.UniTraffic
         // Front
         // What is left of a road between two Junctions.
         public const float MinLength = 1f;
-        private const float LengthTolerance = 0.0001f;
+        internal const float LengthTolerance = 0.0001f;
+        // Between the points and handles of two roads that are the same.
+        private const float PlaceTolerance = 0.01f;
         // Of the turn that the inner edge of a curved road takes.
         private const float MinRadius = 1f;
         // As a part of it. Both parts of a road that is split are off by a little.
@@ -49,6 +51,9 @@ namespace BlackThunder.UniTraffic
             public readonly BrushEnd From;
             public readonly BrushEnd To;
             public readonly RoadShape Shape;
+            // Where it begins on that line, and how long all of that is. Only a part of a line begins later.
+            public readonly float Offset;
+            public readonly float Whole;
 
             // Internal
             // From the points to both places.
@@ -59,9 +64,11 @@ namespace BlackThunder.UniTraffic
 
             // Content
             public Stroke(BrushRoad road, RoadLine line, Template template, RoadShape shape,
-                (BrushEnd End, Vector2 Offset) from, (BrushEnd End, Vector2 Offset) to)
+                (BrushEnd End, Vector2 Offset) from, (BrushEnd End, Vector2 Offset) to,
+                (float Offset, float Whole)? part = null)
             {
                 (Road, Line, _template, Shape) = (road, line, template, shape);
+                (Offset, Whole) = part ?? (0f, shape.Length);
                 (From, _fromOffset) = from;
                 (To, _toOffset) = to;
             }
@@ -71,15 +78,30 @@ namespace BlackThunder.UniTraffic
             {
                 var middle = (new BrushEnd(point), default(Vector2));
                 var (front, back) = Shape.Divide(along);
-                return (new Stroke(Road, Line, _template, front, (From, _fromOffset), middle),
-                    new Stroke(Road, Line, _template, back, middle, (To, _toOffset)));
+                return (new Stroke(Road, Line, _template, front, (From, _fromOffset), middle, (Offset, Whole)),
+                    new Stroke(Road, Line, _template, back, middle, (To, _toOffset), (Offset + along, Whole)));
+            }
+
+            // Whether another one lies all the way in the same place, from whichever end.
+            public bool IsSameWay(Stroke other)
+            {
+                var (own, others) = (GetPlaces(Shape), GetPlaces(other.Shape));
+                return Shape != other.Shape && own.Length == others.Length
+                    && (IsNear(own, others) || IsNear(own, others.Reverse()));
+
+                static Vector2[] GetPlaces(RoadShape shape) => shape.Handles.Prepend(shape.From).Append(shape.To).ToArray();
+                static bool IsNear(IEnumerable<Vector2> one, IEnumerable<Vector2> other) =>
+                    one.Zip(other, Vector2.Distance).All(gap => gap <= PlaceTolerance);
             }
 
             // As if it had been drawn like that.
             public Stroke Apply(Template template) =>
-                new(null, Line, template, Shape, (From, _fromOffset), (To, _toOffset));
+                new(null, Line, template, Shape, (From, _fromOffset), (To, _toOffset), (Offset, Whole));
 
             public BrushEnd GetEnd(SpineSide side) => side == SpineSide.Start ? From : To;
+
+            // Without a look at the road that it starts beside.
+            public BrushArm GetPlainArm(SpineSide side) => CreateArm(side);
 
             public BrushArm GetArm(SpineSide side)
             {
@@ -90,8 +112,8 @@ namespace BlackThunder.UniTraffic
             }
 
             private BrushArm CreateArm(SpineSide side, Vector2 offset = default, float shift = 0f) => Road != null
-                ? new BrushArm(Road.Avenue.GetEnd(side), Shape.GetWay(side), offset, shift)
-                : new BrushArm(_template, side, Shape.GetWay(side), offset, shift);
+                ? new BrushArm(Road.Avenue.GetEnd(side), Shape, offset, shift)
+                : new BrushArm(_template, side, Shape, offset, shift);
 
             // On the inside of a turn, the edge of the pavement goes around in a smaller one.
             public Fault? FindTurn()
@@ -156,7 +178,7 @@ namespace BlackThunder.UniTraffic
         private static (BrushEnd, Vector2) Read(
             BrushEnd end, IReadOnlyCollection<RoadLine> lines, Func<INode<Vector2>, Vector2> getPlace)
         {
-            if (end.IsBranch && !lines.Contains(end.Source)) end = end.GoAlone();
+            if (end.Source != null && !lines.Contains(end.Source)) end = end.GoAlone();
             return (end, end.IsBranch ? getPlace(end.Node) - getPlace(end.Point) : default);
         }
 
@@ -200,8 +222,46 @@ namespace BlackThunder.UniTraffic
         public BrushJoin FindJoin(INode<Vector2> point)
         {
             var ends = FindEnds(point);
-            return BrushJoin.Find(GetArms(ends), FindSources(ends));
+            return FindHost(ends) is { } host ? FindJoin(ends, host) : BrushJoin.Find(GetArms(ends), FindSources(ends));
         }
+
+        // The road whose lanes the others come to between both of its ends, and where. Null at any other point.
+        public (Stroke Stroke, float Along)? FindHost((Stroke Stroke, SpineSide Side)[] ends)
+        {
+            foreach (var (stroke, side) in ends)
+            {
+                if (stroke.GetEnd(side) is not { IsBeside: true } end) continue;
+                foreach (var host in _strokes.Where(host => host.Line == end.Source))
+                {
+                    var along = end.GetAlong(host.Whole) - host.Offset;
+                    if (along >= 0f && along <= host.Shape.Length) return (host, along);
+                }
+            }
+
+            return null;
+        }
+
+        private BrushJoin FindJoin((Stroke Stroke, SpineSide Side)[] ends, (Stroke Stroke, float Along) host)
+        {
+            var (stroke, along) = host;
+            var others = new BrushBeside(stroke.GetPlainArm(SpineSide.Start), along,
+                ends.Select(end => (end.Stroke.GetPlainArm(end.Side), end.Stroke.GetEnd(end.Side).Side)).ToArray(),
+                (FindRest(SpineSide.Start), stroke.Shape.Length - FindRest(SpineSide.End)));
+            return new BrushJoin(others);
+
+            // What the ends of the road leave out, and what has to be left between two Junctions.
+            float FindRest(SpineSide side)
+            {
+                var point = stroke.GetEnd(side).Point;
+                var beside = FindEnds(point);
+                var index = Array.FindIndex(beside, end => end.Stroke.Shape == stroke.Shape && end.Side == side);
+                return (point == null || index < 0 ? 0f : FindJoin(point).Cuts[index]) + MinLength;
+            }
+        }
+
+        // The points at which others come to the lanes of a road between both of its ends.
+        public INode<Vector2>[] FindBeside(RoadLine line) => _strokes.SelectMany(stroke => new[] { stroke.From, stroke.To })
+            .Where(end => end.IsBeside && end.Source == line).Select(end => end.Point).Distinct().ToArray();
 
         private static BrushArm[] GetArms((Stroke Stroke, SpineSide Side)[] ends) =>
             ends.Select(end => end.Stroke.GetArm(end.Side)).ToArray();
@@ -235,14 +295,36 @@ namespace BlackThunder.UniTraffic
 
         public Fault? FindFault(IReadOnlyCollection<INode<Vector2>> points)
         {
+            // A road that others come to has to have room for all of them.
             var strokes = _strokes.Where(stroke =>
                 points.Contains(stroke.From.Point) || points.Contains(stroke.To.Point)).ToArray();
+            var hosts = points.Where(point => point != null).Select(point => FindHost(FindEnds(point)))
+                .Where(host => host != null).Select(host => host.Value.Stroke)
+                .Concat(strokes.Where(stroke => stroke.Line != null)).ToArray();
+            strokes = strokes.Union(hosts).Union(hosts.SelectMany(host => FindBeside(host.Line))
+                .SelectMany(FindEnds).Select(end => end.Stroke)).ToArray();
             var joins = strokes.SelectMany(stroke => new[] { stroke.From.Point, stroke.To.Point }).Distinct()
                 .Select(point => (Point: point, Ends: FindEnds(point), Join: FindJoin(point))).ToArray();
-            foreach (var (point, ends, _) in joins)
+            foreach (var (point, ends, join) in joins)
             {
-                var fault = BrushJoin.FindFault(GetArms(ends), FindSources(ends));
+                var fault = join.Beside?.Fault ?? BrushJoin.FindFault(GetArms(ends), FindSources(ends));
+                if (fault == BrushFault.None && ends.Any(IsLost)) fault = BrushFault.NoRoom;
                 if (fault != BrushFault.None) return new Fault(fault, point);
+            }
+
+            foreach (var stroke in strokes)
+                if (_strokes.Any(other => stroke.IsSameWay(other)))
+                    return new Fault(BrushFault.Double, stroke, stroke.Shape.Length, 0f);
+
+            // Two of them on one side of a road.
+            foreach (var parts in joins.Where(each => each.Join.Beside is { Lanes: { Count: > 0 } })
+                .GroupBy(each => FindHost(each.Ends).Value.Stroke.Shape))
+            {
+                var order = parts.OrderBy(each => each.Join.Beside.From).ToArray();
+                for (int i = 0; i < order.Length; i++)
+                    for (int j = i + 1; j < order.Length; j++)
+                        if (order[j].Join.Beside.IsCrowded(order[i].Join.Beside))
+                            return new Fault(BrushFault.NoRoom, order[j].Point);
             }
 
             foreach (var stroke in strokes)
@@ -259,6 +341,12 @@ namespace BlackThunder.UniTraffic
             }
 
             return null;
+
+            // The other road does not reach the place any more where one came to it, or is divided right there.
+            bool IsLost((Stroke Stroke, SpineSide Side) end) => end.Stroke.GetEnd(end.Side) is { IsBeside: true } beside
+                && _strokes.Where(host => host.Line == beside.Source).Any(host =>
+                    beside.GetAlong(host.Whole) is var along && (!(along >= 0f && along <= host.Whole)
+                        || host.Offset > 0f && MathF.Abs(along - host.Offset) <= BrushEnd.EndTolerance));
         }
     }
 }

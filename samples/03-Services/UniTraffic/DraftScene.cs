@@ -503,7 +503,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
 
             var (found, isRight, at) = _edge.Value;
             _edge = null;
-            var order = found.Lanes.OrderBy(lane => found.Spine.GetPlace(lane.Start).Side).ToArray();
+            var order = found.Lanes.Where(lane => Reaches(lane, at)).OrderBy(lane => found.Spine.GetPlace(lane.Start).Side).ToArray();
             return RoadHandle.OfLane(new LanePick(found, at, isRight ? order[^1] : order[0]));
         }
 
@@ -549,11 +549,19 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         {
             var (length, (left, right)) = (avenue.Spine.Length, GetSides(avenue));
             var reach = MathF.Min(side - left, right - side) <= avenue.Shoulder ? avenue.Shoulder + 0.01f : 0.01f;
-            var found = avenue.Lanes.FirstOrDefault(lane =>
+            var found = avenue.Lanes.FirstOrDefault(lane => Reaches(lane, along) &&
                 MathF.Abs(side - avenue.Spine.GetPlace(lane.Start).Side) - lane.Width / 2f <= reach);
 
             return found == null ? null : new LanePick(
                 avenue, along < EndReach ? 0f : along > length - EndReach ? length : along, found);
+        }
+
+        // A Junction can have a part of a lane, where nothing of it is left to be picked.
+        private static bool Reaches(Lane lane, float along)
+        {
+            var spine = lane.Avenue.Spine;
+            var (start, end) = (spine.GetPlace(lane.Start).Along, spine.GetPlace(lane.End).Along);
+            return Math.Min(start, end) <= along && along <= Math.Max(start, end);
         }
 
         // Tools --------------------

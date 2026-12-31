@@ -246,7 +246,7 @@ namespace BlackThunder.UniEngine.Tests
                 });
             }
 
-            // An outer lane goes on in an Avenue of its own, away from this one.
+            // An outer lane goes on through a Junction in an Avenue of its own, away from this one.
             private void Leave(Record record)
             {
                 if (record.To == End || _ramps.Count == 2) return;
@@ -263,12 +263,18 @@ namespace BlackThunder.UniEngine.Tests
 
                 var way = _avenue.Spine.GetDirection(along);
                 var away = GetRight(way) * (isRight ? 1f : -1f);
-                var line = CreateCurve(
-                    node, node.Position + way * 12f, new Node(node.Position + way * 22f + away * 25f));
-                var ramp = new Avenue(line) { Shoulder = _avenue.Shoulder };
-                ramp.Continue(record.Lane);
+                var near = node.Position + way * 16f + away * 8f;
+                var ramp = new Avenue(CreateLine(near, near + way * 6f + away * 17f), record.Width, record.Direction)
+                {
+                    Shoulder = _avenue.Shoulder,
+                };
+                _avenue.Open(SpineSide.End, record.Lane);
+                var junction = new Junction();
+                if (record.Direction == F) junction.AddLane(record.Lane, ramp.Lanes[0]);
+                else junction.AddLane(ramp.Lanes[0], record.Lane);
                 _ramps.Add((ramp, node));
                 _designs.Add(ramp);
+                _designs.Add(junction);
             }
 
             private void MoveLine()
@@ -406,7 +412,11 @@ namespace BlackThunder.UniEngine.Tests
             {
                 var designs = new DesignManager();
                 designs.Add(_avenue);
-                foreach (var (ramp, _) in _ramps) designs.Add(ramp);
+                foreach (var (ramp, node) in _ramps)
+                {
+                    designs.Add(ramp);
+                    designs.Add(Lane.FindAt(node).Single(lane => lane.Junction != null).Junction);
+                }
                 using var other = new BuilderManager(new Model(), designs, _builders.Size);
                 other.Update();
 

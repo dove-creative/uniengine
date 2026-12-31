@@ -144,7 +144,6 @@ namespace BlackThunder.UniEngine.Tests
         // Nothing of the text is done, also not the sentences before the wrong one.
         [TestCase("DEFINE road b FROM p2, (43, 3) WITH two", "b is 4.24 long, but needs")]
         [TestCase("MOVE p2 TO (0.5, 0)", "a is 0.5 long, but needs 1")]
-        [TestCase("DEFINE road b FROM p2, (10, 8) WITH two", "less than 30 degrees", "at p2")]
         [TestCase("DEFINE road b FROM (90, 0), p4 WITH one", "No vehicle can go on between b", "at p4")]
         [TestCase("DEFINE point q ON a AT 20\nDEFINE road b FROM q, (20, 40) WITH two", "SPLIT a AT q")]
         [TestCase("DEFINE point q ON a AT 39.5\nSPLIT a AT q INTO a, b", "b is 0.5 long")]
@@ -487,8 +486,8 @@ namespace BlackThunder.UniEngine.Tests
                     Assert.That(Describe(editor), Is.EqualTo(before));
                 }
 
-            Assert.That(reasons, Has.Some.Contains("30 degrees").And.Some.Contains("turns with a radius"));
-            Assert.That(reasons.Count, Is.InRange(10, 130));
+            Assert.That(reasons, Has.Some.Contains("turns with a radius"));
+            Assert.That(reasons.Count, Is.InRange(5, 130));
         }
 
         // The inner edge of the pavement needs a turn of its own.
@@ -498,7 +497,6 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("MOVE b.handles[0] TO (112, 20)", "b turns with a radius of")]
         [TestCase("APPLY four TO b", "b turns with a radius of 7.07, but its lanes need 8")]
         [TestCase("APPLY quadratic((70, 0)) TO a", "a turns with a radius of 0, but")]
-        [TestCase("APPLY quadratic((59, 14)) TO a", "Two roads are less than 30 degrees from each other at p2")]
         [TestCase("DEFINE road d FROM p1, (0, 9) WITH two, quadratic((0.5, 4.5))", "d is 9.02 long, but needs")]
         public void ACurveThatDoesNotFitIsRefused(string text, string reason)
         {

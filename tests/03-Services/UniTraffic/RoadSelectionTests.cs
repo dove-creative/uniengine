@@ -423,8 +423,8 @@ namespace BlackThunder.UniEngine.Tests
             Begin();
             Drag(10f, -10f, 70f, 10f);
             var before = Describe(_editor);
-            // The next one would turn back over them.
-            Assert.That(DragRoad("a", new Vector2(30f, 0f), new Vector2(100f, 0f)), Is.EqualTo(
+            // Nothing would be left of the next one.
+            Assert.That(DragRoad("a", new Vector2(30f, 0f), new Vector2(60f, 0f)), Is.EqualTo(
                 ManipulatorResult.Canceled));
             Assert.That((Describe(_editor), Selected, News.Count()), Is.EqualTo((before, "a b", 0)));
 

@@ -224,6 +224,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(FindLines(editor), Is.EqualTo(new[]
             {
                 RoadMaterial.WhiteDashed, RoadMaterial.WhiteDashed, RoadMaterial.Yellow, RoadMaterial.Yellow,
+                // Along the hatching between both.
+                RoadMaterial.Yellow, RoadMaterial.Yellow,
             }));
             CheckGround(editor);
             CheckSentences(editor);
@@ -267,9 +269,11 @@ namespace BlackThunder.UniEngine.Tests
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, -40)", "right", "has other lanes")]
         [TestCase("a AT 0 FROM last SIDE 1.5", "(80, 40)", "out", "across other lanes")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(80, 40)", "out", "across other lanes")]
-        [TestCase("a AT 0 FROM last SIDE 4.5", "(80, -24)", "out", "less than 15 where")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "(12, -12)", "out", "with its corners")]
-        [TestCase("a AT 40 SIDE 4.5", "(80, -40)", "out", "SPLIT a there first")]
+        [TestCase("a AT 40 SIDE 4", "(80, -40)", "out", "has other lanes")]
+        [TestCase("a AT 40 SIDE 1.5", "(80, 40)", "out", "across other lanes")]
+        [TestCase("a AT 40 SIDE 4.5", "(-57, -8)", "out", "no room")]
+        [TestCase("a AT 4 SIDE 4.5", "(-90, -80)", "out", "no room")]
         [TestCase("a AT 0 FROM last SIDE 4.5", "c", "out", "would end where it starts")]
         public void ABranchIsRefused(string place, string end, string template, string reason)
         {
@@ -325,8 +329,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Describe(editor), Is.EqualTo(moved));
             Assert.That(editor.TryMove((Node)editor.Find("c").Single(), new Vector2(5f, 8f)), Is.True);
             CheckGround(editor);
-            // The end of the ramp cannot go to the other side of the road, or too near to it.
-            foreach (var place in new[] { new Vector2(80f, 40f), new Vector2(80f, -15f), new Vector2(10f, 0f) })
+            // The end of the ramp cannot go to the other side of the road, or too near to its start.
+            foreach (var place in new[] { new Vector2(80f, 40f), new Vector2(10f, -8f) })
                 Assert.That(editor.TryMove((Node)editor.Find("p3").Single(), place), Is.False, $"{place}");
         }
 
@@ -419,14 +423,13 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(hand.Click(110f, -50f), Is.True);
             Assert.That(editor.Sentences.Skip(count), Is.EqualTo(new[]
             {
-                "DEFINE point p3 ON r1 AT 60", "SPLIT r1 AT p3 INTO r1, r2",
-                "DEFINE point p4 ON r1 AT 0 FROM last SIDE 4.5", "DEFINE template t2 AS (0f) WIDTH 3 SHOULDER 1",
-                "DEFINE road r3 FROM p4, (110, -50) WITH t2  -- p5",
+                "DEFINE point p3 ON r1 AT 60 SIDE 4.5", "DEFINE template t2 AS (0f) WIDTH 3 SHOULDER 1",
+                "DEFINE road r2 FROM p3, (110, -50) WITH t2  -- p4",
             }));
             Assert.That((hand.Brush.Lanes, hand.Brush.Template), Is.EqualTo(((LanePick)null, BrushHand.Wide)));
             Assert.That(hand.Click(180f, -50f), Is.True);
             Assert.That(hand.Roads[^1].Lanes.Count, Is.EqualTo(1));
-            Assert.That(editor.Sentences[^1], Does.EndWith("FROM p5, p6 WITH t2"));
+            Assert.That(editor.Sentences[^1], Does.EndWith("FROM p4, p5 WITH t2"));
             hand.CheckGround();
 
             // Back again, one after another. Then nothing goes on from the branch any more.
@@ -459,7 +462,7 @@ namespace BlackThunder.UniEngine.Tests
             var front = hand.Roads[0];
             var side = isRight ? -1f : 1f;
             CheckNear(BrushHand.GetLine(branch).From.Position, new Vector2(0f, side * (count == 1 ? 4.5f : 3f)));
-            Assert.That(front.Lanes.Count, Is.EqualTo(4));
+            Assert.That((front, front.Rows.Count, front.Openings.Single().Lanes.Count), Is.EqualTo((road, 4, count)));
             hand.CheckGround();
         }
 
@@ -503,8 +506,8 @@ namespace BlackThunder.UniEngine.Tests
             hand.Pick(road, 50f, road.Lanes[3]);
             Assert.That(hand.Click(other, 0f, -80f), Is.True);
             hand.Lift();
-            hand.Pick(hand.Roads.Single(each => each.Spine.GetPosition((0f, 0f)).X > -50f
-                && each.Spine.GetDirection(0f).X > 0.99f && each.Spine.GetPosition((0f, 0f)).Y == 0f), 60f, 3);
+            // The rest of the lane behind the first branch.
+            hand.Pick(road, 110f, road.Openings.Single().Lanes.Single().Behind);
             Assert.That(hand.Click(hand.Points.Single(point => point.Position == new Vector2(100f, -80f))), Is.True);
             Assert.That(hand.Junctions.Length, Is.EqualTo(4));
             hand.CheckGround();

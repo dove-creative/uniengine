@@ -30,11 +30,10 @@ namespace BlackThunder.UniEngine.Tests
             var middle = road.Split(road.Lanes[2], 15f);
             road.Split(middle, 40f);
             road.RemoveLane(middle);
-            var node = road.Lanes[4].End;
-            var ramp = new Avenue(CreateCurve(
-                node, node.Position + new Vector2(14f, 4.6f), new Node(new Vector2(17f, -29f))));
-            ramp.Continue(road.Lanes[4]);
-            ramp.Shoulder = 0.7f;
+            var ramp = new Avenue(CreateLine(new Vector2(6f, -13f), new Vector2(17f, -29f)), W, F) { Shoulder = 0.7f };
+            road.Open(SpineSide.End, road.Lanes[4]);
+            var exit = new Junction();
+            exit.AddLane(road.Lanes[4], ramp.Lanes[0]);
 
             var next = new Avenue(CreateLine(new Vector2(47.3f, 4.9f), new Vector2(75f, 4.9f)), W, B, F)
             {
@@ -49,6 +48,7 @@ namespace BlackThunder.UniEngine.Tests
             var designs = new DesignManager();
             foreach (var avenue in new[] { road, ramp, next, other }) designs.Add(avenue);
             designs.Add(junction);
+            designs.Add(exit);
             return (designs, ramp);
         }
 
@@ -198,7 +198,7 @@ namespace BlackThunder.UniEngine.Tests
             var before = manager.Builders.ToDictionary(builder => builder, builder => builder.Element);
             Assert.That(manager.Update(), Is.Empty);
 
-            // The ramp is another one, and so is the joint with the road, but not the road beside it.
+            // The ramp is another one, and so is the Junction with the road, but not the road beside it.
             var old = designs.Designs.ToArray();
             ramp.Shoulder = 1.2f;
             var built = manager.Update();
@@ -316,30 +316,32 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         // Designs --------------------
-        // An Avenue only knows itself. The joint, and a Junction with everything that comes there, belong to it.
+        // An Avenue only knows itself. Each Junction, with everything that comes there, belongs to it.
         [Test]
         public void ADesignKnowsWhatItHangsTogetherWith()
         {
             var (designs, ramp) = CreateScene();
             designs.Update();
-            var road = ramp.Lanes[0].Previous[0].Avenue;
-            var junction = road.Lanes.SelectMany(lane => lane.Next).First(lane => lane.Junction != null).Junction;
+            var exit = ramp.Lanes[0].Previous[0].Junction;
+            var road = exit.Lanes.Single().Previous[0].Avenue;
+            var junction = road.Lanes.SelectMany(lane => lane.Next)
+                .First(lane => lane.Junction != null && lane.Junction != exit).Junction;
             var ends = junction.Ends.Select(end => designs.GetDesign(end.Avenue)).ToArray();
-            var joint = designs.GetJointDesign(road, ramp);
+            var beside = designs.GetDesign(exit);
 
             Assert.That(designs.GetNeighbors(designs.GetDesign(ramp)),
-                Is.EquivalentTo(new[] { designs.GetDesign(road), joint }));
-            Assert.That(designs.GetNeighbors(joint),
+                Is.EquivalentTo(new[] { designs.GetDesign(road), beside }));
+            Assert.That(designs.GetNeighbors(beside),
                 Is.EquivalentTo(new[] { designs.GetDesign(road), designs.GetDesign(ramp) }));
             Assert.That(designs.GetNeighbors(designs.GetDesign(junction)), Is.EquivalentTo(ends));
             Assert.That(designs.GetNeighbors(designs.GetDesign(road)), Is.EquivalentTo(ends
-                .Append(designs.GetDesign(junction)).Append(joint).Append(designs.GetDesign(ramp))
+                .Append(designs.GetDesign(junction)).Append(beside).Append(designs.GetDesign(ramp))
                 .Where(design => design != designs.GetDesign(road))));
 
             designs.Remove(junction);
             designs.Update();
             Assert.That(designs.GetNeighbors(designs.GetDesign(road)),
-                Is.EquivalentTo(new[] { joint, designs.GetDesign(ramp) }));
+                Is.EquivalentTo(new[] { beside, designs.GetDesign(ramp) }));
         }
 
         // The outer lines go along the outline of its area, and everything ends with it.

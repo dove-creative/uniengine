@@ -150,27 +150,20 @@ namespace BlackThunder.UniTraffic
             return true;
         }
 
-        // DEFINE point p3 ON r1 AT 30
-        // SPLIT r1 AT p3 INTO r1, r2
-        // DEFINE point p4 ON r1 AT 0 FROM last SIDE 4.5
+        // DEFINE point p3 ON r1 AT 30 SIDE 4.5
         // DEFINE template t1 AS (0f) WIDTH 3 SHOULDER 1
-        // DEFINE road r3 FROM p4, (60, -20) WITH t1, quadratic((40, 0))
+        // DEFINE road r2 FROM p3, (60, -20) WITH t1, quadratic((40, 0))
         private string Write(RoadNetwork.Fork fork, out string name)
         {
-            // One of each for a road that is split, and one more.
+            // One for each end, and the second half of a road that is split.
             var (points, roads) = (
-                new Queue<string>(_editor.FindFreeNames("p", 3)), new Queue<string>(_editor.FindFreeNames("r", 3)));
+                new Queue<string>(_editor.FindFreeNames("p", 2)), new Queue<string>(_editor.FindFreeNames("r", 2)));
             var sentences = new List<string>();
             var source = _editor.GetName(fork.Source.Line);
-            if (fork.Place.Road != null)
-            {
-                var (_, back) = Split(fork.Place);
-                if (fork.Side == SpineSide.Start) source = back;
-            }
-
             var start = points.Dequeue();
-            sentences.Add($"DEFINE point {start} ON {source} AT 0{(fork.Side == SpineSide.End ? " FROM last" : "")} "
-                + $"SIDE {SentenceNumber.Write(fork.Beside)}");
+            var at = fork.Along is { } along ? SentenceNumber.Write(along)
+                : fork.Side == SpineSide.End ? "0 FROM last" : "0";
+            sentences.Add($"DEFINE point {start} ON {source} AT {at} SIDE {SentenceNumber.Write(fork.Beside)}");
 
             var place = Read(CurrentDetection);
             var end = place.Point != null ? _editor.GetName(place.Point)

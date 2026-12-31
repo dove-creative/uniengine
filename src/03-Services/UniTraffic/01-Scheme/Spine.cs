@@ -213,7 +213,7 @@ namespace BlackThunder.UniTraffic
         }
 
         // Only Nodes at the end can move along with it.
-        private void Fit()
+        internal void Fit()
         {
             var length = Line.Length;
             IsFit = length >= MinGap * 2f && _places.All(each =>

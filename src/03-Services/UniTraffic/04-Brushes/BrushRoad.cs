@@ -24,9 +24,13 @@ namespace BlackThunder.UniTraffic
         // Whether the line is another curve now, wherever its ends are.
         public bool HasBent => !Line.Shape.HasSameBend(_shape);
 
-        // Whether it can be divided: all lanes go straight on from one end to the other.
-        public bool IsPlain => Avenue.Lanes.Count > 0 && Avenue.Lanes.Select(Avenue.GetWay).All(way =>
-            way.From.Along == 0f && way.To.Along == Avenue.Spine.Length && way.From.Side == way.To.Side);
+        // Whether it can be divided: all lanes go straight on from one end to the other. A Junction can have a part.
+        public bool IsPlain => Avenue.Lanes.Count > 0 && Avenue.Rows.All(row =>
+        {
+            var ways = row.Select(Avenue.GetWay).ToArray();
+            return ways.Min(way => way.From.Along) == 0f && ways.Max(way => way.To.Along) == Avenue.Spine.Length
+                && ways.All(way => way.From.Side == ways[0].From.Side && way.To.Side == ways[0].From.Side);
+        });
 
         // Internal
         private readonly Clip _clip;

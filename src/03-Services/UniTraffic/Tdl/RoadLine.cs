@@ -35,7 +35,7 @@ namespace BlackThunder.UniTraffic
         {
             if (Road is not { IsPlain: true, Avenue: var avenue }) return Template;
 
-            var lanes = avenue.Lanes.Select(lane =>
+            var lanes = avenue.Rows.Select(row => row[0]).Select(lane =>
                 new LaneData(avenue.GetWay(lane).From.Side, avenue.GetDirection(lane), lane.Width)).ToArray();
             return avenue.Shoulder == Template.Shoulder && lanes.SequenceEqual(Template.Lanes)
                 ? Template : new Template(avenue.Shoulder, lanes);

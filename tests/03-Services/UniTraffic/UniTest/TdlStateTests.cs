@@ -199,12 +199,20 @@ namespace BlackThunder.UniEngine.Tests
                 var along = _random.Next(4) switch { 0 => 0f, 1 => length, _ => length * _random.NextSingle() };
                 if (along < 0.1f) along = 0f;
                 if (length - along < 0.1f) along = length;
-                var lanes = road.Lanes.OrderBy(lane => road.GetWay(lane).From.Side).ToArray();
+                // Those that a Junction has there cannot be picked.
+                var lanes = road.Lanes.Where(lane => road.GetWay(lane) is var way
+                    && way.From.Along <= along && along <= way.To.Along)
+                    .OrderBy(lane => road.GetWay(lane).From.Side).ToArray();
+                if (lanes.Length == 0) return;
                 var (first, count, isRight) = (
                     _random.Next(lanes.Length), _random.Next(1, lanes.Length + 1), _random.Next(2) == 0);
                 var isOuter = _random.Next(4) > 0;
                 if (isOuter) first = isRight ? lanes.Length - count : 0;
-                var pick = new LanePick(road, along, lanes.Skip(first).Take(count).ToArray());
+                var picked = lanes.Skip(first).Take(count).ToArray();
+                // Beside an Opening on both sides of them others are missing in between.
+                LanePick pick;
+                try { pick = new LanePick(road, along, picked); }
+                catch (ArgumentException) { return; }
                 var place = pick.Position + PickPlace(Vector2.Zero);
                 if (isOuter)
                 {
@@ -229,7 +237,10 @@ namespace BlackThunder.UniEngine.Tests
                     (way.From.Side - middle) * (isStart ? -1f : 1f),
                     road.GetDirection(lane) == LaneDirection.Forward != isStart
                         ? LaneDirection.Forward : LaneDirection.Backward, lane.Width));
-                Try($"DEFINE point q ON {_editor.GetName(BrushHand.GetLine(road))} AT 0{(isStart ? "" : " FROM last")} "
+                var line = BrushHand.GetLine(road);
+                var at = along == 0f || along == length || _random.Next(4) == 0 ? $"0{(isStart ? "" : " FROM last")}"
+                    : FormattableString.Invariant($"{MathF.Round(line.Length * along / length, 1)}");
+                Try($"DEFINE point q ON {_editor.GetName(line)} AT {at} "
                     + FormattableString.Invariant($"SIDE {middle} DEFINE template u AS ")
                     + $"{new Template(1f, data.ToArray())} DEFINE road g FROM q, {Write(place)} WITH u"
                     + WriteCurve(pick.Position));

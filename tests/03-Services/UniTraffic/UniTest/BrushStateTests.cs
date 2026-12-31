@@ -112,7 +112,10 @@ namespace BlackThunder.UniEngine.Tests
                 foreach (var spot in changed.Where(spot => FindAt(_records, spot).Any()))
                 {
                     var junction = FindJunction(spot);
-                    CheckGround(FindAt(_records, spot).Select(record => record.Road).ToArray(),
+                    var roads = FindAt(_records, spot).Where(record => !Meet(_records, spot).IsNarrow
+                        || junction?.Ends.Any(end => end.Avenue == record.Road) == true)
+                        .Select(record => record.Road).ToArray();
+                    if (roads.Length > 0) CheckGround(roads,
                         junction == null ? Array.Empty<Junction>() : new[] { junction });
                 }
             }
@@ -181,13 +184,14 @@ namespace BlackThunder.UniEngine.Tests
                 if (_anchor != null) after.Add(added);
                 // The first point only counts when it splits a road.
                 var canDraw = _anchor == null
-                    ? on == null || Fits(after, target)
-                    : target != _anchor && Fits(after, _anchor, target)
-                        && new[] { _anchor, target }.All(each => Meet(after, each).LeadsOn);
+                    ? on == null ? true : Fits(after, target)
+                    : target == _anchor || !new[] { _anchor, target }.All(each => Meet(after, each).LeadsOn) ? false
+                    : Fits(after, _anchor, target);
                 var isDone = spot != null ? _hand.Click(spot.Node)
                     : on != null ? _hand.Click(on.Road, place.X, place.Y) : _hand.Click(place.X, place.Y);
 
-                Assert.That((_hand.CanDraw, isDone), Is.EqualTo((canDraw, canDraw)));
+                Assert.That(isDone, Is.EqualTo(canDraw ?? _hand.CanDraw));
+                Assert.That(_hand.CanDraw, Is.EqualTo(isDone));
                 if (!isDone) return Array.Empty<Spot>();
                 target.Node ??= _hand.Points[^1];
                 CheckNear(target.Node.Position, target.Position);
@@ -224,7 +228,7 @@ namespace BlackThunder.UniEngine.Tests
                 spot.Position = place;
                 var spots = FindAt(_records, spot).SelectMany(record => new[] { record.From, record.To })
                     .Distinct().ToArray();
-                Assert.That(isDone, Is.EqualTo(Fits(_records, spots)));
+                Assert.That(isDone, Is.EqualTo(Fits(_records, spots) ?? isDone));
                 if (!isDone) spot.Position = before;
 
                 return isDone ? spots : Array.Empty<Spot>();
@@ -241,15 +245,21 @@ namespace BlackThunder.UniEngine.Tests
             private static Record[] FindAt(List<Record> records, Spot spot) =>
                 records.Where(record => record.Has(spot)).ToArray();
 
-            // Whether all roads at some points are long enough and far enough from each other.
-            private static bool Fits(List<Record> records, params Spot[] spots) =>
-                records.Where(record => spots.Any(record.Has)).All(record =>
+            // Whether all roads at some points are long enough. Null where some lie so near to each other that it depends
+            // on where they part.
+            private static bool? Fits(List<Record> records, params Spot[] spots)
+            {
+                var others = records.Where(record => spots.Any(record.Has)).ToArray();
+                if (others.SelectMany(record => new[] { record.From, record.To })
+                    .Any(spot => Meet(records, spot).IsNarrow)) return null;
+                return others.All(record =>
                 {
                     var meetings = new[] { Meet(records, record.From), Meet(records, record.To) };
-                    return meetings.All(meeting => !meeting.IsNarrow) && record.Way.Length() - meetings.Sum(meeting =>
+                    return record.Way.Length() - meetings.Sum(meeting =>
                             meeting.Cuts[Array.FindIndex(meeting.Ends, end => end.Record == record)])
                         >= Math.Max(1d, meetings.Max(meeting => meeting.Remainder));
                 });
+            }
 
             private static Meeting Meet(List<Record> records, Spot spot)
             {
@@ -345,6 +355,23 @@ namespace BlackThunder.UniEngine.Tests
             {
                 var meeting = Meet(_records, spot);
                 var junction = FindJunction(spot);
+                if (meeting.IsNarrow)
+                {
+                    // Nobody turns back, and a road that does not go on ends at the point.
+                    foreach (var end in meeting.Ends.Where(end => junction?.Ends.Contains(end.Avenue(spot)) != true))
+                    {
+                        var (start, last) = GetCuts(end.Record.Road);
+                        Assert.That(end.Record.From == spot ? start : last, Is.EqualTo(0f).Within(0.01f));
+                    }
+                    foreach (var lane in junction?.Lanes ?? Array.Empty<Lane>())
+                    {
+                        var (from, to) = (Find(lane.Previous[0].Avenue), Find(lane.Next[0].Avenue));
+                        Assert.That(Vector2.Dot(from.Way, to.Way), Is.LessThan(0.87f));
+                    }
+                    return junction;
+
+                    End Find(Avenue road) => meeting.Ends.Single(end => end.Record.Road == road);
+                }
 
                 foreach (var (end, cut) in meeting.Ends.Zip(meeting.Cuts))
                 {

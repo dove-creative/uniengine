@@ -43,6 +43,8 @@ namespace BlackThunder.UniTraffic
             // To the right of that road.
             public readonly float Beside;
             public readonly Template Template;
+            // How far along that road it comes to the lanes between both of its ends. Null at an end.
+            public readonly float? Along;
             public Vector2 Start
             {
                 get
@@ -54,8 +56,15 @@ namespace BlackThunder.UniTraffic
                 }
             }
 
-            public Fork(Place place, BrushRoad source, SpineSide side, float beside, Template template) =>
-                (Place, Source, Side, Beside, Template) = (place, source, side, beside, template);
+            public Fork(
+                Place place, BrushRoad source, SpineSide side, float beside, Template template, float? along = null) =>
+                (Place, Source, Side, Beside, Template, Along) = (place, source, side, beside, template, along);
+
+            // With a point for the place where there is none yet.
+            public (Place From, BrushEnd End) GetStart(INode<Vector2> point) => Along is { } along
+                ? (new Place(point, Start, null), new BrushEnd(point, Source.Line, along, Beside))
+                : (new Place(Place.Point ?? point, Place.Position, Place.Road),
+                    new BrushEnd(Place.Point ?? point, Source.Line, Side, Beside));
         }
 
         // What another Update has changed.
@@ -79,8 +88,18 @@ namespace BlackThunder.UniTraffic
         private readonly List<BrushRoad> _roads = new();
         // Those of roads that are there, of dropped ones that can come back, and of a text that is run now.
         private readonly List<RoadLine> _lines = new();
-        private readonly Dictionary<INode<Vector2>,
-            (Junction Junction, AvenueEnd[] Ends, (Lane From, Lane To)[] Outer)> _junctions = new();
+        private readonly Dictionary<INode<Vector2>, Meeting> _junctions = new();
+
+        // A Junction and what it was made from. When anything of it is different, there is another one.
+        private class Meeting
+        {
+            public Junction Junction;
+            public AvenueEnd[] Ends;
+            public (Lane From, Lane To)[] Outer = Array.Empty<(Lane, Lane)>();
+            // Where the roads come to some lanes of another one, and how they do.
+            public Opening Opening;
+            public (int Road, float Own, float Other)[] Links;
+        }
 
 
         // Content --------------------
@@ -103,6 +122,9 @@ namespace BlackThunder.UniTraffic
 
         // A road that has got another Template stands where it stood before.
         public void PutInPlace(RoadLine former, RoadLine line) => (line.Former, line.Order) = (former, former.Order);
+
+        // In the order of the roads, because the later one of two gives way.
+        private RoadLine[] FindPresent() => _lines.Where(line => line.IsPresent).OrderBy(line => line.Order).ToArray();
 
         // Questions --------------------
         public BrushRoad Find(IReadOnlySegment<Vector2> line) => _roads.Find(road => road.LiesOn(line));
@@ -138,8 +160,8 @@ namespace BlackThunder.UniTraffic
         {
             // Only one point that is not there yet can be null, so that this one is made for the question.
             using var point = fork.Place.Point == null ? new Node(fork.Place.Position) : null;
-            var place = new Place(fork.Place.Point ?? point, fork.Place.Position, fork.Place.Road);
-            var end = new BrushEnd(place.Point, fork.Source.Line, fork.Side, fork.Beside);
+            if (fork.Along != null && !fork.Source.IsPlain || to.Road == fork.Source && to.Road != null) return false;
+            var (place, end) = fork.GetStart(point);
             return CanLay(place, (end, fork.Start), to, fork.Template, bend);
         }
 
@@ -178,9 +200,9 @@ namespace BlackThunder.UniTraffic
         public bool CanHead(Fork fork, Vector2 bend)
         {
             using var point = fork.Place.Point == null ? new Node(fork.Place.Position) : null;
-            var place = new Place(fork.Place.Point ?? point, fork.Place.Position, fork.Place.Road);
-            return CanHead(place, (new BrushEnd(place.Point, fork.Source.Line, fork.Side, fork.Beside), fork.Start),
-                bend, fork.Template);
+            if (fork.Along != null && !fork.Source.IsPlain) return false;
+            var (place, end) = fork.GetStart(point);
+            return CanHead(place, (end, fork.Start), bend, fork.Template);
         }
 
         private bool CanHead(Place from, (BrushEnd End, Vector2 Place) start, Vector2 bend, Template template)
@@ -191,7 +213,8 @@ namespace BlackThunder.UniTraffic
             if (from.Road != null) plan.Divide(from.Road, from.Point, from.Position);
             plan.Add(start.End, default, new RoadShape(start.Place, bend), template);
             // How long it gets is not known yet.
-            return plan.FindFault(new[] { start.End.Point }) is not { Point: not null }
+            return plan.FindFault(new[] { start.End.Point })?.Kind
+                    is null or BrushFault.Short or BrushFault.Tight or BrushFault.NoRoom
                 && plan.FindJoin(start.End.Point).LeadsOn;
         }
 
@@ -213,6 +236,7 @@ namespace BlackThunder.UniTraffic
         // alone.
         private bool IsFree(INode<Vector2> point)
         {
+            if (new BrushEnd(point) is { IsBeside: true, Source: { Road: { IsPlain: false } } }) return false;
             var ends = new BrushPlan(_roads).FindEnds(point);
             var junction = _junctions.TryGetValue(point, out var known) ? known.Junction : null;
             return ends.SelectMany(end => end.Stroke.GetArm(end.Side).Tracks)
@@ -227,7 +251,7 @@ namespace BlackThunder.UniTraffic
         {
             var side = line.From == point ? SpineSide.Start : SpineSide.End;
             var (shape, cut) = (
-                line.Shape, new BrushPlan(_lines.Where(each => each.IsPresent).ToArray()).FindCut(line, side));
+                line.Shape, new BrushPlan(FindPresent()).FindCut(line, side));
             if (!shape.IsStraight) return shape.GetPosition(side == SpineSide.Start ? cut : shape.Length - cut);
             var way = shape.GetWay(side);
             return point.Position + Vector2.Normalize(side == SpineSide.Start ? way : -way) * cut;
@@ -255,11 +279,11 @@ namespace BlackThunder.UniTraffic
 
             if (pick.Side is not { } side)
                 return Create(new Place(null, shape.GetPosition(along), road), road,
-                    toward >= 0f ? SpineSide.End : SpineSide.Start, pick.Lanes);
+                    toward >= 0f ? SpineSide.End : SpineSide.Start, pick.Lanes, along);
 
             var end = side == SpineSide.Start ? road.From : road.To;
             // A road that has just branched off itself.
-            if (end.IsBranch) return null;
+            if (end.Source != null) return null;
             var isAhead = side == SpineSide.End ? toward >= 0f : toward < 0f;
             if (!isAhead)
             {
@@ -281,7 +305,8 @@ namespace BlackThunder.UniTraffic
         }
 
         // Seen from the start of a road, the lanes lie the other way around than seen from its end.
-        private static Fork Create(Place place, BrushRoad source, SpineSide side, IReadOnlyList<Lane> lanes)
+        private static Fork Create(
+            Place place, BrushRoad source, SpineSide side, IReadOnlyList<Lane> lanes, float? along = null)
         {
             var avenue = source.Avenue;
             var sides = lanes.Select(lane =>
@@ -292,7 +317,7 @@ namespace BlackThunder.UniTraffic
             var middle = (lanes.Zip(sides, (lane, at) => at - lane.Width / 2f).Min()
                 + lanes.Zip(sides, (lane, at) => at + lane.Width / 2f).Max()) / 2f;
 
-            return new Fork(place, source, side, middle, CreateTemplate(avenue, side, lanes, middle));
+            return new Fork(place, source, side, middle, CreateTemplate(avenue, side, lanes, middle), along);
         }
 
         // Of a road that goes on with some lanes of another one behind an end of it. Its Spine lies in the middle.
@@ -353,16 +378,16 @@ namespace BlackThunder.UniTraffic
         // as they were before it.
         public string FindFault(IReadOnlyCollection<object> touched)
         {
-            var lines = _lines.Where(line => line.IsPresent).ToArray();
+            var lines = FindPresent();
             var added = lines.Where(line => !_roads.Contains(line.Road)).ToArray();
             foreach (var line in lines)
             {
                 var (from, to) = (new BrushEnd(line.From), new BrushEnd(line.To));
                 foreach (var end in new[] { from, to })
                 {
-                    if (end.Node is LanePoint beside && !end.IsBranch) return
-                        $"{GetName(line)} branches off {GetName(beside.Line)}, which goes on at {GetName(beside)}. It "
-                        + $"can only do so at an end of it, so SPLIT {GetName(beside.Line)} there first.";
+                    if (end.IsBeside && end.Source.Road is { IsPlain: false }) return
+                        $"The lanes of {GetName(end.Source)} do not all go through, so {GetName(line)} cannot come to "
+                        + "them.";
                     if (end.IsBranch && end.Point is LanePoint) return
                         $"{GetName(end.Source)} has only just branched off itself at {GetName(end.Point)}, so "
                         + $"{GetName(line)} cannot do so there.";
@@ -426,8 +451,9 @@ namespace BlackThunder.UniTraffic
                         + "lanes between it and its side have to go the same way.",
                     BrushFault.Crowded => $"More than two roads meet at {GetName(fault.Point)}, so none can branch off "
                         + "there.",
-                    _ => $"Two roads are less than 30 degrees from each other at {GetName(fault.Point)}, or less than "
-                        + "15 where one branches off.",
+                    BrushFault.Double => $"{GetName(fault.Road.Value.Line)} would lie on another road all the way.",
+                    _ => $"There is no room at {GetName(fault.Point)} for a road to come to the lanes there. It lies too "
+                        + "near to an end of the other road, or to another one that does so.",
                 };
             }
 
@@ -463,7 +489,7 @@ namespace BlackThunder.UniTraffic
         public Changes Update()
         {
             _lines.RemoveAll(line => line.IsDisposed);
-            var present = _lines.Where(line => line.IsPresent).ToArray();
+            var present = FindPresent();
             var gone = _roads.Where(road => !present.Contains(road.Line)).ToArray();
             var changed = _roads.Except(gone).Where(road => road.HasChanged).ToArray();
             var added = present.Where(line => !_roads.Contains(line.Road)).ToArray();
@@ -471,7 +497,10 @@ namespace BlackThunder.UniTraffic
 
             // Where a road does not end any more, nothing of it is left before anything new comes.
             var points = gone.Concat(changed).SelectMany(FindPoints).ToList();
-            var left = gone.SelectMany(FindPoints).Concat(changed.SelectMany(road => new[]
+            var beside = _junctions.Where(each => gone.Any(road => road.Avenue == each.Value.Opening?.Avenue))
+                .Select(each => each.Key).ToArray();
+            points.AddRange(beside);
+            var left = gone.SelectMany(FindPoints).Concat(beside).Concat(changed.SelectMany(road => new[]
             {
                 road.From.IsSame(new BrushEnd(road.Line.From)) ? null : road.From.Point,
                 road.To.IsSame(new BrushEnd(road.Line.To)) ? null : road.To.Point,
@@ -520,7 +549,7 @@ namespace BlackThunder.UniTraffic
             if (!wasThere) return;
             // Roads that have branched off it go on alone.
             var branches = _roads.SelectMany(each => new[] { each.From, each.To })
-                .Where(end => end.Source == road.Line).Select(end => end.Node);
+                .Where(end => end.Source == road.Line).Select(end => end.Node).Distinct();
             foreach (var junction in Settle(FindPoints(road).Concat(branches).ToArray())) Joined?.Invoke(junction);
         }
 
@@ -584,8 +613,36 @@ namespace BlackThunder.UniTraffic
         // Joins the roads at some points as they lie now. Returns the Junctions that were not there before.
         private Junction[] Settle(IReadOnlyCollection<INode<Vector2>> points)
         {
-            Shorten(new BrushPlan(_roads), points);
+            var plan = new BrushPlan(_roads);
+            points = FindBeside(plan, points);
+            Shorten(plan, points);
             return points.Select(Settle).Where(junction => junction != null).ToArray();
+        }
+
+        // Together with all points at which others come to a road that lies differently now, behind those of that road.
+        private INode<Vector2>[] FindBeside(BrushPlan plan, IEnumerable<INode<Vector2>> points)
+        {
+            var all = points.Where(point => plan.FindHost(plan.FindEnds(point)) == null).ToList();
+            var others = points.Except(all).ToArray();
+            for (int i = 0; i < all.Count; i++) Add(all[i]);
+            foreach (var point in others)
+                if (!all.Contains(point)) all.Add(point);
+            for (int i = 0; i < all.Count; i++) Add(all[i]);
+            var order = new List<INode<Vector2>>();
+            foreach (var point in all) Put(point);
+            return order.ToArray();
+
+            // Where a road starts has to be known before others come to it.
+            void Put(INode<Vector2> point)
+            {
+                if (order.Contains(point) || !all.Contains(point)) return;
+                if (plan.FindHost(plan.FindEnds(point)) is { Stroke: var host })
+                    foreach (var end in new[] { host.From.Point, host.To.Point }) Put(end);
+                if (!order.Contains(point)) order.Add(point);
+            }
+
+            void Add(INode<Vector2> point) => all.AddRange(plan.FindEnds(point)
+                .SelectMany(end => plan.FindBeside(end.Stroke.Line)).Except(all).ToArray());
         }
 
         // No road leaves out more than it will, so that all of them have a shape while they are joined.
@@ -606,20 +663,18 @@ namespace BlackThunder.UniTraffic
             if (plan.FindJoin(point) is not { } join) return null;
 
             var ends = plan.FindEnds(point);
+            if (join.Beside != null) return Settle(point, ends, join, plan.FindHost(ends).Value.Stroke.Road);
             var avenues = ends.Select(end => end.Stroke.Road.Avenue.GetEnd(end.Side)).ToArray();
+            ends = ends.Where((_, i) => join.AreIn[i]).ToArray();
+            avenues = avenues.Where((_, i) => join.AreIn[i]).ToArray();
             var sources = BrushPlan.FindSources(ends);
             // A branch that was moved to the other side has others.
             var outer = FindOuterTurns(ends, sources);
             if (_junctions.TryGetValue(point, out var known) && !(join.HasJunction && !known.Junction.IsDisposed
                 && known.Ends.SequenceEqual(avenues) && known.Outer.SequenceEqual(outer))) Release(point);
-            if (join.HasJunction) Separate(point);
-            foreach (var ((stroke, side), cut) in ends.Zip(join.Cuts, (end, cut) => (end, cut)))
-            {
-                // Only where a road was taken away the others can be too short.
-                var other = stroke.Road.GetCut(side == SpineSide.Start ? SpineSide.End : SpineSide.Start);
-                var room = stroke.Shape.Length - other - BrushPlan.MinLength;
-                stroke.Road.SetCut(side, Math.Min(cut, Math.Max(room, 0f)));
-            }
+            // Those that only end there do not go on into the others.
+            if (join.HasJunction || join.AreIn.Contains(false)) Separate(point);
+            SetCuts(plan.FindEnds(point), join);
 
             if (!join.HasJunction)
             {
@@ -628,12 +683,13 @@ namespace BlackThunder.UniTraffic
             }
             if (_junctions.ContainsKey(point))
             {
+                known.Junction.Narrow = FindNarrow(ends, avenues);
                 if (ends.Length > 2 && known.Junction.Branches.Count == 0) known.Junction.ReconnectLanes(avenues);
                 return null;
             }
 
             // A road that only bends has no other one that crosses it, and none that branches off does so.
-            var junction = new Junction();
+            var junction = new Junction { Narrow = FindNarrow(ends, avenues) };
             var roads = avenues.Where((_, i) => sources[i] < 0).ToArray();
             if (roads.Length == 2) junction.Through = (roads[0], roads[1]);
             junction.ConnectLanes(roads);
@@ -644,11 +700,100 @@ namespace BlackThunder.UniTraffic
             if (junction.Lanes.Count == 0)
             {
                 junction.Dispose();
+                foreach (var (stroke, side) in ends) stroke.Road.SetCut(side, 0f);
                 return null;
             }
 
-            _junctions.Add(point, (junction, avenues, outer));
+            _junctions.Add(point, new Meeting { Junction = junction, Ends = avenues, Outer = outer });
             return junction;
+        }
+
+        private static void SetCuts((BrushPlan.Stroke Stroke, SpineSide Side)[] ends, BrushJoin join)
+        {
+            foreach (var ((stroke, side), cut) in ends.Zip(join.Cuts, (end, cut) => (end, cut)))
+            {
+                // Only where a road was taken away the others can be too short.
+                var other = stroke.Road.GetCut(side == SpineSide.Start ? SpineSide.End : SpineSide.Start);
+                var room = stroke.Shape.Length - other - BrushPlan.MinLength;
+                stroke.Road.SetCut(side, Math.Min(cut, Math.Max(room, 0f)));
+            }
+        }
+
+        // The roads at the point from one of which nobody turns into the other. Where they end, a bent one can lead
+        // somewhere else.
+        private static HashSet<(AvenueEnd, AvenueEnd)> FindNarrow(
+            (BrushPlan.Stroke Stroke, SpineSide Side)[] ends, AvenueEnd[] avenues)
+        {
+            var arms = ends.Select(end => end.Stroke.GetArm(end.Side)).ToArray();
+            return arms.SelectMany((arm, i) => arms.Select((other, j) => (i, j)))
+                .Where(pair => pair.i != pair.j && BrushJoin.IsNarrow(arms[pair.i], arms[pair.j]))
+                .Select(pair => (avenues[pair.i], avenues[pair.j])).ToHashSet();
+        }
+
+        // Beside --------------------
+        // Where roads come to some lanes of another one, only these lanes give a part of them to the Junction.
+        private Junction Settle(
+            INode<Vector2> point, (BrushPlan.Stroke Stroke, SpineSide Side)[] ends, BrushJoin join, BrushRoad host)
+        {
+            var (beside, avenue) = (join.Beside, host.Avenue);
+            var avenues = ends.Select(end => end.Stroke.Road.Avenue.GetEnd(end.Side)).ToArray();
+            var links = beside.Links.Select(link => (link.Road, link.Own.Side, link.Other.Side)).ToArray();
+            var isKnown = _junctions.TryGetValue(point, out var known);
+            if (isKnown && !(join.HasJunction && !known.Junction.IsDisposed && known.Opening?.Avenue == avenue
+                && avenue.Openings.Contains(known.Opening) && known.Ends.SequenceEqual(avenues)
+                && known.Links.SequenceEqual(links) && known.Opening.Gaps.Count == beside.Lanes.Count))
+            {
+                Release(point);
+                isKnown = false;
+            }
+
+            PlaceOpenings(host);
+            if (!isKnown) Separate(point);
+            SetCuts(ends, join);
+            if (isKnown || !join.HasJunction || !avenue.Spine.IsFit) return null;
+
+            var start = host.GetCut(SpineSide.Start);
+            var (from, to) = (beside.From - start, beside.To - start);
+            var lanes = beside.Lanes.Select(track => Find(track, from, to)).ToArray();
+            // Only where something was taken away there can be no room for it.
+            if (from < Spine.MinGap || to > avenue.Spine.Length - Spine.MinGap || lanes.Contains(null)) return null;
+
+            var opening = avenue.Open(from, to, lanes);
+            var junction = new Junction
+            {
+                Through = (opening.GetEnd(SpineSide.End), opening.GetEnd(SpineSide.Start)),
+                Branches = avenues.Where((_, i) => join.AreIn[i]).ToArray(),
+            };
+            var pairs = opening.Lanes;
+            foreach (var (before, behind) in pairs) junction.AddLane(before, behind);
+            foreach (var (road, own, other) in beside.Links)
+            {
+                var lane = own.Lane;
+                var (before, behind) = pairs.First(pair =>
+                    MathF.Abs(avenue.GetWay(pair.Before).From.Side - other.Side) < BrushPlan.LengthTolerance);
+                if (own.IsLeaving) junction.AddLane(before, lane);
+                else junction.AddLane(lane, behind);
+            }
+
+            _junctions.Add(point,
+                new Meeting { Junction = junction, Ends = avenues, Opening = opening, Links = links });
+            return junction;
+
+            Lane Find(BrushArm.Track track, float from, float to) => avenue.Lanes.FirstOrDefault(lane =>
+                avenue.GetWay(lane) is var way && MathF.Abs(way.From.Side - track.Side) < BrushPlan.LengthTolerance
+                && way.From.Along <= from - Spine.MinGap && way.To.Along >= to + Spine.MinGap);
+        }
+
+        // All Openings of a road that others still come to, however the road has moved. They cannot be put to their
+        // places one after another, because some of them would have to pass each other.
+        private void PlaceOpenings(BrushRoad host)
+        {
+            if (host.Avenue.Openings.Count == 0) return;
+            var (plan, start) = (new BrushPlan(_roads), host.GetCut(SpineSide.Start));
+            host.Avenue.Place(_junctions.Where(each => each.Value.Opening?.Avenue == host.Avenue)
+                .Select(each => (each.Value.Opening, plan.FindJoin(each.Key).Beside))
+                .Where(each => each.Beside is { Lanes: { Count: > 0 } })
+                .Select(each => (each.Opening, each.Beside.From - start, each.Beside.To - start)).ToArray());
         }
 
         private static void Branch(
@@ -677,7 +822,10 @@ namespace BlackThunder.UniTraffic
 
         private void Release(INode<Vector2> point)
         {
-            if (_junctions.Remove(point, out var known)) known.Junction.Dispose();
+            if (!_junctions.Remove(point, out var known)) return;
+            known.Junction.Dispose();
+            if (known.Opening is { Avenue: { IsDisposed: false } avenue } opening && avenue.Openings.Contains(opening))
+                avenue.Close(opening);
         }
 
         // The later road goes on from the Nodes of the one before it.

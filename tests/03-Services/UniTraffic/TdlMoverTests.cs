@@ -93,15 +93,15 @@ namespace BlackThunder.UniEngine.Tests
         public void APointStopsWhereItsRoadsDoNotFit()
         {
             Begin(Line);
-            // The second place would turn the roads back into each other.
-            Drag("p3", (70f, 20f), (10f, 5f));
+            // The second place would leave nothing of the road.
+            Drag("p3", (70f, 20f), (40.5f, 0f));
             Assert.That(_hand.Target, Is.EqualTo(new Vector2(70f, 20f)));
             Assert.That(FindPlace("p3"), Is.EqualTo(_hand.Target));
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Dragged));
             Assert.That(News, Is.EqualTo(new[] { "MOVE p3 TO (70, 20)" }));
 
             // It has not gone anywhere, so there is nothing to write.
-            Drag("p3", (10f, 5f));
+            Drag("p3", (40.5f, 0f));
             Assert.That(_hand.Release(), Is.EqualTo(ManipulatorResult.Canceled));
             Assert.That((News.Count(), _hand.Refusal), Is.EqualTo((1, (string)null)));
         }
@@ -247,7 +247,7 @@ namespace BlackThunder.UniEngine.Tests
             Begin(Line + " DEFINE road b FROM p2, (40, 50) WITH two DEFINE point free AS (0, 90)");
             var before = Describe(_editor);
             _hand.Select(FindNode("p1"), FindNode("p4"), FindNode("free"));
-            Drag("p1", (-5f, 5f), (90f, 0f));
+            Drag("p1", (-5f, 5f), (39.5f, 0f));
             Assert.That((_hand.Dragged.Count, _hand.Target), Is.EqualTo((3, new Vector2(-5f, 5f))));
             Assert.That(new[] { "p1", "p4", "free" }.Select(FindPlace), Is.EqualTo(new Vector2[]
             {
@@ -259,7 +259,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(Describe(_editor), Is.EqualTo(before));
 
             // Nowhere on the way, so that there is nothing to write.
-            Drag("p1", (90f, 0f));
+            Drag("p1", (39.5f, 0f));
             Assert.That((_hand.Target, Describe(_editor)), Is.EqualTo((Vector2.Zero, before)));
             Assert.That((_hand.Release(), _hand.Refusal, News.Count()), Is.EqualTo(
                 (ManipulatorResult.Canceled, (string)null, 0)));

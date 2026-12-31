@@ -79,9 +79,5 @@ namespace BlackThunder.UniTraffic
                 (DesignPath.Create(new[] { left - way, left + way }), true),
                 (DesignPath.Create(new[] { right - way, right + way }), false));
         }
-
-        // Positions a little to the inside of an outline.
-        public static IEnumerable<Vector2> PushInside(IEnumerable<Outline.Foot> feet) =>
-            feet.Select(foot => foot.Position - foot.Outward * Overlap);
     }
 }

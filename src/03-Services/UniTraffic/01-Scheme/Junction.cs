@@ -77,6 +77,8 @@ namespace BlackThunder.UniTraffic
         // Internal
         // Another number after each change that shows on the ground.
         internal int Version { get; private set; }
+        // Ends from one of which nobody turns into the other. Without them the rule goes by the angles of the ends.
+        internal IReadOnlyCollection<(AvenueEnd, AvenueEnd)> Narrow { get; set; }
         private readonly List<Lane> _lanes = new();
         private readonly List<Lane> _guides = new();
         private readonly Dictionary<Lane, JoinShaper> _shapers = new();
@@ -111,10 +113,11 @@ namespace BlackThunder.UniTraffic
         }
 
         private (Lane From, Lane To)[] FindTurns(AvenueEnd[] ends) =>
-            ends.SelectMany(end => new TurnRule(end, ends, Through).Turns).ToArray();
+            ends.SelectMany(end => new TurnRule(end, ends, Through, Narrow).Turns).ToArray();
 
         /// <summary>
-        /// Adds a lane from the end of one that comes in to the start of one that leaves.
+        /// Adds a lane from the end of one that comes in to the start of one that leaves. Between both parts of a lane
+        /// with an Opening it goes on along the Spine.
         /// </summary>
         public Lane AddLane(Lane from, Lane to)
         {
@@ -128,11 +131,13 @@ namespace BlackThunder.UniTraffic
                 throw new ArgumentException("The lane does not leave from an end of an Avenue.", nameof(to));
             if (Find(from, to) != null) throw new InvalidOperationException("The lanes are connected already.");
 
-            var shaper = CreateShaper(start, end);
-            var entry = shaper.CreateEntry();
-            entry.Values[ShaperValues.TargetSegmentLength] = LaneWay.HingeGap;
+            var isStraightOn = start.Opening?.Gaps.Any(gap => gap.End == from.End && gap.Start == to.Start) == true;
+            var shaper = isStraightOn ? null : CreateShaper(start, end);
+            var spine = start.Avenue.Spine;
+            var entry = shaper?.CreateEntry() ?? spine.CreateEntry(spine.GetPlace(from.End), spine.GetPlace(to.Start));
+            if (shaper != null) entry.Values[ShaperValues.TargetSegmentLength] = LaneWay.HingeGap;
             var lane = new Lane(this, from.End, to.Start, from.Width, entry);
-            _shapers.Add(lane, shaper);
+            if (shaper != null) _shapers.Add(lane, shaper);
             _lanes.Add(lane);
             Version++;
 
@@ -152,8 +157,7 @@ namespace BlackThunder.UniTraffic
             _lanes.Remove(lane);
             _guides.Remove(lane);
             lane.Dispose();
-            _shapers[lane].Dispose();
-            _shapers.Remove(lane);
+            if (_shapers.Remove(lane, out var shaper)) shaper.Dispose();
             Version++;
         }
 
@@ -163,7 +167,7 @@ namespace BlackThunder.UniTraffic
         // Leaves an end straight on and arrives at another one straight on.
         internal static JoinShaper CreateShaper(AvenueEnd from, AvenueEnd to)
         {
-            return new JoinShaper(from.Avenue.Spine.Line, GetSide(from), to.Avenue.Spine.Line, GetSide(to));
+            return new JoinShaper(from.Line, GetSide(from), to.Line, GetSide(to));
 
             static ConnectionSide GetSide(AvenueEnd end) =>
                 end.Side == SpineSide.Start ? ConnectionSide.From : ConnectionSide.To;
@@ -178,6 +182,9 @@ namespace BlackThunder.UniTraffic
                 var along = avenue.Spine.GetPlace(node).Along;
                 if (along == 0f) return avenue.GetEnd(SpineSide.Start);
                 if (along == avenue.Spine.Length) return avenue.GetEnd(SpineSide.End);
+                if (avenue.FindOpening(node) is { } opening)
+                    return opening.GetEnd(
+                        opening.Side ?? (along == opening.From ? SpineSide.End : SpineSide.Start));
             }
 
             return null;

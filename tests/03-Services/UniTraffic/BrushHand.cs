@@ -45,7 +45,7 @@ namespace BlackThunder.UniEngine.Tests
             Brush.Editor.Erased += road => Roads.Remove(road);
             Brush.Editor.Joined += junction =>
             {
-                Assert.That(junction.Ends.Select(end => end.Avenue), Is.SubsetOf(Roads));
+                Assert.That(junction.Ends.Select(end => end.Avenue).Distinct(), Is.SubsetOf(Roads));
                 _junctions.Add(junction);
             };
             Brush.Creator.Created += creation =>
@@ -67,9 +67,8 @@ namespace BlackThunder.UniEngine.Tests
         {
             _detection = detection;
             Brush.Creator.Update();
-            // A road that branches off splits the other one, unless it does so at an end of it.
+            // A road that comes to the lanes of another one does not split it.
             var isPicked = Brush.Lanes != null;
-            var isSplit = Brush.Lanes is { } lanes && lanes.Along != 0f && lanes.Along != lanes.Avenue.Spine.Length;
             var isFirst = Brush.Creator.AnchorNode == null && !isPicked;
             var (points, roads) = (Points.Count, Roads.Count);
             CanDraw = Brush.CanDraw;
@@ -79,7 +78,7 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(isDone, Is.EqualTo(isFirst && !isOnRoad || CanDraw));
             Assert.That(Points.Count - points, Is.EqualTo(isDone && creation.IsNewNode ? 1 : 0));
             Assert.That(Roads.Count - roads, Is.EqualTo(!isDone ? 0
-                : (creation.Segment != null ? 1 : 0) + (isOnRoad && creation.IsNewNode ? 1 : 0) + (isSplit ? 1 : 0)));
+                : (creation.Segment != null ? 1 : 0) + (isOnRoad && creation.IsNewNode ? 1 : 0)));
             if (creation.Segment != null) Assert.That(GetLine(Roads[^1]), Is.SameAs(creation.Segment));
 
             return isDone;

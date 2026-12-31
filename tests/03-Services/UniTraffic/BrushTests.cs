@@ -192,8 +192,6 @@ namespace BlackThunder.UniEngine.Tests
 
         // Refusals --------------------
         // Neither a point nor a road is left, and another point can be taken instead.
-        [TestCase(30f, 0f, TestName = "BackOverTheRoad")]
-        [TestCase(10f, 15f, TestName = "TooNearToTheRoad")]
         [TestCase(43f, 3f, TestName = "TooShortForItsBend")]
         [TestCase(40.9f, 0f, TestName = "TooShort")]
         public void APointIsRefused(float x, float y)
@@ -404,10 +402,7 @@ namespace BlackThunder.UniEngine.Tests
             hand.Click(9.5f, 50f);
             Assert.That(hand.Click(road, 9.5f, 0f), Is.False);
             hand.Lift();
-            // Too near to the road itself, and along it.
-            hand.Click(100f, 30f);
-            Assert.That(hand.Click(road, 40f, 0f), Is.False);
-            hand.Lift();
+            // Along the road itself.
             hand.Click(hand.Points[0]);
             Assert.That(hand.Click(road, 70f, 0f), Is.False);
             Assert.That(hand.Click(hand.Points[1]), Is.False);
@@ -483,8 +478,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(GetCuts(hand.Roads[0]).End, Is.GreaterThan(1f));
             hand.CheckGround();
 
-            // The roads are too near to each other here, and too short on both sides.
-            foreach (var place in new[] { new Vector2(40f, 160f), new Vector2(80f, 0f), new Vector2(0f, 0.5f) })
+            // The roads are too short here on both sides.
+            foreach (var place in new[] { new Vector2(80f, 0f), new Vector2(0f, 0.5f) })
                 Assert.That(hand.Brush.Editor.TryMove(hand.Points[1], place), Is.False, $"{place}");
             Assert.That(hand.Points[1].Position, Is.EqualTo(new Vector2(42f, 12f)));
 

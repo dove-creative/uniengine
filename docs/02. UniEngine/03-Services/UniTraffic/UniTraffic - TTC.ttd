@@ -71,7 +71,7 @@
           "type": "box",
           "x": 80,
           "y": 520,
-          "width": 280,
+          "width": 370,
           "height": 70,
           "rows": [20, 50],
           "cells": [
@@ -122,6 +122,17 @@
               "width": 80,
               "height": 20,
               "fontSize": 12
+            },
+            {
+              "id": "5d0c3e8a17",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Openings",
+              "x": 360,
+              "y": 550,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
             }
           ]
         },
@@ -139,7 +150,7 @@
         {
           "id": "9ff4ceb709",
           "type": "box",
-          "x": 440,
+          "x": 480,
           "y": 520,
           "width": 100,
           "height": 70,
@@ -165,7 +176,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Lanes",
-              "x": 450,
+              "x": 490,
               "y": 550,
               "width": 80,
               "height": 20,
@@ -179,17 +190,6 @@
           "text": "Junction Designer",
           "x": 300,
           "y": 400,
-          "width": 120,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12
-        },
-        {
-          "id": "8fb87ca4a6",
-          "type": "box",
-          "text": "Joint Designer",
-          "x": 300,
-          "y": 370,
           "width": 120,
           "height": 20,
           "bold": true,
@@ -252,7 +252,7 @@
           "type": "box",
           "x": 80,
           "y": 280,
-          "width": 220,
+          "width": 110,
           "height": 60,
           "rows": [20, 40],
           "cells": [
@@ -277,17 +277,6 @@
               "cell": [1, 0],
               "text": "Designs",
               "x": 90,
-              "y": 310,
-              "width": 90,
-              "height": 20,
-              "fontSize": 12
-            },
-            {
-              "id": "2224e16e3c",
-              "type": "box",
-              "cell": [1, 0],
-              "text": "Joint Designers",
-              "x": 200,
               "y": 310,
               "width": 90,
               "height": 20,
@@ -389,8 +378,8 @@
           "points": [
             [290, 640],
             [290, 605],
-            [490, 605],
-            [490, 570]
+            [530, 605],
+            [530, 570]
           ]
         },
         {

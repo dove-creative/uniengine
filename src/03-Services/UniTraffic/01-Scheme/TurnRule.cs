@@ -32,10 +32,14 @@ namespace BlackThunder.UniTraffic
 
         // Content --------------------
         // Construction
-        public TurnRule(AvenueEnd end, IReadOnlyList<AvenueEnd> ends, (AvenueEnd From, AvenueEnd To)? through)
+        public TurnRule(
+            AvenueEnd end,
+            IReadOnlyList<AvenueEnd> ends,
+            (AvenueEnd From, AvenueEnd To)? through,
+            IReadOnlyCollection<(AvenueEnd, AvenueEnd)> narrow = null)
         {
             (_end, _lanes, _through) = (end, end.Inbound, through);
-            _goals = FindGoals(ends);
+            _goals = FindGoals(ends, narrow);
             if (_lanes.Count == 0 || _goals.Length == 0) return;
 
             var ahead = FindAhead();
@@ -44,12 +48,14 @@ namespace BlackThunder.UniTraffic
             FollowRight();
         }
 
-        private Goal[] FindGoals(IReadOnlyList<AvenueEnd> ends)
+        private Goal[] FindGoals(
+            IReadOnlyList<AvenueEnd> ends, IReadOnlyCollection<(AvenueEnd, AvenueEnd)> narrow)
         {
             var goals = ends
                 .Where(end => end != _end)
                 .Select(end => new Goal { End = end, Turn = GetTurn(end), Lanes = end.Outbound })
-                .Where(goal => goal.Lanes.Count > 0 && Math.Abs(goal.Turn) < 180f - StraightAngle)
+                .Where(goal => goal.Lanes.Count > 0 && (narrow != null
+                    ? !narrow.Contains((_end, goal.End)) : Math.Abs(goal.Turn) < 180f - StraightAngle))
                 .OrderBy(goal => goal.Turn).ToArray();
 
             // What lies behind an Avenue that goes through is on the other side of its center line.

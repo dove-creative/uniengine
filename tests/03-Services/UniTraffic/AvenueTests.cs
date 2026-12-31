@@ -265,10 +265,8 @@ namespace BlackThunder.UniEngine.Tests
         public void ALaneGoesOnInAnotherAvenue()
         {
             var avenue = CreateAvenue(B, F, F);
-            var rest = avenue.Split(avenue.Lanes[2], 25f);
-            avenue.RemoveLane(rest);
             var leaving = avenue.Lanes[2];
-            var line = CreateCurve(leaving.End, new Vector2(40f, -3f), new Node(new Vector2(55f, -25f)));
+            var line = CreateCurve(leaving.End, new Vector2(75f, -3f), new Node(new Vector2(90f, -25f)));
             var branch = new Avenue(line);
             var lane = branch.Continue(leaving);
 
@@ -281,11 +279,9 @@ namespace BlackThunder.UniEngine.Tests
 
             // The line of the first one moves, and the Node takes the second one with it.
             var before = leaving.End.Position;
-            ((Node)((Segment)avenue.Spine.Line).From).Position = new Vector2(0f, 5f);
+            ((Node)((Segment)avenue.Spine.Line).To).Position = new Vector2(Length, 5f);
             Assert.That(Vector2.Distance(before, leaving.End.Position), Is.GreaterThan(1f));
             CheckNear(lane.Path.Hinges[0].Position, leaving.End.Position);
-            avenue.MoveNode(leaving.End, (20f, 3f));
-            CheckNear(lane.Path.Hinges[0].Position, avenue.Spine.GetPosition((20f, 3f)));
         }
 
         // Lanes that leave together also lie beside each other afterwards, wherever the Spine starts.
@@ -308,10 +304,10 @@ namespace BlackThunder.UniEngine.Tests
         [Test]
         public void ALaneComesFromAnotherAvenue([Values] bool isReversed)
         {
-            var avenue = new Avenue(CreateLine());
-            var arriving = avenue.AddLane((30f, 0f), (Length, 0f), W);
-            var (near, far) = (arriving.Start, new Node(new Vector2(0f, -10f)));
-            var corner = new Vector2(15f, 0f);
+            var avenue = CreateAvenue(F);
+            var arriving = avenue.Lanes[0];
+            var (near, far) = (arriving.Start, new Node(new Vector2(-30f, -10f)));
+            var corner = new Vector2(-15f, 0f);
             var ramp = new Avenue(isReversed ? CreateCurve(near, corner, far) : CreateCurve(far, corner, near));
             var lane = ramp.Continue(arriving);
 
@@ -366,7 +362,7 @@ namespace BlackThunder.UniEngine.Tests
             avenue.RemoveLane(inner);
             var middle = avenue.Lanes[1];
 
-            // Vehicles would drive over the lanes beside it.
+            // It ends within its Avenue, and only leaves through a Junction.
             var branch = new Avenue(new Segment(middle.End, new Node(new Vector2(50f, 5f))));
             Assert.Throws<InvalidOperationException>(() => branch.Continue(middle));
             Assert.That((branch.Lanes.Count, branch.Spine.Nodes.Count), Is.EqualTo((0, 0)));
@@ -382,12 +378,65 @@ namespace BlackThunder.UniEngine.Tests
             var back = new Avenue(new Segment(avenue.Lanes[0].End, new Node(new Vector2(30f, 20f))));
             Assert.Throws<ArgumentException>(() => back.Continue(avenue.Lanes[0]));
 
-            // And no lane takes the way of one that leaves.
-            var other = CreateAvenue(F, F);
-            other.RemoveLane(other.Split(other.Lanes[1], 20f));
-            var leaving = other.Lanes[1].End;
-            new Avenue(new Segment(leaving, new Node(new Vector2(50f, -10f)))).Continue(other.Lanes[1]);
-            Assert.Throws<InvalidOperationException>(() => other.AddLane(F, 4.5f, W));
+        }
+
+        // Openings --------------------
+        // The lanes are parts of the same ones as before, and are whole again afterwards.
+        [Test]
+        public void APartOfSomeLanesIsTakenOut()
+        {
+            var avenue = CreateAvenue(B, B, F, F);
+            var lanes = avenue.Lanes.ToArray();
+            var right = avenue.Open(20f, 30f, lanes[3], lanes[2]);
+            var left = avenue.Open(25f, 40f, lanes[0]);
+            var next = avenue.Open(40f, 45f, avenue.Lanes.Last(lane => avenue.Spine.GetPlace(lane.Start) is (30f, 4.5f)));
+
+            Assert.That((right.IsRight, right.From, right.To, right.Side, left.IsRight, next.IsRight),
+                Is.EqualTo((true, 20f, 30f, (SpineSide?)null, false, true)));
+            Assert.That((avenue.Lanes.Count, avenue.Openings.Count), Is.EqualTo((8, 3)));
+            Assert.That(avenue.Lanes.Take(4), Is.EqualTo(lanes));
+            Assert.That(avenue.Rows.Select(row => row.Count), Is.EqualTo(new[] { 2, 1, 2, 3 }));
+            foreach (var (before, behind) in right.Lanes)
+                Assert.That((avenue.Spine.GetPlace(before.End).Along, avenue.Spine.GetPlace(behind.Start).Along),
+                    Is.EqualTo((20f, 30f)));
+            Assert.That(left.Lanes.Select(pair => avenue.Spine.GetPlace(pair.Before.End).Along), Is.EqualTo(new[] { 40f }));
+            Assert.That((right.GetEnd(SpineSide.End).Inbound.Count, right.GetEnd(SpineSide.Start).Outbound.Count,
+                left.GetEnd(SpineSide.Start).Inbound.Count), Is.EqualTo((2, 2, 1)));
+
+            // The one of a Junction lies along the Spine.
+            var junction = new Junction();
+            var through = junction.AddLane(right.Lanes[0].Before, right.Lanes[0].Behind);
+            ((Node)((Segment)avenue.Spine.Line).To).Position = new Vector2(0f, Length);
+            foreach (var hinge in through.Path.Hinges) Assert.That(hinge.Position.X, Is.EqualTo(1.5f).Within(0.001f));
+
+            foreach (var opening in new[] { right, next, left }) avenue.Close(opening);
+            Assert.That((avenue.Openings.Count, junction.Lanes.Count), Is.EqualTo((0, 0)));
+            Assert.That(avenue.Lanes, Is.EqualTo(lanes));
+            Assert.That(avenue.Lanes.Select(lane => lane.Path.Length), Is.All.EqualTo(Length).Within(0.001f));
+            Assert.That(avenue.Spine.Nodes.Count, Is.EqualTo(8));
+        }
+
+        [Test]
+        public void OnlyOuterLanesHaveAnOpening()
+        {
+            var avenue = CreateAvenue(F, F, F);
+            Assert.Throws<ArgumentException>(() => avenue.Open(20f, 30f, avenue.Lanes[1]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => avenue.Open(30f, 30f, avenue.Lanes[2]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => avenue.Open(20f, Length, avenue.Lanes[2]));
+            Assert.Throws<ArgumentOutOfRangeException>(() => avenue.Open(20f, 30f));
+            Assert.Throws<ArgumentException>(() => avenue.Open(SpineSide.End, avenue.Lanes[2]));
+            Assert.Throws<ArgumentNullException>(() => avenue.Close(null));
+            Assert.That((avenue.Lanes.Count, avenue.Openings.Count), Is.EqualTo((3, 0)));
+
+            avenue.RemoveLane(avenue.Split(avenue.Lanes[1], 20f));
+            Assert.Throws<InvalidOperationException>(() => avenue.Open(SpineSide.End, avenue.Lanes[1]));
+            avenue.RemoveLane(avenue.Split(avenue.Lanes[2], 20f));
+            Assert.Throws<ArgumentException>(() => avenue.Open(SpineSide.Start, avenue.Lanes[2]));
+            var opening = avenue.Open(SpineSide.End, avenue.Lanes[1], avenue.Lanes[2]);
+            Assert.That((opening.IsRight, opening.From, opening.To), Is.EqualTo((true, 20f, 20f)));
+            Assert.Throws<InvalidOperationException>(() => avenue.Open(SpineSide.End, avenue.Lanes[2]));
+            avenue.Close(opening);
+            Assert.Throws<ArgumentException>(() => avenue.Close(opening));
         }
 
         // Ends --------------------
@@ -441,9 +490,8 @@ namespace BlackThunder.UniEngine.Tests
         public void LanesEndWithTheirNode([Values] bool isBranch)
         {
             var avenue = CreateAvenue(F, F, F);
-            avenue.RemoveLane(avenue.Split(avenue.Lanes[2], 20f));
             var (outer, node) = (avenue.Lanes[2], avenue.Lanes[2].End);
-            var branch = new Avenue(CreateCurve(node, new Vector2(35f, -3f), new Node(new Vector2(45f, -20f))));
+            var branch = new Avenue(CreateCurve(node, new Vector2(75f, -3f), new Node(new Vector2(85f, -20f))));
             if (isBranch) branch.Continue(outer);
             var others = avenue.Lanes.Take(2).ToArray();
             var free = avenue.Spine.AddNode((30f, 10f));

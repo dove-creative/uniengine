@@ -469,9 +469,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(_hand.Step, Is.EqualTo(TdlStep.DrawSpine));
             Assert.That(News, Is.EqualTo(new[]
             {
-                "DEFINE point p3 ON a AT 40", "SPLIT a AT p3 INTO a, r1",
-                "DEFINE point p4 ON a AT 0 FROM last SIDE 4.5",
-                "DEFINE template t1 AS (0f) WIDTH 3 SHOULDER 1", "DEFINE road r2 FROM p4, (80, -40) WITH t1  -- p5",
+                "DEFINE point p3 ON a AT 40 SIDE 4.5",
+                "DEFINE template t1 AS (0f) WIDTH 3 SHOULDER 1", "DEFINE road r1 FROM p3, (80, -40) WITH t1  -- p4",
             }));
             Assert.That(Click(130f, -40f), Is.EqualTo(TdlClick.Drawn));
             Assert.That(_editor.Roads[^1].Lanes, Has.Count.EqualTo(1));
@@ -1170,8 +1169,8 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(News.Last(), Is.EqualTo("DEFINE road r1 FROM p1, p2 WITH t1, quadratic((40, 0))"));
             Assert.That(BrushHand.GetLine(FindRoad("r1")).Hinges.Select(hinge => hinge.Position), Is.EqualTo(way));
 
-            // The next one is pulled to another place, which cannot lie back over the road.
-            Assert.That((_hand.AwaitsBend, Click(40f, 20f)), Is.EqualTo((true, TdlClick.Refused)));
+            // The next one is pulled to another place.
+            Assert.That((_hand.AwaitsBend, Click(40.5f, 40f)), Is.EqualTo((true, TdlClick.Refused)));
             Assert.That(Click(40f, 80f), Is.EqualTo(TdlClick.Bent));
             Assert.That(Click("r1", 12f, 5f), Is.EqualTo(TdlClick.Refused).Or.EqualTo(TdlClick.Joined));
             _hand.Cancel();
@@ -1227,7 +1226,7 @@ namespace BlackThunder.UniEngine.Tests
             // Where it ends does not matter for that any more.
             Assert.That(Click(along + 30f * sign, -70f), Is.EqualTo(TdlClick.Drawn));
             Assert.That(News.Last(), Does.EndWith(
-                $", quadratic(({along + 40f * sign}, -20))  -- p{(along == 50f ? 5 : 4)}"));
+                $", quadratic(({along + 40f * sign}, -20))  -- p4"));
             var ramp = _editor.Roads[^1];
             TrafficFixture.CheckNear(BrushHand.GetLine(ramp).From.Position, new Vector2(along, -4.5f));
             Assert.That(ramp.Lanes.Single().Previous.Concat(ramp.Lanes.Single().Next).Count(), Is.EqualTo(1));

@@ -177,7 +177,7 @@ namespace BlackThunder.UniTraffic
                 var template = road.Line.GetTemplate();
                 // A road whose lanes do not all go through is refused with any Template.
                 if (TakesAway) return Marked is not Lane lane ? null : (road.Avenue, !road.IsPlain ? template
-                    : template.WithoutLane(road.Avenue.Lanes.ToList().IndexOf(lane), IsClosing));
+                    : template.WithoutLane(road.Avenue.Rows.ToList().FindIndex(row => row.Contains(lane)), IsClosing));
                 return pointed.Kind != TdlHandle.NewLane || template.Lanes.Count >= MostLanes ? null
                     : (road.Avenue, template.WithLane(pointed.IsRight));
             }
@@ -209,7 +209,7 @@ namespace BlackThunder.UniTraffic
                 if (!TakesAway) return null;
                 object thing = Mode == TdlMode.Selection ? ThingThere : Pointed is { } pointed
                     ? pointed.Lane == null ? null
-                        : pointed.Avenue.Lanes.Count > 1 ? pointed.Lane.Lanes[0] : (object)pointed.Avenue
+                        : pointed.Avenue.Rows.Count > 1 ? pointed.Lane.Lanes[0] : (object)pointed.Avenue
                     : _pointed.Node != null ? JunctionThere
                         : Editor.Network.Find(_pointed.Segment)?.Avenue;
 

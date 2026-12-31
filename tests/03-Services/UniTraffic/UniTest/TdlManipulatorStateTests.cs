@@ -392,7 +392,8 @@ namespace BlackThunder.UniEngine.Tests
             private void Try(string text)
             {
                 try { _editor.Run(text); }
-                catch (GdlException) { }
+                // What is only shown is put back before each text, also when nothing comes of it.
+                catch (GdlException) { _shown = null; }
             }
 
             // Places --------------------
@@ -422,7 +423,11 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     var along = _hand.Lanes?.Avenue == road ? _hand.Lanes.Along
                         : road.Spine.Length * _random.Next(5) / 4f;
-                    var lane = new LanePick(road, along, Pick(road.Lanes.ToArray()));
+                    // A Junction can have some of them there, and between those that are left.
+                    var lanes = road.Lanes.Where(lane => road.GetWay(lane) is var way
+                        && way.From.Along <= along && along <= way.To.Along).ToArray();
+                    if (lanes.Length == 0) return TryPoint("ground", point, road);
+                    var lane = new LanePick(road, along, Pick(lanes));
                     Point(new Detection<Vector2>(lane.Position), RoadHandle.OfLane(lane));
                 }
 

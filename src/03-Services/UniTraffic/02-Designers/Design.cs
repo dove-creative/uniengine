@@ -7,7 +7,7 @@ using BlackThunder.GeoSystem.Geometry.Planar;
 namespace BlackThunder.UniTraffic
 {
     /// <summary>
-    /// What an Avenue, a Junction or the joint between two Avenues has on the ground: outlines and lines in absolute
+    /// What an Avenue or a Junction has on the ground: outlines and lines in absolute
     /// positions, made with GeoSystem. Neighbors lie on each other a little, and whoever draws them joins them. It
     /// never changes: after an edit there is another one, and the one before is disposed.
     /// </summary>

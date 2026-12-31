@@ -20,6 +20,10 @@ namespace BlackThunder.UniTraffic
         public float Reach => Math.Max(MathF.Abs(Left), MathF.Abs(Right));
         // How far ahead of the point the road starts. Only one that branches off does not start there.
         public float Lead { get; }
+        // How far beside the point it starts, to the right of its own way.
+        public float Beside { get; }
+        // From where the road starts, to find how it goes on from there.
+        public BrushRail Rail { get; }
         // How far it starts to the right of the road that it branches off, as that one is seen from the point.
         public float Shift { get; }
 
@@ -44,14 +48,14 @@ namespace BlackThunder.UniTraffic
 
         // Content --------------------
         // The way leads along the line of the road, and the offset from the point to its start.
-        public BrushArm(Template template, SpineSide side, Vector2 way, Vector2 offset = default, float shift = 0f) :
-            this(side, way, offset, shift, template.Shoulder, template.Lanes.Select(lane => new Track(
+        public BrushArm(Template template, SpineSide side, RoadShape shape, Vector2 offset = default, float shift = 0f) :
+            this(side, shape, offset, shift, template.Shoulder, template.Lanes.Select(lane => new Track(
                 lane.DeltaPosition, (side == SpineSide.Start) == (lane.Direction == LaneDirection.Forward),
                 lane.Width)))
         { }
 
-        public BrushArm(AvenueEnd end, Vector2 way, Vector2 offset = default, float shift = 0f) :
-            this(end.Side, way, offset, shift, end.Avenue.Shoulder, end.Avenue.Lanes
+        public BrushArm(AvenueEnd end, RoadShape shape, Vector2 offset = default, float shift = 0f) :
+            this(end.Side, shape, offset, shift, end.Avenue.Shoulder, end.Avenue.Lanes
                 .SelectMany(lane => new[] { (Lane: lane, Node: lane.Start), (Lane: lane, Node: lane.End) })
                 .Select(each => (each.Lane, each.Node, Place: end.Avenue.Spine.GetPlace(each.Node)))
                 .Where(each => each.Place.Along == end.Along).Select(each => new Track(
@@ -59,18 +63,18 @@ namespace BlackThunder.UniTraffic
         { }
 
         private BrushArm(
-            SpineSide side, Vector2 way, Vector2 offset, float shift, float shoulder, IEnumerable<Track> tracks)
+            SpineSide side, RoadShape shape, Vector2 offset, float shift, float shoulder, IEnumerable<Track> tracks)
         {
             var sign = side == SpineSide.Start ? 1f : -1f;
-            (Way, Shift) = (way * sign, shift);
+            (Way, Shift, Rail) = (shape.GetWay(side) * sign, shift, new BrushRail(shape, side));
             Tracks = tracks.Select(track => new Track(track.Side * sign, track.IsLeaving, track.Width, track.Lane))
                 .ToArray();
 
             var direction = offset == default ? default : Vector2.Normalize(Way);
             Lead = Vector2.Dot(offset, direction);
-            var beside = Vector2.Dot(offset, new Vector2(direction.Y, -direction.X));
-            Left = beside + Tracks.Select(track => track.Side - track.Width / 2f).DefaultIfEmpty().Min() - shoulder;
-            Right = beside + Tracks.Select(track => track.Side + track.Width / 2f).DefaultIfEmpty().Max() + shoulder;
+            Beside = Vector2.Dot(offset, new Vector2(direction.Y, -direction.X));
+            Left = Beside + Tracks.Select(track => track.Side - track.Width / 2f).DefaultIfEmpty().Min() - shoulder;
+            Right = Beside + Tracks.Select(track => track.Side + track.Width / 2f).DefaultIfEmpty().Max() + shoulder;
         }
 
         // Lanes that go right on into each other, when both roads lie in one line or when one branches off the other.

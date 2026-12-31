@@ -10,14 +10,19 @@ namespace BlackThunder.UniTraffic
 {
     /// <summary>
     /// A Spine and the lanes beside it. Everything from the first lane to the last one is pavement, and what no lane
-    /// covers in between is hatched. Lanes that leave go on in an Avenue of their own, with which they have a Node in
-    /// common. A lane that lies alone is an Avenue whose Spine is the lane itself.
+    /// covers in between is hatched. At an end the lanes can go on into another Avenue, with which they have a Node in
+    /// common, and everywhere else they leave through a Junction. A lane that lies alone is an Avenue whose Spine is the
+    /// lane itself.
     /// </summary>
     public class Avenue : IDisposable
     {
         // Front --------------------
         public Spine Spine { get; }
         public IReadOnlyList<Lane> Lanes => _lanes;
+        /// <summary>
+        /// Where a Junction has a part of some lanes. A lane with an Opening is two of the Lanes.
+        /// </summary>
+        public IReadOnlyList<Opening> Openings => _openings;
 
         // Property
         public bool IsDisposed { get; private set; }
@@ -42,6 +47,24 @@ namespace BlackThunder.UniTraffic
         // The cosine of the widest turn between two lanes that go on into each other.
         private const float MeetingCosine = 0.5f;
         private readonly List<Lane> _lanes = new();
+        private readonly List<Opening> _openings = new();
+        // The lanes as they would be without any Opening, each as its parts in the order in which vehicles drive on them.
+        internal IReadOnlyList<IReadOnlyList<Lane>> Rows
+        {
+            get
+            {
+                if (_openings.Count == 0) return _lanes.Select(lane => new[] { lane }).ToArray();
+                var next = _openings.SelectMany(opening => opening.Lanes)
+                    .Where(pair => pair.Before != null && pair.Behind != null)
+                    .ToDictionary(pair => pair.Before, pair => pair.Behind);
+                return _lanes.Except(next.Values).Select(lane =>
+                {
+                    var row = new List<Lane> { lane };
+                    while (next.TryGetValue(row[^1], out var behind)) row.Add(behind);
+                    return row;
+                }).ToArray();
+            }
+        }
         private float _shoulder;
         // Raised once when the Avenue is disposed.
         internal event Action Ended;
@@ -91,7 +114,7 @@ namespace BlackThunder.UniTraffic
 
         /// <summary>
         /// Adds a lane between two Nodes. The lane goes on from others that end or start there. A Node of another
-        /// Avenue has to lie at an end of the Spine.
+        /// Avenue has to lie at an end of both Spines.
         /// </summary>
         public Lane AddLane(Node start, Node end, float width)
         {
@@ -117,7 +140,9 @@ namespace BlackThunder.UniTraffic
                     if (lane.Width != width)
                         throw new ArgumentException("Lanes that go on into each other have the same width.");
                     var place = lane.Avenue.Spine.GetPlace(node);
-                    if (lane.Avenue != this) lane.Avenue.CheckLeaving(lane, place);
+                    if (lane.Avenue != this && place.Along != 0f && place.Along != lane.Avenue.Spine.Length)
+                        throw new InvalidOperationException(
+                            "A lane that ends within its Avenue only goes on through a Junction.");
 
                     var driving = Spine.GetDirection(Spine.Find(node).Along) * (from.Along < to.Along ? 1f : -1f);
                     var other = lane.Avenue.Spine.GetDirection(place.Along)
@@ -139,9 +164,9 @@ namespace BlackThunder.UniTraffic
         }
 
         /// <summary>
-        /// Goes on with a lane of another Avenue from one end of the Spine to the other. The line starts where that
-        /// lane ends, or ends where it starts, either at the lane or beside it. So lanes that leave together also lie
-        /// together here.
+        /// Goes on with a lane of another Avenue from one end of the Spine to the other. That one ends or starts there
+        /// together with the lane, and this one goes on with all of it or with some lanes. To leave an Avenue before its
+        /// end, lanes need an Opening and a Junction.
         /// </summary>
         public Lane Continue(Lane lane)
         {
@@ -199,6 +224,147 @@ namespace BlackThunder.UniTraffic
             return Insert(node, end, lane.Width);
         }
 
+        // Openings --------------------
+        /// <summary>
+        /// Takes a part out of some lanes for a Junction. They lie beside each other and reach to one side of the
+        /// Avenue, so that others can come to them from there. The Junction has to connect both sides of each lane.
+        /// </summary>
+        public Opening Open(float from, float to, params Lane[] lanes)
+        {
+            ThrowIfDisposed();
+            if (lanes == null) throw new ArgumentNullException(nameof(lanes));
+            foreach (var lane in lanes) CheckOwn(lane);
+            var ways = lanes.Select(GetWay).ToArray();
+            if (!(to - from >= Spine.MinGap) || ways.Length == 0 || ways.Any(way => way.IsMovingOver
+                || from < way.From.Along + Spine.MinGap || to > way.To.Along - Spine.MinGap))
+                throw new ArgumentOutOfRangeException(nameof(from), from, "The lanes are not there, or move over.");
+            var others = _lanes.Except(lanes).Select(GetWay)
+                .Where(way => way.From.Along < to && way.To.Along > from).ToArray();
+            if (!others.All(way => ways.All(own => way.GetSide(from) < own.From.Side)) && !others.All(way => ways.All(own => way.GetSide(from) > own.From.Side)))
+                throw new ArgumentException("The lanes do not reach to one side of the Avenue.", nameof(lanes));
+
+            var gaps = lanes.OrderBy(lane => GetWay(lane).From.Side).Select(lane =>
+            {
+                var isForward = GetDirection(lane) == LaneDirection.Forward;
+                var middle = Split(lane, isForward ? from : to);
+                Split(middle, isForward ? to : from);
+                var gap = new Opening.Gap(middle.Start, middle.End);
+                RemoveLane(middle);
+                return gap;
+            }).ToArray();
+            var opening = new Opening(this, from, to, gaps);
+            _openings.Add(opening);
+            // Whichever was opened first, those behind stand at the end in the order of the lanes that they belong to.
+            var rows = Rows;
+            _lanes.Clear();
+            _lanes.AddRange(rows.Select(row => row[0]).Concat(rows.SelectMany(row => row.Skip(1))));
+
+            return opening;
+        }
+
+        /// <summary>
+        /// Lets a Junction go on from some lanes that end or start at the same place between both ends of the Avenue.
+        /// They lie beside each other, and nothing lies outside of them there. So lanes leave the Avenue or come to it.
+        /// </summary>
+        public Opening Open(SpineSide side, params Lane[] lanes)
+        {
+            ThrowIfDisposed();
+            if (lanes == null) throw new ArgumentNullException(nameof(lanes));
+            foreach (var lane in lanes) CheckOwn(lane);
+            var ends = lanes.Select(GetWay).Select(way => side == SpineSide.End ? way.To : way.From).ToArray();
+            var along = ends.Select(end => end.Along).DefaultIfEmpty().First();
+            if (along == 0f || along == Spine.Length || ends.Any(end => end.Along != along))
+                throw new ArgumentException("The lanes do not end at one place within the Avenue.", nameof(lanes));
+            var nodes = lanes.Select(lane => GetDirection(lane) == LaneDirection.Forward == (side == SpineSide.End)
+                ? lane.End : lane.Start).ToArray();
+            if (nodes.Any(node => FindOpening(node) != null || Lane.FindAt(node).Count() > 1))
+                throw new InvalidOperationException("One of the lanes goes on already.");
+            // Those that go on beside them, and those that end there as well.
+            var others = _lanes.Except(lanes).Select(GetWay)
+                .Where(way => way.From.Along <= along && along <= way.To.Along).ToArray();
+            if (!others.All(way => ends.All(end => way.GetSide(along) < end.Side)) && !others.All(way => ends.All(end => way.GetSide(along) > end.Side)))
+                throw new InvalidOperationException("A lane between others cannot leave the Avenue.");
+
+            var gaps = lanes.Zip(nodes, (lane, node) => (Lane: lane, Node: node)).OrderBy(each => Spine.GetPlace(each.Node).Side)
+                .Select(each => each.Lane.End == each.Node
+                    ? new Opening.Gap(each.Node, null) : new Opening.Gap(null, each.Node)).ToArray();
+            var opening = new Opening(this, along, along, gaps, side);
+            _openings.Add(opening);
+            Refresh();
+
+            return opening;
+        }
+
+        /// <summary>
+        /// Takes an Opening back, with the lanes of the Junction there. The lanes go on as one again.
+        /// </summary>
+        public void Close(Opening opening)
+        {
+            if (opening == null) throw new ArgumentNullException(nameof(opening));
+            if (!_openings.Contains(opening))
+                throw new ArgumentException("The Opening is not one of the Avenue.", nameof(opening));
+
+            var pairs = opening.Lanes;
+            _openings.Remove(opening);
+            foreach (var link in opening.Nodes.SelectMany(Lane.FindAt).Where(lane => lane.Junction != null).Distinct()
+                .ToArray()) link.Junction.RemoveLane(link);
+            foreach (var (before, behind) in pairs.Where(pair => pair.Before != null && pair.Behind != null))
+            {
+                var (end, start) = (before.End, behind.Start);
+                before.EndAt(behind.End);
+                // What goes on from its other end stays there.
+                _lanes.Remove(behind);
+                behind.Dispose();
+                foreach (var node in new[] { end, start }) Spine.Release(node);
+            }
+
+            opening.Dispose();
+            // It can have been in the way of a shorter line.
+            Spine.Fit();
+            WritePlaces();
+            Refresh();
+        }
+
+        // To where they lie on the Spine now. They do not change their order.
+        internal void Place(IEnumerable<(Opening Opening, float From, float To)> places)
+        {
+            var isChanged = false;
+            foreach (var (opening, from, to) in places)
+            {
+                if (opening.From == from && opening.To == to) continue;
+                foreach (var node in opening.Nodes.Where(Spine.Has))
+                {
+                    var (along, side) = Spine.GetPlace(node);
+                    Spine.SetPlace(node, new SpinePoint(along == opening.From ? from : to, side));
+                }
+                opening.Move(from, to);
+                isChanged = true;
+            }
+
+            if (!isChanged && Spine.IsFit) return;
+            Spine.Fit();
+            WritePlaces();
+            Refresh();
+        }
+
+        // Whether all lanes that go on beside an Opening lie on the left of it, or false when they lie on the right. Null
+        // without any. Another one can also be meant.
+        internal bool? FindOutside(Opening opening, LaneWay? added = null)
+        {
+            var own = opening.Nodes.Where(Spine.Has).Select(node => Spine.GetPlace(node).Side).ToArray();
+            var sides = _lanes.Except(opening.Lanes.SelectMany(pair => new[] { pair.Before, pair.Behind })).Select(GetWay)
+                .Concat(added is { } way ? new[] { way } : Array.Empty<LaneWay>())
+                .Where(way => way.From.Along < opening.To && opening.From < way.To.Along
+                    || way.From.Along < opening.From && opening.From < way.To.Along)
+                .Select(way => way.GetSide(opening.From)).ToArray();
+            var (left, right) = (sides.Any(side => own.All(each => side < each)),
+                sides.Any(side => own.All(each => side > each)));
+            if (left && right) throw new InvalidOperationException("Lanes at an Opening lie outside of all others.");
+            return left ? true : right ? false : (bool?)null;
+        }
+
+        internal Opening FindOpening(Node node) => _openings.Find(opening => opening.Nodes.Contains(node));
+
         /// <summary>
         /// Removes a lane, together with the lanes of a Junction that go on from it.
         /// </summary>
@@ -225,6 +391,11 @@ namespace BlackThunder.UniTraffic
 
             foreach (var node in new[] { start, end }.Where(node => node != null))
                 if (!_lanes.Any(other => other.Start == node || other.End == node)) Spine.Release(node);
+            foreach (var opening in _openings.Where(opening => opening.Lanes.Count == 0).ToArray())
+            {
+                _openings.Remove(opening);
+                opening.Dispose();
+            }
         }
 
         /// <summary>
@@ -236,6 +407,8 @@ namespace BlackThunder.UniTraffic
             var before = Spine.GetPlace(node);
             if (!Spine.Owns(node))
                 throw new ArgumentException("Another Avenue keeps the Node in its place.", nameof(node));
+            if (FindOpening(node) != null)
+                throw new InvalidOperationException("The Node lies at an Opening. Close that one before.");
             place = Spine.Tidy(place);
 
             Spine.SetPlace(node, place);
@@ -276,25 +449,12 @@ namespace BlackThunder.UniTraffic
                 throw new ArgumentException($"A lane is at least {Spine.MinGap} long.");
             if (_lanes.Any(lane => lane != self && GetWay(lane).Overlaps(way)))
                 throw new InvalidOperationException("Two lanes would overlap.");
-            foreach (var lane in _lanes)
-                foreach (var node in new[] { lane.Start, lane.End })
-                    if (GoesOn(lane, node)) CheckLeaving(lane, Spine.GetPlace(node), way);
+            foreach (var opening in _openings) FindOutside(opening, way);
         }
 
         private void CheckAll()
         {
             foreach (var lane in _lanes) Check(GetWay(lane), lane);
-        }
-
-        // A lane that goes on beside the Avenue has nothing in its way.
-        private void CheckLeaving(Lane lane, SpinePoint place, LaneWay? added = null)
-        {
-            var sides = _lanes.Where(other => other != lane).Select(GetWay)
-                .Concat(added is { } way ? new[] { way } : Array.Empty<LaneWay>())
-                .Where(other => other.From.Along < place.Along && place.Along < other.To.Along)
-                .Select(other => other.GetSide(place.Along)).ToArray();
-            if (sides.Any(side => side < place.Side) && sides.Any(side => side > place.Side))
-                throw new InvalidOperationException("A lane between others cannot leave the Avenue.");
         }
 
         // A lane of a Junction goes on from an end of the Spine.
@@ -304,7 +464,7 @@ namespace BlackThunder.UniTraffic
                 foreach (var node in new[] { lane.Start, lane.End })
                 {
                     var along = Spine.GetPlace(node).Along;
-                    if (along == 0f || along == Spine.Length) continue;
+                    if (along == 0f || along == Spine.Length || FindOpening(node) != null) continue;
                     foreach (var link in Lane.FindAt(node).Where(link => link.Junction != null).ToArray())
                         link.Junction.RemoveLane(link);
                 }
@@ -357,6 +517,10 @@ namespace BlackThunder.UniTraffic
         {
             foreach (var lane in _lanes)
                 LaneShaper.Write(lane.Path.ShaperEntry, Spine.GetPlace(lane.Start), Spine.GetPlace(lane.End));
+            foreach (var gap in _openings.SelectMany(opening => opening.Gaps))
+                foreach (var lane in Lane.FindAt(gap.End)
+                    .Where(lane => lane.Junction != null && gap.Start != null && lane.End == gap.Start))
+                    LaneShaper.Write(lane.Path.ShaperEntry, Spine.GetPlace(gap.End), Spine.GetPlace(gap.Start));
         }
 
         private void Refresh(params Avenue[] others)
@@ -381,6 +545,8 @@ namespace BlackThunder.UniTraffic
 
             var neighbors = FindNeighbors();
             foreach (var lane in _lanes.ToArray()) Remove(lane);
+            foreach (var opening in _openings) opening.Dispose();
+            _openings.Clear();
             Spine.Dispose();
             foreach (var avenue in neighbors) avenue.Spine.Refresh();
             Ended?.Invoke();

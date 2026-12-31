@@ -393,10 +393,10 @@ namespace BlackThunder.UniEngine.Tests
             var west = roads['W'];
             var outer = west.Lanes[0];
             west.RemoveLane(west.Split(outer, RoadLength - 10f));
-            var (node, end) = (outer.End, new Node(new Vector2(-14f, -6.3f)));
-            var branch = new Avenue(CreateCurve(node, node.Position + new Vector2(5f, 0f), end));
-            branch.Continue(outer);
-            branch.Shoulder = 0.5f;
+            var branch = new Avenue(CreateLine(new Vector2(-17f, -5.6f), new Vector2(-14f, -6.3f)), W, F) { Shoulder = 0.5f };
+            west.Open(SpineSide.End, outer);
+            var exit = new Junction();
+            exit.AddLane(outer, branch.Lanes[0]);
 
             var junction = new Junction { HasBox = true };
             junction.ConnectLanes(places.Select(place => GetEnd(place, roads[place.Name]))
@@ -404,6 +404,7 @@ namespace BlackThunder.UniEngine.Tests
             var designs = new DesignManager();
             foreach (var avenue in roads.Values.Append(branch)) designs.Add(avenue);
             designs.Add(junction);
+            designs.Add(exit);
             designs.Update();
             CheckWithoutGaps(designs);
             var tiles = designs.GetTiles();

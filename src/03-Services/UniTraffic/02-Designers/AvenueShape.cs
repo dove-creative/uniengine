@@ -28,8 +28,6 @@ namespace BlackThunder.UniTraffic
         {
             public object Key;
             public List<SpinePoint>[] Ways;
-            // The driving direction beside the first way.
-            public List<LaneDirection> Directions = new();
         }
 
         // A part of the Avenue without a gap along it, with all outlines on both sides.
@@ -94,7 +92,7 @@ namespace BlackThunder.UniTraffic
             }
 
             List<Outline> Complete(List<Chain> chains, bool isLeft) => chains
-                .Select(chain => new Outline(this, isLeft, chain.Ways[0], chain.Directions))
+                .Select(chain => new Outline(this, isLeft, chain.Ways[0]))
                 .Where(outline => outline.Length > 0f).ToList();
         }
 
@@ -183,18 +181,10 @@ namespace BlackThunder.UniTraffic
 
         private static void Append(Chain chain, AvenueProfile.Run run, int[] sides)
         {
-            var direction = run.Bands[Math.Min(sides[0], run.Bands.Count - 1)].Direction;
-
             foreach (var (along, offsets) in run.Places)
             {
                 var way = chain.Ways[0];
-                if (way.Count > 0 && way[way.Count - 1].Along == along)
-                {
-                    chain.Directions[chain.Directions.Count - 1] = direction;
-                    continue;
-                }
-
-                chain.Directions.Add(direction);
+                if (way.Count > 0 && way[way.Count - 1].Along == along) continue;
                 for (int i = 0; i < sides.Length; i++) chain.Ways[i].Add((along, offsets[sides[i]]));
             }
         }
@@ -238,9 +228,34 @@ namespace BlackThunder.UniTraffic
             return (run.Bands, run.Places[side == SpineSide.Start ? 0 : run.Places.Count - 1].Sides);
         }
 
-        // Whether no other Avenue goes on from there.
-        public bool IsOpen(SpineSide side) => !_profile.Strands.Any(strand => strand.GoesOn(side)
-            && strand.GetPlace(side) == (side == SpineSide.Start ? 0f : _profile.Length));
+        // Only the lanes at one side of an Opening.
+        public (IReadOnlyList<Band> Bands, float[] Sides) GetEnd(AvenueEnd end)
+        {
+            if (end.Opening is not { } opening) return GetEnd(end.Side);
+            var (bands, sides) = _profile.Look(end.Along, end.Side);
+            var places = opening.Lanes.Select(pair => pair.Before ?? pair.Behind)
+                .Select(lane => (Avenue.GetWay(lane).GetSide(end.Along), lane.Width)).ToArray();
+            var (left, right) = (
+                places.Min(place => place.Item1 - place.Width / 2f), places.Max(place => place.Item1 + place.Width / 2f));
+            // Everything outside of them belongs to it as well.
+            var inside = Enumerable.Range(0, bands.Count).Where(i => (sides[i] + sides[i + 1]) / 2f is var middle
+                && (opening.IsRight ? middle > left : middle < right)).ToArray();
+
+            return inside.Length == 0 ? (Array.Empty<Band>(), Array.Empty<float>())
+                : (inside.Select(i => bands[i]).ToArray(),
+                    inside.Append(inside[inside.Length - 1] + 1).Select(i => sides[i]).ToArray());
+        }
+
+        // The lane that goes on beside those of an Opening where they are not there any more, with its outer side. Null
+        // when there is none.
+        public (Band Lane, float Side)? FindBeside(AvenueEnd end)
+        {
+            var (bands, sides) = _profile.Look(
+                end.Along, end.Side == SpineSide.End ? SpineSide.Start : SpineSide.End);
+            if (bands.Count == 0) return null;
+            var (band, side) = end.Opening.IsRight ? (bands[bands.Count - 1], sides[bands.Count]) : (bands[0], sides[0]);
+            return band.Kind == BandKind.Lane ? (band, side) : ((Band, float)?)null;
+        }
 
         // Places --------------------
         public Vector2 GetPosition(SpinePoint place) => _frame.GetPosition(place);

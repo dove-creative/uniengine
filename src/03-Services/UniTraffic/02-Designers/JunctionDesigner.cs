@@ -21,7 +21,7 @@ namespace BlackThunder.UniTraffic
         // Between two neighboring Avenues, from the left side of one to the right side of the next.
         public class Corner
         {
-            // The outer line, or nothing between Avenues that have not split yet.
+            // The outer line, or nothing beside lanes that go on.
             public IReadOnlyList<Vector2> Outer;
             // Where the pavement ends.
             public IReadOnlyList<Vector2> Edge;
@@ -37,7 +37,9 @@ namespace BlackThunder.UniTraffic
         private const float StopWidth = 0.6f;
         private int? _version;
         private AvenueShape[] _shapes = Array.Empty<AvenueShape>();
-        private IReadOnlyList<Contact> _contacts = Array.Empty<Contact>();
+        private JunctionArm[] _arms = Array.Empty<JunctionArm>();
+        // How far behind the Junction two lines that part can still be near to each other.
+        private const float GoreReach = 40f;
 
         // The Avenues that are one road farther away, from its right side to its left side.
         private class Group
@@ -52,19 +54,17 @@ namespace BlackThunder.UniTraffic
         public JunctionDesigner(Junction junction) => Junction = junction;
 
         // Avenues without a designer or without a shape are left out. Returns whether there is another Design.
-        public bool Draw(Func<Avenue, AvenueDesigner> find, IReadOnlyList<Contact> contacts)
+        public bool Draw(Func<Avenue, AvenueDesigner> find)
         {
             var ends = Junction.Ends.Select(end => (End: end, Designer: find(end.Avenue)))
                 .Where(each => each.Designer?.Shape != null).ToArray();
             var shapes = ends.Select(each => each.Designer.Shape).ToArray();
-            contacts = contacts.Where(contact => contact.IsBetween(shapes)).ToArray();
-            if (_version == Junction.Version && shapes.SequenceEqual(_shapes) && contacts.SequenceEqual(_contacts))
-                return false;
-            (_version, _shapes, _contacts) = (Junction.Version, shapes, contacts);
+            if (_version == Junction.Version && shapes.SequenceEqual(_shapes)) return false;
+            (_version, _shapes) = (Junction.Version, shapes);
 
             var groups = FindGroups(ends.Select(each => JunctionArm.Create(each.End, each.Designer.Shape))
                 .Where(arm => arm != null).ToArray());
-            var arms = groups.SelectMany(group => group.Arms).ToArray();
+            var arms = _arms = groups.SelectMany(group => group.Arms).ToArray();
             Avenues = arms.Select(arm => find(arm.Avenue)).Distinct().ToArray();
             Design = arms.Length < 2 ? null : CreateDesign(groups, arms);
 
@@ -74,6 +74,8 @@ namespace BlackThunder.UniTraffic
         private Design CreateDesign(List<Group> groups, JunctionArm[] arms)
         {
             var sketch = new DesignSketch();
+            // Lanes of an Avenue that goes on beside them, which paints its lines there itself.
+            var isBeside = arms.Any(arm => arm.End.Opening is { Side: null });
             var corners = arms.Select((arm, i) =>
             {
                 var next = arms[(i + 1) % arms.Length];
@@ -99,8 +101,9 @@ namespace BlackThunder.UniTraffic
                 foreach (var arm in arms.Where(arm => !GoesThrough(arm) && !IsBranch(arm)))
                     arm.DrawStops(sketch, StopWidth);
             DrawGuides(sketch, arms);
-            DrawThrough(sketch, arms);
-            if (roads == 1) DrawBranches(sketch, arms);
+            if (!isBeside) DrawThrough(sketch, arms);
+            if (roads == 1 && !isBeside) DrawBranches(sketch, arms);
+            DrawGores(sketch, arms, corners);
             if (Junction.HasBox) sketch.AddLine(RoadMaterial.White, CenterBox.Create(corners));
 
             return new Design(sketch);
@@ -141,13 +144,16 @@ namespace BlackThunder.UniTraffic
         {
             var (avenue, length) = (arm.Avenue, arm.Avenue.Spine.Length);
 
-            foreach (var node in avenue.Spine.Nodes
-                .Where(node => avenue.Spine.GetPlace(node).Along == (arm.IsStart ? length : 0f)))
+            // Through another Junction, beside the lanes that go on.
+            foreach (var place in avenue.Spine.Nodes
+                .Where(node => avenue.Spine.GetPlace(node).Along == (arm.IsStart ? length : 0f))
+                .SelectMany(node => Lane.FindAt(node).Where(lane => lane.Junction != null)
+                    .Select(lane => lane.Start == node ? lane.End : lane.Start)))
             {
-                var neighbor = Lane.FindAt(node).FirstOrDefault(lane => lane.Avenue != null && lane.Avenue != avenue);
+                var neighbor = Lane.FindAt(place).FirstOrDefault(lane => lane.Avenue != null && lane.Avenue != avenue);
                 var root = Array.Find(arms, other => other != arm && other.Avenue == neighbor?.Avenue);
                 if (root == null) continue;
-                var (along, side) = root.Avenue.Spine.GetPlace(node);
+                var (along, side) = root.Avenue.Spine.GetPlace(place);
                 if (along == 0f || along == root.Avenue.Spine.Length) continue;
 
                 var beside = root.Avenue.Lanes.Select(root.Avenue.GetWay)
@@ -172,8 +178,17 @@ namespace BlackThunder.UniTraffic
         // Corners --------------------
         private Corner CreateCorner(JunctionArm arm, JunctionArm next, bool isBetweenBranches)
         {
-            if (FindHatching(arm, next) is { } way)
-                return new Corner { Edge = way, IsBetweenBranches = isBetweenBranches };
+            if (arm.End.Opening is { } opening && opening == next.End.Opening)
+                return new Corner { Edge = GetInside(arm, next) };
+
+            // A hatching between both that is still there comes up to the Junction.
+            var (one, other) = (arm.Outer.Left, next.Outer.Right);
+            if (isBetweenBranches && Vector2.Distance(one, other) <= GetWidth(arm, next) * Gore.WidthInLanes)
+                return new Corner
+                {
+                    Edge = new[] { one + arm.Way * DesignSketch.Overlap, other + next.Way * DesignSketch.Overlap },
+                    IsBetweenBranches = true,
+                };
 
             using var shaper = Junction.CreateShaper(arm.End, next.End);
             var outer = CreateCurve(shaper, arm.Outer.Left, next.Outer.Right);
@@ -188,27 +203,14 @@ namespace BlackThunder.UniTraffic
             };
         }
 
-        // What lies between two Avenues can still belong to the pavement at the Junction. Then it ends straight, and
-        // one of both can go on farther. The way there lies on both of them a little, and on the hatching.
-        private Vector2[] FindHatching(JunctionArm arm, JunctionArm next)
+        // Along the lanes that go on beside an Opening.
+        private static Vector2[] GetInside(JunctionArm arm, JunctionArm next)
         {
-            var (one, other) = (arm.Outlines.Left, next.Outlines.Right);
-            foreach (var contact in _contacts)
-                if (contact.FindEnd(one, arm.IsStart, other, next.IsStart) is { } end)
-                    return GetRest(one, arm.IsStart, end.One.Way)
-                        .Concat(GetRest(other, next.IsStart, end.Other.Way).Reverse()).ToArray();
-            return null;
-
-            // From the end of an Avenue to the hatching.
-            static IEnumerable<Vector2> GetRest(Outline outline, bool isStart, float way)
-            {
-                var (from, to) = isStart
-                    ? (0f, Math.Min(way + DesignSketch.Overlap, outline.Length))
-                    : (Math.Max(way - DesignSketch.Overlap, 0f), outline.Length);
-                var places = DesignSketch.PushInside(
-                    outline.GetStops(from, to).Select(stop => outline.GetFoot(stop.Way)));
-                return isStart ? places : places.Reverse();
-            }
+            var spine = arm.Avenue.Spine;
+            var side = arm.InnerSide;
+            var count = Math.Max(1, (int)MathF.Ceiling(MathF.Abs(next.End.Along - arm.End.Along) / LaneWay.HingeGap));
+            return Enumerable.Range(0, count + 1).Select(i => spine.GetPosition(
+                (arm.End.Along + (next.End.Along - arm.End.Along) * i / count, side))).ToArray();
         }
 
         // Curves --------------------
@@ -226,6 +228,77 @@ namespace BlackThunder.UniTraffic
             return shaper.TryShape(start, end, values, Array.Empty<Vector2>(), positions)
                 ? positions.ToArray()
                 : new[] { start, end };
+        }
+
+        // Gores --------------------
+        // Between lanes that leave an Avenue, or come to it, and those that go on, and between two branches.
+        private void DrawGores(DesignSketch sketch, JunctionArm[] arms, Corner[] corners)
+        {
+            for (int i = 0; i < arms.Length; i++)
+            {
+                var (arm, next, corner) = (arms[i], arms[(i + 1) % arms.Length], corners[i]);
+                if (corner.Outer == null) continue;
+                // The corner leads from the first one to the next one.
+                if (IsAlone(arm, isLeft: true)) DrawGore(arm, corner.Outer.Concat(next.GetSide(false, GoreReach)), true);
+                else if (IsAlone(next, isLeft: false))
+                    DrawGore(next, corner.Outer.Reverse().Concat(arm.GetSide(true, GoreReach)), false);
+                else if (IsBranch(arm) && IsBranch(next) && FindFork(arm, next) is { } fork)
+                    Gore.Draw(sketch, fork.Left, fork.Right, fork.IsSameWay, GetWidth(arm, next), corner.Outer);
+            }
+
+            // Whether the lanes at an Opening end there, and others go on on this side of them.
+            static bool IsAlone(JunctionArm arm, bool isLeft) => arm.End.Opening is { Side: not null } opening
+                && opening.IsRight == (isLeft == arm.IsStart);
+
+            void DrawGore(JunctionArm arm, IEnumerable<Vector2> way, bool isLeft)
+            {
+                if (arm.FindBeside() is not { } beside) return;
+                var (own, rest) = (way.ToArray(), arm.GetRest(beside.Side, GoreReach).ToArray());
+                var isSameWay = arm.Avenue.GetDirection(
+                    arm.End.Inbound.Concat(arm.End.Outbound).First()) == beside.Lane.Direction;
+                // On the way into the Junction the left side is the right one.
+                var (left, right) = isLeft ? (own, rest) : (rest, own);
+                Gore.Draw(sketch, left, right, isSameWay, GetWidth(arm, arm));
+            }
+
+        }
+
+        private static float GetWidth(JunctionArm one, JunctionArm other) =>
+            one.Avenue.Lanes.Concat(other.Avenue.Lanes).Min(lane => lane.Width);
+
+        // The lines between two branches that lie beside each other, from where the road ends that has both.
+        private (Vector2[] Left, Vector2[] Right, bool IsSameWay)? FindFork(JunctionArm arm, JunctionArm next)
+        {
+            var (one, other) = (Find(arm, true), Find(next, false));
+            if (one is not { } own || other is not { } beside || own.Root != beside.Root
+                || Vector2.Distance(own.Way[0], beside.Way[0]) > DesignPath.MinGap * 10f) return null;
+            return (beside.Way, own.Way, own.IsLeaving == beside.IsLeaving);
+
+            (JunctionArm Root, Vector2[] Way, bool IsLeaving)? Find(JunctionArm branch, bool isLeft)
+            {
+                var outer = isLeft ? branch.Outer.Left : branch.Outer.Right;
+                foreach (var lane in Junction.Lanes)
+                {
+                    var (from, to) = (FindArm(lane.Start), FindArm(lane.End));
+                    if (from == null || to == null || from != branch && to != branch) continue;
+                    var isLeaving = to == branch;
+                    var root = isLeaving ? from : to;
+                    if (IsBranch(root)) continue;
+                    var inbound = lane.Previous.First(other => other.Avenue != null);
+                    var outbound = lane.Next.First(other => other.Avenue != null);
+                    // On the left of a branch lies the left side of a lane that leaves, and the right one of the others.
+                    var (start, end) = isLeft == isLeaving
+                        ? (from.GetLeft(inbound), to.GetLeft(outbound)) : (from.GetRight(inbound), to.GetRight(outbound));
+                    if (!isLeaving) (start, end) = (end, start);
+                    if (Vector2.Distance(end, outer) > DesignPath.MinGap * 10f) continue;
+                    return (root, CreateCurve(root, start, branch, end)
+                        .Concat(branch.GetSide(isLeft, GoreReach)).ToArray(), isLeaving);
+                }
+
+                return null;
+            }
+
+            JunctionArm FindArm(Node node) => JunctionDesigner.Find(new[] { arm, next }.Concat(_arms).ToArray(), node);
         }
 
         // Lines --------------------
