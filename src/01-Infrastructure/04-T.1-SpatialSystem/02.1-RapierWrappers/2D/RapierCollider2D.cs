@@ -48,6 +48,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public Dictionary<(RapierCollider2D Other, bool Trigger), long> Relations { get; } = new();
 
         // Internal
+        private const float CircleStretch = 1e-5f;
         private Action _changed;
         private Func<bool> _reshaping;
         private Action _reshaped;
@@ -206,6 +207,15 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             _ => Capsule(Vector2.Zero, _size + new Vector2(growth * 2f), _direction),
         };
 
+        // The shape of the collider in a world. The engine fails in the step after a ball leaves a cell of terrain, so
+        // a circle is a capsule too short to tell from one.
+        private IntPtr CreateBodyShape()
+        {
+            if (Kind != Shape.Circle) return CreateShape();
+            var half = Vector2.UnitY * (_radius * CircleStretch);
+            return R2.Capsule(-half, half, _radius);
+        }
+
         private IntPtr Tiles()
         {
             var points = new R2.Vector[Math.Max(1, _cells.Count)];
@@ -260,7 +270,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // The copy never reports contacts, and its body has a mass of its own.
         public void AttachPhysical(R2.ColliderHandle native)
         {
-            var shape = CreateShape();
+            var shape = CreateBodyShape();
             try { R2.Check(R2.r2Collider_SetShape(native, shape)); }
             finally { R2.r2FreeSharedShape(shape); }
 

@@ -448,6 +448,8 @@ namespace BlackThunder.UniEngine.Tests
                 {
                     var created = Body(Range(-14f, 14f), Range(0.5f, 10f), size: Range(0.2f, 0.8f));
                     created.FreezeRotation = random.Next(2) == 0;
+                    if (random.Next(2) == 0) created.CreateCircleCollider(Range(0.1f, 0.4f));
+                    if (random.Next(3) == 0) created.CreateCapsuleCollider(new Vector2(0.2f, 0.7f));
                     bodies.Add(created);
                 }
 
@@ -493,7 +495,7 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             Assert.That(_agency.RigidbodyObjects, Has.Count.EqualTo(bodies.Count));
-            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Count + 65));
+            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Sum(body => body.Colliders.Count) + 65));
         }
 
         [Test]

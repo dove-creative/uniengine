@@ -63,9 +63,12 @@ namespace BlackThunder.UniEngine.Tests
         {
             var body = _space.CreateBody("body", BodyType2D.Dynamic, Pose(x, y));
             body.FreezeRotation = true;
-            ColliderHandle2D collider = shape == "box"
-                ? body.CreateBoxCollider(Vector2.One)
-                : body.CreateCapsuleCollider(new Vector2(0.6f, 1f));
+            ColliderHandle2D collider = shape switch
+            {
+                "box" => body.CreateBoxCollider(Vector2.One),
+                "circle" => body.CreateCircleCollider(0.5f),
+                _ => body.CreateCapsuleCollider(new Vector2(0.6f, 1f)),
+            };
             collider.Friction = friction;
             return body;
         }
@@ -245,7 +248,8 @@ namespace BlackThunder.UniEngine.Tests
         }
 
         [TestCase("box", 1f), TestCase("box", 3f), TestCase("box", 8f),
-            TestCase("capsule", 1f), TestCase("capsule", 3f), TestCase("capsule", 8f)]
+            TestCase("capsule", 1f), TestCase("capsule", 3f), TestCase("capsule", 8f),
+            TestCase("circle", 1f), TestCase("circle", 3f), TestCase("circle", 8f)]
         public void SlidingBodiesNeverCatchTheSeams(string shape, float speed)
         {
             Ground().Friction = 0f;
@@ -259,6 +263,45 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(body.Position.Y, Is.EqualTo(0.5f).Within(0.003f), $"{index}");
             }
             Assert.That(body.Position.X, Is.EqualTo(speed * 2f).Within(0.01f));
+        }
+
+        [TestCase(0.5f, 0.5f)]
+        [TestCase(2f, 0.5f)]
+        [TestCase(0.25f, 1f)]
+        public void CirclesTouchTheCornersOfCellsOfAnyProportion(float width, float height)
+        {
+            var tiles = _space.CreateTileCollider("map", new Vector2(width, height), new[] { new Vector2Int(-1, -1) });
+            foreach (var degrees in new[] { 0f, 20f, 53f, 80f, 90f })
+            {
+                var away = new Vector2(MathF.Cos(degrees * MathF.PI / 180f), MathF.Sin(degrees * MathF.PI / 180f));
+                var circle = _space.CreateCircleCollider("circle", 0.4f, new Transform2D(away * 0.398f, 0f));
+                _space.Refresh();
+                var contact = circle.Collisions.Single().ContactPoints.Single();
+                Assert.That(Vector2.Distance(contact.Normal, away), Is.LessThan(1e-3f), $"{degrees}");
+                Assert.That(contact.Separation, Is.EqualTo(-0.002f).Within(1e-4f), $"{degrees}");
+                Assert.That(contact.Position.Length(), Is.LessThan(0.002f), $"{degrees}");
+                circle.Dispose();
+            }
+
+            Assert.That(tiles.IsConnected, Is.True);
+        }
+
+        [Test]
+        public void WheelsRollOverTerrainAndDropFromItsEdge()
+        {
+            Ground().Friction = 0.6f;
+            var wheel = Faller("circle", 6f, 0.5f, 0.6f);
+            wheel.FreezeRotation = false;
+            Run(0.25f);
+            wheel.LinearVelocity = new Vector2(3f, 0f);
+            Run(2f);
+            // A disk that starts sliding keeps two thirds of its speed once it rolls.
+            Assert.That(wheel.LinearVelocity.X, Is.EqualTo(2f).Within(0.02f));
+            Assert.That(wheel.AngularVelocity, Is.EqualTo(-2f / 0.5f * 180f / MathF.PI).Within(5f));
+            Assert.That(wheel.Position.Y, Is.EqualTo(0.5f).Within(0.005f));
+            wheel.LinearVelocity = new Vector2(20f, 0f);
+            Run(2.5f);
+            Assert.That(wheel.Position.Y, Is.LessThan(-1f));
         }
 
         [Test]
