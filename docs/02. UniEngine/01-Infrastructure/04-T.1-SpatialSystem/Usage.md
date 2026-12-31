@@ -26,6 +26,7 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
     - 3-2. Ray 공유
     - 3-3. 태그로 결과 고르기
     - 3-4. 현재 충돌 읽기
+    - 3-5. 막히지 않게 이동하기
 
 ## 1. 월드 설정 방법
 
@@ -80,6 +81,8 @@ Update는 바뀐 설정을 적용하고 엔진의 충돌 결과를 반영한 뒤
 | --- | --- | --- |
 | Manual | Rapier·Simplex 월드, Unity의 독립 월드 | Unity는 물리를 한 번 진행한다. Rapier와 Simplex는 시간을 진행하지 않고 충돌 판정만 갱신한다. |
 | External | Unity의 기존 물리 월드 | 물리를 진행하지 않고 외부에서 진행한 결과를 반영한다. |
+
+Rapier의 2D 공간에서는 `space.Refresh()`로 시간을 진행하지 않고 설정과 자세를 반영하고 콜백을 받을 수 있다.
 
 External에서도 설정·관계·콜백 처리를 위해 Update를 호출한다. 새 물리 단계가 없으면 마지막 접촉점으로 Stay를 전달한다. Rapier에서는 형상을 만들거나 옮긴 뒤 Update를 호출해야 질의 결과가 정확하다. Simplex의 질의는 바로 정확하며 접촉만 Update를 기다린다.
 
@@ -233,6 +236,7 @@ Forget·Rebuild는 소비자 메서드이다. 진행 중이던 관계는 다음 
 | 필요할 때 한 번 찾기 | Space의 Raycast·RaycastAll·Overlap 계열 |
 | 같은 질의의 결과를 여러 곳에서 매 틱 읽기 | 광선은 `Ray<P>`, 점은 `Pointer<P>` |
 | 핸들과 지금 충돌 중인 상대 읽기 | 핸들의 Collisions |
+| 핸들이 막히지 않고 갈 수 있는 거리 알기 | 2D 핸들의 CastMove·CastRotate |
 
 ### 3-1. 일회성 질의와 필터
 
@@ -311,3 +315,29 @@ foreach (var other in view.Collisions)
 - 목록을 보관하면 이후 Update에서도 값이 유지된다.
 
 충돌 결과만 읽는 소비자에게는 `IColliderHandle<Vector3>`나 View를 전달한다. 둘 다 핸들의 수명을 소유하지 않으며 IDisposable을 요구하지 않는다. 설정 변경과 해제는 핸들을 보유한 조립부가 맡는다.
+
+### 3-5. 막히지 않게 이동하기
+
+CastMove와 CastRotate는 핸들을 옮기지 않고 갈 수 있는 비율을 알려 준다. Rapier의 2D 공간에서 사용할 수 있다.
+
+```csharp
+void Move(Vector2 translation)
+{
+    var free = translation * player.CastMove(translation).Fraction;
+    player.Pose = new Transform2D(player.Pose.Position + free, player.Pose.Rotation);
+}
+
+Move(new Vector2(0f, fall));
+Move(new Vector2(walk, 0f));
+```
+
+player는 ColliderHandle2D이다. 한 번의 검사는 처음 막힌 곳에서 끝나므로, 바닥을 누르며 걷는 움직임은 세로와 가로를 나누어 검사한다. 앞서 옮긴 자세는 Update 없이 다음 검사에 반영된다.
+
+막은 상대와 닿은 곳은 결과에서 읽는다. 표면에 가까이 있는 상대를 모두 찾을 때는 OverlapCollider를 사용한다.
+
+```csharp
+var result = player.CastRotate(30f);
+if (result.IsBlocked) ShowTarget(result.Collider.Subject, result.Point);
+
+var touching = space.OverlapCollider(player, 0.005f);
+```

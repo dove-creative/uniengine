@@ -25,6 +25,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private bool _updating;
         private readonly Dictionary<IColliderObject<TPosition>, ColliderHandle<TPosition>> _colliderMap = new();
         private readonly List<ColliderHandle<TPosition>> _reservedObjects = new();
+        private readonly List<ColliderHandle<TPosition>> _unfilteredObjects = new();
         private readonly Queue<CollisionNotification<TPosition>> _notifications = new();
         private Action _disconnected;
 
@@ -208,13 +209,27 @@ namespace BlackThunder.UniEngine.SpatialSystem
             }
         }
 
-        internal void MapCollider(IColliderObject<TPosition> colliderObject, ColliderHandle<TPosition> handle) =>
+        internal void MapCollider(IColliderObject<TPosition> colliderObject, ColliderHandle<TPosition> handle)
+        {
             _colliderMap.Add(colliderObject, handle);
+            _unfilteredObjects.Add(handle);
+        }
 
         internal void UnmapCollider(IColliderObject<TPosition> colliderObject, ColliderHandle<TPosition> handle)
         {
             if (_colliderMap.TryGetValue(colliderObject, out var mapped) && ReferenceEquals(mapped, handle))
                 _colliderMap.Remove(colliderObject);
+            _unfilteredObjects.Remove(handle);
+        }
+
+        // Gives the engine the filters colliders were created with, for a query before their first update.
+        private protected void ApplyInitialFilters()
+        {
+            if (_unfilteredObjects.Count == 0) return;
+
+            var handles = _unfilteredObjects.ToArray();
+            _unfilteredObjects.Clear();
+            foreach (var handle in handles) handle.ApplyInitialFilter();
         }
 
         // Update
@@ -223,6 +238,14 @@ namespace BlackThunder.UniEngine.SpatialSystem
             using var scope = SpatialDispatch.Enter();
             ThrowIfInvalid();
             SpatialValidation.Positive(deltaTime, nameof(deltaTime));
+            Process(() => Agency.Advance(deltaTime));
+        }
+
+        // Applies settings, lets the engine observe the world and delivers what it observed.
+        private protected void Process(Action advance)
+        {
+            using var scope = SpatialDispatch.Enter();
+            ThrowIfInvalid();
             if (_updating || QueryManager.IsUpdating)
                 throw new InvalidOperationException("A world update cannot be nested.");
             _updating = true;
@@ -232,6 +255,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 var handles = SnapshotHandles();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.FreezeSettings();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.ApplySettings();
+                _unfilteredObjects.Clear();
                 foreach (ColliderHandle<TPosition> handle in handles) handle.Prepare();
                 if (!IsValid) return;
                 var exits = ReconcileRelations(handles);
@@ -243,7 +267,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                     if (pending.Pair.First == null || pending.Phase == CollisionPhase.Exit || pending.Holds)
                         _notifications.Enqueue(pending);
                 }
-                if (!IsValid || (Agency != null && !TryAdvance(deltaTime))) return;
+                if (!IsValid || (Agency != null && !TryAdvance(advance))) return;
                 var count = _notifications.Count;
                 foreach (var exit in exits)
                 {
@@ -262,9 +286,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
             finally { _updating = false; }
         }
 
-        private bool TryAdvance(float deltaTime)
+        private bool TryAdvance(Action advance)
         {
-            try { Agency.Advance(deltaTime); return true; }
+            try { advance(); return true; }
             catch (SpatialEngineException) { throw; }
             catch (Exception exception) when (!SpatialDispatch.IsPropagating(exception))
             {
@@ -524,6 +548,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             _bindings = null;
             _colliderMap.Clear();
             _reservedObjects.Clear();
+            _unfilteredObjects.Clear();
             var unsubscribe = _unsubscribe;
             _unsubscribe = null;
             _notifications.Clear();

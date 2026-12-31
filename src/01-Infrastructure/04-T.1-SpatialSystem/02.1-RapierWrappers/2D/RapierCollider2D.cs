@@ -29,10 +29,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public float Radius => _radius;
         public CapsuleDirection2D Direction => _direction;
 
+        // The filter the engine applies to this collider.
+        public R2.InteractionGroups Groups { get; private set; } = Filter(uint.MaxValue, uint.MaxValue);
+
         // The relations reported as started, by the other collider and kind, with their IDs.
         public Dictionary<(RapierCollider2D Other, bool Trigger), long> Relations { get; } = new();
 
         // Internal
+        private Action _changed;
         private Vector2 _size;
         private Vector2 _offset;
         private float _radius;
@@ -55,14 +59,34 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         // The native pose places the shape center; the domain pose stays the owner's pose.
         public R2.Pose NativePose => new(_position, _angle);
+        // The native pose after turning around the domain pose by the angle in radians.
+        public R2.Pose Turned(float angle)
+        {
+            var turned = _angle + angle;
+            return new R2.Pose(Pose.Position + Rotate(_offset, turned), turned);
+        }
+
         public Vector2 ToWorld(Vector2 local) => _position + Rotate(local, _angle);
 
-        public IntPtr CreateShape() => Kind switch
+        // Moves the surface outward by the growth, or inward by a negative one.
+        public IntPtr CreateShape(float growth = 0f) => Kind switch
         {
-            Shape.Box => R2.Cuboid(_size * 0.5f),
-            Shape.Circle => R2.Ball(_radius),
-            _ => Capsule(Vector2.Zero, _size, _direction),
+            Shape.Box when growth > 0f => R2.RoundCuboid(_size * 0.5f, growth),
+            Shape.Box => R2.Cuboid(_size * 0.5f + new Vector2(growth)),
+            Shape.Circle => R2.Ball(_radius + growth),
+            _ => Capsule(Vector2.Zero, _size + new Vector2(growth * 2f), _direction),
         };
+
+        // Limits a margin so that a small shape keeps at least half of its thickness.
+        public float Shrinkable(float margin) => MathF.Min(margin, Kind switch
+        {
+            Shape.Box => MathF.Min(_size.X, _size.Y) * 0.25f,
+            Shape.Circle => _radius * 0.5f,
+            _ => (_direction == CapsuleDirection2D.Vertical ? _size.X : _size.Y) * 0.25f,
+        });
+
+        // The distance from the pose that no point of the shape exceeds.
+        public float Reach => _offset.Length() + (Kind == Shape.Circle ? _radius : _size.Length() * 0.5f);
 
         // Matches a capsule of the given full size: the shorter side is the diameter along the axis.
         public static IntPtr Capsule(Vector2 center, Vector2 size, CapsuleDirection2D direction)
@@ -76,7 +100,11 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         public static float Radians(float degrees) => degrees * (MathF.PI / 180f);
 
-        public void Attach(R2.ColliderHandle native) => Native = native;
+        public void Attach(R2.ColliderHandle native, Action changed)
+        {
+            Native = native;
+            _changed = changed;
+        }
 
         public R2.ColliderHandle Release()
         {
@@ -90,23 +118,34 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             R2.Check(R2.r2Collider_SetPosition(Native, new R2.Pose(position, angle)));
             Pose = value;
             (_position, _angle) = (position, angle);
+            _changed();
         }
 
         public void SetEnabled(bool value)
         {
             R2.Check(R2.r2Collider_SetEnabled(Native, value ? RapierInterop.True : RapierInterop.False));
             Enabled = value;
+            _changed();
         }
 
         public void SetTrigger(bool value)
         {
             R2.Check(R2.r2Collider_SetSensor(Native, value ? RapierInterop.True : RapierInterop.False));
             IsTrigger = value;
+            _changed();
         }
 
         // Memberships carry Layers and the filter carries Masks; mode 0 requires both directions.
-        public void SetFilter(uint layers, uint masks) => R2.Check(R2.r2Collider_SetCollisionGroups(Native,
-            new R2.InteractionGroups { Memberships = layers, Filter = masks, TestMode = 0 }));
+        public void SetFilter(uint layers, uint masks)
+        {
+            var groups = Filter(layers, masks);
+            R2.Check(R2.r2Collider_SetCollisionGroups(Native, groups));
+            Groups = groups;
+            _changed();
+        }
+
+        private static R2.InteractionGroups Filter(uint layers, uint masks) =>
+            new() { Memberships = layers, Filter = masks, TestMode = 0 };
 
         public void SetSize(Vector2 value) => Reshape(() => _size = value);
         public void SetOffset(Vector2 value) => Reshape(() => _offset = value);
@@ -143,6 +182,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 try
                 {
                     var (position, angle) = Frame(Pose, _offset);
+                    _changed();
                     R2.Check(R2.r2Collider_SetShape(Native, shape));
                     R2.Check(R2.r2Collider_SetPosition(Native, new R2.Pose(position, angle)));
                     (_position, _angle) = (position, angle);

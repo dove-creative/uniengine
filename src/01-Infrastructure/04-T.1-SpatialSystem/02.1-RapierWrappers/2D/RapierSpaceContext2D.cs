@@ -7,7 +7,7 @@ using R2 = BlackThunder.UniEngine.SpatialSystem.Rapier.Rapier2DNative;
 namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 {
     // Owns one native world and converts its collision events and queries for the agency.
-    internal sealed class RapierSpaceContext2D
+    internal sealed partial class RapierSpaceContext2D
     {
         // Front
         public CollisionAgency2DRapier Agency { get; private set; }
@@ -16,6 +16,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private IntPtr _world;
         private IntPtr _events;
         private bool _released;
+        // Whether the world changed after the engine last observed it.
+        private bool _changed;
         private long _nextRelationship;
         private Action<AgencyCollisionNotification<Vector2>> _publish;
         private readonly Dictionary<(uint Index, uint Generation), RapierCollider2D> _colliders = new();
@@ -43,7 +45,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public CollisionAgencyBindings2D CreateBindings() => new(
             IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapCircle, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
-            new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule), Release);
+            new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule), Release,
+            CreateMoveBindings());
 
         public ColliderBindings2D ColliderBindings(RapierCollider2D collider)
         {
@@ -107,7 +110,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             }
             finally { R2.r2FreeSharedShape(shape); }
 
-            collider.Attach(native);
+            collider.Attach(native, () => _changed = true);
+            _changed = true;
             _colliders.Add(native.Key, collider);
 
             try { return new ColliderObject2DRapier(this, collider); }
@@ -124,6 +128,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.EndRelations();
             _colliders.Remove(collider.Native.Key);
             var native = collider.Release();
+            _changed = true;
             if (!_released) R2.Check(R2.r2RemoveCollider(native, RapierInterop.False));
         }
 
@@ -152,7 +157,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private void Update(float deltaTime)
         {
             RequireValid();
-            R2.Check(R2.r2DetectCollisions(_world, IntPtr.Zero, _events));
+            _changed = true;
+            Detect();
             var events = R2.Collect<R2.CollisionEvent>((buffer, capacity) =>
                 (int)R2.r2EventCollector_CollisionEvents(_events, buffer, (UIntPtr)capacity));
             R2.Check(R2.r2EventCollector_Clear(_events));

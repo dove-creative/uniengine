@@ -11,6 +11,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public const uint False = 0;
         public const uint CollisionEvents = 1;
         public const uint SensorEvent = 1 << 0;
+        public const uint ExcludeSensors = 1 << 3;
 
         // Colliders without a parent body count as fixed, so every body-type pair is enabled.
         public const ushort AllCollisionTypes = 1 | 12 | 2 | 52224 | 8704 | 32;

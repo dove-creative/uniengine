@@ -10,6 +10,21 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // Front
         public new ICollisionAgency2D Agency => (ICollisionAgency2D)base.Agency;
 
+        // How much a checked shape is shrunk, so that the surfaces it already touches do not block the move.
+        public float ContactMargin
+        {
+            get { ThrowIfInvalid(); return _contactMargin; }
+            set
+            {
+                ThrowIfInvalid();
+                SpatialValidation.Nonnegative(value, nameof(value));
+                _contactMargin = value;
+            }
+        }
+
+        // Internal
+        private float _contactMargin = 0.005f;
+
 
         // Content --------------------
         // Construction
@@ -111,6 +126,63 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 filter ?? SpatialQueryFilter.Default), filter ?? SpatialQueryFilter.Default);
         }
 
+        // Finds the other colliders within the distance from the surface of the collider.
+        public IReadOnlyList<ColliderHandle<Vector2>> OverlapCollider(ColliderHandle2D collider, float distance = 0f,
+            SpatialQueryFilter? filter = null)
+        {
+            ThrowIfInvalid();
+            SpatialValidation.Required(collider, nameof(collider));
+            SpatialValidation.Nonnegative(distance, nameof(distance));
+            if (!ReferenceEquals(collider.Space, this))
+                throw new ArgumentException("The collider belongs to another space.", nameof(collider));
 
+            var moves = PrepareMoves(collider);
+            if (moves == null) return NoColliders;
+
+            var query = filter ?? SpatialQueryFilter.Default;
+            return CopyColliders(moves.OverlapCollider(collider.ColliderObject, distance, query), query);
+        }
+
+        // Move
+        internal MoveResult2D CastMove(ColliderHandle2D collider, Vector2 translation)
+        {
+            var moves = PrepareMoves(collider);
+            if (moves == null || translation == Vector2.Zero) return MoveResult2D.Free;
+            return Resolve(moves.CastMove(collider.ColliderObject, translation, _contactMargin));
+        }
+
+        internal MoveResult2D CastRotate(ColliderHandle2D collider, float degrees)
+        {
+            var moves = PrepareMoves(collider);
+            if (moves == null || degrees == 0f) return MoveResult2D.Free;
+            return Resolve(moves.CastRotate(collider.ColliderObject, degrees, _contactMargin));
+        }
+
+        // Returns null for a collider that is not connected, which takes no part in queries.
+        private CollisionMoveBindings2D PrepareMoves(ColliderHandle2D collider)
+        {
+            if (!collider.IsValid) throw new ObjectDisposedException(nameof(collider));
+            if (Agency == null) return null;
+
+            var moves = RequireMoves();
+            ApplyInitialFilters();
+            return collider.IsConnected ? moves : null;
+        }
+
+        private CollisionMoveBindings2D RequireMoves() => Agency.Bindings.Moves
+            ?? throw new NotSupportedException("The connected engine does not support move checks.");
+
+        private MoveResult2D Resolve(AgencyMoveHit2D? hit) =>
+            hit is AgencyMoveHit2D value && value.Fraction < 1f
+                ? new MoveResult2D(value.Fraction, FindCollider(value.Collider), value.Point, value.Normal)
+                : MoveResult2D.Free;
+
+        // Update
+        // Applies settings and poses and delivers notifications as Update does, without advancing time.
+        public void Refresh()
+        {
+            ThrowIfInvalid();
+            Process(Agency == null ? null : RequireMoves().Refresh);
+        }
     }
 }

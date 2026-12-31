@@ -96,6 +96,62 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        public struct RigidBodyHandle
+        {
+            public IntPtr World;
+            public uint Index, Generation;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct QueryFilter
+        {
+            public uint Flags, UseGroups;
+            public InteractionGroups Groups;
+            public ColliderHandle ExcludeCollider;
+            public RigidBodyHandle ExcludeRigidBody;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct QueryOptions
+        {
+            public QueryFilter Filter;
+            public IntPtr Predicate, UserData;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ShapeCastOptions
+        {
+            public float MaxTimeOfImpact, TargetDistance;
+            public uint StopAtPenetration, ComputeImpactGeometryOnPenetration;
+        }
+
+        // The first witness and normal are in world space, on the collider that was hit.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ShapeCastHit
+        {
+            public ColliderHandle Collider;
+            public float TimeOfImpact;
+            public Vector Witness1, Witness2, Normal1, Normal2;
+            public uint Status;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct OptionalShapeCastHit
+        {
+            public ShapeCastHit Hit;
+            public uint Found;
+        }
+
+        // The center is in the local space of the shape and the velocities are in world space.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct NonlinearRigidMotion
+        {
+            public Pose Start;
+            public Vector LocalCenter, LinearVelocity;
+            public float AngularVelocity;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         public struct PodLayout
         {
             public UIntPtr RigidBodyDesc, ColliderDesc, ShapeDesc, JointDesc, SoftBodyMaterial;
@@ -108,11 +164,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         {
             Check(r2CheckAbi(RapierInterop.AbiVersion, 2, (UIntPtr)sizeof(float),
                 (UIntPtr)Marshal.SizeOf<Vector>(), (UIntPtr)Marshal.SizeOf<Pose>(), 0));
-            if (r2PodLayout().ColliderDesc != (UIntPtr)Marshal.SizeOf<ColliderDesc>())
+            var layout = r2PodLayout();
+            if (layout.ColliderDesc != (UIntPtr)Marshal.SizeOf<ColliderDesc>())
                 throw RapierInterop.Failure("The collider description layout does not match the native library.");
+            if (layout.QueryOptions != (UIntPtr)Marshal.SizeOf<QueryOptions>())
+                throw RapierInterop.Failure("The query options layout does not match the native library.");
             return true;
         });
 
+        private static readonly Lazy<QueryOptions> DefaultOptions = new(r2DefaultQueryOptions);
+
+        public static QueryOptions DefaultQuery => DefaultOptions.Value;
         public static void EnsureAbi() => _ = Abi.Value;
         public static void Check(uint status) => RapierInterop.Check(status, r2LastError);
         public static void CheckLast() => Check(r2LastStatus());
@@ -121,6 +183,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         // Shared shapes are owned by the caller and released with r2FreeSharedShape.
         public static IntPtr Cuboid(N.Vector2 halfExtents) => Created(r2CuboidSharedShape(new Vector(halfExtents)));
+        public static IntPtr RoundCuboid(N.Vector2 halfExtents, float border) =>
+            Created(r2RoundCuboidSharedShape(new Vector(halfExtents), border));
         public static IntPtr Ball(float radius) => Created(r2BallSharedShape(radius));
         public static IntPtr Capsule(N.Vector2 first, N.Vector2 second, float radius) =>
             Created(r2CapsuleSharedShape(new Vector(first), new Vector(second), radius));
@@ -196,6 +260,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static extern IntPtr r2CuboidSharedShape(Vector halfExtents);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2RoundCuboidSharedShape(Vector halfExtents, float borderRadius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2BallSharedShape(float radius);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -222,5 +289,20 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern UIntPtr r2IntersectShape(IntPtr world, IntPtr options, Pose pose, IntPtr shape,
             [Out] ColliderHandle[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2IntersectShape(IntPtr world, in QueryOptions options, Pose pose, IntPtr shape,
+            [Out] ColliderHandle[] buffer, UIntPtr capacity);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern QueryOptions r2DefaultQueryOptions();
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern OptionalShapeCastHit r2TryCastShape(IntPtr world, in QueryOptions options, Pose pose,
+            Vector velocity, IntPtr shape, ShapeCastOptions castOptions);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern OptionalShapeCastHit r2TryCastShapeNonlinear(IntPtr world, in QueryOptions options,
+            in NonlinearRigidMotion motion, IntPtr shape, float startTime, float endTime, uint stopAtPenetration);
     }
 }

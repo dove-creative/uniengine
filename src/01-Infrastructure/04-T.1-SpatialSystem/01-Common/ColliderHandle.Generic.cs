@@ -319,6 +319,14 @@ namespace BlackThunder.UniEngine.SpatialSystem
             });
         }
 
+        // Leaves later changes of the filter to the next update.
+        internal void ApplyInitialFilter()
+        {
+            if (_bindings == null) return;
+
+            TryRunBinding(() => _bindings?.SetFilter(AppliedLayers, AppliedMasks));
+        }
+
         internal void Prepare()
         {
             if (_bindings == null) return;

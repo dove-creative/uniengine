@@ -32,18 +32,19 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | `Ray<P>`·`Pointer<P>` | 월드 좌표로 지정한 광선의 질의와 점의 질의 |
 | UnityScreenProjection | Unity 카메라의 화면 위치를 질의에 쓸 월드 광선이나 점으로 변환 |
 | `SpatialBounds<P>` | 월드 범위의 최솟값·최댓값·중심·크기, 점의 포함 판정과 위치 제한 |
-| CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap |
+| CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap. 2D는 OverlapCollider와 Refresh 추가 |
 | `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권, 월드 범위 요청 |
 | CollisionAgency2DUnity·CollisionAgency3DUnity | 매니저에 부착하거나 Create로 생성하는 MonoBehaviour, 인스펙터에서 진행 방식과 경계 요청 설정 |
 | `ColliderHandle<P>` | 고정 Subject, Collider Object 연결, 태그, 설정·관계 스냅샷·생성 시 콜백·해제 |
-| ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근, 2D에서 겹친 대상의 앞뒤를 정하는 Z |
+| ColliderHandle2D·ColliderHandle3D | 차원별 Pose 접근, 2D에서 겹친 대상의 앞뒤를 정하는 Z와 이동 검사 CastMove·CastRotate |
+| MoveResult2D | 이동 검사의 결과. 갈 수 있는 비율, 막은 Collider와 접점·법선 |
 | `ISnapHandle<P>`·`SnapHandle<P>` | Collider 상속과 월드 기준점의 스냅 위치 계산 |
 | `IColliderObject<P>` | 원본 Collider 하나의 수명과 연결한 Handle, 형상별 Bindings |
 | `ICollisionSpace<P>` | 월드 범위·유효성의 읽기 계약. Agency가 연결한 Space를 보는 타입 |
 | `IColliderHandle<P>`·`CollisionView<P>` | Subject·Tags·Layers·Masks·Collisions·유효성의 비소유 읽기 계약 |
 | Unity 연결 | Collider Object와 원본 Collider 대응, PhysicsScene 연결, 자동 중계와 새 객체의 내부 고정 강체 |
 | PhysicalSpace | 미구현. 물리 운동과 공개 강체 기능은 후속 범위 |
-| Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의. 물리 진행은 하지 않음 |
+| Rapier 연결 | 자체 Rapier 월드의 몸체 없는 Collider, 충돌 이벤트·접촉점 변환과 질의, 2D 이동 검사. 물리 진행은 하지 않음 |
 | Simplex 연결 | 점·선분·삼각형 Collider의 생성과 질의, 통과하는 삼각형의 접촉. 3D만 지원하고 공통 형상은 만들지 않음 |
 
 공통 네임스페이스는 BlackThunder.UniEngine.SpatialSystem, Unity 연결은 그 아래 Unity, Rapier 연결은 그 아래 Rapier, Simplex 연결은 그 아래 Simplex이다. 공통 계약에는 엔진 타입을 노출하지 않는다. 도메인 객체는 공통 핸들을 보유하여 사용하며 핸들 상속이나 인터페이스 구현을 요구받지 않는다.
