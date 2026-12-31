@@ -15,6 +15,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             Box,
             Circle,
             Capsule,
+            Tiles,
         }
 
         // Front
@@ -26,13 +27,19 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public RapierBody2D Body { get; }
         public Transform2D Pose => Body?.Pose ?? _pose;
         public bool Enabled { get; private set; } = true;
-        public bool Active => Enabled && (Body?.Enabled ?? true);
+        // Terrain without cells has no shape to give to the engine, so its place is held by a disabled collider.
+        public bool HasShape => !IsTiles || _cells.Count > 0;
+        public bool Active => Enabled && HasShape && (Body?.Enabled ?? true);
+        private uint NativeEnabled => Enabled && HasShape ? RapierInterop.True : RapierInterop.False;
         public bool IsTrigger { get; private set; }
         public float Friction { get; private set; } = RapierInterop.DefaultFriction;
         public Vector2 Size => _size;
         public Vector2 Offset => _offset;
         public float Radius => _radius;
         public CapsuleDirection2D Direction => _direction;
+        public bool IsTiles => Kind == Shape.Tiles;
+        public Vector2 CellSize => _size;
+        public IReadOnlyList<Vector2Int> Cells => _cells;
 
         // The filter the engine applies to this collider.
         public R2.InteractionGroups Groups { get; private set; } = Filter(uint.MaxValue, uint.MaxValue);
@@ -46,13 +53,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private Action _reshaped;
         private R2.ColliderHandle? _physical;
         // The engine keeps the contact points of touching colliders until they move relative to each other, even when
-        // a shape changes. Every shape here looks the same after half a turn, so a new shape gets one.
+        // a shape changes. Every shape but terrain looks the same after half a turn, so a new shape gets one. The
+        // engine does not keep the points of terrain.
         private bool _flipped;
         private Transform2D _pose;
         private Vector2 _size;
         private Vector2 _offset;
         private float _radius;
         private CapsuleDirection2D _direction;
+        private IReadOnlyList<Vector2Int> _cells;
+        private HashSet<Vector2Int> _cellSet;
 
 
         // Content
@@ -70,6 +80,15 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             CapsuleDirection2D direction = CapsuleDirection2D.Vertical)
             : this(kind, default(Transform2D), size, radius, direction) => Body = body;
 
+        public RapierCollider2D(Transform2D pose, Vector2 cellSize, IReadOnlyList<Vector2Int> cells)
+            : this(Shape.Tiles, pose, cellSize) => Fill(cells);
+
+        private void Fill(IReadOnlyList<Vector2Int> cells)
+        {
+            _cells = cells;
+            _cellSet = new HashSet<Vector2Int>(cells);
+        }
+
         // The native pose places the shape center; the domain pose stays the owner's pose.
         public R2.Pose NativePose => Turned(0f);
         public Vector2 NativePivot => _flipped ? _offset : -_offset;
@@ -86,6 +105,76 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         {
             var frame = NativePose;
             return frame.Translation.Common + Rotate(local, frame.Angle);
+        }
+
+        public Vector2 ToLocal(Vector2 world)
+        {
+            var frame = NativePose;
+            return Rotate(world - frame.Translation.Common, -frame.Angle);
+        }
+
+        public Vector2 DirectionToLocal(Vector2 world) => Rotate(world, -NativePose.Angle);
+        public Vector2 DirectionToWorld(Vector2 local) => Rotate(local, NativePose.Angle);
+
+        // The corners, axis ends or center of the shape turned by the angle, the inset below its surface.
+        public Vector2[] Core(float angle, float inset)
+        {
+            var frame = Turned(angle);
+            var half = _size * 0.5f;
+            var local = Kind switch
+            {
+                Shape.Box => Corners(half - new Vector2(inset)),
+                Shape.Circle => new[] { Vector2.Zero },
+                _ => new[] { AxisEnd, -AxisEnd },
+            };
+
+            return Array.ConvertAll(local, point => frame.Translation.Common + Rotate(point, frame.Angle));
+
+            static Vector2[] Corners(Vector2 half) => new[]
+            {
+                half, new Vector2(-half.X, half.Y), -half, new Vector2(half.X, -half.Y),
+            };
+        }
+
+        // How far the outline of a round shape lies outside its core.
+        public float CoreRadius => Kind switch
+        {
+            Shape.Box => 0f,
+            Shape.Circle => _radius,
+            _ => MathF.Min(_size.X, _size.Y) * 0.5f,
+        };
+
+        private Vector2 AxisEnd => _direction == CapsuleDirection2D.Vertical
+            ? new Vector2(0f, MathF.Max(0f, _size.Y - _size.X) * 0.5f)
+            : new Vector2(MathF.Max(0f, _size.X - _size.Y) * 0.5f, 0f);
+
+        // The filled cells of terrain that touch the local bounds.
+        public IEnumerable<Vector2Int> CellsWithin(Vector2 minimum, Vector2 maximum)
+        {
+            var low = minimum / _size;
+            var high = maximum / _size;
+            bool Within(Vector2Int cell) =>
+                cell.X + 1 >= low.X && cell.X <= high.X && cell.Y + 1 >= low.Y && cell.Y <= high.Y;
+
+            var span = high - low + new Vector2(2f);
+            if (span.X * span.Y >= _cells.Count)
+            {
+                foreach (var cell in _cells)
+                {
+                    if (Within(cell)) yield return cell;
+                }
+
+                yield break;
+            }
+
+            for (var x = (int)MathF.Floor(low.X); x <= high.X; x++)
+            {
+                for (var y = (int)MathF.Floor(low.Y); y <= high.Y; y++)
+                {
+                    var cell = new Vector2Int(x, y);
+                    if (_cellSet.Contains(cell)) yield return cell;
+                }
+            }
         }
 
         // Of the shape around its own center, for a density of one.
@@ -111,8 +200,17 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             Shape.Box when growth > 0f => R2.RoundCuboid(_size * 0.5f, growth),
             Shape.Box => R2.Cuboid(_size * 0.5f + new Vector2(growth)),
             Shape.Circle => R2.Ball(_radius + growth),
+            Shape.Tiles => Tiles(),
             _ => Capsule(Vector2.Zero, _size + new Vector2(growth * 2f), _direction),
         };
+
+        private IntPtr Tiles()
+        {
+            var points = new R2.Vector[Math.Max(1, _cells.Count)];
+            for (var index = 0; index < _cells.Count; index++)
+                points[index] = new R2.Vector(new Vector2(_cells[index].X + 0.5f, _cells[index].Y + 0.5f) * _size);
+            return R2.Voxels(_size, points);
+        }
 
         // Limits a margin so that a small shape keeps at least half of its thickness.
         public float Shrinkable(float margin) => MathF.Min(margin, Kind switch
@@ -124,6 +222,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         // The distance from the pose that no point of the shape exceeds.
         public float Reach => _offset.Length() + (Kind == Shape.Circle ? _radius : _size.Length() * 0.5f);
+
+        // How far the point that a turn moves most is from the pose, not counting round outlines.
+        public float TurnRadius => _offset.Length() + Kind switch
+        {
+            Shape.Box => _size.Length() * 0.5f,
+            Shape.Circle => 0f,
+            _ => AxisEnd.Length(),
+        };
 
         // Matches a capsule of the given full size: the shorter side is the diameter along the axis.
         public static IntPtr Capsule(Vector2 center, Vector2 size, CapsuleDirection2D direction)
@@ -159,7 +265,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             R2.Check(R2.r2Collider_SetFriction(native, Friction));
             R2.Check(R2.r2Collider_SetSensor(native, IsTrigger ? RapierInterop.True : RapierInterop.False));
             R2.Check(R2.r2Collider_SetCollisionGroups(native, Groups));
-            R2.Check(R2.r2Collider_SetEnabled(native, Enabled ? RapierInterop.True : RapierInterop.False));
+            R2.Check(R2.r2Collider_SetEnabled(native, NativeEnabled));
             _physical = native;
         }
 
@@ -207,8 +313,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public void SetEnabled(bool value)
         {
             if (value == Enabled) return;
-            Write(handle => R2.r2Collider_SetEnabled(handle, value ? RapierInterop.True : RapierInterop.False));
             Enabled = value;
+            var native = NativeEnabled;
+
+            try { Write(handle => R2.r2Collider_SetEnabled(handle, native)); }
+            catch
+            {
+                Enabled = !value;
+                throw;
+            }
+
             _changed();
         }
 
@@ -248,6 +362,15 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             if (value != _direction) Reshape(() => _direction = value);
         }
 
+        public void SetCells(IReadOnlyList<Vector2Int> value)
+        {
+            if (_cellSet.SetEquals(value)) _cells = value;
+            else Reshape(() => Fill(value));
+        }
+
+        // Called once the collider exists, for terrain that starts without cells.
+        public void ApplyEmptiness() => R2.Check(R2.r2Collider_SetEnabled(Native, NativeEnabled));
+
         public void StartRelation(RapierCollider2D other, bool trigger, long id)
         {
             Relations.Add((other, trigger), id);
@@ -268,8 +391,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         private void Reshape(Action change)
         {
-            var saved = (_size, _offset, _radius, _direction, _flipped);
-            _flipped ^= _reshaping();
+            var saved = (_size, _offset, _radius, _direction, _flipped, _cells, _cellSet);
+            if (!IsTiles) _flipped ^= _reshaping();
             change();
 
             try
@@ -282,13 +405,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                     R2.Check(R2.r2Collider_SetShape(Native, shape));
                     if (Body == null) R2.Check(R2.r2Collider_SetPosition(Native, NativePose));
                     else R2.Check(R2.r2Collider_SetPositionWrtParent(Native, new R2.Pose(_offset, NativeTurn)));
+                    if (IsTiles) ApplyEmptiness();
                     _reshaped();
                 }
                 finally { R2.r2FreeSharedShape(shape); }
             }
             catch
             {
-                (_size, _offset, _radius, _direction, _flipped) = saved;
+                (_size, _offset, _radius, _direction, _flipped, _cells, _cellSet) = saved;
                 throw;
             }
         }

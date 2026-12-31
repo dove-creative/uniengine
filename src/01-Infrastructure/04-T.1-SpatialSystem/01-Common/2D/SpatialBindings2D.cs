@@ -97,4 +97,28 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Direction = SpatialValidation.Required(direction, nameof(direction));
         }
     }
+
+    public class TileColliderBindings2D : ColliderBindings2D
+    {
+        public Vector2 CellSize { get; }
+        public SpatialProperty<IReadOnlyList<Vector2Int>> Cells { get; }
+
+
+        public TileColliderBindings2D(
+            Vector2 cellSize,
+            SpatialProperty<IReadOnlyList<Vector2Int>> cells,
+            SpatialProperty<Transform2D> pose,
+            SpatialProperty<bool> enabled,
+            SpatialProperty<bool> isTrigger,
+            Func<bool> isValid,
+            Action<uint, uint> setFilter,
+            Action release = null,
+            Func<bool> isActive = null,
+            Action prepare = null)
+            : base(pose, enabled, isTrigger, isValid, setFilter, release, isActive, prepare)
+        {
+            CellSize = cellSize;
+            Cells = SpatialValidation.Required(cells, nameof(cells));
+        }
+    }
 }

@@ -89,6 +89,22 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return CreateCollider(handle, capsule => capsule.Create(Agency.Bindings.World));
         }
 
+        // Creates still terrain from cells of a grid. Repeated cells count once, and no cells at all are allowed.
+        public TileCollider2D CreateTileCollider(object subject, Vector2 cellSize, IEnumerable<Vector2Int> cells,
+            Transform2D? pose = null, ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U,
+            uint masks = uint.MaxValue)
+        {
+            SpatialValidation.Required(subject, nameof(subject));
+            var actualPose = CreationPose(pose);
+            SpatialValidation.Positive(cellSize.X, nameof(cellSize));
+            SpatialValidation.Positive(cellSize.Y, nameof(cellSize));
+            var distinct = TileCollider2D.Distinct(cells, nameof(cells));
+            if (Agency != null) TileCollider2D.RequireSupport(Agency.Bindings.World);
+            var handle = new TileCollider2D(this, subject, callbacks, layers, masks);
+            handle.Reserve(actualPose, cellSize, distinct);
+            return CreateCollider(handle, tiles => tiles.Create(Agency.Bindings.World));
+        }
+
         protected Transform2D CreationPose(Transform2D? pose)
         {
             ThrowIfInvalid();
@@ -107,6 +123,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 BoxColliderBindings2D _ => new BoxCollider2D(this, subject, callbacks, layers, masks),
                 CircleColliderBindings2D _ => new CircleCollider2D(this, subject, callbacks, layers, masks),
                 CapsuleColliderBindings2D _ => new CapsuleCollider2D(this, subject, callbacks, layers, masks),
+                TileColliderBindings2D _ => new TileCollider2D(this, subject, callbacks, layers, masks),
                 _ => new ColliderHandle2D(this, subject, callbacks, layers, masks),
             };
 
@@ -181,6 +198,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
         private CollisionMoveBindings2D PrepareMoves(ColliderHandle2D collider)
         {
             if (!collider.IsValid) throw new ObjectDisposedException(nameof(collider));
+            if (collider is TileCollider2D)
+                throw new NotSupportedException("A tile collider only blocks others; its own moves are not checked.");
             if (Agency == null) return null;
 
             var moves = RequireMoves();

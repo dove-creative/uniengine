@@ -46,6 +46,13 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         }
 
         [StructLayout(LayoutKind.Sequential)]
+        public struct VectorView
+        {
+            public IntPtr Data;
+            public UIntPtr Count;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
         public struct InteractionGroups
         {
             public uint Memberships, Filter, TestMode;
@@ -199,6 +206,19 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static IntPtr Cuboid(N.Vector2 halfExtents) => Created(r2CuboidSharedShape(new Vector(halfExtents)));
         public static IntPtr RoundCuboid(N.Vector2 halfExtents, float border) =>
             Created(r2RoundCuboidSharedShape(new Vector(halfExtents), border));
+        // Every point fills the cell of the grid that contains it.
+        public static IntPtr Voxels(N.Vector2 cellSize, Vector[] points)
+        {
+            var pinned = GCHandle.Alloc(points, GCHandleType.Pinned);
+
+            try
+            {
+                return Created(r2VoxelsSharedShapeFromPoints(new Vector(cellSize),
+                    new VectorView { Data = pinned.AddrOfPinnedObject(), Count = (UIntPtr)points.Length }));
+            }
+            finally { pinned.Free(); }
+        }
+
         public static IntPtr Ball(float radius) => Created(r2BallSharedShape(radius));
         public static IntPtr Capsule(N.Vector2 first, N.Vector2 second, float radius) =>
             Created(r2CapsuleSharedShape(new Vector(first), new Vector(second), radius));
@@ -275,6 +295,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2RoundCuboidSharedShape(Vector halfExtents, float borderRadius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern IntPtr r2VoxelsSharedShapeFromPoints(Vector voxelSize, VectorView points);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2BallSharedShape(float radius);

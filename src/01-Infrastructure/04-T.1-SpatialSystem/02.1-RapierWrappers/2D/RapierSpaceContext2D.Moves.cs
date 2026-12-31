@@ -24,9 +24,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Construction
         private CollisionMoveBindings2D CreateMoveBindings() => new(
             Refresh,
-            (collider, translation, margin) => CastMove(Require(collider), translation, margin),
-            (collider, degrees, margin) => CastRotate(Require(collider), degrees, margin),
-            (collider, distance, filter) => OverlapCollider(Require(collider), distance));
+            (collider, translation, margin) => CastMove(RequireMovable(collider), translation, margin),
+            (collider, degrees, margin) => CastRotate(RequireMovable(collider), degrees, margin),
+            (collider, distance, filter) => OverlapCollider(RequireMovable(collider), distance));
 
         private RapierCollider2D Require(IColliderObject<Vector2> value)
         {
@@ -35,6 +35,14 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 return collider.Source;
 
             throw new ArgumentException("The collider object belongs to another agency.", nameof(value));
+        }
+
+        // Terrain can neither shrink nor grow as these checks need.
+        private RapierCollider2D RequireMovable(IColliderObject<Vector2> value)
+        {
+            var collider = Require(value);
+            if (collider.IsTiles) throw new NotSupportedException("Tile terrain is not checked itself.");
+            return collider;
         }
 
         // Moves
@@ -53,6 +61,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 MaxTimeOfImpact = length + margin * LookAhead,
                 ComputeImpactGeometryOnPenetration = RapierInterop.True,
             };
+            var first = default(AgencyMoveHit2D?);
+            var reach = options.MaxTimeOfImpact;
             var shape = collider.CreateShape(-margin);
 
             try
@@ -63,7 +73,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                     var result = R2.r2TryCastShape(_world, in query, collider.NativePose, new R2.Vector(velocity),
                         shape, options);
                     R2.CheckLast();
-                    if (result.Found == RapierInterop.False) return null;
+                    if (result.Found == RapierInterop.False) break;
 
                     // Only the part of the move that goes into the surface closes the margin.
                     var hit = result.Hit;
@@ -76,12 +86,25 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                         continue;
                     }
 
+                    // The engine may find terrain too late, but never before anything else that is nearer.
+                    reach = MathF.Min(reach, hit.TimeOfImpact);
+                    if (_colliders.TryGetValue(hit.Collider.Key, out var found) && found.IsTiles) break;
+
                     var distance = hit.TimeOfImpact - margin / MathF.Max(speed, GrazingSpeed);
-                    return Blocked(hit, distance / length);
+                    first = Blocked(hit, distance / length);
+                    break;
                 }
             }
             finally { R2.r2FreeSharedShape(shape); }
+
+            if (_tiles.Count == 0) return first;
+
+            var tiles = CastMoveIntoTiles(collider, direction, reach + margin * LookAhead, length, margin);
+            return Nearer(first, tiles);
         }
+
+        private static AgencyMoveHit2D? Nearer(AgencyMoveHit2D? first, AgencyMoveHit2D? second) =>
+            second.HasValue && (!first.HasValue || second.Value.Fraction < first.Value.Fraction) ? second : first;
 
         private AgencyMoveHit2D? CastRotate(RapierCollider2D collider, float degrees, float margin)
         {
@@ -102,27 +125,35 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 LocalCenter = new R2.Vector(collider.NativePivot),
                 AngularVelocity = sign,
             };
+            var first = default(AgencyMoveHit2D?);
             var shrunk = collider.CreateShape(-margin);
 
             try
             {
-                for (var start = 0f; start < end; start += TurnStep)
+                for (var start = 0f; start < end && !first.HasValue; start += TurnStep)
                 {
                     var result = R2.r2TryCastShapeNonlinear(_world, in query, in motion, shrunk, start,
                         MathF.Min(start + TurnStep, end), RapierInterop.False);
                     R2.CheckLast();
-                    if (result.Found == RapierInterop.True)
-                        return Blocked(result.Hit, TurnBack(collider, query, result.Hit, sign) / total);
-                }
+                    if (result.Found == RapierInterop.False) continue;
 
-                return null;
+                    var hit = result.Hit;
+                    end = hit.TimeOfImpact;
+                    // Terrain is rarely found here and with a wrong point, but always later than the search below does.
+                    if (_colliders.TryGetValue(hit.Collider.Key, out var found) && found.IsTiles) break;
+                    first = Blocked(hit, TurnBack(collider, query, hit.Collider, end, sign) / total);
+                }
             }
             finally { R2.r2FreeSharedShape(shrunk); }
+
+            // Terrain only matters if it is met before.
+            return Nearer(first, CastRotateIntoTiles(collider, query, sign, end, total, margin));
         }
 
         // The shrunk shape turns too far. The gap does not close evenly in a turn, so the last angle at which the
         // real shape is clear of the blocking collider is searched for instead of being calculated.
-        private float TurnBack(RapierCollider2D collider, R2.QueryOptions query, R2.ShapeCastHit hit, float sign)
+        private float TurnBack(RapierCollider2D collider, R2.QueryOptions query, R2.ColliderHandle blocker,
+            float touching, float sign)
         {
             var shape = collider.CreateShape();
 
@@ -131,10 +162,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 bool Touches(float angle)
                 {
                     var found = Intersect(collider.Turned(angle * sign), shape, query);
-                    return Array.Exists(found, handle => handle.Key == hit.Collider.Key);
+                    return Array.Exists(found, handle => handle.Key == blocker.Key);
                 }
 
-                var touching = hit.TimeOfImpact;
                 if (!Touches(touching)) return touching;
 
                 var clear = touching;

@@ -22,6 +22,7 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
     - 2-3. Snap
     - 2-4. 핸들 삭제
     - 2-5. 강체
+    - 2-6. 타일 지형
 
 3. 질의 방법
     - 3-1. 일회성 질의와 필터
@@ -153,6 +154,7 @@ Update는 받은 시간만큼 물리를 한 단계 진행한다. 결과가 프�
 | 등록할 Collider | 방법 |
 | --- | --- |
 | 새 기본 형상 | `space.CreateBoxCollider` 등 |
+| 2D 타일 지형 | `space.CreateTileCollider` |
 | 새 점·선분·삼각형 | `agency.CreateSimplexCollider`로 만든 뒤 `space.BindCollider` |
 
 ### 2-1. 기본 형상 생성
@@ -265,6 +267,21 @@ var position = ball.Position;
 ```
 
 힘에 따라 움직이는 물체는 Dynamic, 코드로 옮기는 물체는 Kinematic으로 만든다. 강체를 옮기면 붙은 형상도 함께 움직이므로 형상의 Pose는 바꾸지 않는다. 계속 미는 힘은 매 단계 AddForce를 호출하고, `ball.Dispose()`는 붙은 형상까지 함께 해제한다. 나머지 설정은 [Physical System](03.2.%20Physical%20System.md)을 따른다.
+
+### 2-6. 타일 지형
+
+타일로 그린 바닥과 벽은 칸의 목록으로 한 번에 만든다. Rapier의 2D 공간에서 사용할 수 있다.
+
+```csharp
+var cells = new List<Vector2Int>();
+for (var x = 0; x < 20; x++) cells.Add(new Vector2Int(x, -1)); // the top of this floor is y = 0
+var ground = space.CreateTileCollider(map, new Vector2(0.5f, 0.5f), cells);
+
+cells.Remove(new Vector2Int(5, -1));
+ground.Cells = cells; // opens a hole
+```
+
+칸 (x, y)는 칸 크기의 x배에서 x+1배까지를 차지한다. 목록을 고친 뒤에는 Cells에 다시 지정해야 반영된다. 지형 전체가 Collider 하나이므로 어느 칸에 닿았는지는 접점의 위치로 구한다.
 
 ## 3. 질의 방법
 

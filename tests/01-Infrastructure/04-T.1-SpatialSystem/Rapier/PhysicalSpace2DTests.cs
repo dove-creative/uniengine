@@ -405,6 +405,7 @@ namespace BlackThunder.UniEngine.Tests
             float Range(float from, float to) => from + (float)random.NextDouble() * (to - from);
             for (var index = 0; index < 60; index++)
                 _space.CreateBoxCollider(new object(), new Vector2(0.5f), Pose(index * 0.5f - 15f, -0.25f));
+            var ground = _space.CreateTileCollider("ground", new Vector2(0.4f), Array.Empty<Vector2Int>());
             _space.SetBounds(new SpatialBounds<Vector2>(new Vector2(-15f, -5f), new Vector2(15f, 20f)),
                 SpatialBoundsMode.Physical);
             var bodies = new List<RigidbodyHandle2D>();
@@ -422,7 +423,7 @@ namespace BlackThunder.UniEngine.Tests
                 var body = bodies[random.Next(bodies.Count)];
                 var box = (BoxCollider2D)body.Colliders[0];
                 var small = new Vector2(Range(-1f, 1f), Range(-1f, 1f));
-                switch (random.Next(14))
+                switch (random.Next(16))
                 {
                     case 0: body.Dispose(); bodies.Remove(body); break;
                     case 1: body.Enabled = !body.Enabled; break;
@@ -436,6 +437,11 @@ namespace BlackThunder.UniEngine.Tests
                     case 9: body.CastRotate(small.X * 90f); break;
                     case 10: _space.OverlapCollider(box, 0.01f); break;
                     case 11: box.Offset = small * 0.2f; break;
+                    case 12:
+                        ground.Cells = Enumerable.Range(0, random.Next(200))
+                            .Select(_ => new Vector2Int(random.Next(-35, 35), random.Next(0, 12))).ToArray();
+                        break;
+                    case 13: ground.Pose = Pose(small.X, small.Y, small.X * 10f); break;
                     default: _space.Refresh(); break;
                 }
 
@@ -456,7 +462,7 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             Assert.That(_agency.RigidbodyObjects, Has.Count.EqualTo(bodies.Count));
-            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Count + 64));
+            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Count + 65));
         }
 
         [Test]

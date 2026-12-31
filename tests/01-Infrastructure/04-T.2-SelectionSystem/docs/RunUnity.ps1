@@ -47,7 +47,7 @@ if ($CoreSource) {
             Write-Text (Join-Path $core "$module/$relative") ([IO.File]::ReadAllText($file.FullName).TrimEnd())
         }
     }
-    foreach ($relative in @('02-O.1-Objects/Transform2D.cs', '02-O.1-Objects/Transform3D.cs',
+    foreach ($relative in @('02-O.1-Objects/Transform2D.cs', '02-O.1-Objects/Vector2Int.cs', '02-O.1-Objects/Transform3D.cs',
         '03-M.2-ExceptionHandler/ExceptionHandler.cs')) {
         $content = [IO.File]::ReadAllText((Join-Path $root "src/01-Infrastructure/$relative")).TrimEnd()
         Write-Text (Join-Path $core $relative) $content

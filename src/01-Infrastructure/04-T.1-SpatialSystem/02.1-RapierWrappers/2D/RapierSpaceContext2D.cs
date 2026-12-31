@@ -54,8 +54,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public CollisionAgencyBindings2D CreateBindings() => new(
             IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapCircle, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
-            new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule), Release,
-            CreateMoveBindings());
+            new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule,
+                (pose, cellSize, cells) => Create(new RapierCollider2D(pose, cellSize, cells))),
+            Release, CreateMoveBindings());
 
         public ColliderBindings2D ColliderBindings(RapierCollider2D collider)
         {
@@ -77,6 +78,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                     return new CircleColliderBindings2D(
                         new SpatialProperty<float>(() => collider.Radius, collider.SetRadius), offset, pose, enabled,
                         trigger, IsValid, collider.SetFilter, Release, IsActive);
+                case RapierCollider2D.Shape.Tiles:
+                    return new TileColliderBindings2D(collider.CellSize,
+                        new SpatialProperty<IReadOnlyList<Vector2Int>>(() => collider.Cells, collider.SetCells), pose,
+                        enabled, trigger, IsValid, collider.SetFilter, Release, IsActive);
                 default:
                     return new CapsuleColliderBindings2D(size, offset,
                         new SpatialProperty<CapsuleDirection2D>(() => collider.Direction, collider.SetDirection), pose,
@@ -126,6 +131,12 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.Attach(native, () => _changed = true, () => Reshaping(collider), () => ReplacePhysical(collider));
             _changed = true;
             _colliders.Add(native.Key, collider);
+            if (collider.IsTiles)
+            {
+                _tiles.Add(collider);
+                collider.ApplyEmptiness();
+            }
+
             if (collider.Body != null)
             {
                 collider.Body.Colliders.Add(collider);
@@ -148,6 +159,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.EndRelations();
             _colliders.Remove(collider.Native.Key);
             _reshaped.Remove(collider);
+            _tiles.Remove(collider);
             var native = collider.Release();
             collider.Body?.Colliders.Remove(collider);
             if (_released) return;
@@ -163,6 +175,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             _publish = null;
             foreach (var collider in _colliders.Values) collider.Release();
             _colliders.Clear();
+            _tiles.Clear();
             foreach (var body in _bodies) body.Abandon();
             _bodies.Clear();
             var events = _events;
@@ -270,13 +283,18 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             var (owner1, owner2) = swapped ? (second, first) : (first, second);
             var native = R2.Collect<R2.ContactPoint>((buffer, capacity) =>
                 (int)R2.r2ContactPoints(first.Native, second.Native, buffer, (UIntPtr)capacity));
+            // The engine measures the points of terrain from somewhere inside it, so only the other side is usable.
+            if (owner1.IsTiles && owner2.IsTiles) return Array.Empty<ContactPoint<Vector2>>();
             var points = new List<ContactPoint<Vector2>>(native.Length);
 
             foreach (var point in native)
             {
-                var position = (owner1.ToWorld(point.LocalPoint1.Common) + owner2.ToWorld(point.LocalPoint2.Common))
-                    * 0.5f;
                 var normal = point.Normal.Common;
+                var position = owner1.IsTiles
+                    ? owner2.ToWorld(point.LocalPoint2.Common) - normal * (point.Distance * 0.5f)
+                    : owner2.IsTiles
+                        ? owner1.ToWorld(point.LocalPoint1.Common) + normal * (point.Distance * 0.5f)
+                        : (owner1.ToWorld(point.LocalPoint1.Common) + owner2.ToWorld(point.LocalPoint2.Common)) * 0.5f;
                 points.Add(new ContactPoint<Vector2>(position, swapped ? normal : -normal, point.Distance));
             }
 

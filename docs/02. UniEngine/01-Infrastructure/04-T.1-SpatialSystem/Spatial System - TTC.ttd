@@ -125,6 +125,19 @@
               "fontSize": 12,
               "summary": "기존 Collider Object의 Handle을 만들어 연결",
               "detail": "- 콜백·Layers·Masks도 함께 지정 가능\n- 같은 Agency의 미연결 Collider Object만 허용"
+            },
+            {
+              "id": "9ab3e07d5c",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Create Tiles",
+              "x": 960,
+              "y": 200,
+              "width": 90,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "2D에서 칸의 목록으로 고정 지형을 만드는 메서드 `CreateTileCollider`",
+              "detail": "- 결과: `TileCollider2D`, 지형 전체가 Collider 하나\n- 인자: Subject, 칸 크기, 칸 목록, 자세\n- `Cells`를 다시 지정하면 지형 교체, 빈 목록 허용\n- 강체에 붙일 수 없고 지형 자신의 이동 검사는 미지원"
             }
           ]
         },
@@ -1261,7 +1274,7 @@
                 }
               ],
               "summary": "Rapier 공식 C 바인딩으로 자체 월드 하나를 만들어 소유하는 Agency",
-              "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 2D: 이동 검사와 OverlapCollider, Refresh 지원\n- 2D: 충돌 전용, 강체·중력은 PhysicalAgency2DRapier 사용\n- 3D: 충돌 전용, 3D 물리 Agency는 아직 없음\n- 기존 월드·외부 Collider 주입은 미지원",
+              "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 2D: 이동 검사, 타일 지형, OverlapCollider, Refresh 지원\n- 2D: 충돌 전용, 강체·중력은 PhysicalAgency2DRapier 사용\n- 3D: 충돌 전용, 3D 물리 Agency는 아직 없음\n- 기존 월드·외부 Collider 주입은 미지원",
               "children": [
                 {
                   "id": "_VOCu6nhwM-YB9AFULTT-8",

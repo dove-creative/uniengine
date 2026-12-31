@@ -32,7 +32,8 @@ Spatial System은 이미 검증된 외부 엔진을 UniEngine에 맞게 감싸, 
 | `Ray<P>`·`Pointer<P>` | 월드 좌표로 지정한 광선의 질의와 점의 질의 |
 | UnityScreenProjection | Unity 카메라의 화면 위치를 질의에 쓸 월드 광선이나 점으로 변환 |
 | `SpatialBounds<P>` | 월드 범위의 최솟값·최댓값·중심·크기, 점의 포함 판정과 위치 제한 |
-| CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap. 2D는 OverlapCollider와 Refresh 추가 |
+| CollisionSpace2D·CollisionSpace3D | 차원별 형상 생성·자세·Overlap. 2D는 타일 지형, OverlapCollider와 Refresh 추가 |
+| TileCollider2D | 같은 크기의 칸으로 이루어진 고정 지형을 Collider 하나로 제공 |
 | `ICollisionAgency<P>`·`CollisionAgency<P>` | 외부 물리 월드와 Collider Object 관리, 진행 방식·원본 소유권, 월드 범위 요청 |
 | CollisionAgency2DUnity·CollisionAgency3DUnity | 매니저에 부착하거나 Create로 생성하는 MonoBehaviour, 인스펙터에서 진행 방식과 경계 요청 설정 |
 | `ColliderHandle<P>` | 고정 Subject, Collider Object 연결, 태그, 설정·관계 스냅샷·생성 시 콜백·해제 |
