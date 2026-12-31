@@ -285,9 +285,14 @@ namespace BlackThunder.UniEngine.Tests
             var error = Assert.Throws<GdlException>(() => editor.Run("APPLY two TO r1"));
             Assert.That(error.Message, Does.Contain("has other lanes than"));
             error = Assert.Throws<GdlException>(() => editor.Run(
-                "DEFINE template six AS (-4.5b, -1.5b, 1.5f, 4.5f, 7.5f) WIDTH 3 SHOULDER 1 APPLY six TO r1"));
+                "DEFINE template six AS (-4.5b, -1.5b, 1.5f, 4.5f, 7.5b) WIDTH 3 SHOULDER 1 APPLY six TO r1"));
             Assert.That(error.Message, Does.Contain("branches off across other lanes"));
             Assert.That(Describe(editor), Is.EqualTo(before));
+
+            // Another lane that goes the same way leads to the ramp as well.
+            editor.Run("DEFINE template six AS (-4.5b, -1.5b, 1.5f, 4.5f, 7.5f) WIDTH 3 SHOULDER 1 APPLY six TO r1");
+            Assert.That(ramp.Lanes[0].Previous.Count, Is.EqualTo(2));
+            BrushHand.CheckGround(editor.Roads.ToArray(), editor.Junctions.ToArray());
         }
 
         [TestCase("APPLY wide TO a", "r2 is 14 long, but needs 16")]

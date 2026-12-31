@@ -540,16 +540,16 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That((_hand.Lanes.Along, _hand.Lanes.Lanes.Single()), Is.EqualTo((43f, lane)));
         }
 
-        // It would go across the lane beside it.
+        // It would go across the lanes that come the other way.
         [Test]
         public void SelectedLanesStayAfterARefusedClick()
         {
             Begin(Road);
             ClickLane("a", 40f, 2);
-            Assert.That(Click(80f, -40f), Is.EqualTo(TdlClick.Refused));
+            Assert.That(Click(80f, 40f), Is.EqualTo(TdlClick.Refused));
             Assert.That((_hand.Step, _hand.Lanes?.Lanes.Count, News.Count()),
                 Is.EqualTo((TdlStep.SelectLanes, (int?)1, 0)));
-            // With that lane as well.
+            // On its own side there is a way, here for the lane beside it as well.
             Assert.That(ClickLane("a", 40f, 3), Is.EqualTo(TdlClick.Selected));
             Assert.That(Click(80f, -40f), Is.EqualTo(TdlClick.Drawn));
             Assert.That(_editor.Roads[^1].Lanes, Has.Count.EqualTo(2));

@@ -202,6 +202,15 @@ namespace BlackThunder.UniEngine.Tests
                     Release();
                     _hand.IsBending = false;
                 }
+                // Shoulders that fit.
+                var first = _editor.Roads[0];
+                Point(PointAt(first), RoadHandle.OfShoulder(first, isRight: false));
+                Press();
+                _hand.Drag(_start + new Vector2(0f, 0.5f));
+                Release();
+                Follow();
+                _editor.Undo();
+                Follow();
                 // A road that has all the lanes that it can get.
                 _hand.MostLanes = 2;
                 Point(PointAt(road), RoadHandle.OfNewLane(road, isRight: true));
@@ -234,7 +243,16 @@ namespace BlackThunder.UniEngine.Tests
                 Press();
                 foreach (var way in new[] { 5f, 100f }) _hand.Drag(_start + new Vector2(way, way));
                 Release();
-                end.IsLocked = _hand.IsDeleting = false;
+                end.IsLocked = false;
+                // A Junction, without its roads.
+                _hand.IsDeleting = true;
+                var crossing = (Node)_editor.Find("p2").Single();
+                Point(new Detection<Vector2>(crossing.Position, crossing));
+                Click();
+                Follow();
+                _editor.Undo();
+                Follow();
+                _hand.IsDeleting = false;
                 _hand.Mode = TdlMode.Craft;
             }
 
@@ -303,6 +321,7 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(_hand.Selection.Selections.Select(handle => handle.Subject).Distinct(),
                     Is.EquivalentTo(_hand.Selected), action);
                 if (IsCrafting) Assert.That(_hand.Selected, Is.Empty, action);
+                Assert.That(_hand.SelectedJunctions, IsCrafting ? Is.Empty : Is.SubsetOf(_editor.Junctions), action);
 
                 var canGetLane = _hand.Pointed?.Avenue.Lanes.Count < _hand.MostLanes;
                 Assert.That(!_hand.Bending.HasValue || step == TdlStep.ModifySpine, Is.True, action);
@@ -443,13 +462,22 @@ namespace BlackThunder.UniEngine.Tests
                 var isStart = IsCrafting && !isDeleting && handle is TdlHandle.Ground or TdlHandle.Spine;
                 if (IsFull && (isDrawing || IsCrafting && !isDeleting && isStart)) return;
                 var (together, selected) = (_hand.MarkedRoads, _hand.Selected);
+                var (corners, junctions) = (_hand.MarkedJunctions, _hand.SelectedJunctions);
+                // What a click means where only whole things are meant.
+                var corner = IsCrafting || step != TdlStep.Idle || _detection.Node == null ? null
+                    : _editor.Junctions.FirstOrDefault(each => _editor.FindPoints(each).Contains(_detection.Node));
                 if (!IsCrafting && step == TdlStep.Idle)
                 {
                     Assert.That(handle, Is.EqualTo(_road == null ? TdlHandle.Ground : TdlHandle.Spine));
-                    Assert.That((_hand.PointedRoad, marked), Is.EqualTo((_road, (object)(isDeleting ? _road : null))));
+                    Assert.That((_hand.PointedRoad, _hand.PointedJunction, marked), Is.EqualTo(
+                        (_road, corner, isDeleting ? (object)_road ?? corner : null)));
                 }
-                if (marked is Avenue one) Assert.That(together, Is.EqualTo(
-                    _hand.IsDeleting && selected.Contains(one) ? selected : new[] { one }));
+                var isTogether = marked is Avenue && selected.Contains(marked)
+                    || marked is Junction && junctions.Contains(marked);
+                Assert.That(corners, Is.EqualTo(isTogether ? junctions
+                    : marked is Junction single ? new[] { single } : Array.Empty<Junction>()));
+                if (isTogether) Assert.That(together, Is.EqualTo(selected));
+                else if (marked is Avenue one) Assert.That(together, Is.EqualTo(new[] { one }));
                 else Assert.That(together, Is.EqualTo(
                     _hand.IsDeleting && _hand.Area is { Roads: var caught } ? caught : Array.Empty<Avenue>()));
 
@@ -469,6 +497,16 @@ namespace BlackThunder.UniEngine.Tests
                         _ => selected.Except(picked),
                     };
                 Assert.That(_hand.Selected, Is.EquivalentTo(next));
+                if (!IsCrafting && !isDeleting && step == TdlStep.Idle)
+                {
+                    var met = corner == null ? Array.Empty<Junction>() : new[] { corner };
+                    Assert.That(_hand.SelectedJunctions, Is.EquivalentTo(_hand.SelectType switch
+                    {
+                        SelectType.Clean => met,
+                        SelectType.Additional => junctions.Union(met),
+                        _ => junctions.Except(met),
+                    }));
+                }
                 var expected = isDeleting && marked == null ? TdlClick.None
                     : isDeleting && together.Any(IsLocked) ? TdlClick.Refused
                     : !isDeleting && !IsCrafting ? step == TdlStep.Idle && canClick ? TdlClick.Selected : TdlClick.None
@@ -485,8 +523,10 @@ namespace BlackThunder.UniEngine.Tests
                 Assert.That(click, Is.EqualTo(expected), _hand.Refusal);
                 if (marked is Avenue && click == TdlClick.Dropped)
                     Assert.That(_editor.Roads.Intersect(together), Is.Empty);
+                if (click == TdlClick.Dropped) Assert.That(_editor.Junctions.Intersect(corners), Is.Empty);
                 if (click is TdlClick.Selected or TdlClick.None && !IsCrafting && step == TdlStep.Idle)
-                    Assert.That(click == TdlClick.Selected, Is.EqualTo(!_hand.Selected.SequenceEqual(selected)));
+                    Assert.That(click == TdlClick.Selected, Is.EqualTo(
+                        !_hand.Selected.SequenceEqual(selected) || !_hand.SelectedJunctions.SequenceEqual(junctions)));
                 if (click is TdlClick.Started or TdlClick.Drawn && !isOnRoad)
                     Assert.That(_hand.Next?.Start, Is.EqualTo(_detection.Position));
             }
@@ -574,11 +614,13 @@ namespace BlackThunder.UniEngine.Tests
             private void DropSelected()
             {
                 var (step, selected, roads) = (_hand.Step, _hand.Selected, _editor.Roads);
-                var isMeant = step == TdlStep.Idle && selected.Count > 0;
+                var junctions = _hand.SelectedJunctions;
+                var isMeant = step == TdlStep.Idle && selected.Count + junctions.Count > 0;
                 var expected = isMeant ? TdlClick.Dropped : TdlClick.None;
                 Assert.That(_hand.DropSelected(), Is.EqualTo(expected), _hand.Refusal);
                 Assert.That(_editor.Roads, Is.EqualTo(isMeant ? roads.Except(selected) : roads));
-                if (!isMeant) Assert.That((_hand.Step, _hand.Selected.Count), Is.EqualTo((step, selected.Count)));
+                if (isMeant) Assert.That(_editor.Junctions.Intersect(junctions), Is.Empty);
+                else Assert.That((_hand.Step, _hand.Selected.Count), Is.EqualTo((step, selected.Count)));
             }
 
             private void Release()

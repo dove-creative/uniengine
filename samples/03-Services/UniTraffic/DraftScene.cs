@@ -43,7 +43,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             get => IsSelecting ? null : Manipulator.SpineType;
             set
             {
-                if (value == Line) return;
+                if (value == Line && !IsBulldozing) return;
+                if (IsBulldozing) (_isBulldozing, IsDeleting) = (false, false);
                 if (value is { } type) Manipulator.SpineType = type;
                 Manipulator.Mode = value == null ? TdlMode.Selection : TdlMode.Craft;
                 LineChanged?.Invoke();
@@ -51,6 +52,29 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
         public event Action LineChanged;
         public bool IsSelecting => Manipulator.Mode == TdlMode.Selection;
+        // Whether each click deletes the whole road or Junction there at once, until this is off again. The line that
+        // was chosen before comes back then, and choosing one ends it as well. LineChanged tells of both.
+        public bool IsBulldozing
+        {
+            get => _isBulldozing;
+            set
+            {
+                if (value == _isBulldozing) return;
+                if (!value)
+                {
+                    Line = _lineBefore;
+                    return;
+                }
+
+                if (Manipulator.Step != TdlStep.Idle) Stop();
+                (_isBulldozing, _lineBefore) = (true, Line);
+                Manipulator.Mode = TdlMode.Selection;
+                // Nothing is selected, so that a click never takes more than what it is at.
+                Manipulator.Cancel();
+                IsDeleting = true;
+                LineChanged?.Invoke();
+            }
+        }
         public bool AwaitsBend => Manipulator.AwaitsBend;
         public Vector2? Bend => Manipulator.Bend;
         public IReadOnlyList<Vector2> Way => Manipulator.NextSpine;
@@ -85,9 +109,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // it or with the end of a drag. The ground of a Junction or of the roads has parts that lie on each other.
         public object Marked => Manipulator.Marked;
         public IReadOnlyList<Avenue> MarkedRoads => Manipulator.MarkedRoads;
-        public IReadOnlyList<Vector2[]> MarkedGround => (Marked is Junction junction
-                ? new[] { Designs.GetDesign(junction) } : MarkedRoads.Select(road => Designs.GetDesign(road)))
-            .Where(design => design != null).SelectMany(design => design.Pavement).Select(FindCorners).ToArray();
+        public IReadOnlyList<Junction> MarkedJunctions => Manipulator.MarkedJunctions;
+        public IReadOnlyList<Vector2[]> MarkedGround => MarkedRoads.Select(road => Designs.GetDesign(road))
+            .Concat(MarkedJunctions.Select(junction => Designs.GetDesign(junction)))
+            .SelectMany(FindGround).ToArray();
         // From the Spine of the next road to the left and the right edge of its pavement.
         public (float Left, float Right) Sides =>
             new TemplateSketch(Manipulator.Next?.Template ?? Template).Pavement;
@@ -96,6 +121,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         public IReadOnlyList<Avenue> Selected => Manipulator.Selected;
         // The one that a click would select, or a drag would move.
         public Avenue PointedRoad => Manipulator.PointedRoad;
+        // Corners and crossings between the roads are only selected and deleted.
+        public IReadOnlyList<Junction> SelectedJunctions => Manipulator.SelectedJunctions;
+        public Junction PointedJunction => Manipulator.PointedJunction;
+        public IReadOnlyList<Vector2[]> GetGround(Junction junction) => FindGround(Designs.GetDesign(junction)).ToArray();
         // The rectangle that is dragged, and the roads that it has caught. Its sides are turned like the view.
         public (IReadOnlyList<Vector2> Corners, IReadOnlyList<Avenue> Roads)? Area => Manipulator.Area;
         public float AreaRotation
@@ -195,6 +224,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         private const float EdgeSize = 7f;
         private const float NewLaneSize = 22f;
         private const float BendSize = 10f;
+        private bool _isBulldozing;
+        private SpineType? _lineBefore;
         // How much of the ground one pixel shows where the pointer is.
         private float _scale;
         private (Avenue Road, bool IsRight, float Along)? _edge;
@@ -283,19 +314,20 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var exact = place;
             place = Round(place);
             _pointer = node?.Position ?? place;
+            // A Junction reaches a little under its roads.
+            var crossing = Junctions.FirstOrDefault(junction => LiesOn(Designs.GetDesign(junction)));
             if (IsSelecting)
             {
-                // All of the pavement is the road, and a Junction is only ground between roads.
+                // All of the pavement is the road, and the Junction is what lies between the roads.
                 (_edge, _bend) = (null, null);
                 _pointed = Avenues.Select(avenue => FindOn(avenue, place)).Where(each => each is { Segment: not null })
                     .OrderBy(each => Vector2.Distance(each.Value.Position, place)).FirstOrDefault()
-                    ?? new Detection<Vector2>(place);
+                    ?? (crossing != null ? Meet(Editor.FindPoints(crossing)[0]) : new Detection<Vector2>(place));
                 Manipulator.Point(_pointed);
                 return;
             }
 
-            // A Junction reaches a little under its roads, and comes first there.
-            var crossing = Junctions.FirstOrDefault(junction => LiesOn(Designs.GetDesign(junction)));
+            // Here the Junction comes first.
             (_edge, _bend) = (null, null);
             var handle = node == null && IsPicking
                 ? FindBend(exact) ?? FindHandle(place, exact, crossing != null) : null;
@@ -402,6 +434,9 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 return point == null ? null : new Detection<Vector2>(point.Position, point);
             }
         }
+
+        private static IEnumerable<Vector2[]> FindGround(Design design) =>
+            design == null ? Array.Empty<Vector2[]>() : design.Pavement.Select(FindCorners);
 
         // Around an area. Its sides follow each other, but each of them can go either way.
         private static Vector2[] FindCorners(Area area)
@@ -590,7 +625,8 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // Edit --------------------
         public bool EraseSelected()
         {
-            var names = GetNames(Selected);
+            var names = string.Join(", ", Selected.Select(GetName).Concat(
+                SelectedJunctions.Select(junction => Editor.GetName(Editor.FindPoints(junction)[0]))));
             var click = Manipulator.DropSelected();
             if (click == TdlClick.Refused) Refuse($"{names} 지우기");
             else if (click == TdlClick.Dropped) Error = null;

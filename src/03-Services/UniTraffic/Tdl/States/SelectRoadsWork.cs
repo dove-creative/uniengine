@@ -6,7 +6,7 @@ using BlackThunder.UniEngine.StateMachines.Usm;
 
 namespace BlackThunder.UniTraffic
 {
-    // Selects the road that is clicked, or drags a rectangle over the ground. In the end the roads in it are selected,
+    // Selects the road or the Junction that is clicked, or drags a rectangle over the ground. In the end the roads in it are selected,
     // or taken away while IsDeleting is on. Before that they are only found, so that everybody can see which ones it
     // would be.
     internal class SelectRoadsWork : TdlWork
@@ -33,7 +33,7 @@ namespace BlackThunder.UniTraffic
             if (input is TdlSignal.Click && !_isHeld)
             {
                 var isChanging = Manipulator.ChangesSelected;
-                Manipulator.Select(Manipulator.RoadThere, Manipulator.SelectType);
+                Manipulator.Select(Manipulator.ThingThere, Manipulator.SelectType);
                 return Success(isChanging ? TdlClick.Selected : TdlClick.None);
             }
 
@@ -51,14 +51,14 @@ namespace BlackThunder.UniTraffic
 
             if (!Manipulator.IsDeleting)
             {
-                Manipulator.Hub.Select(Manipulator.SelectType);
+                Manipulator.SelectArea();
                 return Success(ManipulatorResult.Dragged);
             }
 
             // A text can have come since the last drag.
             Found = Selector.Select();
             var roads = Manipulator.FindRoads(Found);
-            return roads.Count == 0 || Manipulator.TryDrop(roads)
+            return roads.Count == 0 || Manipulator.TryDrop(roads, Array.Empty<Junction>())
                 ? Success(ManipulatorResult.Dragged) : Failure(ManipulatorResult.Canceled);
         }
 

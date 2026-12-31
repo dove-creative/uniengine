@@ -441,7 +441,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 // Like the points, they only show how the roads lie.
                 foreach (var (_, _, place) in draft.Bends) DrawBend(context, _guidePen, place, 6d);
                 DrawDragged(context, draft);
-                if (isDeleting && !_isDragging && IsPointerOver) DrawMarked(context, draft);
+                if (_isDragging || !IsPointerOver) return;
+                if (isDeleting) DrawMarked(context, draft);
+                // The tool is still in the hand where nothing lies.
+                if (draft.IsBulldozing && draft.Marked == null) DrawCross(context, _erasedPen);
                 return;
             }
 
@@ -574,18 +577,24 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             return corners.All(IsAhead) ? new PolylineGeometry(corners.Select(ToScreen).ToArray(), true) : null;
         }
 
-        // The roads that are selected, or would be if the rectangle ended here. Those that it would let go of are
+        // The roads and Junctions that are selected, or would be if the rectangle ended here. Those that it would let go of are
         // orange then, and those that it would take away are red.
         private void DrawSelected(DrawingContext context, DraftScene draft)
         {
             var isAlone = draft.Area != null && !draft.IsDeleting && draft.SelectType == SelectType.Clean;
             var selected = isAlone ? Array.Empty<Avenue>() : draft.Selected;
+            var junctions = isAlone ? Array.Empty<Junction>() : draft.SelectedJunctions;
+            foreach (var junction in junctions.Except(draft.MarkedJunctions))
+                DrawParts(context, draft.GetGround(junction), _selectedPen, _selectedBrush);
             if (draft.Area is not { } area)
             {
                 DrawAll(selected.Except(draft.MarkedRoads), _selectedPen, _selectedBrush);
                 // What a click would select has only a border, or loses its color with it.
-                if (_isDragging || !IsPointerOver || draft.IsDeleting || draft.PointedRoad is not { } road) return;
+                if (_isDragging || !IsPointerOver || draft.IsDeleting) return;
                 var isLeft = draft.SelectType == SelectType.Subtractive;
+                if (draft.PointedJunction is { } corner && isLeft == junctions.Contains(corner))
+                    DrawParts(context, draft.GetGround(corner), isLeft ? _closedPen : _selectedPen, null);
+                if (draft.PointedRoad is not { } road) return;
                 if (isLeft == selected.Contains(road))
                     DrawAll(new[] { road }, isLeft ? _closedPen : _selectedPen, null);
                 return;
@@ -595,7 +604,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             var (pen, brush) = draft.IsDeleting ? (_erasedPen, _erasedBrush)
                 : isLeaving ? (_closedPen, _closedBrush) : (_selectedPen, _selectedBrush);
             DrawAll(selected.Except(area.Roads), _selectedPen, _selectedBrush);
-            if (draft.IsDeleting) DrawErased(context, draft.MarkedGround);
+            if (draft.IsDeleting) DrawParts(context, draft.MarkedGround, _erasedPen, _erasedBrush);
             else DrawAll(isLeaving ? area.Roads.Intersect(selected) : area.Roads, pen, brush);
 
             // What lies in it still has to stand out.
@@ -636,7 +645,7 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             // The last lane is the road itself.
             var isClosing = draft.IsClosing && draft.Marked is Lane;
             var pen = !draft.CanDraw ? _refusedPen : isClosing ? _closedPen : _erasedPen;
-            if (draft.Marked is not Lane lane) DrawErased(context, draft.MarkedGround);
+            if (draft.Marked is not Lane lane) DrawParts(context, draft.MarkedGround, _erasedPen, _erasedBrush);
             else if (CreateGround(lane.Avenue, lane) is { } ground)
                 context.DrawGeometry(!draft.CanDraw ? null : isClosing ? _closedBrush : _erasedBrush, pen, ground);
 
@@ -646,6 +655,12 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
                 foreach (var side in new[] { next.Left, next.Right }) DrawSide(context, pen, change.Road, side);
             }
 
+            DrawCross(context, pen);
+        }
+
+        // At the pointer.
+        private void DrawCross(DrawingContext context, IPen pen)
+        {
             context.DrawEllipse(_labelBrush, pen, _pointer, 10d, 10d);
             context.DrawLine(pen, _pointer - new Point(4d, 4d), _pointer + new Point(4d, 4d));
             context.DrawLine(pen, _pointer - new Point(-4d, 4d), _pointer + new Point(-4d, 4d));
@@ -698,11 +713,11 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         }
 
         // Its parts lie on each other and are one ground. Only as long as all of it lies before the eye.
-        private void DrawErased(DrawingContext context, IReadOnlyList<Vector2[]> parts)
+        private void DrawParts(DrawingContext context, IReadOnlyList<Vector2[]> parts, IPen pen, IBrush brush)
         {
             if (parts.Count == 0 || !parts.All(corners => corners.All(IsAhead))) return;
 
-            context.DrawGeometry(_erasedBrush, _erasedPen, parts
+            context.DrawGeometry(brush, pen, parts
                 .Select(corners => (Geometry)new PolylineGeometry(corners.Select(ToScreen).ToArray(), true))
                 .Aggregate((one, other) => new CombinedGeometry(GeometryCombineMode.Union, one, other)));
         }
@@ -787,10 +802,10 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
         // be another thing then.
         public void Keep(KeyModifiers keys)
         {
+            if (Scene is not DraftScene draft) return;
             var (isAlike, isDeleting, isStraight) = (keys.HasFlag(KeyModifiers.Alt),
-                keys.HasFlag(KeyModifiers.Control), keys.HasFlag(KeyModifiers.Shift));
-            if (Scene is not DraftScene draft
-                || (draft.KeepsTemplate, draft.IsDeleting, draft.KeepsSlope) == (isAlike, isDeleting, isStraight))
+                draft.IsBulldozing || keys.HasFlag(KeyModifiers.Control), keys.HasFlag(KeyModifiers.Shift));
+            if ((draft.KeepsTemplate, draft.IsDeleting, draft.KeepsSlope) == (isAlike, isDeleting, isStraight))
                 return;
 
             (draft.KeepsTemplate, draft.IsClosing, draft.IsBending) = (isAlike, isAlike, isAlike);
@@ -843,14 +858,15 @@ namespace BlackThunder.UniEngine.Samples.UniTraffic
             Aim(draft);
         }
 
-        // The next road starts somewhere else, and what is dragged goes back. When there was nothing to end, roads are
-        // selected instead of drawn, and when that is so already, none is selected any more.
+        // The next road starts somewhere else, and what is dragged goes back. When there was nothing to end, the bulldozer
+        // is put away, or roads are selected instead of drawn, and when that is so already, none is selected any more.
         public void Stop()
         {
             var wasPulling = _isPulling;
             EndGesture();
             if (Scene is not BrushScene scene) return;
-            if (!wasPulling && Scene is DraftScene { IsSelecting: false, Manipulator: { Step: TdlStep.Idle } } draft)
+            if (!wasPulling && Scene is DraftScene { IsBulldozing: true } bulldozed) bulldozed.IsBulldozing = false;
+            else if (!wasPulling && Scene is DraftScene { IsSelecting: false, Manipulator: { Step: TdlStep.Idle } } draft)
                 draft.Line = null;
             else if (!wasPulling) scene.Stop();
             Refresh();

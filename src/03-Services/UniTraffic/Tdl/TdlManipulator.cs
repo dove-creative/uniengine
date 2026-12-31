@@ -13,7 +13,7 @@ using Selector = BlackThunder.UniEngine.StateMachines.Usm.Selector;
 namespace BlackThunder.UniTraffic
 {
     /// <summary>
-    /// What the gestures are for. In Selection only whole roads are taken hold of, and none of them gets another shape.
+    /// What the gestures are for. In Selection only whole roads and Junctions are meant, and none gets another shape.
     /// In Craft roads are drawn and changed one by one.
     /// </summary>
     public enum TdlMode { Selection, Craft }
@@ -44,7 +44,7 @@ namespace BlackThunder.UniTraffic
     /// <summary>
     /// What has come of a click. A road that is Drawn goes on from its end with the next click, and one that is Joined
     /// has come to another road and ends there. Bent means that the next road is a curve that is pulled there, Selected
-    /// that other lanes or roads are selected than before, Added that a road has got one lane more, and Dropped that a
+    /// that other lanes, roads or Junctions are selected than before, Added that a road has got one lane more, and Dropped that a
     /// lane, a road or a Junction is gone.
     /// </summary>
     public enum TdlClick { None, Refused, Selected, Started, Bent, Drawn, Joined, Added, Dropped }
@@ -63,7 +63,7 @@ namespace BlackThunder.UniTraffic
         // Front --------------------
         // State
         /// <summary>
-        /// What is begun ends when the mode changes, as with a Cancel. No road is selected in Craft. Selection needs
+        /// What is begun ends when the mode changes, as with a Cancel. Nothing is selected in Craft. Selection needs
         /// the colliders of the roads.
         /// </summary>
         public TdlMode Mode
@@ -80,7 +80,7 @@ namespace BlackThunder.UniTraffic
                 Restart(() =>
                 {
                     _mode = value;
-                    if (value == TdlMode.Craft) Selection.Clear();
+                    if (value == TdlMode.Craft) ClearSelected();
                 });
             }
         }
@@ -93,7 +93,7 @@ namespace BlackThunder.UniTraffic
             : _selectRoads.IsActive ? TdlStep.SelectRoads : TdlStep.Idle;
         /// <summary>
         /// What would be taken hold of where the pointer is. None as long as something is begun. In Selection it is
-        /// only the Spine for all of a road, or the Ground.
+        /// only the Spine for all of a road, or the Ground. A Junction is Ground there, because it cannot be dragged.
         /// </summary>
         public TdlHandle Handle => Step != TdlStep.Idle ? TdlHandle.None
             : Mode == TdlMode.Selection ? PointedRoad != null ? TdlHandle.Spine : TdlHandle.Ground
@@ -199,26 +199,25 @@ namespace BlackThunder.UniTraffic
                 && Editor.Network.CanApply(Editor.Network.FindRoad(change.Road), change.Template);
         /// <summary>
         /// The Lane, the Avenue or the Junction that a click would take away while IsDeleting is on, or the Lane while
-        /// IsClosing is. The last lane of a road stands for all of it. In Selection it is always an Avenue. Null when
-        /// none is there.
+        /// IsClosing is. The last lane of a road stands for all of it. In Selection it is never a Lane. Null when none
+        /// is there.
         /// </summary>
         public object Marked
         {
             get
             {
                 if (!TakesAway) return null;
-                object thing = Mode == TdlMode.Selection ? PointedRoad : Pointed is { } pointed
+                object thing = Mode == TdlMode.Selection ? ThingThere : Pointed is { } pointed
                     ? pointed.Lane == null ? null
                         : pointed.Avenue.Lanes.Count > 1 ? pointed.Lane.Lanes[0] : (object)pointed.Avenue
-                    : _pointed.Node is { } point
-                        ? Editor.Junctions.FirstOrDefault(junction => Editor.FindPoints(junction).Contains(point))
+                    : _pointed.Node != null ? JunctionThere
                         : Editor.Network.Find(_pointed.Segment)?.Avenue;
 
                 return Jobs.HasFlag(thing is Lane ? TdlJobs.Modify : TdlJobs.Delete) ? thing : null;
             }
         }
         /// <summary>
-        /// All roads that would go together: that of Marked, with all others that are selected when it is one of them,
+        /// All roads that would go together: that of Marked, or all that are selected when Marked is selected as well,
         /// or those in the rectangle that is dragged while IsDeleting is on.
         /// </summary>
         public IReadOnlyList<Avenue> MarkedRoads
@@ -226,11 +225,16 @@ namespace BlackThunder.UniTraffic
             get
             {
                 if (IsDeleting && Area is { } area) return area.Roads;
-                if (Marked is not Avenue road) return Array.Empty<Avenue>();
-                return Mode == TdlMode.Selection && Selected is var selected && selected.Contains(road)
-                    ? selected : new[] { road };
+                return MarksSelected ? Selected
+                    : Marked is Avenue road ? new[] { road } : Array.Empty<Avenue>();
             }
         }
+        /// <summary>
+        /// All Junctions that would go together with MarkedRoads, in the same way. A rectangle only finds roads.
+        /// </summary>
+        public IReadOnlyList<Junction> MarkedJunctions => IsDeleting && Area != null ? Array.Empty<Junction>()
+            : MarksSelected ? SelectedJunctions
+            : Marked is Junction junction ? new[] { junction } : Array.Empty<Junction>();
 
         /// <summary>
         /// Whether a click where the pointer is would do something. A shoulder and a bend are dragged and not clicked.
@@ -279,9 +283,20 @@ namespace BlackThunder.UniTraffic
         /// </summary>
         public IReadOnlyList<Avenue> Selected => FindRoads(Selection.Selections);
         /// <summary>
+        /// The Junctions that are selected by a click, such as the corner between two roads. They are only deleted
+        /// together with the roads, and stay selected when the roads there move or change.
+        /// </summary>
+        public IReadOnlyList<Junction> SelectedJunctions => _junctionPoints.Count == 0 ? Array.Empty<Junction>()
+            : Editor.Junctions.Where(junction => _junctionPoints.Contains(Editor.FindPoints(junction)[0])).ToArray();
+        /// <summary>
         /// The road that a click or a drag in Selection would mean. Null when none is there.
         /// </summary>
         public Avenue PointedRoad => Mode == TdlMode.Selection && Step == TdlStep.Idle ? RoadThere : null;
+        /// <summary>
+        /// The Junction that a click in Selection would mean. Null when none is there.
+        /// </summary>
+        public Junction PointedJunction =>
+            Mode == TdlMode.Selection && Step == TdlStep.Idle ? ThingThere as Junction : null;
         /// <summary>
         /// The corners of the rectangle that is dragged, one after another, and the roads that it has caught. Null when
         /// none is dragged.
@@ -378,16 +393,23 @@ namespace BlackThunder.UniTraffic
         internal Avenue RoadThere => (Pointed?.Avenue
                 ?? (_pointed.Node == null ? Editor.Network.Find(_pointed.Segment)?.Avenue : null)) is { } road
             && Selector.Roads.Find(road).Count > 0 ? road : null;
+        // The one at whose point the pointer is.
+        private Junction JunctionThere => _pointed.Node is { } point
+            ? Editor.Junctions.FirstOrDefault(junction => Editor.FindPoints(junction).Contains(point)) : null;
+        // What a click in Selection means: an Avenue, a Junction, or null.
+        internal object ThingThere => (object)RoadThere ?? JunctionThere;
+        // Whether all that is selected would go.
+        private bool MarksSelected => Mode == TdlMode.Selection && Marked is { } thing && IsSelected(thing);
         // Whether a click there, or beside all roads, would select others than now.
         internal bool ChangesSelected
         {
             get
             {
-                var (selected, road) = (Selected, RoadThere);
-                if (road == null) return SelectType == SelectType.Clean && selected.Count > 0;
-                var isSelected = selected.Contains(road);
+                var (count, thing) = (Selected.Count + SelectedJunctions.Count, ThingThere);
+                if (thing == null) return SelectType == SelectType.Clean && count > 0;
+                var isSelected = IsSelected(thing);
                 return SelectType == SelectType.Subtractive ? isSelected
-                    : !isSelected || SelectType == SelectType.Clean && selected.Count > 1;
+                    : !isSelected || SelectType == SelectType.Clean && count > 1;
             }
         }
         // Whether the next road can go on to where the pointer is, to its bend or to its end.
@@ -399,6 +421,8 @@ namespace BlackThunder.UniTraffic
         internal bool IsOnRoad => Brush.Creator.CurrentDetection is var place
             && (Editor.Network.Find(place.Segment) != null
                 || place.Node != null && Editor.Network.HasRoadAt(place.Node));
+        // Where the selected Junctions lie. The point stays when the Junction is made anew.
+        private readonly HashSet<INode<Vector2>> _junctionPoints = new();
         private TdlMode _mode = TdlMode.Craft;
         private Detection<Vector2> _pointed;
         private RoadHandle _pointedHandle;
@@ -523,7 +547,7 @@ namespace BlackThunder.UniTraffic
         // Gestures --------------------
         /// <summary>
         /// Ends what is begun. What was not finished is taken back: a drag, the selected lanes, and a first point that
-        /// no road has come from. When nothing is begun, no road is selected any more. The mode stays.
+        /// no road has come from. When nothing is begun, nothing is selected any more. The mode stays.
         /// </summary>
         public void Cancel()
         {
@@ -531,7 +555,7 @@ namespace BlackThunder.UniTraffic
             var isIdle = Step == TdlStep.Idle;
             Restart(() =>
             {
-                if (isIdle) Selection.Clear();
+                if (isIdle) ClearSelected();
             });
         }
 
@@ -571,8 +595,8 @@ namespace BlackThunder.UniTraffic
 
         /// <summary>
         /// Clicks where the pointer is. While lanes are selected, a click at one selects it, and one anywhere else
-        /// draws from there. In Selection it selects the road there. A click only does nothing or all of what it is
-        /// for.
+        /// draws from there. In Selection it selects the road or the Junction there. A click only does nothing or all
+        /// of what it is for.
         /// </summary>
         public TdlClick Click()
         {
@@ -586,7 +610,7 @@ namespace BlackThunder.UniTraffic
         }
 
         /// <summary>
-        /// Takes away the roads that are selected, as a click at one of them does while IsDeleting is on. It does
+        /// Takes away all that is selected, as a click at one of them does while IsDeleting is on. It does
         /// nothing in Craft, when none is selected, or when something is begun.
         /// </summary>
         public TdlClick DropSelected()
@@ -666,9 +690,33 @@ namespace BlackThunder.UniTraffic
             return Editor.Roads.Where(subjects.Contains).ToArray();
         }
 
-        // Without a road nothing is meant, so that a clean selection is empty then.
-        internal void Select(Avenue road, SelectType type = SelectType.Clean) =>
-            Hub.Apply(road == null ? Array.Empty<ColliderHandle>() : Selector.Roads.Find(road), type);
+        // An Avenue or a Junction. Without one nothing is meant, so that a clean selection is empty then.
+        internal void Select(object thing, SelectType type = SelectType.Clean)
+        {
+            Hub.Apply(thing is Avenue road ? Selector.Roads.Find(road) : Array.Empty<ColliderHandle>(), type);
+            if (type == SelectType.Clean) _junctionPoints.Clear();
+            if (thing is not Junction junction) return;
+
+            var point = Editor.FindPoints(junction)[0];
+            if (type == SelectType.Subtractive) _junctionPoints.Remove(point);
+            else _junctionPoints.Add(point);
+        }
+
+        // Those in the rectangle, which only finds roads.
+        internal void SelectArea()
+        {
+            Hub.Select(SelectType);
+            if (SelectType == SelectType.Clean) _junctionPoints.Clear();
+        }
+
+        private bool IsSelected(object thing) => thing is Junction junction
+            ? SelectedJunctions.Contains(junction) : Selected.Contains(thing);
+
+        private void ClearSelected()
+        {
+            Selection.Clear();
+            _junctionPoints.Clear();
+        }
 
         // Texts of the states --------------------
         // Returns false when it cannot be done, and nothing of it is.
@@ -698,17 +746,35 @@ namespace BlackThunder.UniTraffic
         }
 
         // DROP r1, r2, p1
-        // They go with the points that no other line needs. Those that have branched off them stay.
-        internal bool TryDrop(IReadOnlyList<Avenue> roads)
+        // SINGLE DROP p2
+        // They go with the points that no other line needs. Those that have branched off them stay. A Junction goes
+        // alone, and its roads end where it has begun.
+        internal bool TryDrop(IReadOnlyList<Avenue> roads, IReadOnlyList<Junction> junctions)
+        {
+            var sentences = new List<string>();
+            var dropped = new HashSet<object>();
+            if (roads.Count > 0) sentences.Add(WriteDrop(roads, dropped));
+            // Where no more than one road is left, nothing lies between roads any more.
+            var points = junctions.Select(Editor.FindPoints)
+                .Where(each => roads.Count == 0 || each.SelectMany(point => point.Segments).OfType<RoadLine>().Distinct()
+                    .Count(line => !dropped.Contains(line)) > 1)
+                .SelectMany(each => each).Where(point => !dropped.Contains(point)).ToArray();
+            if (points.Length > 0) sentences.Add($"SINGLE DROP {string.Join(", ", points.Select(Editor.GetName))}");
+
+            return TryRun(string.Join("\n", sentences));
+        }
+
+        private string WriteDrop(IReadOnlyList<Avenue> roads, HashSet<object> dropped)
         {
             var lines = roads.Select(road => Editor.Network.FindRoad(road).Line).ToArray();
             var ends = lines.SelectMany(line => new INode<Vector2>[] { line.From, line.To })
                 .Where(point => point is not ISegmentPin { AnchorSegment: not RoadLine });
             var attached = lines.SelectMany(Editor.FindAttached).ToArray();
-            var things = lines.Concat<object>(ends.Concat(attached).Distinct().Where(IsAlone));
+            var things = lines.Concat<object>(ends.Concat(attached).Distinct().Where(IsAlone)).ToArray();
             var isSingle = !attached.All(IsAlone);
 
-            return TryRun($"{(isSingle ? "SINGLE " : "")}DROP {string.Join(", ", things.Select(Editor.GetName))}");
+            dropped.UnionWith(things);
+            return $"{(isSingle ? "SINGLE " : "")}DROP {string.Join(", ", things.Select(Editor.GetName))}";
 
             bool IsAlone(INode<Vector2> point) => point.Segments.All(line => lines.Contains(line));
         }
@@ -733,6 +799,9 @@ namespace BlackThunder.UniTraffic
         // After each text and each Undo that comes from somewhere else, which can have taken the start away.
         private void Follow()
         {
+            // One that an Undo brings back is not selected any more, like a road.
+            if (_junctionPoints.Count > 0) _junctionPoints.IntersectWith(
+                Editor.Junctions.Select(junction => Editor.FindPoints(junction)[0]));
             if (!_isUpdating) Update(TdlSignal.Follow);
         }
 

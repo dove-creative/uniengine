@@ -79,7 +79,8 @@ namespace BlackThunder.UniTraffic
         private readonly List<BrushRoad> _roads = new();
         // Those of roads that are there, of dropped ones that can come back, and of a text that is run now.
         private readonly List<RoadLine> _lines = new();
-        private readonly Dictionary<INode<Vector2>, (Junction Junction, AvenueEnd[] Ends)> _junctions = new();
+        private readonly Dictionary<INode<Vector2>,
+            (Junction Junction, AvenueEnd[] Ends, (Lane From, Lane To)[] Outer)> _junctions = new();
 
 
         // Content --------------------
@@ -421,8 +422,8 @@ namespace BlackThunder.UniTraffic
                         + $"{Write(fault.Found)}, but its lanes need {Write(fault.Needed)}.",
                     BrushFault.Unmatched => $"A road that branches off at {GetName(fault.Point)} has other lanes than "
                         + "the ones that it goes on from.",
-                    BrushFault.Crossing => $"A road branches off across other lanes at {GetName(fault.Point)}. It has "
-                        + "to go on from the outermost ones on its side.",
+                    BrushFault.Crossing => $"A road branches off across other lanes at {GetName(fault.Point)}. All "
+                        + "lanes between it and its side have to go the same way.",
                     BrushFault.Crowded => $"More than two roads meet at {GetName(fault.Point)}, so none can branch off "
                         + "there.",
                     _ => $"Two roads are less than 30 degrees from each other at {GetName(fault.Point)}, or less than "
@@ -606,8 +607,11 @@ namespace BlackThunder.UniTraffic
 
             var ends = plan.FindEnds(point);
             var avenues = ends.Select(end => end.Stroke.Road.Avenue.GetEnd(end.Side)).ToArray();
+            var sources = BrushPlan.FindSources(ends);
+            // A branch that was moved to the other side has others.
+            var outer = FindOuterTurns(ends, sources);
             if (_junctions.TryGetValue(point, out var known) && !(join.HasJunction && !known.Junction.IsDisposed
-                && known.Ends.SequenceEqual(avenues))) Release(point);
+                && known.Ends.SequenceEqual(avenues) && known.Outer.SequenceEqual(outer))) Release(point);
             if (join.HasJunction) Separate(point);
             foreach (var ((stroke, side), cut) in ends.Zip(join.Cuts, (end, cut) => (end, cut)))
             {
@@ -630,20 +634,20 @@ namespace BlackThunder.UniTraffic
 
             // A road that only bends has no other one that crosses it, and none that branches off does so.
             var junction = new Junction();
-            var sources = BrushPlan.FindSources(ends);
             var roads = avenues.Where((_, i) => sources[i] < 0).ToArray();
             if (roads.Length == 2) junction.Through = (roads[0], roads[1]);
             junction.ConnectLanes(roads);
             junction.Branches = avenues.Where((_, i) => sources[i] >= 0).ToArray();
             for (int i = 0; i < ends.Length; i++)
                 if (sources[i] >= 0) Branch(junction, ends[i], ends[sources[i]]);
+            foreach (var (from, to) in outer) junction.AddLane(from, to);
             if (junction.Lanes.Count == 0)
             {
                 junction.Dispose();
                 return null;
             }
 
-            _junctions.Add(point, (junction, avenues));
+            _junctions.Add(point, (junction, avenues, outer));
             return junction;
         }
 
@@ -652,10 +656,24 @@ namespace BlackThunder.UniTraffic
             (BrushPlan.Stroke Stroke, SpineSide Side) branch,
             (BrushPlan.Stroke Stroke, SpineSide Side) source)
         {
-            foreach (var (own, other) in branch.Stroke.GetArm(branch.Side).FindPairs(source.Stroke.GetArm(source.Side)))
-                if (own.IsLeaving) junction.AddLane(other.Lane, own.Lane);
-                else junction.AddLane(own.Lane, other.Lane);
+            foreach (var pair in branch.Stroke.GetArm(branch.Side).FindPairs(source.Stroke.GetArm(source.Side)))
+            {
+                var (from, to) = GetTurn(pair);
+                junction.AddLane(from, to);
+            }
         }
+
+        // Between the branches and the lanes outside of those that they go on from. Where the road ends, the lanes
+        // beside a branch are left for another one.
+        private static (Lane From, Lane To)[] FindOuterTurns(
+            (BrushPlan.Stroke Stroke, SpineSide Side)[] ends, int[] sources) =>
+            sources.Count(source => source < 0) != 2 ? Array.Empty<(Lane, Lane)>()
+                : ends.Where((_, i) => sources[i] >= 0).Zip(sources.Where(source => source >= 0), (end, source) =>
+                    end.Stroke.GetArm(end.Side).FindOuterPairs(ends[source].Stroke.GetArm(ends[source].Side)))
+                    .SelectMany(pairs => pairs).Select(GetTurn).ToArray();
+
+        private static (Lane From, Lane To) GetTurn((BrushArm.Track Own, BrushArm.Track Other) pair) =>
+            pair.Own.IsLeaving ? (pair.Other.Lane, pair.Own.Lane) : (pair.Own.Lane, pair.Other.Lane);
 
         private void Release(INode<Vector2> point)
         {
