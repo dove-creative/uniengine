@@ -4,9 +4,11 @@
 
 ## 목차
 
-- Composite 형상(2D)
+- Unity의 CompositeCollider2D
 
-## Composite 형상(2D)
+## Unity의 CompositeCollider2D
+
+이름이 같은 공통 형상 CompositeCollider2D는 Rapier 연결에서 지원하며 [Collision System](03.1.%20Collision%20System.md)의 복합 형상을 따른다. 이 절은 Unity 엔진의 같은 이름을 가진 Collider를 다룬다.
 
 | 항목 | 내용 |
 | --- | --- |

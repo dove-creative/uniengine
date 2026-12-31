@@ -15,6 +15,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private IntPtr _physicalWorld;
         private bool Physical => _physicalWorld != IntPtr.Zero;
         private readonly HashSet<RapierBody2D> _bodies = new();
+        private readonly Dictionary<(uint Index, uint Generation), RapierCollider2D> _physicalColliders = new();
 
 
         // Content --------------------
@@ -77,7 +78,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 direction: direction)),
             (translation, margin) => CastBody(body, collider => CastMove(collider, translation, margin)),
             (degrees, margin) => CastBody(body, collider => CastRotate(collider, degrees, margin)),
-            () => ReleaseBody(body));
+            () => ReleaseBody(body),
+            parts => Create(new RapierCollider2D(body, parts)));
 
         private void ReleaseBody(RapierBody2D body)
         {
@@ -129,6 +131,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 R2.r2RemoveCollider(native, RapierInterop.True);
                 throw;
             }
+
+            _physicalColliders.Add(native.Key, collider);
         }
 
         private void ReplacePhysical(RapierCollider2D collider)
@@ -139,10 +143,11 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.Body?.UpdateMass();
         }
 
-        private static void RemovePhysical(RapierCollider2D collider)
+        private void RemovePhysical(RapierCollider2D collider)
         {
-            if (collider.DetachPhysical() is R2.ColliderHandle native)
-                R2.Check(R2.r2RemoveCollider(native, RapierInterop.True));
+            if (!(collider.DetachPhysical() is R2.ColliderHandle native)) return;
+            _physicalColliders.Remove(native.Key);
+            R2.Check(R2.r2RemoveCollider(native, RapierInterop.True));
         }
 
         // The engine stops and disables a body whose motion became infinite; here it stays in use where it stopped.
@@ -161,7 +166,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private void Step(float deltaTime)
         {
             R2.Check(R2.r2SetTimeStep(_physicalWorld, deltaTime));
-            R2.Check(R2.r2Step(_physicalWorld, IntPtr.Zero, IntPtr.Zero));
+            StepPhysics();
             Recover();
             foreach (var body in _bodies) body.Observe();
         }

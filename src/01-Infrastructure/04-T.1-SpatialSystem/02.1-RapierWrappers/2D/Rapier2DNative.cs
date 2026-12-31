@@ -11,6 +11,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         private const string Library = "rapier2d_ffi";
         private const int ColliderDescSize = 288;
         private const int RigidBodyDescSize = 136;
+        private const int ShapeDescSize = 160;
+        private const int ShapeDescOffset = 16;
 
 
         [StructLayout(LayoutKind.Sequential)]
@@ -47,6 +49,23 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         [StructLayout(LayoutKind.Sequential)]
         public struct VectorView
+        {
+            public IntPtr Data;
+            public UIntPtr Count;
+        }
+
+        // One shape of a compound; the description of a shared shape needs no other fields.
+        [StructLayout(LayoutKind.Explicit, Size = ShapeDescOffset + ShapeDescSize)]
+        public struct CompoundShapeDesc
+        {
+            [FieldOffset(0)] public Pose Pose;
+            [FieldOffset(ShapeDescOffset)] public uint Kind;
+            [FieldOffset(ShapeDescOffset + 128)] public Vector Scale;
+            [FieldOffset(ShapeDescOffset + 136)] public IntPtr SharedShape;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct CompoundShapeView
         {
             public IntPtr Data;
             public UIntPtr Count;
@@ -170,6 +189,40 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             public float AngularVelocity;
         }
 
+        // The points are in world space; every point is on the body of its own collider.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct SolverContact
+        {
+            public Vector Point1, Point2;
+            public float Distance;
+            public Vector TangentVelocity;
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        public struct ContactModification
+        {
+            public Vector Normal;
+            public float Friction, Restitution;
+            public uint UserData, Enabled;
+        }
+
+        // The callbacks run within a step, which cannot pass an exception on.
+        [StructLayout(LayoutKind.Sequential)]
+        public struct PhysicsHooks
+        {
+            public IntPtr UserData, FilterContactPair, FilterIntersectionPair;
+            public ModifyContacts ModifyContacts;
+            public ModifyContactContext ModifyContactContext;
+        }
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void ModifyContacts(IntPtr userData, IntPtr read, ColliderHandle collider1,
+            ColliderHandle collider2, ref ContactModification contact);
+
+        [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
+        public delegate void ModifyContactContext(IntPtr userData, IntPtr read, ColliderHandle collider1,
+            ColliderHandle collider2, IntPtr context);
+
         [StructLayout(LayoutKind.Sequential)]
         public struct PodLayout
         {
@@ -188,6 +241,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                 throw RapierInterop.Failure("The collider description layout does not match the native library.");
             if (layout.RigidBodyDesc != (UIntPtr)Marshal.SizeOf<RigidBodyDesc>())
                 throw RapierInterop.Failure("The rigidbody description layout does not match the native library.");
+            if (layout.ShapeDesc != (UIntPtr)ShapeDescSize)
+                throw RapierInterop.Failure("The shape description layout does not match the native library.");
             if (layout.QueryOptions != (UIntPtr)Marshal.SizeOf<QueryOptions>())
                 throw RapierInterop.Failure("The query options layout does not match the native library.");
             return true;
@@ -207,15 +262,48 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static IntPtr RoundCuboid(N.Vector2 halfExtents, float border) =>
             Created(r2RoundCuboidSharedShape(new Vector(halfExtents), border));
         // Every point fills the cell of the grid that contains it.
-        public static IntPtr Voxels(N.Vector2 cellSize, Vector[] points)
+        public static IntPtr Voxels(N.Vector2 cellSize, Vector[] points) => Pinned(points, (data, count) =>
+            r2VoxelsSharedShapeFromPoints(new Vector(cellSize), new VectorView { Data = data, Count = count }));
+
+        // The corners go counterclockwise.
+        public static IntPtr Polygon(Vector[] corners) => Pinned(corners, (data, count) =>
+            r2ConvexPolylineSharedShape(new VectorView { Data = data, Count = count }));
+        public static IntPtr RoundPolygon(Vector[] corners, float border) => Pinned(corners, (data, count) =>
+            r2RoundConvexHullSharedShape(new VectorView { Data = data, Count = count }, border));
+
+        // Joins shapes that are created in place, and releases them.
+        public static IntPtr Compound(int count, Func<int, IntPtr> create)
         {
-            var pinned = GCHandle.Alloc(points, GCHandleType.Pinned);
+            var children = new CompoundShapeDesc[count];
 
             try
             {
-                return Created(r2VoxelsSharedShapeFromPoints(new Vector(cellSize),
-                    new VectorView { Data = pinned.AddrOfPinnedObject(), Count = (UIntPtr)points.Length }));
+                for (var index = 0; index < count; index++)
+                {
+                    children[index] = new CompoundShapeDesc
+                    {
+                        Kind = RapierInterop.SharedShape,
+                        Scale = new Vector(N.Vector2.One),
+                        SharedShape = create(index),
+                    };
+                }
+
+                return Pinned(children, (data, size) =>
+                    r2CompoundSharedShape(new CompoundShapeView { Data = data, Count = size }));
             }
+            finally
+            {
+                foreach (var child in children)
+                {
+                    if (child.SharedShape != IntPtr.Zero) r2FreeSharedShape(child.SharedShape);
+                }
+            }
+        }
+
+        private static IntPtr Pinned<T>(T[] values, Func<IntPtr, UIntPtr, IntPtr> create) where T : struct
+        {
+            var pinned = GCHandle.Alloc(values, GCHandleType.Pinned);
+            try { return Created(create(pinned.AddrOfPinnedObject(), (UIntPtr)values.Length)); }
             finally { pinned.Free(); }
         }
 
@@ -294,6 +382,18 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static extern uint r2Collider_SetActiveEvents(ColliderHandle handle, uint value);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2Collider_SetActiveHooks(ColliderHandle handle, uint value);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern UIntPtr r2ContactModificationContext_SolverContactCount(IntPtr context);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern SolverContact r2ContactModificationContext_SolverContact(IntPtr context, UIntPtr index);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern uint r2ContactModificationContext_RemoveSolverContact(IntPtr context, UIntPtr index);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2CuboidSharedShape(Vector halfExtents);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
@@ -301,6 +401,15 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2VoxelsSharedShapeFromPoints(Vector voxelSize, VectorView points);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern IntPtr r2ConvexPolylineSharedShape(VectorView corners);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern IntPtr r2RoundConvexHullSharedShape(VectorView corners, float borderRadius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        private static extern IntPtr r2CompoundSharedShape(CompoundShapeView children);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern IntPtr r2BallSharedShape(float radius);
@@ -438,6 +547,6 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             UIntPtr capacity);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
-        public static extern uint r2Step(IntPtr world, IntPtr hooks, IntPtr events);
+        public static extern uint r2Step(IntPtr world, in PhysicsHooks hooks, IntPtr events);
     }
 }

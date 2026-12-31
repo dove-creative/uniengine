@@ -23,6 +23,7 @@ Spatial System은 월드를 설정하고, 월드에 핸들을 등록하고, 월�
     - 2-4. 핸들 삭제
     - 2-5. 강체
     - 2-6. 타일 지형
+    - 2-7. 여러 도형을 하나로
 
 3. 질의 방법
     - 3-1. 일회성 질의와 필터
@@ -155,6 +156,7 @@ Update는 받은 시간만큼 물리를 한 단계 진행한다. 결과가 프�
 | --- | --- |
 | 새 기본 형상 | `space.CreateBoxCollider` 등 |
 | 2D 타일 지형 | `space.CreateTileCollider` |
+| 여러 도형으로 된 2D 형상 | `space.CreateCompositeCollider` |
 | 새 점·선분·삼각형 | `agency.CreateSimplexCollider`로 만든 뒤 `space.BindCollider` |
 
 ### 2-1. 기본 형상 생성
@@ -282,6 +284,26 @@ ground.Cells = cells; // opens a hole
 ```
 
 칸 (x, y)는 칸 크기의 x배에서 x+1배까지를 차지한다. 목록을 고친 뒤에는 Cells에 다시 지정해야 반영된다. 지형 전체가 Collider 하나이므로 어느 칸에 닿았는지는 접점의 위치로 구한다.
+
+### 2-7. 여러 도형을 하나로
+
+상자, 원, 캡슐, 볼록 다각형을 모아 Collider 하나로 만든다. Rapier의 2D 공간에서 사용할 수 있으며, 강체에는 `body.CreateCompositeCollider`로 붙인다.
+
+```csharp
+var car = space.CreateBody("car", BodyType2D.Dynamic, new Transform2D(new Vector2(0f, 1f), 0f));
+var shape = car.CreateCompositeCollider(new[]
+{
+    CompositePart2D.Box(new Vector2(2f, 0.5f)),
+    CompositePart2D.Polygon(new Vector2(-0.7f, 0.25f), new Vector2(0.7f, 0.25f), new Vector2(0.4f, 0.7f),
+        new Vector2(-0.4f, 0.7f)),
+    CompositePart2D.Circle(0.25f, new Vector2(-0.6f, -0.25f)),
+    CompositePart2D.Circle(0.25f, new Vector2(0.6f, -0.25f)),
+});
+
+shape.Parts = damagedParts; // replaces all parts at once
+```
+
+부품의 위치와 각도는 Collider 안에서의 값이다. 부품마다 다른 Subject나 콜백이 필요하면 Collider를 따로 만든다. 부품의 배치와 한계는 [Collision System](03.1.%20Collision%20System.md)의 복합 형상을 따른다.
 
 ## 3. 질의 방법
 

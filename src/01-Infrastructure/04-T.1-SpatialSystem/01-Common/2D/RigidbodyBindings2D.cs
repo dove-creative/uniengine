@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Numerics;
 using BlackThunder.UniEngine.Objects;
 
@@ -24,6 +25,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
         public Func<Vector2, IColliderObject2D> CreateBox { get; }
         public Func<float, IColliderObject2D> CreateCircle { get; }
         public Func<Vector2, CapsuleDirection2D, IColliderObject2D> CreateCapsule { get; }
+        // Null when the engine has no composite colliders.
+        public Func<IReadOnlyList<CompositePart2D>, IColliderObject2D> CreateComposite { get; }
 
         // Check all solid colliders of the body together; the last argument is the contact margin.
         public Func<Vector2, float, AgencyMoveHit2D?> CastMove { get; }
@@ -49,7 +52,8 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Func<Vector2, CapsuleDirection2D, IColliderObject2D> createCapsule,
             Func<Vector2, float, AgencyMoveHit2D?> castMove,
             Func<float, float, AgencyMoveHit2D?> castRotate,
-            Action release = null)
+            Action release = null,
+            Func<IReadOnlyList<CompositePart2D>, IColliderObject2D> createComposite = null)
         {
             IsValid = SpatialValidation.Required(isValid, nameof(isValid));
             Pose = SpatialValidation.Required(pose, nameof(pose));
@@ -69,6 +73,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
             CastMove = SpatialValidation.Required(castMove, nameof(castMove));
             CastRotate = SpatialValidation.Required(castRotate, nameof(castRotate));
             Release = release;
+            CreateComposite = createComposite;
         }
     }
 }

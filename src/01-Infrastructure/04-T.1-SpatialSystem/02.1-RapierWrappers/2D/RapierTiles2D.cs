@@ -4,8 +4,8 @@ using System.Numerics;
 
 namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 {
-    // Measures shapes against the cells of a terrain. A shape is its core of one, two or four points with a radius
-    // around it, and everything is worked out in the local space of the terrain, where the cells are upright.
+    // Measures shapes against the cells of a terrain. A convex shape is its core of corners with a radius around it,
+    // and everything is worked out in the local space of the terrain, where the cells are upright.
     internal static class RapierTiles2D
     {
         public readonly struct Hit
@@ -39,10 +39,16 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static Hit? Cast(RapierCollider2D tile, RapierCollider2D collider, Vector2 direction, float distance,
             float margin)
         {
-            var core = LocalCore(tile, collider, 0f, margin);
-            var radius = MathF.Max(0f, collider.CoreRadius - margin);
-            var velocity = tile.DirectionToLocal(direction);
-            var (minimum, maximum) = Bounds(core, radius + Touching);
+            var first = default(Hit?);
+            foreach (var shape in LocalShapes(tile, collider, 0f, margin))
+                first = Cast(tile, shape, tile.DirectionToLocal(direction), first?.Distance ?? distance) ?? first;
+            return first;
+        }
+
+        private static Hit? Cast(RapierCollider2D tile, in RapierConvex2D shape, Vector2 velocity, float distance)
+        {
+            var (core, radius) = (shape.Corners, shape.Radius);
+            var (minimum, maximum) = (shape.Minimum - new Vector2(Touching), shape.Maximum + new Vector2(Touching));
             var way = velocity * distance;
             var first = default(Hit?);
             var moved = new Vector2[core.Length];
@@ -80,18 +86,20 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static (Vector2 Point, Vector2 Normal) Nearest(RapierCollider2D tile, RapierCollider2D collider,
             float angle, float sign, float margin)
         {
-            var core = LocalCore(tile, collider, angle, margin);
-            var (minimum, maximum) = Bounds(core, collider.Reach);
-            var (nearest, point, normal) = (float.MaxValue, core[0], Vector2.UnitY);
-            var corner = Vector2.Zero;
+            var (nearest, point, normal) = (float.MaxValue, Vector2.Zero, Vector2.UnitY);
+            var (core, corner) = (Array.Empty<Vector2>(), Vector2.Zero);
+            var around = new Vector2(collider.Reach);
 
-            foreach (var cell in tile.CellsWithin(minimum, maximum))
+            foreach (var shape in LocalShapes(tile, collider, angle, margin))
             {
-                var low = new Vector2(cell.X, cell.Y) * tile.CellSize;
-                var found = Separation(core, low, low + tile.CellSize);
-                if (found.Gap >= nearest) continue;
-                (nearest, point, normal) = found;
-                corner = low;
+                foreach (var cell in tile.CellsWithin(shape.Minimum - around, shape.Maximum + around))
+                {
+                    var low = new Vector2(cell.X, cell.Y) * tile.CellSize;
+                    var found = Separation(shape.Corners, low, low + tile.CellSize);
+                    if (found.Gap - shape.Radius >= nearest) continue;
+                    (nearest, point, normal) = (found.Gap - shape.Radius, found.Point, found.Normal);
+                    (core, corner) = (shape.Corners, low);
+                }
             }
 
             // A corner that arrives beside another corner is nearest to it across the motion, not against it.
@@ -103,24 +111,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             return (tile.ToWorld(point), tile.DirectionToWorld(normal));
         }
 
-        private static Vector2[] LocalCore(RapierCollider2D tile, RapierCollider2D collider, float angle, float margin)
-        {
-            var core = collider.Core(angle, margin);
-            for (var index = 0; index < core.Length; index++) core[index] = tile.ToLocal(core[index]);
-            return core;
-        }
-
-        private static (Vector2 Minimum, Vector2 Maximum) Bounds(Vector2[] core, float radius)
-        {
-            var (minimum, maximum) = (core[0], core[0]);
-            foreach (var point in core)
-            {
-                minimum = Vector2.Min(minimum, point);
-                maximum = Vector2.Max(maximum, point);
-            }
-
-            return (minimum - new Vector2(radius), maximum + new Vector2(radius));
-        }
+        private static RapierConvex2D[] LocalShapes(RapierCollider2D tile, RapierCollider2D collider, float angle,
+            float margin) =>
+            Array.ConvertAll(collider.Shapes(angle, margin), shape => shape.Moved(tile.ToLocal));
 
         // The gap between the core and a cell, negative if they overlap, with the direction from the cell to the core.
         private static (float Gap, Vector2 Point, Vector2 Normal) Separation(Vector2[] core, Vector2 low, Vector2 high)
@@ -166,7 +159,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             var (gap, normal) = (float.MinValue, motion == Vector2.Zero ? Vector2.UnitY : -Vector2.Normalize(motion));
             ConsiderAxis(Vector2.UnitX);
             ConsiderAxis(Vector2.UnitY);
-            for (var index = 0; index < (core.Length + 1) / 2; index++)
+            for (var index = 0; index < core.Length; index++)
             {
                 var edge = core[(index + 1) % core.Length] - core[index];
                 var length = edge.Length();

@@ -10,6 +10,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public const uint True = 1;
         public const uint False = 0;
         public const uint CollisionEvents = 1;
+        public const uint EditContacts = 1 << 2;
+        public const uint SharedShape = 10;
         public const uint SensorEvent = 1 << 0;
         public const uint ExcludeSensors = 1 << 3;
 

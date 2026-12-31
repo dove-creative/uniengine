@@ -439,8 +439,20 @@ namespace BlackThunder.UniEngine.Tests
             var ground = _space.CreateTileCollider("ground", new Vector2(0.4f), Array.Empty<Vector2Int>());
             _space.SetBounds(new SpatialBounds<Vector2>(new Vector2(-15f, -5f), new Vector2(15f, 20f)),
                 SpatialBoundsMode.Physical);
+            var rocks = _space.CreateCompositeCollider("rocks", Array.Empty<CompositePart2D>());
             var bodies = new List<RigidbodyHandle2D>();
             var held = new Dictionary<RigidbodyHandle2D, Vector2>();
+            CompositePart2D[] Parts(int count, float reach) => Enumerable.Range(0, count).Select(index =>
+            {
+                var place = new Vector2(Range(-reach, reach), Range(-0.3f, 0.3f));
+                return (index % 4) switch
+                {
+                    0 => CompositePart2D.Box(new Vector2(Range(0.1f, 0.6f)), place, Range(0f, 90f)),
+                    1 => CompositePart2D.Circle(Range(0.1f, 0.3f), place),
+                    2 => CompositePart2D.Polygon(place, place + new Vector2(0.4f, 0f), place + new Vector2(0f, 0.4f)),
+                    _ => CompositePart2D.Capsule(new Vector2(0.2f, 0.6f), default, place, Range(0f, 90f)),
+                };
+            }).ToArray();
 
             for (var turn = 0; turn < 3000; turn++)
             {
@@ -450,13 +462,14 @@ namespace BlackThunder.UniEngine.Tests
                     created.FreezeRotation = random.Next(2) == 0;
                     if (random.Next(2) == 0) created.CreateCircleCollider(Range(0.1f, 0.4f));
                     if (random.Next(3) == 0) created.CreateCapsuleCollider(new Vector2(0.2f, 0.7f));
+                    if (random.Next(2) == 0) created.CreateCompositeCollider(Parts(random.Next(5), 0.3f));
                     bodies.Add(created);
                 }
 
                 var body = bodies[random.Next(bodies.Count)];
                 var box = (BoxCollider2D)body.Colliders[0];
                 var small = new Vector2(Range(-1f, 1f), Range(-1f, 1f));
-                switch (random.Next(16))
+                switch (random.Next(19))
                 {
                     case 0: body.Dispose(); bodies.Remove(body); break;
                     case 1: body.Enabled = !body.Enabled; break;
@@ -475,6 +488,12 @@ namespace BlackThunder.UniEngine.Tests
                             .Select(_ => new Vector2Int(random.Next(-35, 35), random.Next(0, 12))).ToArray();
                         break;
                     case 13: ground.Pose = Pose(small.X, small.Y, small.X * 10f); break;
+                    case 14: rocks.Parts = Parts(random.Next(40), 14f); break;
+                    case 15: rocks.Pose = Pose(small.X, small.Y + 1f, small.X * 10f); break;
+                    case 16:
+                        foreach (var composite in body.Colliders.OfType<CompositeCollider2D>())
+                            composite.Parts = Parts(random.Next(5), 0.3f);
+                        break;
                     default: _space.Refresh(); break;
                 }
 
@@ -495,7 +514,7 @@ namespace BlackThunder.UniEngine.Tests
             }
 
             Assert.That(_agency.RigidbodyObjects, Has.Count.EqualTo(bodies.Count));
-            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Sum(body => body.Colliders.Count) + 65));
+            Assert.That(_agency.ColliderObjects, Has.Count.EqualTo(bodies.Sum(body => body.Colliders.Count) + 66));
         }
 
         [Test]

@@ -105,6 +105,27 @@ namespace BlackThunder.UniEngine.SpatialSystem
             return CreateCollider(handle, tiles => tiles.Create(Agency.Bindings.World));
         }
 
+        // Creates one collider from several shapes. No parts at all are allowed.
+        public CompositeCollider2D CreateCompositeCollider(object subject, IEnumerable<CompositePart2D> parts,
+            Transform2D? pose = null, ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U,
+            uint masks = uint.MaxValue) =>
+            CreateCompositeCollider(null, subject, parts, pose, callbacks, layers, masks);
+
+        internal CompositeCollider2D CreateCompositeCollider(RigidbodyHandle2D body, object subject,
+            IEnumerable<CompositePart2D> parts, Transform2D? pose, ColliderCallbacks<Vector2> callbacks, uint layers,
+            uint masks)
+        {
+            SpatialValidation.Required(subject, nameof(subject));
+            var actualPose = CreationPose(pose);
+            var copy = CompositeCollider2D.Copy(parts, nameof(parts));
+            if (Agency != null) CompositeCollider2D.RequireSupport(Agency.Bindings.World);
+            var handle = new CompositeCollider2D(this, subject, callbacks, layers, masks);
+            handle.AttachedRigidbody = body;
+            handle.Reserve(actualPose, copy);
+            body?.Add(handle);
+            return CreateCollider(handle, composite => composite.Create(Agency.Bindings.World));
+        }
+
         protected Transform2D CreationPose(Transform2D? pose)
         {
             ThrowIfInvalid();
@@ -124,6 +145,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
                 CircleColliderBindings2D _ => new CircleCollider2D(this, subject, callbacks, layers, masks),
                 CapsuleColliderBindings2D _ => new CapsuleCollider2D(this, subject, callbacks, layers, masks),
                 TileColliderBindings2D _ => new TileCollider2D(this, subject, callbacks, layers, masks),
+                CompositeColliderBindings2D _ => new CompositeCollider2D(this, subject, callbacks, layers, masks),
                 _ => new ColliderHandle2D(this, subject, callbacks, layers, masks),
             };
 

@@ -48,6 +48,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Moves
         private AgencyMoveHit2D? CastMove(RapierCollider2D collider, Vector2 translation, float margin)
         {
+            if (!collider.HasShape) return null;
             Detect();
             // The squared length of a tiny move would vanish, so the move is scaled up before it is measured.
             var scale = MathF.Max(MathF.Abs(translation.X), MathF.Abs(translation.Y));
@@ -108,6 +109,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
 
         private AgencyMoveHit2D? CastRotate(RapierCollider2D collider, float degrees, float margin)
         {
+            if (!collider.HasShape) return null;
             Detect();
 
             var total = MathF.Abs(RapierCollider2D.Radians(degrees));
@@ -217,6 +219,7 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // Overlap
         private IReadOnlyList<IColliderObject<Vector2>> OverlapCollider(RapierCollider2D collider, float distance)
         {
+            if (!collider.HasShape) return Array.Empty<IColliderObject<Vector2>>();
             Detect();
             var options = Others(collider);
             var shape = collider.CreateShape(distance);

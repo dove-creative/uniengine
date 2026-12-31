@@ -118,9 +118,9 @@
               "type": "box",
               "cell": [2, 1],
               "text": "Bind Collider",
-              "x": 960,
-              "y": 160,
-              "width": 90,
+              "x": 950,
+              "y": 150,
+              "width": 110,
               "height": 20,
               "fontSize": 12,
               "summary": "기존 Collider Object의 Handle을 만들어 연결",
@@ -131,13 +131,26 @@
               "type": "box",
               "cell": [2, 1],
               "text": "Create Tiles",
-              "x": 960,
-              "y": 200,
-              "width": 90,
+              "x": 950,
+              "y": 180,
+              "width": 110,
               "height": 20,
               "fontSize": 12,
               "summary": "2D에서 칸의 목록으로 고정 지형을 만드는 메서드 `CreateTileCollider`",
               "detail": "- 결과: `TileCollider2D`, 지형 전체가 Collider 하나\n- 인자: Subject, 칸 크기, 칸 목록, 자세\n- `Cells`를 다시 지정하면 지형 교체, 빈 목록 허용\n- 강체에 붙일 수 없고 지형 자신의 이동 검사는 미지원"
+            },
+            {
+              "id": "c5d20e7f41",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Create Composite",
+              "x": 950,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "2D에서 여러 도형을 Collider 하나로 만드는 메서드 `CreateCompositeCollider`",
+              "detail": "- 결과: `CompositeCollider2D`, 부품이 몇 개여도 Collider 하나\n- 인자: Subject, 부품 목록, 자세\n- 부품 `CompositePart2D`: Box·Circle·Capsule·볼록 Polygon\n- `Parts`를 다시 지정하면 형상 교체, 빈 목록 허용\n- 부품 사이의 이음매에는 걸리지 않음\n- 강체에는 Rigidbody Handle의 같은 이름 메서드로 부착"
             }
           ]
         },
@@ -1274,7 +1287,7 @@
                 }
               ],
               "summary": "Rapier 공식 C 바인딩으로 자체 월드 하나를 만들어 소유하는 Agency",
-              "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 2D: 이동 검사, 타일 지형, OverlapCollider, Refresh 지원\n- 2D: 충돌 전용, 강체·중력은 PhysicalAgency2DRapier 사용\n- 3D: 충돌 전용, 3D 물리 Agency는 아직 없음\n- 기존 월드·외부 Collider 주입은 미지원",
+              "detail": "- CollisionAgency2DRapier·3DRapier가 CollisionAgency2D·3D를 상속\n- 진행 방식: Manual만 지원\n- Update: 시간 진행 없이 충돌 판정만 갱신\n- 2D: 이동 검사, 타일 지형, 복합 형상, OverlapCollider, Refresh 지원\n- 2D: 충돌 전용, 강체·중력은 PhysicalAgency2DRapier 사용\n- 3D: 충돌 전용, 3D 물리 Agency는 아직 없음\n- 기존 월드·외부 Collider 주입은 미지원",
               "children": [
                 {
                   "id": "_VOCu6nhwM-YB9AFULTT-8",

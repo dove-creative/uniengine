@@ -15,6 +15,9 @@ namespace BlackThunder.UniEngine.SpatialSystem
         // The pose, the cell size and distinct cells; null when the engine has no tile terrains.
         public Func<Transform2D, Vector2, IReadOnlyList<Vector2Int>, IColliderObject2D> CreateTiles { get; }
 
+        // Null when the engine has no composite colliders.
+        public Func<Transform2D, IReadOnlyList<CompositePart2D>, IColliderObject2D> CreateComposite { get; }
+
 
         public CollisionAgencyWorldBindings2D(
             Action<float> update,
@@ -33,9 +36,10 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Func<Transform2D, Vector2, IColliderObject2D> createBox,
             Func<Transform2D, float, IColliderObject2D> createCircle,
             Func<Transform2D, Vector2, CapsuleDirection2D, IColliderObject2D> createCapsule,
-            Func<Transform2D, Vector2, IReadOnlyList<Vector2Int>, IColliderObject2D> createTiles)
+            Func<Transform2D, Vector2, IReadOnlyList<Vector2Int>, IColliderObject2D> createTiles,
+            Func<Transform2D, IReadOnlyList<CompositePart2D>, IColliderObject2D> createComposite = null)
             : this(update, createBox, createCircle, createCapsule) =>
-            CreateTiles = SpatialValidation.Required(createTiles, nameof(createTiles));
+            (CreateTiles, CreateComposite) = (createTiles, createComposite);
     }
 
 }

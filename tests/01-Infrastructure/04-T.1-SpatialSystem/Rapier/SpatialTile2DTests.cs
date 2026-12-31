@@ -146,7 +146,7 @@ namespace BlackThunder.UniEngine.Tests
                 for (var turn = 0; turn < 60; turn++)
                 {
                     var pose = Pose(Range(-5f, 5f), Range(-5f, 5f), Range(-180f, 180f));
-                    var kind = random.Next(3);
+                    var kind = random.Next(4);
                     var shape = new Vector2(Range(0.05f, 0.4f), Range(0.4f, 1.5f));
                     var offset = new Vector2(Range(-0.5f, 0.5f), Range(-0.5f, 0.5f));
                     ColliderHandle2D Create(CollisionSpace2D space)
@@ -164,6 +164,14 @@ namespace BlackThunder.UniEngine.Tests
                             ball.Offset = offset;
                             return ball;
                         }
+
+                        if (kind == 2)
+                            return space.CreateCompositeCollider("a", new[]
+                            {
+                                CompositePart2D.Box(shape, offset * 0.5f, offset.X * 90f),
+                                CompositePart2D.Circle(shape.X, -offset),
+                                CompositePart2D.Polygon(Vector2.Zero, new Vector2(0.5f, 0f), new Vector2(0f, shape.X)),
+                            }, pose);
 
                         var rod = space.CreateCapsuleCollider("a", shape, pose: pose);
                         rod.Offset = offset;

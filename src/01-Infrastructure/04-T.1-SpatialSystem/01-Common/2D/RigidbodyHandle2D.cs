@@ -151,7 +151,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
         }
 
         // Colliders
-        // The collider keeps this body for its whole life; its Offset places it on the body.
+        // The collider keeps this body for its whole life; its Offset or the places of its parts put it on the body.
         public BoxCollider2D CreateBoxCollider(Vector2 size, ColliderCallbacks<Vector2> callbacks = null,
             uint layers = 1U, uint masks = uint.MaxValue)
         {
@@ -172,6 +172,13 @@ namespace BlackThunder.UniEngine.SpatialSystem
         {
             ThrowIfInvalid();
             return Space.CreateCapsuleCollider(this, Subject, size, direction, default, callbacks, layers, masks);
+        }
+
+        public CompositeCollider2D CreateCompositeCollider(IEnumerable<CompositePart2D> parts,
+            ColliderCallbacks<Vector2> callbacks = null, uint layers = 1U, uint masks = uint.MaxValue)
+        {
+            ThrowIfInvalid();
+            return Space.CreateCompositeCollider(this, Subject, parts, default, callbacks, layers, masks);
         }
 
         internal void Add(ColliderHandle2D collider) => _colliders.Add(collider);

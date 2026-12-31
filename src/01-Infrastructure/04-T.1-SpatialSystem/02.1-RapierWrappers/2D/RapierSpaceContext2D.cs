@@ -55,7 +55,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             IsValid, RaycastAll, OverlapPoint, OverlapBox, OverlapCircle, OverlapCapsule,
             callback => { _publish = callback; return () => _publish = null; },
             new CollisionAgencyWorldBindings2D(Update, CreateBox, CreateCircle, CreateCapsule,
-                (pose, cellSize, cells) => Create(new RapierCollider2D(pose, cellSize, cells))),
+                (pose, cellSize, cells) => Create(new RapierCollider2D(pose, cellSize, cells)),
+                (pose, parts) => Create(new RapierCollider2D(pose, parts))),
             Release, CreateMoveBindings());
 
         public ColliderBindings2D ColliderBindings(RapierCollider2D collider)
@@ -82,6 +83,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
                     return new TileColliderBindings2D(collider.CellSize,
                         new SpatialProperty<IReadOnlyList<Vector2Int>>(() => collider.Cells, collider.SetCells), pose,
                         enabled, trigger, IsValid, collider.SetFilter, Release, IsActive);
+                case RapierCollider2D.Shape.Composite:
+                    return new CompositeColliderBindings2D(
+                        new SpatialProperty<IReadOnlyList<CompositePart2D>>(() => collider.Parts, collider.SetParts),
+                        pose, enabled, trigger, IsValid, collider.SetFilter, Release, IsActive);
                 default:
                     return new CapsuleColliderBindings2D(size, offset,
                         new SpatialProperty<CapsuleDirection2D>(() => collider.Direction, collider.SetDirection), pose,
@@ -131,11 +136,8 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             collider.Attach(native, () => _changed = true, () => Reshaping(collider), () => ReplacePhysical(collider));
             _changed = true;
             _colliders.Add(native.Key, collider);
-            if (collider.IsTiles)
-            {
-                _tiles.Add(collider);
-                collider.ApplyEmptiness();
-            }
+            if (collider.IsTiles) _tiles.Add(collider);
+            if (!collider.HasShape) collider.ApplyEmptiness();
 
             if (collider.Body != null)
             {
@@ -286,18 +288,22 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             // The engine measures the points of terrain from somewhere inside it, so only the other side is usable.
             if (owner1.IsTiles && owner2.IsTiles) return Array.Empty<ContactPoint<Vector2>>();
             var points = new List<ContactPoint<Vector2>>(native.Length);
+            var inner = new List<ContactPoint<Vector2>>();
 
             foreach (var point in native)
             {
                 var normal = point.Normal.Common;
-                var position = owner1.IsTiles
-                    ? owner2.ToWorld(point.LocalPoint2.Common) - normal * (point.Distance * 0.5f)
-                    : owner2.IsTiles
-                        ? owner1.ToWorld(point.LocalPoint1.Common) + normal * (point.Distance * 0.5f)
-                        : (owner1.ToWorld(point.LocalPoint1.Common) + owner2.ToWorld(point.LocalPoint2.Common)) * 0.5f;
-                points.Add(new ContactPoint<Vector2>(position, swapped ? normal : -normal, point.Distance));
+                var depth = normal * point.Distance;
+                var on1 = owner1.IsTiles
+                    ? owner2.NativeToWorld(point.LocalPoint2.Common) - depth
+                    : owner1.NativeToWorld(point.LocalPoint1.Common);
+                var on2 = owner2.IsTiles ? on1 + depth : owner2.NativeToWorld(point.LocalPoint2.Common);
+                var list = OnSeam(owner1, on1, normal) || OnSeam(owner2, on2, -normal) ? inner : points;
+                list.Add(new ContactPoint<Vector2>((on1 + on2) * 0.5f, swapped ? normal : -normal, point.Distance));
             }
 
+            if (points.Count == 0) points = inner;
+            if (first.IsComposite || second.IsComposite) RemoveRepeated(points);
             return points.AsReadOnly();
         }
 

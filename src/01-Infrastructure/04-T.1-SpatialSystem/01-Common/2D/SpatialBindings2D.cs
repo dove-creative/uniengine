@@ -121,4 +121,23 @@ namespace BlackThunder.UniEngine.SpatialSystem
             Cells = SpatialValidation.Required(cells, nameof(cells));
         }
     }
+
+    public class CompositeColliderBindings2D : ColliderBindings2D
+    {
+        public SpatialProperty<IReadOnlyList<CompositePart2D>> Parts { get; }
+
+
+        public CompositeColliderBindings2D(
+            SpatialProperty<IReadOnlyList<CompositePart2D>> parts,
+            SpatialProperty<Transform2D> pose,
+            SpatialProperty<bool> enabled,
+            SpatialProperty<bool> isTrigger,
+            Func<bool> isValid,
+            Action<uint, uint> setFilter,
+            Action release = null,
+            Func<bool> isActive = null,
+            Action prepare = null)
+            : base(pose, enabled, isTrigger, isValid, setFilter, release, isActive, prepare) =>
+            Parts = SpatialValidation.Required(parts, nameof(parts));
+    }
 }
