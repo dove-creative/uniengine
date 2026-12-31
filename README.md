@@ -24,6 +24,12 @@ dotnet build src/UniEngine.csproj -c Release
 
 본체 출력은 `.artifacts/UniEngine/bin/Release/netstandard2.1/UniEngine.dll`이다. DLL을 사용하는 프로젝트에는 필요한 의존성을 함께 전달하며, NuGet 패키지 ID는 BlackThunder.UniEngine이다. 패키지에는 DLL과 API 설명을 담은 XML 문서 파일, 이 README와 LICENSE.md, docs 폴더 전체, samples의 예제 소스가 저장소와 같은 경로로 들어 있다. 패키지의 예제는 읽기용이며 실행은 저장소에서 한다. Rapier 네이티브 라이브러리는 의존성인 BlackThunder.Rapier.Native 패키지로 함께 전달된다. Unity에서는 본체 DLL과 함께 unity 폴더의 Unity 어댑터 패키지 com.blackthunder.uniengine.unity를 사용하며, 연결 방법은 그 패키지의 문서에 있다. 패키지 구성과 출처는 [패키지 안내](packages/README.md)를 참고한다.
 
+배포할 NuGet 패키지는 언제나 `.artifacts/packages/`에 만든다. 앞에 점이 있는 이 폴더만 Git에서 제외되므로, 점이 없는 `artifacts/`에는 만들지 않는다. 출력 경로는 자동으로 정해지지 않으므로 `--output`으로 적는다.
+
+```powershell
+dotnet pack src/UniEngine.csproj --configuration Release --output .artifacts/packages -p:PackageVersion=<버전> -p:RepositoryCommit=<커밋 SHA>
+```
+
 개발에 참여할 때는 공통 작업 지침 서브모듈을 초기화한다. 본체·예제·테스트를 빌드하는 데는 필요하지 않다.
 
 ```powershell
