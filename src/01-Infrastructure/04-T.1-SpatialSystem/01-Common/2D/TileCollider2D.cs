@@ -26,7 +26,7 @@ namespace BlackThunder.UniEngine.SpatialSystem
 
         // Internal
         // Farther cells could no longer be told apart by the single-precision positions of an engine.
-        private const int FarthestCell = 1000000;
+        internal const int FarthestCell = 1000000;
         private readonly ColliderValue<IReadOnlyList<Vector2Int>> _cells;
 
 

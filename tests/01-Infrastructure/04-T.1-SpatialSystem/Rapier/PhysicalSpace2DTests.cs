@@ -342,6 +342,37 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(still.Position.X, Is.LessThan(4.9f));
         }
 
+        // A body is fast when it moves more than half of its own thickness in a step, whatever size it had before.
+        [TestCase("box", 0.05f)]
+        [TestCase("circle", 0.05f)]
+        [TestCase("capsule", 0.05f)]
+        [TestCase("shrunk", 0.05f)]
+        [TestCase("box", 0.5f)]
+        [TestCase("circle", 0.5f)]
+        public void SmallBodiesNeverPassStillWalls(string shape, float thickness)
+        {
+            _space.Gravity = Vector2.Zero;
+            _space.CreateBoxCollider(new object(), new Vector2(thickness, 200f), Pose(5f + thickness * 0.5f));
+            var bodies = new List<(RigidbodyHandle2D Body, float Speed)>();
+            for (var speed = 5f; speed <= 60f; speed += 2.5f)
+            {
+                for (var start = 0; start < 4; start++)
+                {
+                    var body = _space.CreateBody(new object(), BodyType2D.Dynamic,
+                        Pose(start * 0.05f, bodies.Count - 45f));
+                    if (shape == "circle") body.CreateCircleCollider(0.1f);
+                    else if (shape == "capsule") body.CreateCapsuleCollider(new Vector2(0.2f, 0.4f));
+                    else if (shape == "box") body.CreateBoxCollider(new Vector2(0.2f));
+                    else body.CreateBoxCollider(new Vector2(0.8f)).Size = new Vector2(0.2f);
+                    body.LinearVelocity = new Vector2(speed, 0f);
+                    bodies.Add((body, speed));
+                }
+            }
+
+            Run(1.2f);
+            foreach (var (body, speed) in bodies) Assert.That(body.Position.X, Is.LessThan(4.95f), $"{speed}");
+        }
+
         [Test]
         public void FrictionSlowsSlidingBodies()
         {

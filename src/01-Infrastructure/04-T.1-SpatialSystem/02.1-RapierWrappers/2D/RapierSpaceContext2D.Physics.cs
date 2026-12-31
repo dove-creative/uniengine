@@ -115,7 +115,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // would keep the contact points of the previous one.
         private void InsertPhysical(RapierCollider2D collider)
         {
-            var desc = R2.r2DefaultColliderDesc();
+            // The engine takes the thickness of a body from its colliders as they are inserted, not from their later
+            // shapes. With the default shape, small bodies would pass through still walls before they count as fast.
+            var desc = R2.r2BallColliderDesc(collider.Thickness);
             var native = collider.Body == null
                 ? R2.r2InsertColliderWithoutParent(_physicalWorld, in desc)
                 : R2.r2InsertCollider(collider.Body.Native, in desc);

@@ -289,6 +289,19 @@ namespace BlackThunder.UniEngine.Tests
             Assert.That(walker.CastMove(new Vector2(0f, 1f)).IsBlocked, Is.False);
         }
 
+        [TestCase(1e6f)]
+        [TestCase(1e10f)]
+        [TestCase(-1e10f)]
+        [TestCase(1e30f)]
+        [Timeout(5000)]
+        public void ChecksFarBeyondEveryCellEndUnblocked(float x)
+        {
+            Ground();
+            var box = _space.CreateBoxCollider("box", Vector2.One, Pose(x, 0.2f));
+            Assert.That(box.CastMove(new Vector2(0f, -1f)).IsBlocked, Is.False);
+            Assert.That(box.CastRotate(45f).IsBlocked, Is.False);
+        }
+
         [Test]
         public void TurnsStopAtTheCalculatedAngle()
         {

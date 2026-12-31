@@ -264,6 +264,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         public static extern ColliderDesc r2DefaultColliderDesc();
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
+        public static extern ColliderDesc r2BallColliderDesc(float radius);
+
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]
         public static extern ColliderHandle r2InsertColliderWithoutParent(IntPtr world, in ColliderDesc desc);
 
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, ExactSpelling = true)]

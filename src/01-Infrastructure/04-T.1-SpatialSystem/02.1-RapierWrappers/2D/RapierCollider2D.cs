@@ -151,8 +151,10 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
         // The filled cells of terrain that touch the local bounds.
         public IEnumerable<Vector2Int> CellsWithin(Vector2 minimum, Vector2 maximum)
         {
-            var low = minimum / _size;
-            var high = maximum / _size;
+            // No cell lies beyond the limit, and a number of a cell must fit into an integer.
+            var limit = new Vector2(TileCollider2D.FarthestCell + 2f);
+            var low = Vector2.Clamp(minimum / _size, -limit, limit);
+            var high = Vector2.Clamp(maximum / _size, -limit, limit);
             bool Within(Vector2Int cell) =>
                 cell.X + 1 >= low.X && cell.X <= high.X && cell.Y + 1 >= low.Y && cell.Y <= high.Y;
 
@@ -219,6 +221,9 @@ namespace BlackThunder.UniEngine.SpatialSystem.Rapier
             Shape.Circle => _radius * 0.5f,
             _ => (_direction == CapsuleDirection2D.Vertical ? _size.X : _size.Y) * 0.25f,
         });
+
+        // From the center to the nearest side. The engine compares it with the motion of a step to find fast bodies.
+        public float Thickness => Kind == Shape.Circle ? _radius : MathF.Min(_size.X, _size.Y) * 0.5f;
 
         // The distance from the pose that no point of the shape exceeds.
         public float Reach => _offset.Length() + (Kind == Shape.Circle ? _radius : _size.Length() * 0.5f);
