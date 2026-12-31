@@ -1,11 +1,11 @@
 {
   "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
-  "version": 8,
+  "version": 13,
   "pages": [
     {
       "id": "1dab09d749",
-      "name": "페이지-1",
+      "name": "클래스",
       "paper": {
         "width": 1700,
         "height": 1500,
@@ -189,6 +189,19 @@
               "width": 80,
               "height": 20,
               "fontSize": 12
+            },
+            {
+              "id": "a7c1e109bf",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Inject",
+              "x": 500,
+              "y": 360,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "길로 들어온 노드가 `Start` 대신 payload를 받음",
+              "detail": "- 새로 시작하는 것과 하던 일을 이어 가는 것을 구별\n- 이미 실행 중인 노드도 멈추지 않고 `Inject`만 호출, 실행 중인지도 함께 전달\n- 재정의하지 않으면 멈춰 있던 노드는 `Start`, 실행 중인 노드는 그대로 둠"
             }
           ]
         },
@@ -236,7 +249,10 @@
               "y": 360,
               "width": 80,
               "height": 20,
-              "fontSize": 12
+              "fontSize": 12,
+              "summary": "자식 하나를 골라 들어가고 갱신",
+              "detail": "- 평소의 전이와 길을 따르는 전이가 같은 순서를 사용\n- 순서는 페이지 `전이`에서 정의",
+              "link": "#a7c1e10bb2"
             },
             {
               "id": "bJlkd1sbOM1R5w2T9uEr-16",
@@ -460,13 +476,14 @@
           "width": 100,
           "height": 40,
           "bold": true,
-          "fontSize": 12
+          "fontSize": 12,
+          "detail": "- 길로 들어간 자식의 다음 순서부터 이어 감"
         },
         {
           "id": "bJlkd1sbOM1R5w2T9uEr-61",
           "type": "box",
           "x": 240,
-          "y": 1040,
+          "y": 1100,
           "width": 380,
           "height": 90,
           "columns": [220, 160],
@@ -500,7 +517,7 @@
               "cell": [1, 0],
               "text": "Result",
               "x": 380,
-              "y": 1080,
+              "y": 1140,
               "width": 60,
               "height": 20,
               "fontSize": 12
@@ -511,7 +528,7 @@
               "cell": [1, 0],
               "text": "Detailed\nOperation Status",
               "x": 260,
-              "y": 1080,
+              "y": 1140,
               "width": 100,
               "height": 30,
               "fontSize": 12
@@ -522,7 +539,7 @@
               "cell": [1, 1],
               "text": "TryGetResult",
               "x": 480,
-              "y": 1080,
+              "y": 1140,
               "width": 120,
               "height": 20,
               "fontSize": 12
@@ -533,7 +550,7 @@
           "id": "bJlkd1sbOM1R5w2T9uEr-65",
           "type": "box",
           "x": 240,
-          "y": 880,
+          "y": 900,
           "width": 140,
           "height": 80,
           "rows": [20, 60],
@@ -559,7 +576,7 @@
               "cell": [1, 0],
               "text": "Get Next",
               "x": 260,
-              "y": 920,
+              "y": 940,
               "width": 100,
               "height": 20,
               "fontSize": 12
@@ -570,7 +587,7 @@
           "id": "bJlkd1sbOM1R5w2T9uEr-70",
           "type": "box",
           "x": 230,
-          "y": 1180,
+          "y": 1240,
           "width": 160,
           "height": 180,
           "rows": [20, 160],
@@ -597,7 +614,7 @@
           "id": "bJlkd1sbOM1R5w2T9uEr-78",
           "type": "box",
           "x": 440,
-          "y": 1180,
+          "y": 1240,
           "width": 120,
           "height": 120,
           "rows": [20, 100],
@@ -624,7 +641,7 @@
           "id": "bJlkd1sbOM1R5w2T9uEr-86",
           "type": "box",
           "x": 680,
-          "y": 1040,
+          "y": 1100,
           "width": 160,
           "height": 100,
           "rows": [20, 80],
@@ -651,7 +668,7 @@
           "id": "bJlkd1sbOM1R5w2T9uEr-93",
           "type": "box",
           "x": 880,
-          "y": 1040,
+          "y": 1100,
           "width": 100,
           "height": 100,
           "rows": [20, 80],
@@ -683,7 +700,8 @@
           "width": 160,
           "height": 40,
           "bold": true,
-          "fontSize": 12
+          "fontSize": 12,
+          "detail": "- 여기의 `SetNext`는 일반 전이, `Self`가 있는 자식만 조건을 봄\n- 요청과 길이 함께 있으면 길을 따르고 요청은 버림"
         },
         {
           "id": "bJlkd1sbOM1R5w2T9uEr-99",
@@ -735,6 +753,7 @@
               "fill": "none"
             }
           ],
+          "detail": "- 가지는 길로 고를 수 없음, Parallel에서 끝나는 길은 가능",
           "children": [
             {
               "id": "bJlkd1sbOM1R5w2T9uEr-121",
@@ -780,11 +799,11 @@
           "id": "f3a07c51e8",
           "type": "box",
           "x": 440,
-          "y": 860,
+          "y": 880,
           "width": 500,
-          "height": 130,
+          "height": 160,
           "columns": [260, 240],
-          "rows": [20, 20, 90],
+          "rows": [20, 20, 120],
           "cells": [
             {
               "row": 0,
@@ -799,8 +818,16 @@
               "row": 1,
               "column": 0,
               "columnSpan": 2,
-              "text": "Frame Context",
-              "bold": true,
+              "text": "Frame Context : IDisposable",
+              "runs": [
+                {
+                  "text": "Frame Context",
+                  "bold": true
+                },
+                {
+                  "text": " : IDisposable"
+                }
+              ],
               "fontSize": 12
             },
             {
@@ -817,7 +844,7 @@
             }
           ],
           "summary": "외부 호출 한 번의 입력·출력과 방문한 노드별 기록",
-          "detail": "- 입력만 넘긴 호출: 노드가 풀에서 빌리고 반납\n- Frame Context를 넘긴 호출: 호출자가 소유, 풀에 들어가지 않음",
+          "detail": "- 생성자는 private, `Rent`로만 빌림\n- 빌린 쪽이 `Dispose`로 반납, 반납하기 전까지 기록을 읽을 수 있음\n- 입력만 넘긴 호출: 노드가 빌리고 반납\n- 풀은 스레드마다 하나, 루트의 Frame Context만 보관",
           "children": [
             {
               "id": "6d92be40a5",
@@ -825,7 +852,7 @@
               "cell": [2, 0],
               "text": "Payload",
               "x": 460,
-              "y": 920,
+              "y": 940,
               "width": 80,
               "height": 20,
               "fontSize": 12,
@@ -837,7 +864,7 @@
               "cell": [2, 0],
               "text": "Reports",
               "x": 560,
-              "y": 920,
+              "y": 940,
               "width": 120,
               "height": 20,
               "fontSize": 12,
@@ -850,11 +877,12 @@
               "cell": [2, 0],
               "text": "Nexts",
               "x": 460,
-              "y": 950,
+              "y": 970,
               "width": 80,
               "height": 20,
               "fontSize": 12,
-              "summary": "방문 순서대로 모은 자식 노드의 Frame Context"
+              "summary": "방문 순서대로 모은 자식 노드의 Frame Context",
+              "detail": "- 다녀온 기록, 앞으로 갈 길은 `Path`"
             },
             {
               "id": "e5703ab9d4",
@@ -862,12 +890,12 @@
               "cell": [2, 0],
               "text": "Max Node Updates",
               "x": 560,
-              "y": 950,
+              "y": 970,
               "width": 120,
               "height": 20,
               "fontSize": 12,
               "summary": "외부 호출 한 번에 허용하는 노드 갱신 횟수",
-              "detail": "- 트리 전체가 공유, 기본값 1024"
+              "detail": "- 트리 전체가 공유, 기본값 1024\n- 빌릴 때마다 새로 정하므로 앞에서 쓴 값이 남지 않음"
             },
             {
               "id": "8f2ac6170b",
@@ -875,7 +903,7 @@
               "cell": [2, 1],
               "text": "Get Or Add Next",
               "x": 720,
-              "y": 920,
+              "y": 940,
               "width": 100,
               "height": 20,
               "fontSize": 12,
@@ -888,12 +916,12 @@
               "cell": [2, 1],
               "text": "Reset",
               "x": 840,
-              "y": 920,
+              "y": 940,
               "width": 80,
               "height": 20,
               "fontSize": 12,
               "summary": "입력과 기록, 사용한 갱신 횟수를 제거",
-              "detail": "- 갱신 한도는 유지\n- 자식의 Frame Context는 버리지 않고 루트가 다음 실행을 위해 보관\n- 실행 중이거나 자식의 것이면 거부"
+              "detail": "- 갱신 한도는 유지\n- 남은 `Path`도 제거\n- 자식의 Frame Context는 버리지 않고 루트가 다음 실행을 위해 보관\n- 실행 중이거나 자식의 것이면 거부"
             },
             {
               "id": "da16f8b273",
@@ -901,27 +929,94 @@
               "cell": [2, 1],
               "text": "Report",
               "x": 720,
-              "y": 950,
+              "y": 970,
               "width": 100,
               "height": 20,
               "fontSize": 12,
               "summary": "실행 단계와 결과를 Reports에 추가"
+            },
+            {
+              "id": "a7c1e101f3",
+              "type": "box",
+              "cell": [2, 0],
+              "text": "Path",
+              "x": 460,
+              "y": 1000,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "앞으로 들어갈 자식을 순서대로 적은 길",
+              "detail": "- 단계마다 자식의 Id, payload, `Condition Option`\n- 층마다 맨 앞의 단계를 꺼내고, 남은 길은 그 자식의 Frame Context에 넘김\n- 한 번 쓰면 없어짐, `Update` 한 번에만 유효\n- 비어 있으면 평소대로 고름"
+            },
+            {
+              "id": "a7c1e103e6",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Set Next",
+              "x": 840,
+              "y": 970,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "길의 끝에 자식 하나를 추가",
+              "detail": "- `SetNext(\"Farming\").SetNext(\"Harvest\", payload)`\n- 언제나 맨 위의 Frame Context를 반환\n- `Condition Option`을 적지 않으면 Skip\n- 조건을 보려면 `SetNext(\"Harvest\", payload, ConditionOption.Check)`\n- payload는 적은 단계의 자식에게만 전달, 적지 않은 단계는 평소처럼 부모의 출력을 받음"
+            },
+            {
+              "id": "a7c1e105d9",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Rent",
+              "x": 720,
+              "y": 1000,
+              "width": 100,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "풀에서 Frame Context를 빌림",
+              "detail": "- `using var frame = FrameContext.Rent()`\n- 입력과 갱신 한도를 지정 가능"
+            },
+            {
+              "id": "a7c1e107cc",
+              "type": "box",
+              "cell": [2, 1],
+              "text": "Dispose",
+              "x": 840,
+              "y": 1000,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "비운 뒤 풀에 반납",
+              "detail": "- 빌려준 상태일 때만 반납, 두 번 불러도 한 번만 반납\n- 풀이 넘치는 것을 버리며 `Dispose`를 불러도 다시 반납하지 않음\n- 실행 중이거나 자식의 것이면 거부"
             }
           ]
         },
         {
-          "id": "29b5e7d0c6",
+          "id": "a7c1e20001",
           "type": "box",
-          "text": "Object Pool<Frame Context>",
-          "x": 1000,
-          "y": 860,
-          "width": 180,
-          "height": 20,
-          "bold": true,
-          "fontSize": 12,
-          "dashed": true,
-          "summary": "입력만 넘긴 Update와 Stop에 Frame Context를 빌려주는 풀",
-          "detail": "- Core에서 정의\n- 루트의 Frame Context만 보관, 자식은 루트가 보관\n- 스레드마다 하나, 호출이 예외로 끝나도 반납"
+          "x": 1020,
+          "y": 1100,
+          "width": 120,
+          "height": 100,
+          "rows": [20, 80],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Condition Option",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Default\nCheck\nSkip",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "자식에 들어갈 때 조건을 볼지 정하는 값",
+          "detail": "- Default: 전이기의 원래 규칙을 따름, 일반 전이가 사용\n- Selector와 Sequence는 언제나 보고, Matrix와 Direct는 `Self`가 있는 자식만 봄\n- Check: 언제나 봄\n- Skip: 보지 않음, `Set Next`의 기본값"
         }
       ],
       "lines": [
@@ -1070,8 +1165,8 @@
           "endMarker": "none",
           "markerSize": 65,
           "points": [
-            [120, 1000],
-            [1640, 1000]
+            [120, 1060],
+            [1640, 1060]
           ]
         },
         {
@@ -1086,8 +1181,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [390, 1190],
-            [440, 1190]
+            [390, 1250],
+            [440, 1250]
           ]
         },
         {
@@ -1101,8 +1196,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [310, 1110],
-            [310, 1180]
+            [310, 1170],
+            [310, 1240]
           ]
         },
         {
@@ -1162,6 +1257,306 @@
           "points": [
             [1510, 550],
             [1510, 620]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "a7c1e12cd5",
+      "name": "전이",
+      "nodes": [
+        {
+          "id": "a7c1e10f98",
+          "type": "box",
+          "x": 40,
+          "y": 40,
+          "width": 120,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Transitioner",
+              "bold": true,
+              "fontSize": 12,
+              "dashed": true
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "dashed": true,
+              "fill": "none"
+            }
+          ],
+          "children": [
+            {
+              "id": "a7c1e10da5",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Update",
+              "x": 60,
+              "y": 80,
+              "width": 80,
+              "height": 20,
+              "fontSize": 12
+            }
+          ]
+        },
+        {
+          "id": "a7c1e10bb2",
+          "type": "box",
+          "x": 40,
+          "y": 170,
+          "width": 710,
+          "height": 80,
+          "rows": [20, 60],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Update",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "자식 하나를 골라 들어가고 갱신하는 순서",
+          "detail": "- 일반 전이와 강제 전이의 경로를 하나로 합침\n- 실행 중인 자식을 이어 가는 갱신은 `Self`와 `LowerPriority`를 확인한 뒤 `Update Child`만 진행",
+          "children": [
+            {
+              "id": "a7c1e1118b",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Pick Child",
+              "x": 60,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "들어갈 자식을 고름",
+              "detail": "- 평소의 전이와 길을 따르는 전이가 갈라지는 유일한 곳\n- 길로 고른 갱신에서는 우선순위가 높은 자식이 끼어들지 않음, 다음 갱신부터 평소대로\n- 없는 이름이나 Parallel을 지나는 길은 실행 전에 거부, 트리의 상태는 그대로"
+            },
+            {
+              "id": "a7c1e1137e",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Check Condition",
+              "x": 200,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "고른 자식의 조건을 확인",
+              "detail": "- 볼지는 `Condition Option`이 결정, 일반 전이는 Default\n- 길의 조건이 맞지 않으면 남은 길을 버리고 평소대로 다시 고름"
+            },
+            {
+              "id": "a7c1e11571",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Stop Previous",
+              "x": 340,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "실행 중이던 다른 자식을 `Preempted`로 정지",
+              "detail": "- 고른 자식이 이미 실행 중일 때의 정책은 모든 층에서 하나\n- 그 자식은 멈추지 않고 `Inject`만 호출, 처음부터 다시 하려면 먼저 `Stop`을 호출"
+            },
+            {
+              "id": "a7c1e11764",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Enter Child",
+              "x": 480,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "고른 자식에 들어감"
+            },
+            {
+              "id": "a7c1e11957",
+              "type": "box",
+              "cell": [1, 0],
+              "text": "Update Child",
+              "x": 620,
+              "y": 210,
+              "width": 110,
+              "height": 20,
+              "fontSize": 12,
+              "summary": "남은 길을 넘기고 자식을 갱신",
+              "detail": "- 자식의 전이기도 같은 순서를 반복\n- 결과를 다루는 방법은 전이기마다 평소와 같음"
+            }
+          ]
+        },
+        {
+          "id": "a7c1e11b4a",
+          "type": "box",
+          "x": 60,
+          "y": 310,
+          "width": 110,
+          "height": 70,
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Pick Child",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Path\nRule",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "자식을 고르는 기준",
+          "detail": "- Path: 길이 있으면 맨 앞 단계의 자식\n- Rule: 길이 없으면 전이기마다의 규칙\n- Selector는 우선순위, Sequence는 차례, Matrix는 결정표, Direct는 요청"
+        },
+        {
+          "id": "a7c1e11d3d",
+          "type": "box",
+          "x": 480,
+          "y": 310,
+          "width": 110,
+          "height": 70,
+          "rows": [20, 50],
+          "cells": [
+            {
+              "row": 0,
+              "column": 0,
+              "text": "Enter Child",
+              "bold": true,
+              "fontSize": 12
+            },
+            {
+              "row": 1,
+              "column": 0,
+              "text": "Start\nInject",
+              "align": "left",
+              "verticalAlign": "top",
+              "fontSize": 12,
+              "fill": "none"
+            }
+          ],
+          "summary": "자식에 들어가는 방법",
+          "detail": "- Start: Rule로 고른 자식\n- Inject: Path로 고른 자식, 단계에 적은 payload를 전달"
+        }
+      ],
+      "lines": [
+        {
+          "id": "a7c1e11f30",
+          "from": "a7c1e10da5",
+          "fromCell": [0, 0],
+          "fromSide": "bottom",
+          "to": "a7c1e10bb2",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "toPosition": 60,
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [100, 100],
+            [100, 170]
+          ]
+        },
+        {
+          "id": "a7c1e12123",
+          "from": "a7c1e1118b",
+          "fromCell": [0, 0],
+          "to": "a7c1e1137e",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [170, 220],
+            [200, 220]
+          ]
+        },
+        {
+          "id": "a7c1e12316",
+          "from": "a7c1e1137e",
+          "fromCell": [0, 0],
+          "to": "a7c1e11571",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [310, 220],
+            [340, 220]
+          ]
+        },
+        {
+          "id": "a7c1e12509",
+          "from": "a7c1e11571",
+          "fromCell": [0, 0],
+          "to": "a7c1e11764",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [450, 220],
+            [480, 220]
+          ]
+        },
+        {
+          "id": "a7c1e126fc",
+          "from": "a7c1e11764",
+          "fromCell": [0, 0],
+          "to": "a7c1e11957",
+          "toCell": [0, 0],
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [590, 220],
+            [620, 220]
+          ]
+        },
+        {
+          "id": "a7c1e128ef",
+          "from": "a7c1e1118b",
+          "fromCell": [0, 0],
+          "to": "a7c1e11b4a",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [115, 230],
+            [115, 310]
+          ]
+        },
+        {
+          "id": "a7c1e12ae2",
+          "from": "a7c1e11764",
+          "fromCell": [0, 0],
+          "to": "a7c1e11d3d",
+          "toCell": [0, 0],
+          "toSide": "top",
+          "startMarker": "none",
+          "endMarker": "arrow",
+          "markerSize": 65,
+          "points": [
+            [535, 230],
+            [535, 310]
           ]
         }
       ]
