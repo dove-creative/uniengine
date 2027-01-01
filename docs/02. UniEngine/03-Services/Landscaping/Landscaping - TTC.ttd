@@ -1,7 +1,7 @@
 {
   "about": "Twin Turbo Diagrams diagram, saved as JSON for people and agents to read. Editor and file format: https://github.com/dove-creative/twin-turbo-diagrams",
   "format": "twin-turbo-diagrams",
-  "version": 10,
+  "version": 13,
   "pages": [
     {
       "id": "ba21bc3672",
@@ -16,11 +16,11 @@
         {
           "id": "7f11t9TU6d0vskrc993a-23",
           "type": "box",
-          "x": 80,
+          "x": 50,
           "y": 40,
-          "width": 800,
+          "width": 860,
           "height": 140,
-          "columns": [280, 520],
+          "columns": [310, 550],
           "rows": [20, 120],
           "cells": [
             {
@@ -51,7 +51,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Land Space : Collision Space",
-              "x": 100,
+              "x": 60,
               "y": 80,
               "width": 200,
               "height": 20,
@@ -62,7 +62,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Prop Factories",
-              "x": 100,
+              "x": 60,
               "y": 110,
               "width": 100,
               "height": 20,
@@ -73,7 +73,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Prop Placer",
-              "x": 220,
+              "x": 180,
               "y": 110,
               "width": 80,
               "height": 20,
@@ -84,7 +84,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Point()",
-              "x": 470,
+              "x": 520,
               "y": 80,
               "width": 80,
               "height": 20,
@@ -95,7 +95,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Linear(gap, randomize=0)",
-              "x": 570,
+              "x": 620,
               "y": 80,
               "width": 160,
               "height": 20,
@@ -106,7 +106,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Poly(density)",
-              "x": 750,
+              "x": 800,
               "y": 80,
               "width": 100,
               "height": 20,
@@ -117,7 +117,7 @@
         {
           "id": "4I07lHg5h6M6sl_Lw8Xb-1",
           "type": "box",
-          "x": 100,
+          "x": 60,
           "y": 220,
           "width": 100,
           "height": 90,
@@ -143,7 +143,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Sprites",
-              "x": 110,
+              "x": 70,
               "y": 250,
               "width": 80,
               "height": 20,
@@ -154,7 +154,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Size Range",
-              "x": 110,
+              "x": 70,
               "y": 280,
               "width": 80,
               "height": 20,
@@ -165,7 +165,7 @@
         {
           "id": "4I07lHg5h6M6sl_Lw8Xb-11",
           "type": "box",
-          "x": 210,
+          "x": 200,
           "y": 220,
           "width": 200,
           "height": 130,
@@ -207,7 +207,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Random Flip",
-              "x": 220,
+              "x": 210,
               "y": 260,
               "width": 80,
               "height": 20,
@@ -218,7 +218,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Start",
-              "x": 320,
+              "x": 310,
               "y": 260,
               "width": 80,
               "height": 20,
@@ -229,7 +229,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Place",
-              "x": 320,
+              "x": 310,
               "y": 290,
               "width": 80,
               "height": 20,
@@ -240,7 +240,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Cancel",
-              "x": 320,
+              "x": 310,
               "y": 320,
               "width": 80,
               "height": 20,
@@ -251,7 +251,7 @@
         {
           "id": "4I07lHg5h6M6sl_Lw8Xb-16",
           "type": "box",
-          "x": 440,
+          "x": 490,
           "y": 225,
           "width": 140,
           "height": 60,
@@ -277,7 +277,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Set Point",
-              "x": 460,
+              "x": 510,
               "y": 255,
               "width": 100,
               "height": 20,
@@ -288,7 +288,7 @@
         {
           "id": "4I07lHg5h6M6sl_Lw8Xb-17",
           "type": "box",
-          "x": 540,
+          "x": 590,
           "y": 310,
           "width": 220,
           "height": 60,
@@ -322,7 +322,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Angle Range",
-              "x": 550,
+              "x": 600,
               "y": 340,
               "width": 80,
               "height": 20,
@@ -333,7 +333,7 @@
               "type": "box",
               "cell": [1, 1],
               "text": "Set Endpoint",
-              "x": 650,
+              "x": 700,
               "y": 340,
               "width": 100,
               "height": 20,
@@ -344,7 +344,7 @@
         {
           "id": "4I07lHg5h6M6sl_Lw8Xb-18",
           "type": "box",
-          "x": 720,
+          "x": 770,
           "y": 390,
           "width": 160,
           "height": 120,
@@ -370,7 +370,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Add Preview(point)",
-              "x": 730,
+              "x": 780,
               "y": 420,
               "width": 140,
               "height": 20,
@@ -381,7 +381,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Remove Last Point",
-              "x": 730,
+              "x": 780,
               "y": 480,
               "width": 140,
               "height": 20,
@@ -392,7 +392,7 @@
               "type": "box",
               "cell": [1, 0],
               "text": "Decide",
-              "x": 730,
+              "x": 780,
               "y": 450,
               "width": 140,
               "height": 20,
@@ -413,8 +413,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [510, 100],
-            [510, 225]
+            [560, 100],
+            [560, 225]
           ]
         },
         {
@@ -428,8 +428,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [650, 100],
-            [650, 310]
+            [700, 100],
+            [700, 310]
           ]
         },
         {
@@ -443,8 +443,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [800, 100],
-            [800, 390]
+            [850, 100],
+            [850, 390]
           ]
         },
         {
@@ -458,8 +458,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [150, 130],
-            [150, 220]
+            [110, 130],
+            [110, 220]
           ]
         },
         {
@@ -472,8 +472,8 @@
           "endMarker": "arrow",
           "markerSize": 65,
           "points": [
-            [410, 235],
-            [440, 235]
+            [400, 235],
+            [490, 235]
           ]
         },
         {
@@ -488,10 +488,10 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [410, 235],
-            [420, 235],
-            [420, 320],
-            [540, 320]
+            [400, 235],
+            [440, 235],
+            [440, 320],
+            [590, 320]
           ]
         },
         {
@@ -506,10 +506,10 @@
           "markerSize": 65,
           "manualRoute": true,
           "points": [
-            [410, 235],
-            [420, 235],
-            [420, 400],
-            [720, 400]
+            [400, 235],
+            [440, 235],
+            [440, 400],
+            [770, 400]
           ]
         }
       ]
